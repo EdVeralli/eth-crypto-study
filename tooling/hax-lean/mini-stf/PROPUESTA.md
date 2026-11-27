@@ -60,7 +60,7 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento veintidós,
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento treinta,
 listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
 la vista.
 
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (122 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `122` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (130 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `130` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento veintidós demostraciones. Al final imprime de qué axiomas
+Lean aceptó las ciento treinta demostraciones. Al final imprime de qué axiomas
 depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -392,13 +392,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 13437 | nuestro — los teoremas. |
-| `axiomas.txt` | 1809 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 14443 | nuestro — los teoremas. |
+| `axiomas.txt` | 1879 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 169 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 177 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2030 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2083 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1219 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes: siete archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -638,7 +638,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento veintidós resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento treinta resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -763,6 +763,14 @@ detalle, y lo que esta comparación no dice, está en
 | `PS.process_slots_exacta` | **qué deja `process_slots`**: el estado de antes con el slot pedido y la raíz del estado guardada en el header, y nada más |
 | `PS.process_slots_es_el_lazo` | **`process_slots` hace lo mismo que el lazo de la especificación**, si el hash del estado no es cero |
 | `PS.process_slots_no_es_el_lazo` | y esa condición hace falta: con el hash en cero, el lazo y el código dejan estados distintos |
+| `SER.voto_exacta` | una herramienta: la lectura de un voto es el bit de su lista, y `false` si no hay tal bit |
+| `SER.serialize_exacta` | **qué escribe `serialize_justifications`**: las raíces ordenadas y, por cada una, un tramo con sus votos, bit por bit |
+| `VOT.cuenta_votos_exacta` | `cuenta_votos` devuelve la cantidad de votos en uno de la lista |
+| `VOT.marcar_votos_exacta` | `marcar_votos` le suma a una lista de votos los participantes de la attestation, y no toca nada más |
+| `VOT.agregar_bit` | esa suma, bit por bit: el "o" del voto que había y el bit de participación |
+| `VOT.agregar_y_contar` | después de sumar una attestation, el conteo es la cantidad de validadores que ya habían votado o que votan ahora |
+| `VOT.vuelta_sin_supermayoria` | **por debajo de la supermayoría, la vuelta del lazo no toca el estado** |
+| `VOT.vuelta_con_supermayoria` | **con la supermayoría, la vuelta justifica el target y prueba finalizar**, y el justificado que queda es el target salvo que su slot sea menor |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2221,8 +2229,7 @@ cuatro resultados sobre `try_finalize`, de los mismos diez que su `def`.
 
 **Lo que no está.** "Queda" está dicho sobre lo que responde la búsqueda
 traducida, `slot_de_raiz`, sin abrir el modelo del `HashMap`. Piden `usize` de
-64 bits. Y de las funciones que tocan el estado faltan el conteo de votos con
-la justificación al alcanzar la supermayoría y la serialización completa.
+64 bits.
 
 ### `process_slots` es el lazo de la especificación
 
@@ -2270,6 +2277,92 @@ especificación exacta no cierra. Y con un lazo que guarda el hash en todas las
 vueltas, la equivalencia tampoco.
 
 Los tres resultados dependen sólo de los tres axiomas de Lean.
+
+### La serialización, exacta
+
+De `serialize_justifications` había tres cosas: que las raíces salen ordenadas,
+que el resultado no depende del orden del mapa y que no entra en pánico.
+Ninguna dice **qué bits** se escriben.
+
+`SER.serialize_exacta` lo dice. Del estado sólo cambian los dos campos de las
+justificaciones pendientes. Las raíces quedan ordenadas y son las del mapa. Y
+la lista plana de votos tiene un tramo de `vc` bits por raíz, en ese mismo
+orden:
+
+```lean
+def TramoBien (bits : List Bool) (m : mapa.MapaVotos) (vc i : ℕ)
+    (root : tipos.H256) : Prop :=
+  ∀ p k, m.claves.val[p]? = some root → k < vc →
+    bits[i * vc + k]? = some (decide ((votosDe m p)[k]? = some true))
+```
+
+El bit `k` del tramo `i` es el voto `k` de la raíz que quedó en el lugar `i`, y
+`false` si esa raíz no tiene voto `k`.
+
+Pide dos cosas del mapa: que las raíces no se repitan y que ninguna lista de
+votos sea más larga que `vc`. Las dos están demostradas para el mapa que arma
+`process_attestations`. Sin la segunda, los votos de una raíz se pisarían con
+el tramo de la siguiente.
+
+Control negativo: con el tramo corrido un bit, la demostración del lazo no
+cierra. `SER.serialize_exacta` depende de los mismos siete axiomas que el
+`def`.
+
+### El voto: agregación, conteo y justificación
+
+Es el corazón de `process_attestations`: qué hace una vuelta del lazo cuando el
+voto cuenta.
+
+**Agregar y contar.** Sobre las operaciones del mapa había cotas y ausencia de
+pánico. Ahora está lo que hacen:
+
+| Resultado | Qué dice |
+|---|---|
+| `VOT.cuenta_votos_exacta` | `cuenta_votos` devuelve la cantidad de votos en uno de la lista |
+| `VOT.marcar_votos_exacta` | la lista de votos del target pasa a ser la que había, sumados los participantes de la attestation; las claves y las demás listas no cambian |
+| `VOT.agregar_bit` | esa suma es, bit por bit, el "o" del voto que había y el bit de participación; un bit de participación más allá del largo de la lista no agrega nada |
+| `VOT.agregar_y_contar` | las dos juntas: el conteo es la cantidad de validadores que ya habían votado o que votan ahora |
+
+**La justificación.** `VotoQueCuenta` le pone nombre a los pasos previos de la
+vuelta: el voto pasa las guardas de `is_valid_vote`, tiene al menos un
+participante y ningún bit fuera de rango; se busca o se crea la entrada del
+target, se le suman los votos y se cuentan. Con `c` ese conteo y `vc` la
+cantidad de validadores, la vuelta hace una de dos cosas, y lo decide una sola
+comparación:
+
+| Si | La vuelta | Resultado |
+|---|---|---|
+| `3 · c < 2 · vc` | no toca el estado: quedan los votos sumados en el mapa y nada más | `VOT.vuelta_sin_supermayoria` |
+| `3 · c ≥ 2 · vc` | el justificado pasa a ser el target, salvo que su slot sea menor que el del que había; se prende el bit del target en la ventana; la raíz del target sale del mapa de votos; y sobre eso corre `try_finalize` | `VOT.vuelta_con_supermayoria` |
+
+El umbral es con enteros, y dos tercios exactos alcanzan: con 3 validadores
+alcanzan 2 votos, con 4 hacen falta 3.
+
+El justificado nuevo se elige con `≥`: ante un target en el mismo slot que el
+justificado, gana el target. Es el punto donde su código se aparta de la
+especificación, contado en **El reemplazo de checkpoint**. Acá queda escrito
+como parte de lo que hace la vuelta.
+
+Con esto las piezas encajan: `is_valid_vote` dice si el voto cuenta, estos
+resultados dicen qué pasa cuando cuenta, y `try_finalize` dice qué pasa
+después.
+
+Controles negativos, tres. Contando los votos apagados en vez de los prendidos,
+la demostración del conteo no cierra. Eligiendo el justificado con `>`, falla
+la reducción de la vuelta. Y afirmando que en el umbral exacto no se justifica,
+falla el caso sin supermayoría.
+
+Los cuatro resultados de agregar y contar dependen sólo de los tres axiomas de
+Lean. Los dos de la vuelta, de los mismos once que el cuerpo del lazo.
+
+**Lo que no está.** Las vueltas donde el voto no cuenta no tienen un enunciado
+propio: que se descarta o que invalida el bloque lo decide `is_valid_vote`, y
+los otros dos rechazos son los bits vacíos y los bits fuera de rango.
+`poner_si_falta` y `sin` entran por su resultado, sin una especificación
+exacta. No hay un enunciado que componga todas las vueltas sobre
+`process_attestations` entera, ni la especificación exacta de
+`process_block_header`. Y esto dice qué hace el código: que sea lo que pide la
+especificación sigue siendo por lectura.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2400,6 +2493,9 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | la bandera de "la raíz queda" | 6 | 3 | — | 3 |
 | qué hace `try_finalize`, los cuatro resultados | 10 | 3 | 3 | 4 |
 | `process_slots`: qué deja y que es el lazo de la especificación, los tres resultados | 3 | 3 | — | — |
+| la lectura de un voto; el conteo y la agregación de votos, los cuatro resultados | 3 | 3 | — | — |
+| qué escribe `serialize_justifications` | 7 | 3 | 3 | 1 |
+| la vuelta del lazo sin y con supermayoría | 11 | 3 | 4 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2488,7 +2584,7 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento veintidós y
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento treinta y
 no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
 `chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
 contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las

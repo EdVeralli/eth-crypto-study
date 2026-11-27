@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and twenty-two here, listed under **What you get**. Each
+about it are. There are one hundred and thirty here, listed under **What you get**. Each
 says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (122 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `122` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (130 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `130` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and twenty-two proofs. At the end it prints which axioms each one depends
+one hundred and thirty proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -386,13 +386,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 13437 | ours — the theorems. |
-| `axiomas.txt` | 1809 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 14443 | ours — the theorems. |
+| `axiomas.txt` | 1879 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 169 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 177 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2030 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2083 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1219 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -629,7 +629,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and twenty-two named results:
+`teoremas/ProofObligations.lean` holds one hundred and thirty named results:
 
 | Result | What it is |
 |---|---|
@@ -754,6 +754,14 @@ under **Honest limits**.
 | `PS.process_slots_exacta` | **what `process_slots` leaves**: the state from before with the requested slot and the state root stored in the header, and nothing else |
 | `PS.process_slots_es_el_lazo` | **`process_slots` does the same as the spec's loop**, if the state's hash is not zero |
 | `PS.process_slots_no_es_el_lazo` | and that condition is needed: with a zero hash, the loop and the code leave different states |
+| `SER.voto_exacta` | a tool: reading a vote is the bit of its list, and `false` if there is no such bit |
+| `SER.serialize_exacta` | **what `serialize_justifications` writes**: the sorted roots and, for each one, a segment with its votes, bit by bit |
+| `VOT.cuenta_votos_exacta` | `cuenta_votos` returns the number of set votes in the list |
+| `VOT.marcar_votos_exacta` | `marcar_votos` adds the attestation's participants to a vote list, and touches nothing else |
+| `VOT.agregar_bit` | that addition, bit by bit: the "or" of the vote that was there and the participation bit |
+| `VOT.agregar_y_contar` | after adding an attestation, the count is the number of validators that had already voted or vote now |
+| `VOT.vuelta_sin_supermayoria` | **below the supermajority, the loop iteration does not touch the state** |
+| `VOT.vuelta_con_supermayoria` | **with the supermajority, the iteration justifies the target and tries to finalize**, and the justified checkpoint left is the target unless its slot is lower |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2219,9 +2227,7 @@ results about `try_finalize`, on the same ten as its `def`.
 
 **What is not there.** "Stays" is said about what the translated lookup,
 `slot_de_raiz`, answers, without opening the `HashMap` model. They ask for a
-64-bit `usize`. And of the functions that touch the state, the vote count with
-justification on reaching the supermajority and the full serialization are
-still missing.
+64-bit `usize`.
 
 ### `process_slots` is the spec's loop
 
@@ -2270,6 +2276,91 @@ specification does not close. And with a loop that stores the hash on every
 iteration, neither does the equivalence.
 
 The three results depend only on Lean's three axioms.
+
+### The serialization, exactly
+
+About `serialize_justifications` there were three things: that the roots come
+out sorted, that the result does not depend on the order of the map, and that
+it does not panic. None says **which bits** are written.
+
+`SER.serialize_exacta` does. Of the state, only the two fields of the pending
+justifications change. The roots end up sorted and are those of the map. And
+the flat vote list has a segment of `vc` bits per root, in that same order:
+
+```lean
+def TramoBien (bits : List Bool) (m : mapa.MapaVotos) (vc i : ℕ)
+    (root : tipos.H256) : Prop :=
+  ∀ p k, m.claves.val[p]? = some root → k < vc →
+    bits[i * vc + k]? = some (decide ((votosDe m p)[k]? = some true))
+```
+
+Bit `k` of segment `i` is vote `k` of the root that ended up in place `i`, and
+`false` if that root has no vote `k`.
+
+It asks two things of the map: that the roots are not repeated and that no vote
+list is longer than `vc`. Both are proved for the map `process_attestations`
+builds. Without the second, one root's votes would overwrite the next root's
+segment.
+
+Negative control: with the segment shifted by one bit, the loop's proof does
+not close. `SER.serialize_exacta` depends on the same seven axioms as the
+`def`.
+
+### The vote: aggregation, counting and justification
+
+It is the heart of `process_attestations`: what one iteration of the loop does
+when the vote counts.
+
+**Adding and counting.** About the map's operations there were bounds and
+absence of panic. Now there is what they do:
+
+| Result | What it says |
+|---|---|
+| `VOT.cuenta_votos_exacta` | `cuenta_votos` returns the number of set votes in the list |
+| `VOT.marcar_votos_exacta` | the target's vote list becomes the one that was there, plus the attestation's participants; the keys and the other lists do not change |
+| `VOT.agregar_bit` | that addition is, bit by bit, the "or" of the vote that was there and the participation bit; a participation bit past the length of the list adds nothing |
+| `VOT.agregar_y_contar` | both together: the count is the number of validators that had already voted or vote now |
+
+**Justification.** `VotoQueCuenta` names the earlier steps of the iteration:
+the vote passes the guards of `is_valid_vote`, has at least one participant and
+no out-of-range bit; the target's entry is looked up or created, the votes are
+added to it and counted. With `c` that count and `vc` the number of validators,
+the iteration does one of two things, and a single comparison decides it:
+
+| If | The iteration | Result |
+|---|---|---|
+| `3 · c < 2 · vc` | does not touch the state: the added votes stay in the map and nothing else | `VOT.vuelta_sin_supermayoria` |
+| `3 · c ≥ 2 · vc` | the justified checkpoint becomes the target, unless its slot is lower than that of the previous one; the target's bit is set in the window; the target's root leaves the vote map; and `try_finalize` runs on that | `VOT.vuelta_con_supermayoria` |
+
+The threshold is over integers, and exactly two thirds is enough: with 3
+validators 2 votes are enough, with 4 it takes 3.
+
+The new justified checkpoint is chosen with `≥`: facing a target at the same
+slot as the justified one, the target wins. It is the point where your code
+departs from the spec, set out under **Checkpoint replacement**. Here it is
+written down as part of what the iteration does.
+
+With this the pieces fit: `is_valid_vote` says whether the vote counts, these
+results say what happens when it does, and `try_finalize` says what happens
+afterwards.
+
+Negative controls, three. Counting the unset votes instead of the set ones, the
+proof of the count does not close. Choosing the justified checkpoint with `>`,
+the reduction of the iteration fails. And claiming that at the exact threshold
+nothing is justified, the case without supermajority fails.
+
+The four results on adding and counting depend only on Lean's three axioms. The
+two on the iteration, on the same eleven as the loop body.
+
+**What is not there.** The iterations where the vote does not count have no
+statement of their own: whether it is dropped or invalidates the block is
+decided by `is_valid_vote`, and the other two rejections are empty bits and
+out-of-range bits.
+`poner_si_falta` and `sin` come in through their result, without an exact
+specification. There is no statement composing all the iterations over the
+whole `process_attestations`, nor the exact specification of
+`process_block_header`. And this says what the code does: that it is what the
+spec asks for is still by reading.
 
 ### What this is against the catalog, stated exactly
 
@@ -2400,6 +2491,9 @@ own properties makes the exercise circular.
 | the flag for "the root stays" | 6 | 3 | — | 3 |
 | what `try_finalize` does, the four results | 10 | 3 | 3 | 4 |
 | `process_slots`: what it leaves and that it is the spec's loop, the three results | 3 | 3 | — | — |
+| reading a vote; counting and adding votes, the four results | 3 | 3 | — | — |
+| what `serialize_justifications` writes | 7 | 3 | 3 | 1 |
+| the loop iteration without and with supermajority | 11 | 3 | 4 | 4 |
 
 Three categories, with three different weights.
 
@@ -2488,7 +2582,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and twenty-two and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and thirty and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

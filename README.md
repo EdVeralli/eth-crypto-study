@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 27 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento veintidós resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento treinta resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -107,11 +107,14 @@ a los estados alcanzables desde el génesis y cierran lo que la reescritura
 dejaba abierto: el génesis y la conservación de las hipótesis, `ST-7` desde el
 génesis, que el ordenamiento escrito a mano ordena, la cota de raíces como
 invariante, y que `serialize_justifications` no depende del orden del mapa de
-votos. Veinte, del 27 nov, son de otra clase: dicen qué devuelven
+votos. Veintiocho, del 27 nov, son de otra clase: dicen qué devuelven
 `slot_is_justifiable_after`, `attestation_data_matches_chain` e
 `is_valid_vote`, en los dos sentidos, cuándo finaliza `try_finalize` y qué
-deja, y qué deja `process_slots`, que además coincide con el lazo de la
-especificación. Los demás cubren las siete
+deja, qué deja `process_slots`, que además coincide con el lazo de la
+especificación, qué bits escribe `serialize_justifications`, y qué hace una
+vuelta del lazo de attestations cuando el voto cuenta: cómo se suman y se
+cuentan los votos y qué pasa al alcanzar la supermayoría. Los demás cubren
+las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
 cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
@@ -330,15 +333,25 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      el header, y eso es lo mismo que el `while` de leanSpec siempre que el
      hash del estado no sea cero. Con el hash en cero difieren, y también
      está demostrado: es un cuarto punto donde el código se aparta de la
-     especificación, inalcanzable con SHA-256.
+     especificación, inalcanzable con SHA-256;
+   - la serialización exacta (teorema 33, namespace `SER`): las raíces
+     ordenadas y, por cada una, un tramo de bits con sus votos;
+   - el conteo y la agregación de votos (teorema 34) y la justificación al
+     alcanzar la supermayoría (teorema 35), los dos en el namespace `VOT`:
+     por debajo de `3·c ≥ 2·vc` la vuelta del lazo no toca el estado, y al
+     alcanzarlo justifica el target y corre `try_finalize`.
+
+   Con esto están las ocho especificaciones funcionales que listaba la
+   revisión. No están: las exactas de `poner_si_falta`, `sin` y
+   `process_block_header`, un enunciado que componga todas las vueltas sobre
+   `process_attestations` entera, y la meta de fondo (si el bloque es válido
+   según la especificación, se acepta y deja el estado especificado).
 
    Queda, en el orden que ellos recomiendan:
    - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
      toca Rust y las demostraciones de esos loops, y revisar el costo
      cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;
    - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
-   - el resto de las especificaciones funcionales: el conteo de votos y la
-     justificación al alcanzar la supermayoría, y la serialización completa.
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

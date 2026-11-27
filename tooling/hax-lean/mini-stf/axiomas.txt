@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean. La arma
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 122 teoremas. Tiene dos partes:
+Son 130 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -1233,6 +1233,64 @@ TEOREMA PS.process_slots_no_es_el_lazo
   utiliza 3 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
 
+TEOREMA SER.voto_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA SER.serialize_exacta
+  utiliza 7 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (3):
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA VOT.cuenta_votos_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA VOT.marcar_votos_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA VOT.agregar_bit
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA VOT.agregar_y_contar
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA VOT.vuelta_sin_supermayoria
+  utiliza 11 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (4):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA VOT.vuelta_con_supermayoria
+  utiliza 11 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (4):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
 ========================================================================
 PARTE 2 — EN QUE TEOREMAS APARECE CADA AXIOMA
 ========================================================================
@@ -1249,20 +1307,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 122 teoremas
+  aparece en los 130 teoremas
 
 AXIOMA Classical.choice
-  aparece en 121 de 122 teoremas: todos menos bind_da_ok
+  aparece en 129 de 130 teoremas: todos menos bind_da_ok
 
 AXIOMA Quot.sound
-  aparece en 121 de 122 teoremas: todos menos bind_da_ok
+  aparece en 129 de 130 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 72 de 122 teoremas
+  aparece en 75 de 130 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -1314,10 +1372,11 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     CAN.volcar_votos_mismas, CAN.serialize_no_depende_del_orden,
     CAN.serialize_canonica, FIN.try_finalize_no_finaliza,
     FIN.try_finalize_finaliza, FIN.try_finalize_raices,
-    FIN.try_finalize_exacta
+    FIN.try_finalize_exacta, SER.serialize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 45 de 122 teoremas
+  aparece en 47 de 130 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -1351,10 +1410,11 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis, FIN.quedaB_iff,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA core.hash.BuildHasher
-  aparece en 45 de 122 teoremas
+  aparece en 47 de 130 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1387,10 +1447,11 @@ AXIOMA core.hash.BuildHasher
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis, FIN.quedaB_iff,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 45 de 122 teoremas
+  aparece en 47 de 130 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1423,14 +1484,15 @@ AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis, FIN.quedaB_iff,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 ------------------------------------------------------------------------
 NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 59 de 122 teoremas
+  aparece en 61 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot`.
   teoremas donde aparece:
@@ -1472,10 +1534,11 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 42 de 122 teoremas
+  aparece en 44 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1509,10 +1572,11 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 42 de 122 teoremas
+  aparece en 44 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1546,10 +1610,11 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
-    FIN.try_finalize_raices, FIN.try_finalize_exacta
+    FIN.try_finalize_raices, FIN.try_finalize_exacta,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 38 de 122 teoremas
+  aparece en 40 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.set_justified`.
   teoremas donde aparece:
@@ -1581,10 +1646,11 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     RZ.raices_pendientes_acotadas,
     RZ.process_attestations_devuelve_con_invariante,
     RZ.state_transition_devuelve_con_invariante,
-    RZ.state_transition_devuelve_desde_genesis
+    RZ.state_transition_devuelve_desde_genesis,
+    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 38 de 122 teoremas
+  aparece en 39 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -1617,10 +1683,82 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis,
     CAN.volcar_votos_mismas, CAN.serialize_no_depende_del_orden,
-    CAN.serialize_canonica
+    CAN.serialize_canonica, SER.serialize_exacta
+
+AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
+  aparece en 38 de 130 teoremas
+  que es: una cota que el compilador calculo al traducir
+    `stf.serialize_justifications`.
+  teoremas donde aparece:
+    ST3.process_attestations_no_retrocede,
+    ST3F.process_attestations_fin_no_retrocede,
+    ST3T.process_block_no_retrocede,
+    ST3.state_transition_no_retrocede,
+    ST7.process_attestations_adelante,
+    ST7.state_transition_adelante,
+    ST2.state_transition_conserva_no_genesis,
+    ST4.state_transition_justificado_ge_finalizado,
+    ST6.finalizacion_irreversible,
+    VI.state_transition_conserva_ventana,
+    VI.state_transition_ventana_justa,
+    HC.state_transition_conserva_acotado,
+    NP4.serialize_justifications_devuelve,
+    MV.serialize_tras_attestations_devuelve,
+    NP7.process_attestations_devuelve,
+    NP7.process_attestations_devuelve_inv,
+    NP8.process_block_devuelve, NP8.state_transition_devuelve,
+    RV.state_transition_no_toca_validadores,
+    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
+    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
+    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
+    G7.justificado_en_el_historial, G7.st7_alcanzable,
+    ORD.serialize_escribe_ordenado, ORD.serialize_raices_canonicas,
+    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
+    RZ.raices_pendientes_acotadas,
+    RZ.process_attestations_devuelve_con_invariante,
+    RZ.state_transition_devuelve_con_invariante,
+    RZ.state_transition_devuelve_desde_genesis,
+    CAN.serialize_no_depende_del_orden, CAN.serialize_canonica,
+    SER.serialize_exacta
+
+AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
+  aparece en 38 de 130 teoremas
+  que es: una cota que el compilador calculo al traducir
+    `stf.serialize_justifications`.
+  teoremas donde aparece:
+    ST3.process_attestations_no_retrocede,
+    ST3F.process_attestations_fin_no_retrocede,
+    ST3T.process_block_no_retrocede,
+    ST3.state_transition_no_retrocede,
+    ST7.process_attestations_adelante,
+    ST7.state_transition_adelante,
+    ST2.state_transition_conserva_no_genesis,
+    ST4.state_transition_justificado_ge_finalizado,
+    ST6.finalizacion_irreversible,
+    VI.state_transition_conserva_ventana,
+    VI.state_transition_ventana_justa,
+    HC.state_transition_conserva_acotado,
+    NP4.serialize_justifications_devuelve,
+    MV.serialize_tras_attestations_devuelve,
+    NP7.process_attestations_devuelve,
+    NP7.process_attestations_devuelve_inv,
+    NP8.process_block_devuelve, NP8.state_transition_devuelve,
+    RV.state_transition_no_toca_validadores,
+    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
+    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
+    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
+    G7.justificado_en_el_historial, G7.st7_alcanzable,
+    ORD.serialize_escribe_ordenado, ORD.serialize_raices_canonicas,
+    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
+    RZ.raices_pendientes_acotadas,
+    RZ.process_attestations_devuelve_con_invariante,
+    RZ.state_transition_devuelve_con_invariante,
+    RZ.state_transition_devuelve_desde_genesis,
+    CAN.serialize_no_depende_del_orden, CAN.serialize_canonica,
+    SER.serialize_exacta
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 37 de 122 teoremas
+  aparece en 37 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot_loop.body`.
   teoremas donde aparece:
@@ -1650,78 +1788,8 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis
 
-AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 37 de 122 teoremas
-  que es: una cota que el compilador calculo al traducir
-    `stf.serialize_justifications`.
-  teoremas donde aparece:
-    ST3.process_attestations_no_retrocede,
-    ST3F.process_attestations_fin_no_retrocede,
-    ST3T.process_block_no_retrocede,
-    ST3.state_transition_no_retrocede,
-    ST7.process_attestations_adelante,
-    ST7.state_transition_adelante,
-    ST2.state_transition_conserva_no_genesis,
-    ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible,
-    VI.state_transition_conserva_ventana,
-    VI.state_transition_ventana_justa,
-    HC.state_transition_conserva_acotado,
-    NP4.serialize_justifications_devuelve,
-    MV.serialize_tras_attestations_devuelve,
-    NP7.process_attestations_devuelve,
-    NP7.process_attestations_devuelve_inv,
-    NP8.process_block_devuelve, NP8.state_transition_devuelve,
-    RV.state_transition_no_toca_validadores,
-    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
-    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
-    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
-    G7.justificado_en_el_historial, G7.st7_alcanzable,
-    ORD.serialize_escribe_ordenado, ORD.serialize_raices_canonicas,
-    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
-    RZ.raices_pendientes_acotadas,
-    RZ.process_attestations_devuelve_con_invariante,
-    RZ.state_transition_devuelve_con_invariante,
-    RZ.state_transition_devuelve_desde_genesis,
-    CAN.serialize_no_depende_del_orden, CAN.serialize_canonica
-
-AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 37 de 122 teoremas
-  que es: una cota que el compilador calculo al traducir
-    `stf.serialize_justifications`.
-  teoremas donde aparece:
-    ST3.process_attestations_no_retrocede,
-    ST3F.process_attestations_fin_no_retrocede,
-    ST3T.process_block_no_retrocede,
-    ST3.state_transition_no_retrocede,
-    ST7.process_attestations_adelante,
-    ST7.state_transition_adelante,
-    ST2.state_transition_conserva_no_genesis,
-    ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible,
-    VI.state_transition_conserva_ventana,
-    VI.state_transition_ventana_justa,
-    HC.state_transition_conserva_acotado,
-    NP4.serialize_justifications_devuelve,
-    MV.serialize_tras_attestations_devuelve,
-    NP7.process_attestations_devuelve,
-    NP7.process_attestations_devuelve_inv,
-    NP8.process_block_devuelve, NP8.state_transition_devuelve,
-    RV.state_transition_no_toca_validadores,
-    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
-    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
-    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
-    G7.justificado_en_el_historial, G7.st7_alcanzable,
-    ORD.serialize_escribe_ordenado, ORD.serialize_raices_canonicas,
-    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
-    RZ.raices_pendientes_acotadas,
-    RZ.process_attestations_devuelve_con_invariante,
-    RZ.state_transition_devuelve_con_invariante,
-    RZ.state_transition_devuelve_desde_genesis,
-    CAN.serialize_no_depende_del_orden, CAN.serialize_canonica
-
 AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 34 de 122 teoremas
+  aparece en 34 de 130 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -1753,7 +1821,7 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 47 de 122.
+Son 52 de 130.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
@@ -1777,7 +1845,9 @@ Son 47 de 122.
   EX.is_valid_vote_error_iff, EX.is_valid_vote_rechaza_iff,
   EX.is_valid_vote_descarta_iff, FIN.hay_slot_justificable_exacta,
   PS.process_slots_exacta, PS.process_slots_es_el_lazo,
-  PS.process_slots_no_es_el_lazo
+  PS.process_slots_no_es_el_lazo, SER.voto_exacta,
+  VOT.cuenta_votos_exacta, VOT.marcar_votos_exacta, VOT.agregar_bit,
+  VOT.agregar_y_contar
 
 ========================================================================
 

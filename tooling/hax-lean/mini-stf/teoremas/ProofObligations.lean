@@ -12462,7 +12462,7 @@ end EX
    - `try_finalize_raices`: lo mismo sobre las raices, sin posiciones: son
      las del mapa que cumplen `Queda`, filtradas en orden.
    - `try_finalize_exacta`: todo junto con la funcion devolviendo, bajo las
-     dos hipotesis del teorema 19.
+     dos hipotesis del teorema 18.
 
    `Queda rts fs root` dice que `root_to_slot` le da a la raiz un slot
    posterior al finalizado nuevo. Esta dicho sobre lo que responde
@@ -13315,6 +13315,1004 @@ theorem process_slots_no_es_el_lazo (H : tipos.State → tipos.H256)
 
 end PS
 
+/- ===========================================================================
+   Teorema 33 — `serialize_justifications`, exacta
+
+   De la serializacion habia tres cosas: que las raices salen ordenadas
+   (teorema 25), que el resultado no depende del orden del mapa (teorema 27)
+   y que no entra en panico (teorema 16). Ninguna dice QUE BITS se escriben.
+
+   - `serialize_exacta`: del estado solo cambian los dos campos de las
+     justificaciones pendientes. Las raices quedan ordenadas y son las del
+     mapa. Y la lista plana de votos tiene un tramo de `vc` bits por raiz, en
+     ese mismo orden: el bit `k` del tramo `i` es el voto `k` de la raiz que
+     quedo en el lugar `i` (`TramoBien`), y `false` si esa raiz no tiene voto
+     `k`.
+   - `voto_exacta`: la lectura de un voto, exacta. Es la pieza de abajo.
+
+   Pide dos cosas del mapa: que las raices no se repitan y que ninguna lista
+   de votos sea mas larga que `vc`. Las dos estan demostradas para el mapa
+   que arma `process_attestations` (teoremas 26 y 17). Sin la segunda, los
+   votos de una raiz se pisarian con el tramo de la siguiente.
+
+   Como. `escribir` dice que queda en la lista despues de volcar una raiz:
+   se prenden las posiciones `base + k` con el voto `k` en uno. Su lectura
+   bit por bit es `escribir_get`. El lazo de adentro lleva `escribir` como
+   invariante. El de afuera lleva tres cosas: los tramos ya recorridos
+   estan bien, lo que viene despues sigue todo en cero, y `base` es el
+   principio del tramo que toca.
+   =========================================================================== -/
+
+namespace SER
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN
+
+/-- `voto`, exacto: el voto `i` de la posicion `p` es el bit `i` de su lista
+    de votos, y `false` si no hay tal bit. -/
+theorem voto_exacta (m : mapa.MapaVotos) (p i : Std.Usize) :
+    mapa.MapaVotos.voto m p i =
+      ok (decide ((votosDe m p.val)[i.val]? = some true)) := by
+  rw [CAN.voto_eq]
+  unfold votosDe CAN.votoDe
+  cases h : m.valores.val[p.val]? with
+  | none => simp
+  | some votos =>
+    obtain ⟨s, hs, hv⟩ := vec_deref_eq votos
+    simp only [Option.map_some, Option.getD_some]
+    rw [CAN.bind_ok_eq hs, CAN.bind_ok_eq (slice_get_eq s i), hv]
+    split
+    · simp [*]
+    · rename_i b hb
+      cases b <;> simp [hb]
+
+theorem largo_exacta (m : mapa.MapaVotos) (p : Std.Usize) :
+    ∃ n, mapa.MapaVotos.largo_votos m p = ok n ∧
+      n.val = (votosDe m p.val).length := by
+  rw [CAN.largo_eq]
+  unfold votosDe CAN.largoDe
+  cases h : m.valores.val[p.val]? with
+  | none => exact ⟨0#usize, rfl, by simp⟩
+  | some votos =>
+    simp [alloc.vec.Vec.len, rust_primitives.sequence.seq_len]
+
+/-- `bits` con los votos en uno de `votos` escritos a partir de `base`: las
+    posiciones `base + k`, para `k < n` con `votos[k] = true`, pasan a `true`. -/
+def escribir (bits : List Bool) (base : ℕ) (votos : List Bool) : ℕ → List Bool
+  | 0 => bits
+  | k + 1 =>
+    if votos[k]? = some true then (escribir bits base votos k).set (base + k) true
+    else escribir bits base votos k
+
+theorem escribir_length (bits : List Bool) (base : ℕ) (votos : List Bool) (n : ℕ) :
+    (escribir bits base votos n).length = bits.length := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    unfold escribir
+    split <;> simp [ih]
+
+theorem escribir_get (bits : List Bool) (base : ℕ) (votos : List Bool) (n j : ℕ) :
+    (escribir bits base votos n)[j]? =
+      if base ≤ j ∧ j - base < n ∧ votos[j - base]? = some true ∧ j < bits.length
+      then some true else bits[j]? := by
+  induction n with
+  | zero => simp [escribir]
+  | succ k ih =>
+    unfold escribir
+    by_cases hv : votos[k]? = some true
+    · rw [if_pos hv, List.getElem?_set, escribir_length]
+      by_cases hj : base + k = j
+      · subst hj
+        have e1 : base + k - base = k := by omega
+        by_cases hl : base + k < bits.length
+        · simp [hv, hl, e1]
+        · simp [hl]
+      · rw [if_neg hj, ih]
+        by_cases hb : base ≤ j
+        · have hne : j - base ≠ k := by omega
+          by_cases hc : j - base < k
+          · have : j - base < k + 1 := by omega
+            simp [hb, hc, this]
+          · have : ¬ j - base < k + 1 := by omega
+            simp [hb, hc, this]
+        · simp [hb]
+    · rw [if_neg hv, ih]
+      by_cases hb : base ≤ j
+      · by_cases hc : j - base < k
+        · have : j - base < k + 1 := by omega
+          simp [hb, hc, this]
+        · by_cases he : j - base = k
+          · simp [hb, he, hv]
+          · have : ¬ j - base < k + 1 := by omega
+            simp [hb, hc, this]
+      · simp [hb]
+
+theorem voto_exacta_spec (m : mapa.MapaVotos) (p i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.voto m p i
+    ⦃ ⇓ b => ⌜ b = decide ((votosDe m p.val)[i.val]? = some true) ⌝ ⦄ :=
+  triple_total_of ⟨_, voto_exacta m p i, rfl⟩
+
+theorem set_exacta_spec {N : Std.Usize} (s : ssz.SszBitlist N) (i : Std.Usize) (v : Bool) :
+    ⦃ ⌜ True ⌝ ⦄ ssz.SszBitlist.set s i v
+    ⦃ ⇓ r => ⌜ r.2.bits.val = s.bits.val.set i.val v ⌝ ⦄ := by
+  obtain ⟨r, hr, h1, -⟩ := set_eq s i v
+  exact triple_total_of ⟨r, hr, h1⟩
+
+section
+attribute [local spec] voto_exacta_spec set_exacta_spec ST7.expect_modelo_spec
+
+theorem volcar_loop_exacta (n : Std.Usize) (d0 : ssz.SszBitlist 1073741824#usize)
+    (m : mapa.MapaVotos) (base p : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.volcar_votos_loop { start := 0#usize, «end» := n } d0 m base p
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.bits.val = escribir d0.bits.val base.val (votosDe m p.val) n.val ⌝) ⦄ := by
+  unfold stf.volcar_votos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (ssz.SszBitlist 1073741824#usize) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.bits.val = escribir d0.bits.val base.val (votosDe m p.val) x.1.start.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [escribir]⟩
+  · intro x hinv
+    obtain ⟨iter, d⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hb⟩ := hinv
+    simp only at hend hle hb
+    subst hend
+    unfold stf.volcar_votos_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el voto esta en uno: se escribe su bit
+    · rename_i hlt s hs b hbt hb2 i hi r hr u hu
+      have hvt : (votosDe m p.val)[desde.val]? = some true :=
+        of_decide_eq_true (hb2.symm.trans hbt)
+      refine ⟨by omega, ?_⟩
+      rw [hr, hi, hb, hs]
+      simp [escribir, hvt]
+    -- 2. no lo esta
+    · rename_i hlt s hs b hbf hb2
+      have hvf : ¬ (votosDe m p.val)[desde.val]? = some true :=
+        fun h => hbf (hb2.trans (decide_eq_true h))
+      refine ⟨by omega, ?_⟩
+      rw [hb, hs]
+      simp [escribir, hvf]
+    -- 3. se termino el rango
+    · rename_i hge
+      show d.bits.val = escribir d0.bits.val base.val (votosDe m p.val) hasta.val
+      rw [show hasta.val = desde.val by omega]
+      exact hb
+end
+
+theorem posicion_exacta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.posicion m k
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ (∀ p, r = some p → m.claves.val[p.val]? = some k) ∧
+          (r = none → k ∉ m.claves.val) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold mapa.MapaVotos.posicion at hr
+    exact ⟨of_triple_mayThrow (CAN.posicion_esta_spec m k) hr,
+           of_triple_mayThrow (RZ.posicion_falta_spec m k) hr⟩)
+
+theorem largo_exacta_spec (m : mapa.MapaVotos) (p : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.largo_votos m p
+    ⦃ ⇓ n => ⌜ n.val = (votosDe m p.val).length ⌝ ⦄ :=
+  triple_total_of (largo_exacta m p)
+
+section
+attribute [local spec] posicion_exacta_spec largo_exacta_spec volcar_loop_exacta
+
+/-- `volcar_votos`, exacto. Si la raiz no esta en el mapa no escribe nada. Si
+    esta, y esta una sola vez, escribe sus votos a partir de `base`. -/
+theorem volcar_votos_exacta_spec (d : ssz.SszBitlist 1073741824#usize)
+    (m : mapa.MapaVotos) (root : tipos.H256) (base : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.volcar_votos d m root base
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ (root ∉ m.claves.val → r = d) ∧
+          ∀ p : ℕ, m.claves.val[p]? = some root →
+            (∀ q : ℕ, m.claves.val[q]? = some root → q = p) →
+            r.bits.val = escribir d.bits.val base.val (votosDe m p)
+              (votosDe m p).length ⌝) ⦄ := by
+  unfold stf.volcar_votos
+  hax_mvcgen
+  · rename_i o ho h
+    exact ⟨fun _ => trivial, fun p hp _ => absurd (List.mem_of_getElem? hp) h.2⟩
+  · rename_i o p0 ho h n hn r hr
+    have hp0 : m.claves.val[p0.val]? = some root := h.1 p0 rfl
+    refine ⟨fun hno => absurd (List.mem_of_getElem? hp0) hno, fun p hp huniq => ?_⟩
+    have he : p0.val = p := huniq p0.val hp0
+    rw [hr, hn, he]
+end
+
+section
+attribute [local spec] vec_deref_total slice_get_exacta_spec
+
+theorem raiz_de_lista_contenido (v : alloc.vec.Vec tipos.H256) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raiz_de_lista v i
+    ⦃ ⇓ r => ⌜ ∀ x, v.val[i.val]? = some x → r = x ⌝ ⦄ := by
+  unfold stf.raiz_de_lista
+  hax_mvcgen
+  all_goals simp_all
+end
+
+/-- En una lista sin repetidos, un elemento esta en una sola posicion. -/
+theorem unico_de_nodup {α : Type} (l : List α) (hn : l.Nodup) (a : α) (p q : ℕ)
+    (hp : l[p]? = some a) (hq : l[q]? = some a) : q = p := by
+  obtain ⟨hp1, hp2⟩ := List.getElem?_eq_some_iff.mp hp
+  obtain ⟨hq1, hq2⟩ := List.getElem?_eq_some_iff.mp hq
+  exact (hn.getElem_inj_iff).mp (hq2.trans hp2.symm)
+
+/-- El tramo `i` de la lista plana lleva los votos de la raiz `root`: su bit
+    `k` es el voto `k` de esa raiz en el mapa. -/
+def TramoBien (bits : List Bool) (m : mapa.MapaVotos) (vc i : ℕ) (root : tipos.H256) : Prop :=
+  ∀ p k, m.claves.val[p]? = some root → k < vc →
+    bits[i * vc + k]? = some (decide ((votosDe m p)[k]? = some true))
+
+section
+attribute [local spec] raiz_de_lista_contenido volcar_votos_exacta_spec
+
+theorem serialize_loop_exacta (n vc : Std.Usize) (m : mapa.MapaVotos)
+    (roots : alloc.vec.Vec tipos.H256) (jv0 : ssz.SszBitlist 1073741824#usize)
+    (hn : n.val ≤ roots.val.length)
+    (hnodup : m.claves.val.Nodup)
+    (hvc : ∀ q, (votosDe m q).length ≤ vc.val)
+    (h0 : jv0.bits.val = List.replicate (n.val * vc.val) false) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc roots
+      jv0 0#usize
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.bits.val.length = n.val * vc.val ∧
+          ∀ i root, i < n.val → roots.val[i]? = some root →
+            TramoBien r.bits.val m vc.val i root ⌝) ⦄ := by
+  unfold stf.serialize_justifications_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) ×
+                    (ssz.SszBitlist 1073741824#usize) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.2.val = x.1.start.val * vc.val ∧
+       x.2.1.bits.val.length = n.val * vc.val ∧
+       (∀ i root, i < x.1.start.val → roots.val[i]? = some root →
+          TramoBien x.2.1.bits.val m vc.val i root) ∧
+       (∀ j, x.1.start.val * vc.val ≤ j → j < n.val * vc.val →
+          x.2.1.bits.val[j]? = some false))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, by simp, by rw [h0]; simp, ?_, ?_⟩
+    · intro i root hi
+      simp at hi
+    · intro j _ hj
+      rw [h0]
+      simp [hj]
+  · intro x hinv
+    obtain ⟨iter, bits, base⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hbase, hlen, hseg, hresto⟩ := hinv
+    simp only at hend hle hbase hlen hseg hresto
+    subst hend
+    unfold stf.serialize_justifications_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. una raiz mas: se vuelcan sus votos en su tramo
+    · rename_i hlt s hs raiz hraiz bits' hvol b' hb'
+      have hroot : roots.val[desde.val]? = some raiz :=
+        ORD.leido roots.val desde.val raiz (by omega) hraiz
+      have e1 : (desde.val + 1) * vc.val = desde.val * vc.val + vc.val := Nat.succ_mul _ _
+      have e2 : (desde.val + 1) * vc.val ≤ hasta.val * vc.val :=
+        Nat.mul_le_mul_right _ (by omega)
+      have hprev : ∀ i, i < desde.val → i * vc.val + vc.val ≤ desde.val * vc.val := by
+        intro i hi'
+        have := Nat.mul_le_mul_right vc.val (Nat.succ_le_of_lt hi')
+        rw [Nat.succ_mul] at this
+        exact this
+      rw [hs]
+      by_cases hmem : raiz ∈ m.claves.val
+      · obtain ⟨p0, hp0⟩ := List.getElem?_of_mem hmem
+        have hbits := hvol.2 p0 hp0
+          (fun q hq => unico_de_nodup _ hnodup raiz p0 q hp0 hq)
+        have hlen0 := hvc p0
+        refine ⟨by omega, by rw [hb', hbase, e1],
+          by rw [hbits, escribir_length]; exact hlen, ?_, ?_⟩
+        · intro i root hi' hri p k hp hk
+          rw [hbits, escribir_get]
+          by_cases hc : i < desde.val
+          · have hpi := hprev i hc
+            rw [if_neg (fun h => by have h1 := h.1; rw [hbase] at h1; omega)]
+            exact hseg i root hc hri p k hp hk
+          · have hie : i = desde.val := by omega
+            subst hie
+            have hrr : root = raiz := by
+              rw [hroot] at hri
+              exact (Option.some.inj hri).symm
+            subst hrr
+            have hpp : p = p0 := unico_de_nodup _ hnodup root p0 p hp0 hp
+            subst hpp
+            have ej : desde.val * vc.val + k - base.val = k := by rw [hbase]; omega
+            by_cases hvk : (votosDe m p)[k]? = some true
+            · have hkl : k < (votosDe m p).length := (List.getElem?_eq_some_iff.mp hvk).1
+              rw [if_pos ⟨by rw [hbase]; omega, by rw [ej]; exact hkl,
+                by rw [ej]; exact hvk, by rw [hlen]; omega⟩]
+              simp [hvk]
+            · rw [if_neg (fun h => hvk (by have h3 := h.2.2.1; rw [ej] at h3; exact h3))]
+              rw [hresto _ (by omega) (by omega)]
+              simp [hvk]
+        · intro j hj1 hj2
+          rw [hbits, escribir_get,
+            if_neg (fun h => by have h2 := h.2.1; rw [hbase] at h2; omega)]
+          exact hresto j (by omega) hj2
+      · have hb := hvol.1 hmem
+        subst hb
+        refine ⟨by omega, by rw [hb', hbase, e1], hlen, ?_, ?_⟩
+        · intro i root hi' hri
+          by_cases hc : i < desde.val
+          · exact hseg i root hc hri
+          · have hie : i = desde.val := by omega
+            subst hie
+            have hrr : root = raiz := by
+              rw [hroot] at hri
+              exact (Option.some.inj hri).symm
+            subst hrr
+            intro p k hp _
+            exact absurd (List.mem_of_getElem? hp) hmem
+        · intro j hj1 hj2
+          exact hresto j (by omega) hj2
+    -- 2. se terminaron las raices
+    · rename_i hge
+      show bits.bits.val.length = hasta.val * vc.val ∧
+        ∀ i root, i < hasta.val → roots.val[i]? = some root →
+          TramoBien bits.bits.val m vc.val i root
+      exact ⟨hlen, fun i root hi hr => hseg i root (by omega) hr⟩
+end
+
+theorem claves_ordenadas_refleja (m : mapa.MapaVotos) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.claves_ordenadas m
+    ⦃ PostCond.mayThrow (fun r => ⌜ mapa.MapaVotos.claves_ordenadas m = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+section
+attribute [local spec] claves_ordenadas_refleja vec_len_total bl_with_length_spec
+  ST7.expect_modelo_spec serialize_loop_exacta ST7.try_from_modelo_spec
+
+theorem serialize_exacta_spec (state : tipos.State) (m : mapa.MapaVotos)
+    (vc : Std.Usize) (hnodup : m.claves.val.Nodup)
+    (hvc : ∀ q, (votosDe m q).length ≤ vc.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.serialize_justifications state m vc
+    ⦃ PostCond.mayThrow (fun st' => ⌜
+        st' = { state with justifications_roots := st'.justifications_roots,
+                           justifications_validators := st'.justifications_validators } ∧
+        mapa.MapaVotos.claves_ordenadas m = ok st'.justifications_roots.items ∧
+        st'.justifications_validators.bits.val.length =
+          st'.justifications_roots.items.val.length * vc.val ∧
+        ∀ i root, st'.justifications_roots.items.val[i]? = some root →
+          TramoBien st'.justifications_validators.bits.val m vc.val i root ⌝) ⦄ := by
+  unfold stf.serialize_justifications
+  hax_mvcgen
+  · omega
+  · rename_i roots hro n hn i1 hi1 rb hrb b hb
+    rw [hrb b hb, hi1]
+  · rename_i roots hro n hn i1 hi1 rb hrb b hb bits hbits rl hrl sl hsl
+    have hit : sl.items = roots := hrl sl hsl
+    refine ⟨trivial, by rw [hit]; exact hro, by rw [hit, ← hn]; exact hbits.1,
+      fun i root hr => ?_⟩
+    rw [hit] at hr
+    exact hbits.2 i root (by have := (List.getElem?_eq_some_iff.mp hr).1; omega) hr
+end
+
+/-- Si ninguna lista de votos del mapa pasa de `c`, tampoco `votosDe`. -/
+theorem votosDe_acotados (c : ℕ) (m : mapa.MapaVotos) (h : VotosAcotados c m) (q : ℕ) :
+    (votosDe m q).length ≤ c := by
+  unfold votosDe
+  cases hq : m.valores.val[q]? with
+  | none => simp
+  | some v => simpa using h v (List.mem_of_getElem? hq)
+
+/-- `serialize_justifications`, exacta. Del estado solo cambian los dos campos
+    de las justificaciones pendientes. Las raices quedan ordenadas y son las
+    del mapa. Y la lista plana de votos tiene un tramo de `vc` bits por raiz,
+    en ese mismo orden: el bit `k` del tramo `i` es el voto `k` de la raiz
+    que quedo en el lugar `i`. -/
+theorem serialize_exacta (state state' : tipos.State) (m : mapa.MapaVotos)
+    (vc : Std.Usize)
+    (h : stf.serialize_justifications state m vc = ok state')
+    (hnodup : m.claves.val.Nodup)
+    (hvc : ∀ q, (votosDe m q).length ≤ vc.val) :
+    state' = { state with justifications_roots := state'.justifications_roots,
+                          justifications_validators := state'.justifications_validators } ∧
+    state'.justifications_roots.items.val.Pairwise ORD.MenorIgual ∧
+    state'.justifications_roots.items.val.Perm m.claves.val ∧
+    state'.justifications_validators.bits.val.length = m.claves.val.length * vc.val ∧
+    ∀ i root, state'.justifications_roots.items.val[i]? = some root →
+      TramoBien state'.justifications_validators.bits.val m vc.val i root := by
+  obtain ⟨h1, h2, h3, h4⟩ :=
+    of_triple_mayThrow (serialize_exacta_spec state m vc hnodup hvc) h
+  obtain ⟨hp, hperm⟩ := ORD.claves_ordenadas_ordena m _ h2
+  exact ⟨h1, hp, hperm, by rw [h3, hperm.length_eq], h4⟩
+
+end SER
+
+/- ===========================================================================
+   Teorema 34 — El conteo y la agregacion de votos, exactos
+
+   Sobre las tres operaciones del mapa que usa el lazo de attestations
+   habia cotas (no alargan las listas, no repiten claves) y que no entran en
+   panico. Esto dice que hacen:
+
+   - `cuenta_votos_exacta`: devuelve la cantidad de votos en uno de la lista.
+   - `marcar_votos_exacta`: la lista de votos de la posicion pasa a ser
+     `agregar` de la que habia con los bits de participacion de la
+     attestation. No toca las claves ni las demas listas.
+   - `agregar_bit`: `agregar`, bit por bit, es el "o" del voto que habia y
+     el bit de participacion. Un bit de participacion mas alla del largo de
+     la lista no agrega nada.
+   - `agregar_y_contar`: las dos juntas. Despues de sumar una attestation,
+     el conteo es la cantidad de validadores que ya habian votado o que
+     votan ahora.
+
+   Como. `votar` prende un bit a traves de dos `get_mut` anidados; hizo
+   falta la especificacion exacta de `get_mut` (lo que devuelve, y que
+   lo que se escribe de vuelta cambia esa posicion y ninguna otra). Con eso
+   `votar_exacta_spec`, y sobre ella el lazo de `marcar_votos`, que reusa
+   `escribir` del teorema 33 con base cero.
+   =========================================================================== -/
+
+namespace VOT
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN SER
+
+/- ====================================================================
+   El conteo de votos.
+   ==================================================================== -/
+
+section
+attribute [local spec] voto_exacta_spec
+
+theorem cuenta_votos_loop_exacta (n : Std.Usize) (m : mapa.MapaVotos) (p : Std.Usize)
+    (hn : n.val ≤ (votosDe m p.val).length) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.cuenta_votos_loop { start := 0#usize, «end» := n } m p 0#usize
+    ⦃ PostCond.mayThrow (fun c =>
+        ⌜ c.val = ((votosDe m p.val).take n.val).count true ⌝) ⦄ := by
+  unfold mapa.MapaVotos.cuenta_votos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.val = ((votosDe m p.val).take x.1.start.val).count true)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, acc⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc⟩ := hinv
+    simp only at hend hle hc
+    subst hend
+    unfold mapa.MapaVotos.cuenta_votos_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el voto esta en uno: suma
+    · rename_i hlt s hs b hbt hb acc' hacc
+      have hvt : (votosDe m p.val)[desde.val]? = some true :=
+        of_decide_eq_true (hb.symm.trans hbt)
+      refine ⟨by omega, ?_⟩
+      rw [hacc, hs, List.take_add_one, hvt, List.count_append, hc]
+      simp
+    -- 2. no lo esta
+    · rename_i hlt s hs b hbf hb
+      have hlt2 : desde.val < (votosDe m p.val).length := by omega
+      have hvf : ¬ (votosDe m p.val)[desde.val]? = some true :=
+        fun h => hbf (hb.trans (decide_eq_true h))
+      have hg : (votosDe m p.val)[desde.val]? = some false := by
+        have hx := List.getElem?_eq_getElem hlt2
+        cases hy : (votosDe m p.val)[desde.val] with
+        | true => rw [hy] at hx; exact absurd hx hvf
+        | false => rw [hy] at hx; exact hx
+      refine ⟨by omega, ?_⟩
+      rw [hs, List.take_add_one, hg, List.count_append, hc]
+      simp
+    -- 3. se termino el rango
+    · rename_i hge
+      show acc.val = ((votosDe m p.val).take hasta.val).count true
+      rw [show hasta.val = desde.val by omega]
+      exact hc
+end
+
+section
+attribute [local spec] largo_exacta_spec cuenta_votos_loop_exacta
+
+/-- `cuenta_votos`, exacta: la cantidad de votos en uno de la lista. -/
+theorem cuenta_votos_exacta_spec (m : mapa.MapaVotos) (p : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.cuenta_votos m p
+    ⦃ PostCond.mayThrow (fun c => ⌜ c.val = (votosDe m p.val).count true ⌝) ⦄ := by
+  unfold mapa.MapaVotos.cuenta_votos
+  hax_mvcgen
+  · rename_i n hn c hc
+    rw [hc, hn, List.take_length]
+  · omega
+end
+
+/- ====================================================================
+   Agregar votos.
+   ==================================================================== -/
+
+theorem slice_get_mut_exacta {T : Type} (s : Slice T) (i : Std.Usize) :
+    ∃ r, core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+        = ok r ∧
+      r.1 = s.val[i.val]? ∧
+      ∀ o, (r.2 o).val = match o with
+                          | some y => s.val.set i.val y
+                          | none => s.val := by
+  simp [core.slice.Slice.get_mut,
+    core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get_mut,
+    rust_primitives.slice.slice_length]
+  by_cases h : i.val < s.val.length
+  · simp [h, rust_primitives.slice.slice_index_mut, Slice.index_mut_usize,
+      Slice.index_usize]
+    intro o
+    cases o <;> simp
+  · simp [h]
+    intro o
+    cases o <;> simp [List.set_eq_of_length_le (Nat.le_of_not_lt h)]
+
+theorem slice_get_mut_exacta_spec {T : Type} (s : Slice T) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+    ⦃ ⇓ r => ⌜ r.1 = s.val[i.val]? ∧
+        ∀ o, (r.2 o).val = match o with
+                            | some y => s.val.set i.val y
+                            | none => s.val ⌝ ⦄ :=
+  triple_total_of (slice_get_mut_exacta s i)
+
+theorem votosDe_set (m : mapa.MapaVotos) (vals : alloc.vec.Vec (alloc.vec.Vec Bool))
+    (p : ℕ) (v w : alloc.vec.Vec Bool) (j : ℕ)
+    (hval : vals.val = m.valores.val.set p w)
+    (hsome : m.valores.val[p]? = some v)
+    (hw : w.val = v.val.set j true) (q : ℕ) :
+    votosDe { claves := m.claves, valores := vals } q =
+      if q = p then (votosDe m p).set j true else votosDe m q := by
+  unfold votosDe
+  simp only []
+  rw [hval]
+  by_cases hq : q = p
+  · subst hq
+    have hp : q < m.valores.val.length := (List.getElem?_eq_some_iff.mp hsome).1
+    rw [if_pos rfl, List.getElem?_set_self hp, hsome]
+    simp [hw]
+  · rw [if_neg hq, List.getElem?_set_ne (Ne.symm hq)]
+
+section
+attribute [local spec] vec_deref_mut_total slice_get_mut_exacta_spec
+
+/-- `votar`, exacto: prende el bit `j` de la lista de votos de la posicion
+    `p`, si existe. No toca las claves ni las demas listas. -/
+theorem votar_exacta_spec (m : mapa.MapaVotos) (p j : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.votar m p j
+    ⦃ ⇓ r => ⌜ r.claves = m.claves ∧
+        r.valores.val.length = m.valores.val.length ∧
+        ∀ q, votosDe r q =
+          if q = p.val then (votosDe m p.val).set j.val true else votosDe m q ⌝ ⦄ := by
+  unfold mapa.MapaVotos.votar
+  hax_mvcgen
+  -- 1. no hay lista en la posicion `p`: no cambia nada
+  · rename_i d hd g hgn hg
+    have hv : (d.2 (g.2 none)).val = m.valores.val := by
+      rw [hd.2, show (g.2 none).val = d.1.val from hg.2 none, hd.1]
+    have hnone : m.valores.val[p.val]? = none := by
+      rw [← hd.1, ← hg.1]
+      exact hgn
+    refine ⟨trivial, by rw [hv], fun q => ?_⟩
+    unfold votosDe
+    simp only []
+    rw [hv]
+    by_cases hq : q = p.val
+    · subst hq
+      rw [if_pos rfl, hnone]
+      simp
+    · rw [if_neg hq]
+  -- 2. hay lista, pero no tiene el bit `j`: no cambia nada
+  · rename_i d hd g v hgs hg d2 hd2 g2 hg2n hg2
+    have hsome : m.valores.val[p.val]? = some v := by
+      rw [← hd.1, ← hg.1]
+      exact hgs
+    have hjn : v.val.length ≤ j.val := by
+      have h1 : v.val[j.val]? = none := by
+        rw [← hd2.1, ← hg2.1]
+        exact hg2n
+      exact List.getElem?_eq_none_iff.mp h1
+    have hw : (d2.2 (g2.2 none)).val = v.val.set j.val true := by
+      rw [hd2.2, show (g2.2 none).val = d2.1.val from hg2.2 none, hd2.1,
+        List.set_eq_of_length_le hjn]
+    have hval : (d.2 (g.2 (some (d2.2 (g2.2 none))))).val =
+        m.valores.val.set p.val (d2.2 (g2.2 none)) := by
+      rw [hd.2, show (g.2 (some (d2.2 (g2.2 none)))).val =
+        d.1.val.set p.val (d2.2 (g2.2 none)) from hg.2 _, hd.1]
+    exact ⟨trivial, by rw [hval, List.length_set],
+      votosDe_set m _ p.val v _ j.val hval hsome hw⟩
+  -- 3. hay lista y tiene el bit: queda en uno
+  · rename_i d hd g v hgs hg d2 hd2 g2 b hg2s hg2
+    have hsome : m.valores.val[p.val]? = some v := by
+      rw [← hd.1, ← hg.1]
+      exact hgs
+    have hw : (d2.2 (g2.2 (some true))).val = v.val.set j.val true := by
+      rw [hd2.2, show (g2.2 (some true)).val = d2.1.val.set j.val true from hg2.2 _,
+        hd2.1]
+    have hval : (d.2 (g.2 (some (d2.2 (g2.2 (some true)))))).val =
+        m.valores.val.set p.val (d2.2 (g2.2 (some true))) := by
+      rw [hd.2, show (g.2 (some (d2.2 (g2.2 (some true))))).val =
+        d.1.val.set p.val (d2.2 (g2.2 (some true))) from hg.2 _, hd.1]
+    exact ⟨trivial, by rw [hval, List.length_set],
+      votosDe_set m _ p.val v _ j.val hval hsome hw⟩
+end
+
+/-- Los bits de participacion de la attestation `idx`, como lista. Vacia si
+    no hay tal attestation. -/
+def bitsDe (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : ℕ) :
+    List Bool :=
+  ((atts.items.val[idx]?).map (fun a => a.aggregation_bits.bits.val)).getD []
+
+section
+attribute [local spec] NP6.ssz_get_total bl_get_total opt_eq_true_total bl_len_total
+
+theorem bit_en_exacta_spec
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (i j : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.bit_en atts i j
+    ⦃ ⇓ b => ⌜ b = decide ((bitsDe atts i.val)[j.val]? = some true) ⌝ ⦄ := by
+  unfold stf.bit_en
+  hax_mvcgen
+  · rename_i o ho h
+    unfold bitsDe
+    rw [← h]
+    simp
+  · rename_i o a ho h o1 h1 b hb
+    unfold bitsDe
+    rw [← h]
+    simp only [Option.map_some, Option.getD_some]
+    subst h1
+    exact Bool.eq_iff_iff.mpr (hb.trans decide_eq_true_iff.symm)
+
+theorem bits_largo_exacta_spec
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.bits_largo_en atts i
+    ⦃ ⇓ n => ⌜ n.val = (bitsDe atts i.val).length ⌝ ⦄ := by
+  unfold stf.bits_largo_en
+  hax_mvcgen
+  · rename_i o ho h
+    unfold bitsDe
+    rw [← h]
+    rfl
+  · rename_i o a ho h n hn
+    unfold bitsDe
+    rw [← h]
+    simpa using hn
+end
+
+section
+attribute [local spec] bit_en_exacta_spec votar_exacta_spec
+
+theorem marcar_loop_exacta (n : Std.Usize) (m0 : mapa.MapaVotos) (p : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.marcar_votos_loop { start := 0#usize, «end» := n } m0 p atts idx
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves = m0.claves ∧
+          r.valores.val.length = m0.valores.val.length ∧
+          ∀ q, votosDe r q =
+            if q = p.val
+            then escribir (votosDe m0 p.val) 0 (bitsDe atts idx.val) n.val
+            else votosDe m0 q ⌝) ⦄ := by
+  unfold stf.marcar_votos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves = m0.claves ∧
+       x.2.valores.val.length = m0.valores.val.length ∧
+       ∀ q, votosDe x.2 q =
+         if q = p.val
+         then escribir (votosDe m0 p.val) 0 (bitsDe atts idx.val) x.1.start.val
+         else votosDe m0 q)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, rfl, rfl, fun q => ?_⟩
+    by_cases hq : q = p.val
+    · subst hq
+      simp [escribir]
+    · simp [hq]
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hcl, hlen, hv⟩ := hinv
+    simp only at hend hle hcl hlen hv
+    subst hend
+    unfold stf.marcar_votos_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el validador participa: se prende su voto
+    · rename_i hlt s hs b hbt hb r hr
+      have hbit : (bitsDe atts idx.val)[desde.val]? = some true :=
+        of_decide_eq_true (hb.symm.trans hbt)
+      refine ⟨by omega, hr.1.trans hcl, hr.2.1.trans hlen, fun q => ?_⟩
+      rw [hr.2.2 q, hs]
+      by_cases hq : q = p.val
+      · rw [if_pos hq, if_pos hq, hv p.val, if_pos rfl]
+        simp [escribir, hbit]
+      · rw [if_neg hq, if_neg hq, hv q, if_neg hq]
+    -- 2. no participa
+    · rename_i hlt s hs b hbf hb
+      have hnb : ¬ (bitsDe atts idx.val)[desde.val]? = some true :=
+        fun h => hbf (hb.trans (decide_eq_true h))
+      refine ⟨by omega, hcl, hlen, fun q => ?_⟩
+      rw [hv q, hs]
+      by_cases hq : q = p.val
+      · rw [if_pos hq, if_pos hq]
+        simp [escribir, hnb]
+      · rw [if_neg hq, if_neg hq]
+    -- 3. se termino el rango
+    · rename_i hge
+      show m.claves = m0.claves ∧ m.valores.val.length = m0.valores.val.length ∧
+        ∀ q, votosDe m q =
+          if q = p.val
+          then escribir (votosDe m0 p.val) 0 (bitsDe atts idx.val) hasta.val
+          else votosDe m0 q
+      rw [show hasta.val = desde.val by omega]
+      exact ⟨hcl, hlen, hv⟩
+end
+
+/-- Los votos despues de sumar los de una attestation: cada posicion queda en
+    uno si ya lo estaba o si el bit de participacion de esa posicion esta en
+    uno. -/
+def agregar (votos bits : List Bool) : List Bool :=
+  escribir votos 0 bits bits.length
+
+theorem agregar_length (votos bits : List Bool) :
+    (agregar votos bits).length = votos.length :=
+  escribir_length _ _ _ _
+
+/-- Bit por bit: es el "o" del voto que habia y el bit de participacion. -/
+theorem agregar_bit (votos bits : List Bool) (k : ℕ) :
+    (agregar votos bits)[k]? =
+      if bits[k]? = some true ∧ k < votos.length then some true else votos[k]? := by
+  unfold agregar
+  rw [escribir_get]
+  by_cases hb : bits[k]? = some true
+  · have hk : k < bits.length := (List.getElem?_eq_some_iff.mp hb).1
+    simp [hk]
+  · simp [hb]
+
+section
+attribute [local spec] bits_largo_exacta_spec marcar_loop_exacta
+
+/-- `marcar_votos`, exacto: la lista de votos de la posicion `p` pasa a ser
+    `agregar` de la que habia con los bits de la attestation. No toca las
+    claves ni las demas listas. -/
+theorem marcar_votos_exacta_spec (m : mapa.MapaVotos) (p : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.marcar_votos m p atts idx
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves = m.claves ∧
+          r.valores.val.length = m.valores.val.length ∧
+          ∀ q, votosDe r q =
+            if q = p.val then agregar (votosDe m p.val) (bitsDe atts idx.val)
+            else votosDe m q ⌝) ⦄ := by
+  unfold stf.marcar_votos
+  hax_mvcgen
+  rename_i n hn r hcl hlen hv
+  exact ⟨hcl, hlen, fun q => by rw [hv q, hn]; rfl⟩
+end
+
+/-- `cuenta_votos` devuelve la cantidad de votos en uno de la lista. -/
+theorem cuenta_votos_exacta (m : mapa.MapaVotos) (p c : Std.Usize)
+    (h : mapa.MapaVotos.cuenta_votos m p = ok c) :
+    c.val = (votosDe m p.val).count true :=
+  of_triple_mayThrow (cuenta_votos_exacta_spec m p) h
+
+/-- `marcar_votos` suma los votos de la attestation a los de la posicion `p`
+    y no toca nada mas. -/
+theorem marcar_votos_exacta (m m' : mapa.MapaVotos) (p : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : Std.Usize)
+    (h : stf.marcar_votos m p atts idx = ok m') :
+    m'.claves = m.claves ∧
+    m'.valores.val.length = m.valores.val.length ∧
+    ∀ q, votosDe m' q =
+      if q = p.val then agregar (votosDe m p.val) (bitsDe atts idx.val)
+      else votosDe m q :=
+  of_triple_mayThrow (marcar_votos_exacta_spec m p atts idx) h
+
+/-- Agregar y contar: despues de sumar los votos de una attestation, el
+    conteo es la cantidad de validadores que ya habian votado o que votan
+    ahora. -/
+theorem agregar_y_contar (m m' : mapa.MapaVotos) (p c : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : Std.Usize)
+    (h1 : stf.marcar_votos m p atts idx = ok m')
+    (h2 : mapa.MapaVotos.cuenta_votos m' p = ok c) :
+    c.val = (agregar (votosDe m p.val) (bitsDe atts idx.val)).count true := by
+  rw [cuenta_votos_exacta m' p c h2, (marcar_votos_exacta m m' p atts idx h1).2.2 p.val,
+    if_pos rfl]
+
+/- ===========================================================================
+   Teorema 35 — La justificacion al alcanzar la supermayoria
+
+   Es el corazon de `process_attestations`: que hace una vuelta del lazo
+   cuando el voto cuenta. Esta dicho en dos casos, y el caso lo decide una
+   sola comparacion.
+
+   `VotoQueCuenta` le pone nombre a los pasos previos: el voto pasa las
+   guardas de `is_valid_vote` (teorema 30), tiene al menos un participante
+   y ningun bit fuera de rango; se busca o se crea la entrada del target, se
+   le suman los votos y se cuentan (teorema 34). `c` es ese conteo.
+
+   - `vuelta_sin_supermayoria`: si `3 * c < 2 * vc`, la vuelta NO toca el
+     estado. Quedan los votos sumados en el mapa y nada mas.
+   - `vuelta_con_supermayoria`: si `3 * c >= 2 * vc`, el justificado pasa a
+     ser `elegido` (el target, salvo que su slot sea menor que el del
+     justificado que habia), se prende el bit del target en la ventana, la
+     raiz del target sale del mapa de votos, y sobre eso corre
+     `try_finalize` (teorema 31). El justificado que queda al final de la
+     vuelta es `elegido`.
+
+   El umbral es `3 * c >= 2 * vc` con `c` y `vc` enteros: dos tercios
+   exactos alcanzan. Con 3 validadores alcanzan 2; con 4 hacen falta 3.
+
+   `elegido` usa `>=`, no `>`: ante un target en el mismo slot que el
+   justificado, gana el target. Es el punto donde el codigo se aparta de
+   la especificacion (teorema 7).
+
+   Como. `vuelta_que_cuenta` reduce el cuerpo del lazo, que es largo, a lo
+   que queda despues de los pasos de `VotoQueCuenta`: un `if` sobre la
+   comparacion. Sale desplegando el cuerpo y simplificando con las
+   ecuaciones de cada paso. `mul_valor` dice que las dos multiplicaciones,
+   cuando devuelven, dan el producto.
+   =========================================================================== -/
+
+/-- El justificado que queda al justificar `target`: el target, salvo que su
+    slot sea menor que el del justificado que habia. -/
+def elegido (state : tipos.State) (target : tipos.Checkpoint) : tipos.Checkpoint :=
+  if target.slot ≥ state.latest_justified.slot then target else state.latest_justified
+
+/-- Los pasos de una vuelta del lazo en la que el voto cuenta, con nombre
+    para cada resultado intermedio: el voto pasa las guardas de
+    `is_valid_vote`, tiene al menos un participante y ningun bit fuera de
+    rango; se busca o se crea la entrada del target (`p`, `j1`), se le suman
+    los votos (`j2`) y se cuentan (`c`). `i` e `i1` son las dos cuentas que se
+    comparan: `3 * c` y `2 * vc`. -/
+def VotoQueCuenta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap ap1 : Std.U64) (j j1 j2 : mapa.MapaVotos)
+    (datos : tipos.AttestationData) (p c i i1 : Std.Usize) : Prop :=
+  ∃ (idx b1 : Std.Usize) (v : alloc.vec.Vec Bool),
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1) ∧
+    stf.dato_en atts idx = ok datos ∧
+    stf.bits_en_uno_en atts idx = ok b1 ∧ b1 ≠ 0#usize ∧
+    stf.is_valid_vote state datos = ok (.Ok true) ∧
+    stf.primer_bit_fuera_de_rango atts idx vc = ok none ∧
+    ap + 1#u64 = ok ap1 ∧
+    stf.votos_vacios vc = ok v ∧
+    mapa.MapaVotos.poner_si_falta j datos.target.root v = ok (p, j1) ∧
+    stf.marcar_votos j1 p atts idx = ok j2 ∧
+    mapa.MapaVotos.cuenta_votos j2 p = ok c ∧
+    3#usize * c = ok i ∧ 2#usize * vc = ok i1
+
+theorem mul_valor (x y z : Std.Usize) (h : x * y = ok z) : z.val = x.val * y.val := by
+  have t : ⦃ ⌜ True ⌝ ⦄ (x * y : RustM Std.Usize)
+      ⦃ PostCond.mayThrow (fun r => ⌜ r.val = x.val * y.val ⌝) ⦄ := by
+    hax_mvcgen
+  exact of_triple_mayThrow t h
+
+/-- La vuelta, reducida a su decision: con las cuentas de arriba, lo que
+    queda por hacer depende solo de si `3 * c` alcanza a `2 * vc`. -/
+theorem vuelta_que_cuenta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap ap1 : Std.U64) (j j1 j2 : mapa.MapaVotos)
+    (datos : tipos.AttestationData) (p c i i1 : Std.Usize)
+    (h : VotoQueCuenta atts vc iter iter1 state ap ap1 j j1 j2 datos p c i i1) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      if i1.val ≤ i.val then
+        (do
+          let sb ← justified_slots_ops.set_justified state.justified_slots
+                     state.latest_finalized.slot datos.target.slot
+          let _ ← core.num.Usize.div_ceil i1 3#usize
+          let j3 ← mapa.MapaVotos.sin j2 datos.target.root
+          let (state1, j4) ←
+            stf.try_finalize
+              { state with latest_justified := elegido state datos.target,
+                           justified_slots := sb }
+              datos.source datos.target j3 rts
+          ok (cont (iter1, state1, ap1, j4, none)))
+      else ok (cont (iter1, state, ap1, j2, none)) := by
+  obtain ⟨idx, b1, v, hnext, hdatos, hbits, hb1, hvalido, hfuera, hap, hvac, hpon, hmar,
+    hcta, h3, h2⟩ := h
+  unfold stf.process_attestations_loop.body
+  simp [hnext, hdatos, hbits, hb1, hvalido, hfuera, hap, hvac, hpon, hmar, hcta, h3, h2,
+    core.option.Option.is_none, core.option.Option.is_some]
+  by_cases hu : i1.val ≤ i.val
+  · rw [if_pos hu, if_pos hu]
+    by_cases hs : state.latest_justified.slot.val ≤ datos.target.slot.val
+    · have he : elegido state datos.target = datos.target := by
+        unfold elegido
+        rw [if_pos (by scalar_tac)]
+      simp [hs, he]
+    · have he : elegido state datos.target = state.latest_justified := by
+        unfold elegido
+        rw [if_neg (by scalar_tac)]
+      simp [hs, he]
+  · rw [if_neg hu, if_neg hu]
+
+/-- Por debajo de la supermayoria, la vuelta no toca el estado: quedan los
+    votos sumados y nada mas. -/
+theorem vuelta_sin_supermayoria
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap ap1 : Std.U64) (j j1 j2 : mapa.MapaVotos)
+    (datos : tipos.AttestationData) (p c i i1 : Std.Usize)
+    (h : VotoQueCuenta atts vc iter iter1 state ap ap1 j j1 j2 datos p c i i1)
+    (hmenos : 3 * c.val < 2 * vc.val) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, state, ap1, j2, none)) := by
+  rw [vuelta_que_cuenta atts vc rts iter iter1 state ap ap1 j j1 j2 datos p c i i1 h]
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, h3, h2⟩ := h
+  have e3 := mul_valor _ _ _ h3
+  have e2 := mul_valor _ _ _ h2
+  rw [if_neg (by rw [e3, e2]; exact Nat.not_le.mpr hmenos)]
+
+/-- Con la supermayoria, la vuelta justifica el target y prueba finalizar: el
+    justificado pasa a ser `elegido`, se prende el bit del target en la
+    ventana, la raiz del target sale del mapa de votos, y sobre eso corre
+    `try_finalize`. -/
+theorem vuelta_con_supermayoria
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap ap1 : Std.U64) (j j1 j2 : mapa.MapaVotos)
+    (datos : tipos.AttestationData) (p c i i1 : Std.Usize)
+    (h : VotoQueCuenta atts vc iter iter1 state ap ap1 j j1 j2 datos p c i i1)
+    (hmas : 2 * vc.val ≤ 3 * c.val)
+    (sb : ssz.SszBitlist 262144#usize) (d : Std.Usize) (j3 j4 : mapa.MapaVotos)
+    (st4 : tipos.State)
+    (hset : justified_slots_ops.set_justified state.justified_slots
+              state.latest_finalized.slot datos.target.slot = ok sb)
+    (hdiv : core.num.Usize.div_ceil i1 3#usize = ok d)
+    (hsin : mapa.MapaVotos.sin j2 datos.target.root = ok j3)
+    (hfin : stf.try_finalize
+              { state with latest_justified := elegido state datos.target,
+                           justified_slots := sb }
+              datos.source datos.target j3 rts = ok (st4, j4)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, st4, ap1, j4, none)) ∧
+    st4.latest_justified = elegido state datos.target := by
+  rw [vuelta_que_cuenta atts vc rts iter iter1 state ap ap1 j j1 j2 datos p c i i1 h]
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, h3, h2⟩ := h
+  have e3 := mul_valor _ _ _ h3
+  have e2 := mul_valor _ _ _ h2
+  rw [if_pos (by rw [e3, e2]; exact hmas)]
+  refine ⟨by simp [hset, hdiv, hsin, hfin], ?_⟩
+  exact try_finalize_no_toca_justified _ _ _ _ _ _ _ hfin
+
+end VOT
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -13435,3 +14433,11 @@ end PS
 #print axioms PS.process_slots_exacta
 #print axioms PS.process_slots_es_el_lazo
 #print axioms PS.process_slots_no_es_el_lazo
+#print axioms SER.voto_exacta
+#print axioms SER.serialize_exacta
+#print axioms VOT.cuenta_votos_exacta
+#print axioms VOT.marcar_votos_exacta
+#print axioms VOT.agregar_bit
+#print axioms VOT.agregar_y_contar
+#print axioms VOT.vuelta_sin_supermayoria
+#print axioms VOT.vuelta_con_supermayoria

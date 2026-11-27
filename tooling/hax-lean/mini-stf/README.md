@@ -2026,5 +2026,58 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Los tres dependen solo de los tres axiomas de Lean.
    > - Quedan, de las que tocan el estado: el conteo de votos con la
    >   justificacion al alcanzar la supermayoria, y la serializacion completa.
+
+   > Sexta nota del 27 nov 2026: **teoremas 33, 34 y 35: la serializacion,
+   > el conteo de votos y la justificacion**. Eran las dos especificaciones
+   > que quedaban de las ocho de la revision. Ocho resultados; el paquete
+   > pasa de 122 a 130.
+   >
+   > - Teorema 33, namespace `SER`. `serialize_exacta`: del estado solo
+   >   cambian los dos campos de justificaciones; las raices quedan ordenadas
+   >   y son las del mapa; y el bit `k` del tramo `i` es el voto `k` de la
+   >   raiz que quedo en el lugar `i` (`TramoBien`).
+   > - Pide que las raices no se repitan y que ninguna lista de votos pase de
+   >   `vc`. Sin lo segundo los votos de una raiz pisan el tramo de la
+   >   siguiente.
+   > - Como: `escribir bits base votos n` dice que queda despues de volcar
+   >   una raiz, y `escribir_get` lo lee bit por bit. El lazo de afuera lleva
+   >   un invariante de tres partes: los tramos recorridos estan bien, lo que
+   >   sigue esta todo en cero, y `base = i * vc`.
+   > - `omega` no multiplica dos variables, pero trata `i * vc` como un
+   >   atomo: alcanzo con darle tres hechos (`(i+1)*vc = i*vc + vc`, la cota
+   >   contra `n*vc`, y la de los tramos anteriores) y resolvio todo.
+   > - Teorema 34, namespace `VOT`. `cuenta_votos` devuelve la cantidad de
+   >   votos en uno; `marcar_votos` deja `agregar` de la lista que habia con
+   >   los bits de participacion; `agregar_bit` dice que eso es el "o" bit
+   >   por bit; `agregar_y_contar` junta las dos.
+   > - `votar` prende un bit a traves de dos `get_mut` anidados. Hizo falta
+   >   `slice_get_mut_exacta`: que devuelve, y que la funcion de vuelta hace
+   >   `set` en esa posicion (o nada, si la posicion no existe). Lo que habia
+   >   solo hablaba de largos y de pertenencia.
+   > - OJO: `rw` con una igualdad que aparece adentro de un `decide` falla
+   >   con "motive is not type correct", porque la instancia `Decidable`
+   >   depende del termino. Se arregla con `subst` en vez de `rw`.
+   > - `marcar_votos` reusa `escribir` del teorema 33 con base cero: es la
+   >   misma operacion sobre otra lista.
+   > - Teorema 35, tambien en `VOT`. `VotoQueCuenta` nombra los pasos previos
+   >   de una vuelta del lazo. `vuelta_que_cuenta` reduce el cuerpo, que es
+   >   largo, a un `if` sobre `3 * c >= 2 * vc`. Salio desplegando el cuerpo y
+   >   con UN `simp` con las ecuaciones de cada paso: el mismo molde que
+   >   `is_valid_vote_guardas`.
+   > - `vuelta_sin_supermayoria`: por debajo del umbral el estado no cambia.
+   >   `vuelta_con_supermayoria`: al alcanzarlo, el justificado pasa a ser
+   >   `elegido`, se prende el bit del target, su raiz sale del mapa y corre
+   >   `try_finalize`; y el justificado que queda al final es `elegido`
+   >   (usa el teorema 3).
+   > - `mul_valor`: de `x * y = ok z` sale `z = x * y`, pasando por una terna
+   >   con `hax_mvcgen` sobre la multiplicacion sola.
+   > - Controles negativos, cuatro enunciados alterados: el tramo corrido un
+   >   bit, contar los apagados, `elegido` con `>`, y "sin supermayoria"
+   >   incluyendo el umbral exacto. Las cuatro demostraciones dejan de cerrar.
+   > - Axiomas: `serialize_exacta`, los siete de su `def`; los de la vuelta,
+   >   los once del cuerpo del lazo; los demas, solo los tres de Lean.
+   > - Lo que NO esta: las exactas de `poner_si_falta`, `sin` y
+   >   `process_block_header`; la composicion de todas las vueltas sobre
+   >   `process_attestations` entera; y la meta de fondo de la revision.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
