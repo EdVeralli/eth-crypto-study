@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and two here, listed under **What you get**. Each
+about it are. There are one hundred and thirteen here, listed under **What you get**. Each
 says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -73,8 +73,8 @@ What is **not** proved, said once:
   has no more than 4096 elements. In Rust the type guarantees it; the
   translation to Lean does not keep it, and it has to be asked.
 - **That the code is equivalent to the spec.** On arbitrary states it is not:
-  we found two points where they behave differently, and they are set out
-  below.
+  we found three points where they behave differently — the third one
+  unreachable in practice — and they are set out below.
 - **That `ST-7` holds unconditionally.** On the states reachable from genesis
   it holds from the first accepted block onwards, which is how the catalog
   states it: in that first block the root changes at slot 0 on purpose. On an
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (102 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `102` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (113 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `113` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and two proofs. At the end it prints which axioms each one depends
+one hundred and thirteen proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -386,16 +386,16 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 11867 | ours — the theorems. |
-| `axiomas.txt` | 1668 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 12551 | ours — the theorems. |
+| `axiomas.txt` | 1717 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 149 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 160 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 1890 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 1947 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
-| `../mini-stf-diferencial/` | 1207 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
+| `../mini-stf-diferencial/` | 1219 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 
@@ -629,7 +629,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and two named results:
+`teoremas/ProofObligations.lean` holds one hundred and thirteen named results:
 
 | Result | What it is |
 |---|---|
@@ -734,6 +734,17 @@ under **Honest limits**.
 | `CAN.volcar_votos_mismas` | laying out the votes of a root gives the same from two maps with the same entries |
 | `CAN.serialize_no_depende_del_orden` | **`serialize_justifications` does not depend on the order of the map's entries**: it is the same computation |
 | `CAN.serialize_canonica` | two maps with the same entries, in any order, leave the same state |
+| `EX.slot_is_justifiable_exacta` | **what `slot_is_justifiable_after` returns**: `true` exactly when the slot is not before the finalized one and the distance meets the rule |
+| `EX.slot_is_justifiable_regla` | below `2^62` slots of distance, that rule is the one in the comment and in the spec |
+| `EX.slot_is_justifiable_pronic_grande` | above it, not: there is a pronic distance on which the code answers `false` |
+| `EX.matches_chain_exacta` | **what `attestation_data_matches_chain` returns**: `true` exactly when no root is zero and the three checkpoints match the history |
+| `EX.coincide_64` | with a 64-bit `usize`, "matches" reads directly on the slot |
+| `EX.is_valid_vote_guardas` | what `is_valid_vote` returns, from what its five guards answer |
+| `EX.is_slot_justified_exacta` | what the window answers about a slot, in its three cases, with the matching error |
+| `EX.is_valid_vote_acepta_iff` | **`is_valid_vote` answers `Ok(true)` exactly when the vote counts** |
+| `EX.is_valid_vote_error_iff` | it returns an error exactly when a slot falls outside the window, and says which error |
+| `EX.is_valid_vote_rechaza_iff` | the same, without the content of the error |
+| `EX.is_valid_vote_descarta_iff` | in every other case it drops the vote without rejecting the block |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2051,6 +2062,99 @@ position after the key's, the search lemma does not close.
 `CAN.volcar_votos_mismas` depends on five axioms: Lean's three, one native one
 and the `fmt` signature. The other two, on seven.
 
+### What three functions return, exactly
+
+Almost everything above is of two kinds: an invariant that is preserved, or
+that a function does not panic. Code that rejects every block satisfies both
+too. To talk about functional correctness one has to say **what each function
+returns**. Here are the first three, the smallest ones.
+
+**`slot_is_justifiable_after`.** It always returns, and it answers `true`
+exactly when the slot is not before the finalized one and the distance meets
+the rule:
+
+```lean
+def Regla (delta : ℕ) : Prop :=
+  delta ≤ 5 ∨ (∃ k, delta = k * k) ∨ (delta < 2 ^ 62 ∧ ∃ k, delta = k * (k + 1))
+
+theorem EX.slot_is_justifiable_exacta (s f : Std.U64) :
+    ∃ b, stf.slot_is_justifiable_after s f = ok b ∧
+      (b = true ↔ f.val ≤ s.val ∧ Regla (s.val - f.val))
+```
+
+Those are the three rules of your comment — up to 5, perfect square, pronic —
+with a cap on the third. Below `2^62` slots of distance the cap changes
+nothing, and the code answers what the comment says
+(`EX.slot_is_justifiable_regla`).
+
+**Above it, the code and the spec answer differently.** The third rule is
+checked with `delta.checked_mul(4).and_then(|v| v.checked_add(1))`. When
+`4·delta` does not fit in 64 bits that gives `None`, and the function answers
+`false`. `EX.slot_is_justifiable_pronic_grande` shows it on one case: the
+distance `2^31 · (2^31 + 1)` is pronic, and the code says it is not
+justifiable. leanSpec's `is_justifiable_after` converts the distance to a
+Python integer, with no cap, and answers `True` there; we read that off its
+code at `0b7d33e`, we did not run it. It is not a live bug: `2^62` four-second
+slots are more than five billion centuries. But it is the behaviour under
+overflow, and until now it was not written down anywhere. The comparison
+against your crate looks at that case on the Rust of both sides, and it agrees
+with the theorem.
+
+**`attestation_data_matches_chain`.** It always returns, and it answers `true`
+exactly when none of the three roots — source, target, head — is zero and each
+of the three checkpoints matches the history at its slot
+(`EX.matches_chain_exacta`). "Matches" is a single condition: the slot has an
+entry in the history and that entry is the checkpoint's root. A slot past the
+history matches nothing.
+
+**`is_valid_vote`.** It has three outcomes — the vote counts, the vote is
+dropped, the whole block is invalidated — and all three are characterized.
+First, with no hypothesis, what it returns as a function of what its five
+guards answer (`EX.is_valid_vote_guardas`):
+
+```lean
+def veredicto (rs rt : Result Bool stf.Error) (historial orden regla : Bool) :=
+  match rs with
+  | .Err e => .Err e                  -- the source falls outside the window
+  | .Ok false => .Ok false            -- the source is not justified
+  | .Ok true =>
+    match rt with
+    | .Err e => .Err e                -- the target falls outside the window
+    | .Ok true => .Ok false           -- the target is already justified
+    | .Ok false => .Ok (historial && orden && regla)
+```
+
+Then, with a 64-bit `usize`, the same thing said about the state:
+
+| It returns | Exactly when | Result |
+|---|---|---|
+| `Ok(true)` | the source is justified, the target is in the window and not justified, the three checkpoints match the history, the target is later than the source, and the target's distance to the finalized slot meets the rule | `EX.is_valid_vote_acepta_iff` |
+| `Err(e)` | the source falls outside the window, or the source is justified and it is the target that falls outside; `e` is `JustifiedSlotOutOfRange` with that slot, the finalized slot and the length of the window | `EX.is_valid_vote_error_iff` |
+| `Ok(false)` | in every other case | `EX.is_valid_vote_descarta_iff` |
+
+"Justified" is what your comment says: the slot does not exceed the finalized
+one, or its bit in the window is set (`EX.is_slot_justified_exacta`).
+
+The order is now stated, and it is not obvious. If the source is not justified
+the vote is dropped **even if the target falls outside the window**: the
+target's error only shows up once the source has passed. A vote with an
+unjustified source and a target in the future does not invalidate the block.
+
+Negative controls, three. With the rule saying "up to 4" instead of "up to 5",
+the proof for `slot_is_justifiable_after` does not close. Asking twice for the
+target's match instead of the head's, neither does the one for
+`attestation_data_matches_chain`. And with a verdict that accepts an already
+justified target, the one for the guards fails.
+
+The eleven results depend only on Lean's three axioms.
+
+**What is not there.** Of the transition's functions, the ones that touch the
+state still lack a specification of this kind: the vote count and justification
+on reaching the supermajority, finalization, the full serialization and
+`process_slots`. And this says what the code returns, not that it is what the
+spec asks for: apart from the `2^62` point, that comparison is still by
+reading.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -2175,6 +2279,7 @@ own properties makes the exercise circular.
 | no panic with that invariant: the transition, the two results | 16 | 3 | 9 | 4 |
 | `volcar_votos` from two maps with the same entries | 5 | 3 | 1 | 1 |
 | `serialize_justifications` does not depend on the order, the two results | 7 | 3 | 3 | 1 |
+| what `slot_is_justifiable_after`, `attestation_data_matches_chain` and `is_valid_vote` return, the eleven results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -2263,7 +2368,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and two and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and thirteen and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -2485,6 +2590,12 @@ mistake of the toolchain in translating. It does cover arithmetic overflow: in
 the translation an overflowing sum is a failure, so proving that it returns is
 proving that it does not overflow, and there a debug build and a release build
 do the same.
+
+**The justifiability rule is cut off at `2^62`.** For distances to the
+finalized slot of `2^62` slots or more, `slot_is_justifiable_after` stops
+recognizing pronics, and there it departs from the spec. It is proved and set
+out under **What three functions return, exactly**. It is not reached in
+practice.
 
 **The hash is not SSZ.** `hash_tree_root` here is a polynomial hash written in
 the translatable subset: it mixes the fields into a 64-bit accumulator. Two

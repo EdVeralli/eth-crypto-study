@@ -395,6 +395,18 @@ fn funciones_publicas_sin_cambios() {
             votos_ok += 1;
         }
     }
+    // El unico punto donde `slot_is_justifiable_after` se aparta de la regla:
+    // una distancia pronic de 2^62 o mas. `4 * delta` ya no entra en 64 bits y
+    // responde `false`. Esta demostrado en Lean
+    // (`EX.slot_is_justifiable_pronic_grande`); aca se mira que el Rust de los
+    // dos lados hace eso, y que el pronic anterior, que si entra, da `true`.
+    let pronic_grande: u64 = (1u64 << 31) * ((1u64 << 31) + 1);
+    assert!(!et::slot_is_justifiable_after(pronic_grande, 0));
+    assert!(!crate::stf::slot_is_justifiable_after(pronic_grande, 0));
+    let pronic_chico: u64 = ((1u64 << 31) - 1) * (1u64 << 31);
+    assert!(et::slot_is_justifiable_after(pronic_chico, 0));
+    assert!(crate::stf::slot_is_justifiable_after(pronic_chico, 0));
+
     eprintln!("\n== funciones publicas sin cambios\n   slots justificables: {justificables}   votos que coinciden con el historial: {votos_ok}");
     assert!(justificables > 1000 && votos_ok > 1000);
 }

@@ -77,6 +77,12 @@ real. Los otros ocho son la comparación:
 Son 16.008 transiciones comparadas: 9.578 aceptadas y 6.430 rechazadas. En
 ninguna hubo diferencia.
 
+`funciones_publicas_sin_cambios` mira además un caso puntual: la distancia
+pronic `2^31 · (2^31 + 1)`, donde `slot_is_justifiable_after` responde `false`
+porque `4·delta` no entra en 64 bits. En `mini-stf` eso está demostrado
+(`EX.slot_is_justifiable_pronic_grande`); acá se confirma que el Rust de los
+dos lados hace eso mismo, y que el pronic anterior, que sí entra, da `true`.
+
 Cada test imprime cuántos casos de cada clase comparó, y falla si no pasó por
 lo que dice cubrir. Un test que no llega a ejercitar un error no cuenta como
 que lo comparó.

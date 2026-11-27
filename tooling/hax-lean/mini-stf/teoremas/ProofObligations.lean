@@ -11765,6 +11765,679 @@ theorem serialize_canonica {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
 
 end CAN
 
+/- ===========================================================================
+   Teorema 28 — `slot_is_justifiable_after` responde lo que dice la regla
+
+   Hasta aca, sobre esta funcion habia dos cosas: la identidad aritmetica de
+   su comentario (teorema 1) y que nunca entra en panico (teorema 14).
+   Ninguna dice QUE devuelve. Un teorema de "no entra en panico" lo cumple
+   igual una funcion que devuelve siempre `false`.
+
+   Este dice que devuelve, exacto:
+
+   - `slot_is_justifiable_exacta`: devuelve siempre, y responde `true`
+     exactamente cuando el slot no esta antes del finalizado y la distancia
+     cumple `Regla`.
+   - `slot_is_justifiable_regla`: por debajo de `2^62` slots de distancia,
+     `Regla` es la regla del comentario y de la especificacion
+     (`Justificable`): hasta 5, o cuadrado perfecto, o pronic.
+   - `slot_is_justifiable_pronic_grande`: por encima no. Hay una distancia
+     pronic, `2^31 · (2^31 + 1)`, sobre la que el codigo responde `false`.
+
+   El motivo del tope esta en el codigo. La tercera regla se chequea con
+   `delta.checked_mul(4).and_then(|v| v.checked_add(1))`, y cuando `4·delta`
+   no entra en 64 bits eso da `None` y la funcion responde `false`. La
+   especificacion en Python usa enteros sin tope y ahi responde `True`. Es
+   una diferencia entre el codigo y la especificacion que no se puede
+   alcanzar: `2^62` slots de cuatro segundos son mas de cinco mil millones
+   de siglos. Pero es exactamente "el comportamiento ante overflow", y ahora
+   esta enunciado.
+
+   Como. Especificaciones exactas de `checked_sub`, `checked_mul` y
+   `checked_add` (que devuelven y cuando dan `None`), mas las que ya habia de
+   `isqrt` y `pow`. Con eso `hax_mvcgen` deja diez metas, una por camino:
+   en cada una se muestra que lo que el codigo responde coincide con
+   `Regla`. Las dos mitades aritmeticas son `cuadrado_iff` y `pronic_iff`;
+   la segunda usa el teorema 1.
+   =========================================================================== -/
+
+namespace EX
+open mini_stf
+open Std.Tactic
+open NP NP2 JS
+
+theorem cuadrado_iff (d : ℕ) : d.sqrt ^ 2 = d ↔ ∃ k, d = k * k := by
+  rw [pow_two]
+  constructor
+  · intro h; exact ⟨d.sqrt, h.symm⟩
+  · rintro ⟨k, hk⟩; exact (Nat.exists_mul_self d).mp ⟨k, hk.symm⟩
+
+theorem pronic_iff (d : ℕ) : (4 * d + 1).sqrt ^ 2 = 4 * d + 1 ↔ ∃ k, d = k * (k + 1) := by
+  rw [cuadrado_iff]
+  constructor
+  · rintro ⟨m, hm⟩; exact (pronic_iff_cuadrado d).mp ⟨m, hm.symm⟩
+  · intro h
+    obtain ⟨m, hm⟩ := (pronic_iff_cuadrado d).mpr h
+    exact ⟨m, hm.symm⟩
+
+theorem checked_sub_exacta (x y : Std.U64) :
+    ∃ o, core.num.U64.checked_sub x y = ok o ∧
+      (o = none ↔ x.val < y.val) ∧ (∀ d, o = some d → d.val = x.val - y.val) := by
+  rw [checked_sub_eq]
+  by_cases h : x.val < y.val
+  · exact ⟨none, by simp [h], by simp [h], by intro d hd; cases hd⟩
+  · refine ⟨some ⟨x.bv - y.bv⟩, by simp [h], by simp [h], ?_⟩
+    intro d hd
+    cases hd
+    exact sub_val x y (by omega)
+
+theorem checked_mul_exacta (x y : Std.U64) :
+    ∃ o, core.num.U64.checked_mul x y = ok o ∧
+      (o = none ↔ 2 ^ 64 ≤ x.val * y.val) ∧ (∀ p, o = some p → p.val = x.val * y.val) := by
+  by_cases h : 18446744073709551616 ≤ x.val * y.val
+  · refine ⟨none, ?_, by simp [h], by intro p hp; cases hp⟩
+    simp [core.num.U64.checked_mul, core.num.U64.overflowing_mul,
+      rust_primitives.arithmetic.overflowing_mul_u64, uoverflowing_mul, h]
+  · refine ⟨some (uoverflowing_mul x y).1, ?_, by simp [h], ?_⟩
+    · simp [core.num.U64.checked_mul, core.num.U64.overflowing_mul,
+        rust_primitives.arithmetic.overflowing_mul_u64, uoverflowing_mul, h]
+    · intro p hp
+      cases hp
+      show (BitVec.ofNat 64 (x.val * y.val)).toNat = x.val * y.val
+      rw [BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (by omega)
+
+theorem checked_add_exacta (x y : Std.U64) :
+    ∃ o, core.num.U64.checked_add x y = ok o ∧
+      (o = none ↔ 2 ^ 64 ≤ x.val + y.val) ∧ (∀ p, o = some p → p.val = x.val + y.val) := by
+  have hx : x.bv.toNat = x.val := rfl
+  have hy : y.bv.toNat = y.val := rfl
+  by_cases h : 18446744073709551616 ≤ x.val + y.val
+  · refine ⟨none, ?_, by simp [h], by intro p hp; cases hp⟩
+    simp [core.num.U64.checked_add, core.num.U64.overflowing_add,
+      rust_primitives.arithmetic.overflowing_add_u64, UScalar.overflowing_add,
+      BitVec.uaddOverflow, hx, hy, h]
+  · refine ⟨some (UScalar.overflowing_add x y).1, ?_, by simp [h], ?_⟩
+    · simp [core.num.U64.checked_add, core.num.U64.overflowing_add,
+        rust_primitives.arithmetic.overflowing_add_u64, UScalar.overflowing_add,
+        BitVec.uaddOverflow, hx, hy, h]
+    · intro p hp
+      cases hp
+      show (x.bv + y.bv).toNat = x.val + y.val
+      rw [BitVec.toNat_add, hx, hy]
+      exact Nat.mod_eq_of_lt (by omega)
+
+theorem checked_sub_exacta_spec (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_sub x y
+    ⦃ ⇓ o => ⌜ (o = none ↔ x.val < y.val) ∧ (∀ d, o = some d → d.val = x.val - y.val) ⌝ ⦄ :=
+  triple_total_of (checked_sub_exacta x y)
+
+theorem checked_mul_exacta_spec (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_mul x y
+    ⦃ ⇓ o => ⌜ (o = none ↔ 2 ^ 64 ≤ x.val * y.val) ∧ (∀ p, o = some p → p.val = x.val * y.val) ⌝ ⦄ :=
+  triple_total_of (checked_mul_exacta x y)
+
+theorem checked_add_exacta_spec (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add x y
+    ⦃ ⇓ o => ⌜ (o = none ↔ 2 ^ 64 ≤ x.val + y.val) ∧ (∀ p, o = some p → p.val = x.val + y.val) ⌝ ⦄ :=
+  triple_total_of (checked_add_exacta x y)
+
+/-- Lo que `slot_is_justifiable_after` responde sobre una distancia. -/
+def Regla (delta : ℕ) : Prop :=
+  delta ≤ 5 ∨ (∃ k, delta = k * k) ∨ (delta < 2 ^ 62 ∧ ∃ k, delta = k * (k + 1))
+
+theorem no_regla (δ : ℕ) (h5 : ¬ δ ≤ 5) (hc : δ.sqrt ^ 2 ≠ δ)
+    (hp : δ < 2 ^ 62 → (4 * δ + 1).sqrt ^ 2 ≠ 4 * δ + 1) : ¬ Regla δ := by
+  rintro (h | h | ⟨hlt, h⟩)
+  · exact h5 h
+  · exact hc ((cuadrado_iff δ).mpr h)
+  · exact hp hlt ((pronic_iff δ).mpr h)
+
+theorem u64_ne_val {a b : Std.U64} (h : ¬ a = b) : a.val ≠ b.val :=
+  fun hv => h (UScalar.eq_of_val_eq hv)
+
+section
+attribute [local spec] checked_sub_exacta_spec isqrt_total pow_total
+  checked_mul_exacta_spec checked_add_exacta_spec
+
+theorem slot_is_justifiable_exacta_spec (s f : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.slot_is_justifiable_after s f
+    ⦃ ⇓ b => ⌜ b = true ↔ f.val ≤ s.val ∧ Regla (s.val - f.val) ⌝ ⦄ := by
+  have h2 : (2#u32 : Std.U32).val = 2 := rfl
+  have h4 : (4#u64 : Std.U64).val = 4 := rfl
+  have h1 : (1#u64 : Std.U64).val = 1 := rfl
+  have h2u : (2#u64 : Std.U64).val = 2 := rfl
+  have e64 : (2 : ℕ) ^ 64 = 18446744073709551616 := by norm_num
+  have e62 : (2 : ℕ) ^ 62 = 4611686018427387904 := by norm_num
+  unfold stf.slot_is_justifiable_after
+  simp only [core.option.Option.and_then, core.option.Option.is_some_and,
+    stf.slot_is_justifiable_after.closure.Insts.CoreOpsFunctionFnOnceTupleU64OptionU64.call_once,
+    stf.slot_is_justifiable_after.closure_1.Insts.CoreOpsFunctionFnOnceTupleU64Bool.call_once]
+  hax_mvcgen
+  -- 1. el slot esta antes del finalizado
+  · rename_i r hx h
+    have hlt : s.val < f.val := h.1.mp trivial
+    constructor
+    · intro hc; cases hc
+    · rintro ⟨hle, -⟩; omega
+  -- 2. distancia de 5 o menos
+  · rename_i r delta hx hle h
+    have hfs : f.val ≤ s.val := by
+      by_contra hc
+      have := h.1.mpr (by omega)
+      cases this
+    have hd := h.2 delta rfl
+    refine ⟨fun _ => ⟨hfs, Or.inl ?_⟩, fun _ => trivial⟩
+    rw [← hd]
+    scalar_tac
+  -- 3. el cuadrado de la raiz no desborda
+  · rename_i r hr
+    rw [hr, h2]
+    refine le_trans (Nat.sqrt_le' _) ?_
+    scalar_tac
+  -- 4. cuadrado perfecto
+  · rename_i r0 delta hx hn5 hsub r1 hr1 r2 heq hpow
+    have hfs : f.val ≤ s.val := by
+      by_contra hc
+      have := hsub.1.mpr (by omega)
+      cases this
+    have hd := hsub.2 delta rfl
+    refine ⟨fun _ => ⟨hfs, Or.inr (Or.inl ⟨r1.val, ?_⟩)⟩, fun _ => trivial⟩
+    rw [h2] at hpow
+    rw [← hd, ← congrArg UScalar.val heq, hpow, pow_two]
+  -- 5. el cuadrado de la otra raiz tampoco desborda
+  · rename_i r hr
+    rw [hr, h2]
+    refine le_trans (Nat.sqrt_le' _) ?_
+    scalar_tac
+  -- 6. pronic: `4·delta + 1` entra en 64 bits y es un cuadrado perfecto
+  · rename_i r0 delta hx hn5 hsub r1 hr1 r2 hne hpow om hmul m hm oa a ha hadd q hq q2 hq2 hpow2 rr hrem
+    have hfs : f.val ≤ s.val := by
+      by_contra hc
+      have := hsub.1.mpr (by omega)
+      cases this
+    have hd := hsub.2 delta rfl
+    have hmv : m.val = delta.val * 4 := by
+      have := hmul.2 m hm
+      rwa [h4] at this
+    have hav : a.val = m.val + 1 := by
+      have := hadd.2 a rfl
+      rwa [h1] at this
+    have ha4 : a.val = 4 * delta.val + 1 := by omega
+    have hab : a.val < 18446744073709551616 := by scalar_tac
+    have hsq2 : a.val = a.val.sqrt ^ 2 := by
+      rw [← hq, ← congrArg UScalar.val hq2, hpow2, h2]
+    have hrr : rr = 1#u64 := by
+      apply UScalar.eq_of_val_eq
+      rw [hrem, h1, h2u]
+      omega
+    rw [hrr]
+    simp only [decide_true, true_iff]
+    refine ⟨hfs, Or.inr (Or.inr ⟨?_, ?_⟩)⟩
+    · rw [← hd, e62]; omega
+    · rw [← hd]
+      refine (pronic_iff delta.val).mp ?_
+      rw [← ha4]
+      exact hsq2.symm
+  -- 8. `4·delta + 1` entra en 64 bits pero no es un cuadrado perfecto
+  · rename_i r0 delta hx hn5 hsub r1 hr1 r2 hne hpow om hmul m hm oa a ha hadd q hq q2 hne2 hpow2
+    have hd := hsub.2 delta rfl
+    have hmv : m.val = delta.val * 4 := by
+      have := hmul.2 m hm
+      rwa [h4] at this
+    have hav : a.val = m.val + 1 := by
+      have := hadd.2 a rfl
+      rwa [h1] at this
+    have ha4 : a.val = 4 * delta.val + 1 := by omega
+    have hn5v : ¬ delta.val ≤ 5 := by scalar_tac
+    have hsq : delta.val.sqrt ^ 2 ≠ delta.val := by
+      have := u64_ne_val hne
+      rwa [hpow, h2, hr1] at this
+    have hpr : (4 * delta.val + 1).sqrt ^ 2 ≠ 4 * delta.val + 1 := by
+      have := u64_ne_val hne2
+      rwa [hpow2, h2, hq, ha4] at this
+    constructor
+    · intro hc; cases hc
+    · rintro ⟨-, hR⟩
+      rw [← hd] at hR
+      exact absurd hR (no_regla delta.val hn5v hsq (fun _ => hpr))
+  -- 9. `4·delta` entra en 64 bits y `4·delta + 1` no
+  · rename_i r0 delta hx hn5 hsub r1 hr1 r2 hne hpow om hmul m hm oa hoa hadd
+    have hd := hsub.2 delta rfl
+    have hmv : m.val = delta.val * 4 := by
+      have := hmul.2 m hm
+      rwa [h4] at this
+    have hgr := hadd.1.mp trivial
+    rw [h1, e64] at hgr
+    have hn5v : ¬ delta.val ≤ 5 := by scalar_tac
+    have hsq : delta.val.sqrt ^ 2 ≠ delta.val := by
+      have := u64_ne_val hne
+      rwa [hpow, h2, hr1] at this
+    constructor
+    · intro hc; cases hc
+    · rintro ⟨-, hR⟩
+      rw [← hd] at hR
+      refine absurd hR (no_regla delta.val hn5v hsq (fun hlt => ?_))
+      rw [e62] at hlt
+      omega
+  -- 10. `4·delta` ya no entra en 64 bits
+  · rename_i r0 delta hx hn5 hsub r1 hr1 r2 hne hpow om hmul hom
+    have hd := hsub.2 delta rfl
+    have hgr := hmul.1.mp hom
+    rw [h4, e64] at hgr
+    have hn5v : ¬ delta.val ≤ 5 := by scalar_tac
+    have hsq : delta.val.sqrt ^ 2 ≠ delta.val := by
+      have := u64_ne_val hne
+      rwa [hpow, h2, hr1] at this
+    constructor
+    · intro hc; cases hc
+    · rintro ⟨-, hR⟩
+      rw [← hd] at hR
+      refine absurd hR (no_regla delta.val hn5v hsq (fun hlt => ?_))
+      rw [e62] at hlt
+      omega
+end
+
+/-- `slot_is_justifiable_after`, exacto: devuelve siempre, y responde `true`
+    exactamente cuando el slot no esta antes del finalizado y la distancia
+    cumple la regla. -/
+theorem slot_is_justifiable_exacta (s f : Std.U64) :
+    ∃ b, stf.slot_is_justifiable_after s f = ok b ∧
+      (b = true ↔ f.val ≤ s.val ∧ Regla (s.val - f.val)) :=
+  of_triple_total (slot_is_justifiable_exacta_spec s f)
+
+/-- La regla como la dice el comentario del codigo y la especificacion. -/
+def Justificable (delta : ℕ) : Prop :=
+  delta ≤ 5 ∨ (∃ k, delta = k * k) ∨ (∃ k, delta = k * (k + 1))
+
+/-- Por debajo de `2^62` slots de distancia, el codigo y la regla coinciden. -/
+theorem slot_is_justifiable_regla (s f : Std.U64) (h : s.val - f.val < 2 ^ 62) :
+    ∃ b, stf.slot_is_justifiable_after s f = ok b ∧
+      (b = true ↔ f.val ≤ s.val ∧ Justificable (s.val - f.val)) := by
+  obtain ⟨b, hb, hiff⟩ := slot_is_justifiable_exacta s f
+  refine ⟨b, hb, hiff.trans (and_congr_right fun _ => ?_)⟩
+  unfold Regla Justificable
+  constructor
+  · rintro (h5 | hc | ⟨-, hp⟩)
+    · exact Or.inl h5
+    · exact Or.inr (Or.inl hc)
+    · exact Or.inr (Or.inr hp)
+  · rintro (h5 | hc | hp)
+    · exact Or.inl h5
+    · exact Or.inr (Or.inl hc)
+    · exact Or.inr (Or.inr ⟨h, hp⟩)
+
+/-- Y por encima no: `2^31 · (2^31 + 1)` es pronic, y el codigo responde que
+    no es justificable, porque `4·delta` ya no entra en 64 bits. -/
+theorem slot_is_justifiable_pronic_grande :
+    Justificable (2 ^ 31 * (2 ^ 31 + 1)) ∧
+    stf.slot_is_justifiable_after 4611686020574871552#u64 0#u64 = ok false := by
+  refine ⟨Or.inr (Or.inr ⟨2 ^ 31, rfl⟩), ?_⟩
+  obtain ⟨b, hb, hiff⟩ := slot_is_justifiable_exacta 4611686020574871552#u64 0#u64
+  have hv : (4611686020574871552#u64 : Std.U64).val - (0#u64 : Std.U64).val
+      = 4611686020574871552 := rfl
+  rw [hv] at hiff
+  have hno : ¬ Regla 4611686020574871552 := by
+    rintro (h | ⟨k, hk⟩ | ⟨h, -⟩)
+    · omega
+    · have h1 : 2147483648 < k := by nlinarith
+      have h2 : k < 2147483649 := by nlinarith
+      omega
+    · norm_num at h
+  cases b with
+  | false => exact hb
+  | true => exact absurd (hiff.mp rfl).2 hno
+
+/- ===========================================================================
+   Teorema 29 — `attestation_data_matches_chain`, caracterizada
+
+   De esta funcion habia una implicacion (teorema 5: si responde `true`, el
+   target esta en el historial, que es lo que necesitaba `ST-7`) y que nunca
+   entra en panico. Esto es la caracterizacion completa, en los dos sentidos:
+
+   - `matches_chain_exacta`: devuelve siempre, y responde `true` exactamente
+     cuando ninguna de las tres raices (source, target, head) es cero y cada
+     uno de los tres checkpoints coincide con el historial en su slot.
+   - `coincide_64`: con `usize` de 64 bits, "coincide" se lee directo sobre
+     el slot, sin el `as usize` en el medio.
+
+   `Coincide hist c` usa `getElem?`, asi que "el slot tiene entrada" y "la
+   entrada es esa raiz" son una sola condicion: un slot mas alla del
+   historial no coincide con nada.
+
+   Como. La igualdad traducida de `H256` ya estaba demostrada total
+   (teorema 14) y exacta en los dos sentidos (teorema 26); juntas dan una
+   especificacion total y exacta. Con ella, `hax_mvcgen` y `simp_all`.
+   =========================================================================== -/
+
+/-- La igualdad traducida de `H256`, total y exacta. -/
+theorem h256_eq_exacta_spec (a b : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ tipos.H256.Insts.CoreCmpPartialEqH256.eq a b
+    ⦃ ⇓ r => ⌜ r = true ↔ a = b ⌝ ⦄ := by
+  obtain ⟨r, hr⟩ := NP5.h256_eq_devuelve a b
+  exact triple_total_of ⟨r, hr, RZ.h256_eq_iff a b r hr⟩
+
+/-- El checkpoint coincide con el historial: su slot tiene entrada, y la raiz
+    de esa entrada es la del checkpoint. -/
+def Coincide (hist : List tipos.H256) (c : tipos.Checkpoint) : Prop :=
+  hist[(UScalar.cast .Usize c.slot).val]? = some c.root
+
+section
+attribute [local spec] h256_eq_exacta_spec
+
+theorem matches_chain_exacta_spec (s : Slice tipos.H256) (d : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.attestation_data_matches_chain s d
+    ⦃ ⇓ b => ⌜ b = true ↔
+        d.source.root ≠ tipos.H256.ZERO ∧ d.target.root ≠ tipos.H256.ZERO ∧
+        d.head.root ≠ tipos.H256.ZERO ∧
+        Coincide s.val d.source ∧ Coincide s.val d.target ∧ Coincide s.val d.head ⌝ ⦄ := by
+  unfold stf.attestation_data_matches_chain
+  simp only [core.slice.Slice.len]
+  hax_mvcgen
+  all_goals (
+    simp only [Coincide] at *
+    try subst_vars
+    simp_all)
+end
+
+/-- `attestation_data_matches_chain`, exacta: devuelve siempre, y responde
+    `true` exactamente cuando ninguna de las tres raices es cero y cada
+    checkpoint coincide con el historial en su slot. -/
+theorem matches_chain_exacta (s : Slice tipos.H256) (d : tipos.AttestationData) :
+    ∃ b, stf.attestation_data_matches_chain s d = ok b ∧
+      (b = true ↔
+        d.source.root ≠ tipos.H256.ZERO ∧ d.target.root ≠ tipos.H256.ZERO ∧
+        d.head.root ≠ tipos.H256.ZERO ∧
+        Coincide s.val d.source ∧ Coincide s.val d.target ∧ Coincide s.val d.head) :=
+  of_triple_total (matches_chain_exacta_spec s d)
+
+/-- Con `usize` de 64 bits el `as usize` no trunca, y `Coincide` se lee
+    directo sobre el slot. -/
+theorem coincide_64 (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H256)
+    (c : tipos.Checkpoint) : Coincide hist c ↔ hist[c.slot.val]? = some c.root := by
+  unfold Coincide
+  rw [VI.cast_usize_64 h64]
+
+/- ===========================================================================
+   Teorema 30 — `is_valid_vote`: que devuelve, en funcion de sus cinco guardas
+
+   De `is_valid_vote` habia cuatro implicaciones parciales, cada una hecha
+   para un teorema que la necesitaba, y que nunca entra en panico. Esto dice
+   que devuelve en cada caso. Tiene tres salidas y las tres quedan
+   caracterizadas:
+
+   - `is_valid_vote_guardas`: lo que devuelve es `veredicto` aplicado a lo
+     que responden sus cinco guardas. No pide nada sobre `usize`.
+   - `is_slot_justified_exacta`: que responde la ventana sobre un slot.
+     `Ok(true)` si no supera al finalizado o su bit esta prendido,
+     `Ok(false)` si esta dentro de la ventana con el bit apagado, y `Err`
+     si cae mas alla, con el error que corresponde.
+   - `is_valid_vote_acepta_iff`: responde `Ok(true)` exactamente cuando
+     `VotoCuenta`: el source esta justificado, el target esta en la ventana
+     sin justificar, los tres checkpoints coinciden con el historial, el
+     target es posterior al source, y la distancia del target al finalizado
+     cumple `Regla`.
+   - `is_valid_vote_error_iff`: devuelve `Err(e)` exactamente cuando el
+     source cae fuera de la ventana, o el source esta justificado y es el
+     target el que cae fuera; y dice que error es: `JustifiedSlotOutOfRange`
+     con ese slot, el finalizado y el largo de la ventana.
+   - `is_valid_vote_rechaza_iff`: lo mismo sin el contenido del error.
+   - `is_valid_vote_descarta_iff`: en todos los demas casos responde
+     `Ok(false)`: descarta el voto sin rechazar el bloque.
+
+   El orden importa y queda dicho. Si el source no esta justificado el voto
+   se descarta, aunque el target este fuera de la ventana: el error del
+   target solo aparece cuando el source paso.
+
+   Los ultimos cuatro piden `usize` de 64 bits, por el indice de la ventana.
+   =========================================================================== -/
+
+theorem deref_eq {T : Type} {N : Std.Usize} (l : ssz.SszList T N) :
+    ∃ s, ssz.SszList.Insts.CoreOpsDerefDerefSlice.deref l = ok s ∧ s.val = l.items.val := by
+  simp [ssz.SszList.Insts.CoreOpsDerefDerefSlice.deref,
+    alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref, alloc.vec.Vec.as_slice,
+    rust_primitives.sequence.seq_to_slice]
+
+/-- Lo que `is_valid_vote` devuelve, a partir de lo que responden sus cinco
+    guardas: la ventana sobre el source, la ventana sobre el target, la
+    coincidencia con el historial, el orden de los slots y la regla de
+    justificabilidad. -/
+def veredicto (rs rt : core.result.Result Bool stf.Error) (historial orden regla : Bool) :
+    core.result.Result Bool stf.Error :=
+  match rs with
+  | .Err e => .Err e
+  | .Ok false => .Ok false
+  | .Ok true =>
+    match rt with
+    | .Err e => .Err e
+    | .Ok true => .Ok false
+    | .Ok false => .Ok (historial && orden && regla)
+
+theorem is_valid_vote_guardas (st : tipos.State) (d : tipos.AttestationData)
+    (rs rt : core.result.Result Bool stf.Error) (s : Slice tipos.H256) (bm bj : Bool)
+    (hrs : justified_slots_ops.is_slot_justified st.justified_slots
+             st.latest_finalized.slot d.source.slot = ok rs)
+    (hrt : justified_slots_ops.is_slot_justified st.justified_slots
+             st.latest_finalized.slot d.target.slot = ok rt)
+    (hs : ssz.SszList.Insts.CoreOpsDerefDerefSlice.deref st.historical_block_hashes = ok s)
+    (hbm : stf.attestation_data_matches_chain s d = ok bm)
+    (hbj : stf.slot_is_justifiable_after d.target.slot st.latest_finalized.slot = ok bj) :
+    stf.is_valid_vote st d =
+      ok (veredicto rs rt bm (decide (d.source.slot.val < d.target.slot.val)) bj) := by
+  unfold stf.is_valid_vote veredicto
+  rw [hrs]
+  rcases rs with (_ | _) | e
+  · simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  · rcases rt with (_ | _) | e'
+    · by_cases ho : d.target.slot ≤ d.source.slot
+      · have hno : ¬ d.source.slot.val < d.target.slot.val := by scalar_tac
+        cases bm <;>
+          simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, hrt, hs, hbm, ho, hno]
+      · have hsi : d.source.slot.val < d.target.slot.val := by scalar_tac
+        cases bm <;> cases bj <;>
+          simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, hrt, hs, hbm, hbj, ho, hsi]
+    · simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, hrt]
+    · simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, hrt,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+        core.convert.From.Blanket.from]
+  · simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from]
+
+theorem veredicto_acepta (rs rt : core.result.Result Bool stf.Error) (a b c : Bool) :
+    veredicto rs rt a b c = .Ok true ↔
+      rs = .Ok true ∧ rt = .Ok false ∧ a = true ∧ b = true ∧ c = true := by
+  unfold veredicto
+  rcases rs with (_ | _) | e <;> rcases rt with (_ | _) | e' <;>
+    cases a <;> cases b <;> cases c <;> simp
+
+theorem veredicto_error (rs rt : core.result.Result Bool stf.Error) (a b c : Bool)
+    (e : stf.Error) :
+    veredicto rs rt a b c = .Err e ↔ rs = .Err e ∨ (rs = .Ok true ∧ rt = .Err e) := by
+  unfold veredicto
+  rcases rs with (_ | _) | e1 <;> rcases rt with (_ | _) | e2 <;> simp
+
+/-- Lo que `is_slot_justified` responde, exacto, con `usize` de 64 bits. -/
+theorem is_slot_justified_exacta (h64 : UScalarTy.Usize.numBits = 64)
+    (slots : ssz.SszBitlist 262144#usize) (f s : Std.U64) :
+    ∃ r, justified_slots_ops.is_slot_justified slots f s = ok r ∧
+      (r = .Ok true ↔ s.val ≤ f.val ∨ slots.bits.val[s.val - f.val - 1]? = some true) ∧
+      (r = .Ok false ↔ f.val < s.val ∧ slots.bits.val[s.val - f.val - 1]? = some false) ∧
+      (∀ e, r = .Err e ↔
+        (f.val < s.val ∧ slots.bits.val.length ≤ s.val - f.val - 1) ∧
+        ∃ n : Std.Usize, n.val = slots.bits.val.length ∧
+          e = stf.Error.JustifiedSlotOutOfRange s f n) := by
+  by_cases hle : s.val ≤ f.val
+  · obtain ⟨o, ho, hnone, -⟩ := relative_index_eq s f
+    have : o = none := hnone.mpr hle
+    subst this
+    refine ⟨.Ok true, ?_, ?_, ?_, ?_⟩
+    · unfold justified_slots_ops.is_slot_justified
+      rw [ho]
+      rfl
+    · simp [hle]
+    · simp; omega
+    · intro e; simp; omega
+  · have hfit : s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits := by
+      rw [h64]; scalar_tac
+    obtain ⟨idx, hidx, hv⟩ := relative_index_arriba s f (by omega) hfit
+    by_cases hin : idx.val < slots.bits.val.length
+    · have hbit := List.getElem?_eq_getElem hin
+      have hr := is_slot_justified_de_bit slots f s idx _ hidx hbit
+      refine ⟨_, hr, ?_, ?_, ?_⟩
+      · rw [← hv, hbit]; simp; omega
+      · rw [← hv, hbit]; simp; omega
+      · intro e; simp; omega
+    · obtain ⟨n, hn, hnv⟩ := len_eq slots
+      have hnone : slots.bits.val[idx.val]? = none := List.getElem?_eq_none (by omega)
+      have he : justified_slots_ops.is_slot_justified slots f s =
+          ok (.Err (stf.Error.JustifiedSlotOutOfRange s f n)) := by
+        unfold justified_slots_ops.is_slot_justified
+        rw [hidx]
+        simp [get_eq, hn, hnone, core.option.Option.ok_or]
+      refine ⟨_, he, ?_, ?_, ?_⟩
+      · rw [← hv, hnone]; simp; omega
+      · rw [← hv, hnone]; simp
+      · intro e
+        constructor
+        · intro h
+          injection h with h
+          exact ⟨⟨by omega, by omega⟩, n, hnv, h.symm⟩
+        · rintro ⟨-, m, hm, rfl⟩
+          have : m = n := UScalar.eq_of_val_eq (by rw [hm, hnv])
+          rw [this]
+
+/-- La ventana dice que el slot esta justificado: no supera al finalizado, o
+    su bit esta prendido. -/
+def Justificado (st : tipos.State) (slot : ℕ) : Prop :=
+  slot ≤ st.latest_finalized.slot.val ∨
+    st.justified_slots.bits.val[slot - st.latest_finalized.slot.val - 1]? = some true
+
+/-- El slot esta dentro de la ventana y su bit esta apagado. -/
+def SinJustificar (st : tipos.State) (slot : ℕ) : Prop :=
+  st.latest_finalized.slot.val < slot ∧
+    st.justified_slots.bits.val[slot - st.latest_finalized.slot.val - 1]? = some false
+
+/-- El slot esta mas alla de la ventana: no hay bit que leer. -/
+def FueraDeLaVentana (st : tipos.State) (slot : ℕ) : Prop :=
+  st.latest_finalized.slot.val < slot ∧
+    st.justified_slots.bits.val.length ≤ slot - st.latest_finalized.slot.val - 1
+
+/-- Ninguna de las tres raices es cero y los tres checkpoints coinciden con el
+    historial. Es lo que responde `attestation_data_matches_chain`. -/
+def CoincideConElHistorial (hist : List tipos.H256) (d : tipos.AttestationData) : Prop :=
+  d.source.root ≠ tipos.H256.ZERO ∧ d.target.root ≠ tipos.H256.ZERO ∧
+  d.head.root ≠ tipos.H256.ZERO ∧
+  Coincide hist d.source ∧ Coincide hist d.target ∧ Coincide hist d.head
+
+/-- El voto cuenta: las cinco guardas de `is_valid_vote`, en su orden. -/
+def VotoCuenta (st : tipos.State) (d : tipos.AttestationData) : Prop :=
+  Justificado st d.source.slot.val ∧
+  SinJustificar st d.target.slot.val ∧
+  CoincideConElHistorial st.historical_block_hashes.items.val d ∧
+  d.source.slot.val < d.target.slot.val ∧
+  Regla (d.target.slot.val - st.latest_finalized.slot.val)
+
+/-- El voto invalida el bloque entero: el source cae fuera de la ventana, o el
+    source esta justificado y es el target el que cae fuera. -/
+def VotoInvalidaElBloque (st : tipos.State) (d : tipos.AttestationData) : Prop :=
+  FueraDeLaVentana st d.source.slot.val ∨
+    (Justificado st d.source.slot.val ∧ FueraDeLaVentana st d.target.slot.val)
+
+theorem ok_inj {α : Type} (a b : α) : (ok a : RustM α) = ok b ↔ a = b := by
+  constructor
+  · intro h; injection h
+  · rintro rfl; rfl
+
+/-- `is_valid_vote` responde `Ok(true)` exactamente cuando el voto cuenta. -/
+theorem is_valid_vote_acepta_iff (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData) :
+    stf.is_valid_vote st d = ok (.Ok true) ↔ VotoCuenta st d := by
+  obtain ⟨rs, hrs, hs1, -, -⟩ :=
+    is_slot_justified_exacta h64 st.justified_slots st.latest_finalized.slot d.source.slot
+  obtain ⟨rt, hrt, -, ht2, -⟩ :=
+    is_slot_justified_exacta h64 st.justified_slots st.latest_finalized.slot d.target.slot
+  obtain ⟨s, hs, hsv⟩ := deref_eq st.historical_block_hashes
+  obtain ⟨bm, hbm, hm⟩ := matches_chain_exacta s d
+  obtain ⟨bj, hbj, hj⟩ := slot_is_justifiable_exacta d.target.slot st.latest_finalized.slot
+  rw [is_valid_vote_guardas st d rs rt s bm bj hrs hrt hs hbm hbj, ok_inj, veredicto_acepta,
+    hs1, ht2, hm, hsv]
+  unfold VotoCuenta Justificado SinJustificar CoincideConElHistorial
+  constructor
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨h1, h2, h3, of_decide_eq_true h4, (hj.mp h5).2⟩
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨h1, h2, h3, decide_eq_true h4, hj.mpr ⟨by have := h2.1; omega, h5⟩⟩
+
+/-- `is_valid_vote` devuelve un error exactamente cuando el voto invalida el
+    bloque, y el error dice que slot cayo fuera, con que finalizado y con que
+    largo de ventana. -/
+theorem is_valid_vote_error_iff (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData) (e : stf.Error) :
+    stf.is_valid_vote st d = ok (.Err e) ↔
+      ∃ n : Std.Usize, n.val = st.justified_slots.bits.val.length ∧
+        ((FueraDeLaVentana st d.source.slot.val ∧
+            e = stf.Error.JustifiedSlotOutOfRange d.source.slot st.latest_finalized.slot n) ∨
+         (Justificado st d.source.slot.val ∧ FueraDeLaVentana st d.target.slot.val ∧
+            e = stf.Error.JustifiedSlotOutOfRange d.target.slot st.latest_finalized.slot n)) := by
+  obtain ⟨rs, hrs, hs1, -, hs3⟩ :=
+    is_slot_justified_exacta h64 st.justified_slots st.latest_finalized.slot d.source.slot
+  obtain ⟨rt, hrt, -, -, ht3⟩ :=
+    is_slot_justified_exacta h64 st.justified_slots st.latest_finalized.slot d.target.slot
+  obtain ⟨s, hs, -⟩ := deref_eq st.historical_block_hashes
+  obtain ⟨bm, hbm, -⟩ := matches_chain_exacta s d
+  obtain ⟨bj, hbj, -⟩ := slot_is_justifiable_exacta d.target.slot st.latest_finalized.slot
+  rw [is_valid_vote_guardas st d rs rt s bm bj hrs hrt hs hbm hbj, ok_inj, veredicto_error,
+    hs3, hs1, ht3]
+  unfold FueraDeLaVentana Justificado
+  constructor
+  · rintro (⟨hf, n, hn, he⟩ | ⟨hj, hf, n, hn, he⟩)
+    · exact ⟨n, hn, Or.inl ⟨hf, he⟩⟩
+    · exact ⟨n, hn, Or.inr ⟨hj, hf, he⟩⟩
+  · rintro ⟨n, hn, (⟨hf, he⟩ | ⟨hj, hf, he⟩)⟩
+    · exact Or.inl ⟨hf, n, hn, he⟩
+    · exact Or.inr ⟨hj, hf, n, hn, he⟩
+
+/-- La version sin el contenido del error. -/
+theorem is_valid_vote_rechaza_iff (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData) :
+    (∃ e, stf.is_valid_vote st d = ok (.Err e)) ↔ VotoInvalidaElBloque st d := by
+  obtain ⟨n, -, hn⟩ := len_eq st.justified_slots
+  unfold VotoInvalidaElBloque
+  constructor
+  · rintro ⟨e, he⟩
+    obtain ⟨m, -, (⟨hf, -⟩ | ⟨hj, hf, -⟩)⟩ := (is_valid_vote_error_iff h64 st d e).mp he
+    · exact Or.inl hf
+    · exact Or.inr ⟨hj, hf⟩
+  · rintro (hf | ⟨hj, hf⟩)
+    · exact ⟨_, (is_valid_vote_error_iff h64 st d _).mpr ⟨n, hn, Or.inl ⟨hf, rfl⟩⟩⟩
+    · exact ⟨_, (is_valid_vote_error_iff h64 st d _).mpr ⟨n, hn, Or.inr ⟨hj, hf, rfl⟩⟩⟩
+
+/-- Y en todos los demas casos descarta el voto sin rechazar el bloque. -/
+theorem is_valid_vote_descarta_iff (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData) :
+    stf.is_valid_vote st d = ok (.Ok false) ↔
+      ¬ VotoCuenta st d ∧ ¬ VotoInvalidaElBloque st d := by
+  have ha := is_valid_vote_acepta_iff h64 st d
+  have hre := is_valid_vote_rechaza_iff h64 st d
+  obtain ⟨r, hr⟩ := NP2.is_valid_vote_total st d
+  rw [hr] at ha hre ⊢
+  simp only [ok_inj] at ha hre ⊢
+  rcases r with (_ | _) | e
+  · have h1 : ¬ VotoCuenta st d := fun h => by
+      have := ha.mpr h
+      simp at this
+    have h2 : ¬ VotoInvalidaElBloque st d := fun h => by
+      obtain ⟨e, he⟩ := hre.mpr h
+      cases he
+    exact ⟨fun _ => ⟨h1, h2⟩, fun _ => rfl⟩
+  · refine ⟨fun h => ?_, fun h => absurd (ha.mp rfl) h.1⟩
+    simp at h
+  · refine ⟨fun h => ?_, fun h => absurd (hre.mp ⟨e, rfl⟩) h.2⟩
+    cases h
+
+end EX
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -11865,3 +12538,14 @@ end CAN
 #print axioms CAN.volcar_votos_mismas
 #print axioms CAN.serialize_no_depende_del_orden
 #print axioms CAN.serialize_canonica
+#print axioms EX.slot_is_justifiable_exacta
+#print axioms EX.slot_is_justifiable_regla
+#print axioms EX.slot_is_justifiable_pronic_grande
+#print axioms EX.matches_chain_exacta
+#print axioms EX.coincide_64
+#print axioms EX.is_valid_vote_guardas
+#print axioms EX.is_slot_justified_exacta
+#print axioms EX.is_valid_vote_acepta_iff
+#print axioms EX.is_valid_vote_error_iff
+#print axioms EX.is_valid_vote_rechaza_iff
+#print axioms EX.is_valid_vote_descarta_iff

@@ -91,8 +91,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 20 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento dos resultados demostrados encima. Veinte son sobre la
+Al 27 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y ciento trece resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -107,7 +107,9 @@ a los estados alcanzables desde el génesis y cierran lo que la reescritura
 dejaba abierto: el génesis y la conservación de las hipótesis, `ST-7` desde el
 génesis, que el ordenamiento escrito a mano ordena, la cota de raíces como
 invariante, y que `serialize_justifications` no depende del orden del mapa de
-votos. Los demás cubren las siete
+votos. Once, del 27 nov, son de otra clase: dicen qué devuelven
+`slot_is_justifiable_after`, `attestation_data_matches_chain` e
+`is_valid_vote`, en los dos sentidos. Los demás cubren las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
 cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
@@ -308,13 +310,22 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      formados, sin ninguna diferencia. Costó cinco líneas `cfg` en
      `src/tipos.rs`, y la traducción a Lean sale byte a byte igual.
 
+   - las tres primeras especificaciones funcionales (teoremas 28, 29 y 30,
+     namespace `EX`): qué devuelven `slot_is_justifiable_after`,
+     `attestation_data_matches_chain` e `is_valid_vote`, en los dos sentidos.
+     De ahí salió un tercer punto donde el código se aparta de la
+     especificación: para distancias de `2^62` slots o más la regla de los
+     pronics deja de aplicarse, porque `4·delta` no entra en 64 bits. No se
+     alcanza en la práctica.
+
    Queda, en el orden que ellos recomiendan:
    - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
      toca Rust y las demostraciones de esos loops, y revisar el costo
      cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;
    - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
-   - especificaciones funcionales contra leanSpec, no sólo invariantes y
-     ausencia de pánico.
+   - el resto de las especificaciones funcionales: el conteo de votos y la
+     justificación al alcanzar la supermayoría, la finalización, la
+     serialización completa y `process_slots`. Son las que tocan el estado.
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

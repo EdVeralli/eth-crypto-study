@@ -44,7 +44,7 @@ supuestos/FunsExternal.lean: hash
 supuestos/FunsExternal.lean: BuildHasher
 supuestos/FunsExternal.lean: RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (102) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (113) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -147,3 +147,14 @@ RZ.state_transition_devuelve_desde_genesis: Classical.choice, Quot.sound, core.A
 CAN.volcar_votos_mismas: Classical.choice, Quot.sound, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 CAN.serialize_no_depende_del_orden: Classical.choice, Quot.sound, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 CAN.serialize_canonica: Classical.choice, Quot.sound, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+EX.slot_is_justifiable_exacta: Classical.choice, Quot.sound, propext
+EX.slot_is_justifiable_regla: Classical.choice, Quot.sound, propext
+EX.slot_is_justifiable_pronic_grande: Classical.choice, Quot.sound, propext
+EX.matches_chain_exacta: Classical.choice, Quot.sound, propext
+EX.coincide_64: Classical.choice, Quot.sound, propext
+EX.is_valid_vote_guardas: Classical.choice, Quot.sound, propext
+EX.is_slot_justified_exacta: Classical.choice, Quot.sound, propext
+EX.is_valid_vote_acepta_iff: Classical.choice, Quot.sound, propext
+EX.is_valid_vote_error_iff: Classical.choice, Quot.sound, propext
+EX.is_valid_vote_rechaza_iff: Classical.choice, Quot.sound, propext
+EX.is_valid_vote_descarta_iff: Classical.choice, Quot.sound, propext

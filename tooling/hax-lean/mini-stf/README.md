@@ -1886,5 +1886,62 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   aparte y no un paso de `regenerar.sh`.
    > - Build completo despues del cambio en `tipos.rs`: 18 tests, 1742 jobs,
    >   102 resultados, chequeo de axiomas ok, `axiomas.txt` identico.
+
+   > Tercera nota del 27 nov 2026: **teoremas 28, 29 y 30, las primeras
+   > especificaciones funcionales**. La revision de ethlambda marcaba que casi
+   > todo lo demostrado es de dos clases, invariantes y ausencia de panico, y
+   > que las dos las cumple un codigo que rechaza todos los bloques. Estos
+   > tres dicen QUE DEVUELVE cada funcion, en los dos sentidos. Namespace `EX`,
+   > once resultados; el paquete pasa de 102 a 113.
+   >
+   > - Teorema 28, `slot_is_justifiable_after`. Responde `true` exactamente
+   >   cuando el slot no esta antes del finalizado y la distancia cumple
+   >   `Regla`: hasta 5, o cuadrado perfecto, o pronic CON LA DISTANCIA POR
+   >   DEBAJO DE `2^62`. Ese tope no lo puse yo: sale del codigo. La tercera
+   >   regla se chequea con `checked_mul(4)` y `checked_add(1)`, y cuando
+   >   `4*delta` no entra en 64 bits da `None` y responde `false`.
+   > - Es un tercer punto donde el codigo se aparta de la especificacion:
+   >   leanSpec hace la cuenta con enteros de Python y ahi responde `True`
+   >   (leido en `0b7d33e`, no corrido). No se alcanza: `2^62` slots de cuatro
+   >   segundos son mas de cinco mil millones de siglos. Hay un teorema con el
+   >   caso concreto (`slot_is_justifiable_pronic_grande`, la distancia
+   >   `2^31 * (2^31 + 1)`), y el arnes de comparacion mira ese mismo caso
+   >   sobre el Rust de los dos lados: coincide con el teorema.
+   > - Hicieron falta especificaciones EXACTAS de `checked_sub`, `checked_mul`
+   >   y `checked_add` (que devuelven y cuando dan `None`); las que habia solo
+   >   decian que devuelven. Con ellas `hax_mvcgen` deja diez metas, una por
+   >   camino de la funcion.
+   > - Teorema 29, `attestation_data_matches_chain`. `true` exactamente cuando
+   >   ninguna de las tres raices es cero y los tres checkpoints coinciden con
+   >   el historial. La igualdad de `H256` ya estaba total (teorema 14) y
+   >   exacta (teorema 26); juntas dan la especificacion que hacia falta, y la
+   >   prueba es `hax_mvcgen` mas `simp_all`.
+   > - Teorema 30, `is_valid_vote`. Primero `is_valid_vote_guardas`: lo que
+   >   devuelve es `veredicto` aplicado a lo que responden sus cinco guardas,
+   >   sin hipotesis. OJO: el `match` del enunciado tuvo que ir en una funcion
+   >   aparte; escrito directo sobre `rs` en el enunciado, Lean lo vuelve
+   >   dependiente de la hipotesis `hrs` y despues no se puede reescribir.
+   > - Despues, con `usize` de 64 bits, las tres salidas dichas sobre el
+   >   estado: `Ok(true)` sii `VotoCuenta`, `Err(e)` sii un slot cae fuera de
+   >   la ventana (y cual es el error), `Ok(false)` en lo demas.
+   > - Queda escrito el orden de las guardas, que no es obvio: con el source
+   >   sin justificar el voto se descarta aunque el target caiga fuera de la
+   >   ventana. El error del target solo aparece si el source paso.
+   > - El nombre de `branch` que hay que desplegar es
+   >   `core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch`,
+   >   no el de la instancia.
+   > - Controles negativos, tres enunciados alterados en una copia: la regla
+   >   con 4 en vez de 5, la coincidencia del target pedida dos veces en vez
+   >   de la del head, y un veredicto que acepta un target ya justificado. Las
+   >   tres demostraciones dejan de cerrar.
+   > - Los once dependen solo de los tres axiomas de Lean.
+   > - Primer build despues de integrar: fallo. Al bloque le faltaban
+   >   `open mini_stf` y `open Std.Tactic`, que el archivo de prueba tenia
+   >   arriba y aca van adentro de cada namespace.
+   > - `axiomas-esperados.txt` se reescribio a proposito con `--fijar`: once
+   >   resultados nuevos, ningun axioma nuevo.
+   > - De la lista de la revision quedan las que tocan el estado: el conteo
+   >   de votos y la justificacion, la finalizacion, la serializacion completa
+   >   y `process_slots`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
