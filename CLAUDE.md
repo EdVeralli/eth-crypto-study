@@ -87,3 +87,12 @@ a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
 9 y 10 del `README.md`. Desde la entrega, lo que llega a `master` lo lee
 gente de afuera.
+
+Al lado está `tooling/hax-lean/mini-stf-diferencial/` (27 nov 2026): corre los
+fuentes de `mini-stf` contra el crate real de ethlambda en `35c074b` y compara
+resultado y estado final. No se traduce a Lean ni forma parte de
+`regenerar.sh`. Incluye los archivos de `mini-stf/src` con `#[path]`, así que
+un cambio en esos fuentes hay que correrlo también ahí. Los cinco
+`#[cfg(not(hash_real))]` de `src/tipos.rs` son por donde enchufa el hash de
+ethlambda: van en un renglón que estaba en blanco para no correr ninguna línea
+del Lean generado, y no hay que moverlos.

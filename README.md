@@ -299,11 +299,16 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      reimplementación", el costo completo de las reescrituras con sus
      números, la matriz por proposición con la columna "sobre el código de
      producción", los hashes de los siete archivos copiados y el commit de
-     leanSpec.
+     leanSpec;
+   - la comparación ejecutada contra el crate real, que era su primera
+     prioridad: [`tooling/hax-lean/mini-stf-diferencial/`](tooling/hax-lean/mini-stf-diferencial/)
+     corre los fuentes de `mini-stf` al lado de `ethlambda-state-transition`
+     en `35c074b`, con el hash de ellos enchufado, y compara resultado y
+     estado final. Son 16.008 transiciones, sobre estados alcanzables y mal
+     formados, sin ninguna diferencia. Costó cinco líneas `cfg` en
+     `src/tipos.rs`, y la traducción a Lean sale byte a byte igual.
 
    Queda, en el orden que ellos recomiendan:
-   - la comparación ejecutada contra el crate real. Tiene dos trabas: nuestro
-     hash no es el de ellos, y `process_attestations` es privada en su crate;
    - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
      toca Rust y las demostraciones de esos loops, y revisar el costo
      cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;

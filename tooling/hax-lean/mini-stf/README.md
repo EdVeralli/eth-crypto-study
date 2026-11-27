@@ -1827,5 +1827,64 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   la raiz. Las cinco mejoras que proponen para el codigo de ethlambda son
    >   de ellos.
    > - Los 102 resultados, sus enunciados y `axiomas.txt` no cambian.
+
+   > Segunda nota del 27 nov 2026: **la comparacion ejecutada contra el crate
+   > real**. Era la primera prioridad de la revision y lo que habiamos dado
+   > por dificil. Vive en `../mini-stf-diferencial/`, un crate aparte que no se
+   > traduce a Lean.
+   >
+   > - Primero se probo fuera del repo si era viable. El crate real compila en
+   >   nuestro contenedor en `35c074b` con el Rust 1.97.1 que ellos fijan:
+   >   unos nueve minutos, porque arrastra RocksDB, BLS, KZG y el prover, y
+   >   sus 324 tests pasan.
+   > - Las dos trabas que habiamos anotado se resuelven juntas. El hash: las
+   >   cinco implementaciones del sustituto en `src/tipos.rs` llevan ahora
+   >   `#[cfg(not(hash_real))]`, y el arnes pone en su lugar otras cinco que
+   >   convierten el valor al tipo de ethlambda y le piden la raiz a su
+   >   codigo. La funcion privada: con el mismo hash ya no hace falta llegar a
+   >   `process_attestations`; se compara `state_transition`, que es publica y
+   >   pasa por las cuatro reescritas.
+   > - El arnes NO copia nuestros fuentes: los incluye con `#[path]`. Lo que
+   >   se compara es lo que se traduce.
+   > - OJO con donde va el atributo. La primera version lo ponia en el mismo
+   >   renglon que el `impl`, y el Lean generado cambiaba en cinco comentarios
+   >   `Source:` (la columna pasaba de 0 a 23). Ahora ocupa el renglon en
+   >   blanco de arriba, y `Funs.lean` y `Types.lean` salen byte a byte iguales
+   >   que antes del cambio. Verificado con `cmp`.
+   > - Se compara resultado (acepta, rechaza con el mismo mensaje, o panico) y
+   >   estado final completo, tambien cuando rechaza.
+   > - Ocho tests de comparacion: el genesis, un guion a mano hasta el slot
+   >   60, 300 cadenas de bloques al azar desde el genesis, 600 estados
+   >   alcanzables con
+   >   un invariante roto (doce clases de rotura), el limite del historial, la
+   >   poda en el borde, las tres funciones publicas sin cambios y la ventana
+   >   de slots. Mas los 18 de este crate, que ahi corren con el hash real.
+   > - Resultado: 16.008 transiciones (9.578 aceptadas, 6.430 rechazadas),
+   >   450.000 llamadas directas y 80.000 operaciones de ventana. NINGUNA
+   >   diferencia. Aparecen trece de los catorce errores; `SlotMismatch` no se
+   >   alcanza desde `state_transition`. De los rechazos, 5.116 dejan el
+   >   estado modificado, y ese estado tambien coincide. En las transiciones
+   >   no hubo ningun panico, tampoco sobre estados mal formados.
+   > - Confirma el teorema 24 por otro camino: sobre estados alcanzables el
+   >   justificado nunca cambio de raiz sin cambiar de slot (0 de 11.784);
+   >   sobre mal formados, 87 veces, igual en las dos versiones.
+   > - Controles: catorce diferencias sembradas en nuestros fuentes, una por
+   >   vez. La primera corrida detecto doce. Las dos que pasaban mostraron
+   >   huecos del generador: nunca ponia dos bits fuera de rango en un mismo
+   >   voto, y casi nunca finalizaba con una raiz pendiente en el slot
+   >   siguiente. Se arreglo el generador y se agrego un caso a mano
+   >   (`la_poda_en_el_borde`). Ahora detecta las catorce. Cuatro de ellas no
+   >   las detecta ninguno de nuestros 18 tests.
+   > - Los casos al azar salen de un splitmix64 con semilla fija, sin
+   >   dependencias: cada corrida compara exactamente lo mismo.
+   > - Lo que NO dice: no es una demostracion; es contra un commit; llega a
+   >   estados de 9 validadores y decenas de slots, asi que no ejercita el
+   >   costo cuadratico; el hash sustituto no corre ahi; y el puente de tipos
+   >   es codigo nuestro.
+   > - Costo de correrlo: red, unos diez minutos la primera vez y alrededor
+   >   de 15 GB en cuatro volumenes de Docker (`dif-*`). Por eso es un comando
+   >   aparte y no un paso de `regenerar.sh`.
+   > - Build completo despues del cambio en `tipos.rs`: 18 tests, 1742 jobs,
+   >   102 resultados, chequeo de axiomas ok, `axiomas.txt` identico.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

@@ -167,7 +167,7 @@ pub struct AttestationData {
     /// El checkpoint del source que ve el validador.
     pub source: Checkpoint,
 }
-
+#[cfg(not(hash_real))]
 impl HashTreeRoot for AttestationData {
     fn hash_tree_root(&self) -> H256 {
         let mut h = SEMILLA;
@@ -223,7 +223,7 @@ pub struct BlockHeader {
     /// La raiz del cuerpo del bloque.
     pub body_root: H256,
 }
-
+#[cfg(not(hash_real))]
 impl HashTreeRoot for BlockHeader {
     fn hash_tree_root(&self) -> H256 {
         let mut h = SEMILLA;
@@ -242,7 +242,7 @@ pub struct BlockBody {
     /// Los votos que transporta el bloque.
     pub attestations: AggregatedAttestations,
 }
-
+#[cfg(not(hash_real))]
 impl HashTreeRoot for BlockBody {
     fn hash_tree_root(&self) -> H256 {
         let mut h = SEMILLA;
@@ -275,7 +275,7 @@ pub struct Block {
     /// El contenido.
     pub body: BlockBody,
 }
-
+#[cfg(not(hash_real))]
 impl HashTreeRoot for Block {
     fn hash_tree_root(&self) -> H256 {
         let mut h = SEMILLA;
@@ -370,7 +370,7 @@ pub struct State {
     /// Quien voto por cada una de esas raices.
     pub justifications_validators: JustificationValidators,
 }
-
+#[cfg(not(hash_real))]
 impl HashTreeRoot for State {
     fn hash_tree_root(&self) -> H256 {
         let mut h = SEMILLA;
@@ -508,3 +508,22 @@ mod tests {
         let _ = State::from_genesis(0, muchos);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Sobre `#[cfg(not(hash_real))]`
+// ---------------------------------------------------------------------------
+//
+// AGREGADO el 27 nov 2026. Las cinco implementaciones de `HashTreeRoot` de este
+// archivo llevan ese atributo en el renglon de arriba. En este crate
+// `hash_real` nunca esta prendido, asi que se compilan y se traducen igual que
+// siempre: el Lean que sale es byte a byte el mismo.
+//
+// Lo prende un solo lugar: `../mini-stf-diferencial`, el arnes que corre estos
+// mismos archivos al lado del crate de ethlambda. Ahi las cinco
+// implementaciones se reemplazan por otras que convierten el valor al tipo de
+// ethlambda y le piden el hash a su codigo. Con el mismo hash en los dos
+// lados, `state_transition` se puede comparar entera.
+//
+// El atributo ocupa el renglon que antes estaba en blanco y esta nota va al
+// final, a proposito: asi no se corre ninguna linea ni columna de las que
+// citan los comentarios `Source:` del Lean generado.

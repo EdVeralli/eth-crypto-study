@@ -1,0 +1,3 @@
+# El mismo compilador que fija ethlambda en 35c074b.
+[toolchain]
+channel = "1.97.1"

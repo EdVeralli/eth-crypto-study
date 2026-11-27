@@ -8,3 +8,8 @@ edition = "2021"
 # enum Error; se deja para no editar el cuerpo copiado. No trabo la
 # extraccion: alcanza con los dos `--opaque` de `fmt` de regenerar.sh.
 thiserror = "2"
+
+# `hash_real` solo lo prende el arnes de ../mini-stf-diferencial. Declararlo
+# aca evita el aviso de "cfg desconocido"; ver el final de src/tipos.rs.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(hash_real)"] }

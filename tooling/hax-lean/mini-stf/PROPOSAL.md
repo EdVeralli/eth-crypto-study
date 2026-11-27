@@ -11,7 +11,9 @@ comments; the other four were rewritten, and this document says exactly what
 each one needed and why. Around them there are stand-ins of ours: the copied
 types, the SSZ lists, the vote map, the hash and the logging. Everything below
 is proved over that copy, and what separates it from your code is under
-**Honest limits**.
+**Honest limits**. That the copy does what the original does is not proved,
+but it is compared by running both: 16,008 transitions on the same inputs,
+with no difference.
 
 It also carries theorems, because a translation that typechecks is only half
 the question — the other half is whether you can prove anything on the output.
@@ -85,14 +87,17 @@ What is **not** proved, said once:
   run on this crate: yours cover three of the four, and the fourth,
   `process_block_header`, has a test of ours. Reviewing against your code we
   also found one point where they did not do the same, with a repeated pending
-  root, and fixed it. Both are under **A bug the rewrite introduced**. No test
-  runs the two versions side by side: all of them exercise this one, and the
-  expected values of ours come from reading your code. That the toolchain
-  translates correctly is taken on trust from the toolchain.
+  root, and fixed it. Both are under **A bug the rewrite introduced**. Apart
+  from that there is an executed comparison: a crate next to this one runs
+  these same sources and your crate on the same inputs, and demands the same
+  result and the same final state. It is under **The executed comparison
+  against your crate**. That the toolchain translates correctly is taken on
+  trust from the toolchain.
 - **That it holds for the production code.** The theorems are about the
   definitions that come out of translating this crate. Between this crate and
-  yours there are stand-ins, and there is no proof that they behave the same.
-  The exact wording is "proved over the adapted copy".
+  yours there are stand-ins. That they behave the same is backed by the tests
+  and by that comparison; there is no proof. The exact wording is "proved over
+  the adapted copy".
 
 "No `sorry`" means there is no gap in what is claimed. It does not mean
 everything is claimed.
@@ -341,6 +346,27 @@ cargo test
 
 Eighteen pass.
 
+### The comparison against your crate
+
+It is a separate command, because it needs network and far more disk. From
+`tooling/hax-lean`, outside the container:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" \
+  -v dif-target:/target -e CARGO_TARGET_DIR=/target \
+  -v dif-cargo-registry:/root/.cargo/registry \
+  -v dif-cargo-git:/root/.cargo/git \
+  -v dif-rustup:/root/.rustup \
+  hax-lean bash /hax/mini-stf-diferencial/correr.sh
+```
+
+It has to end in `test result: ok. 26 passed`. The first time it downloads the
+compiler you pin, your repo at `35c074b` and its dependencies, and builds them:
+about ten minutes and around 15 GB in those four volumes. Later runs take a
+minute and a half. What it compares is under **The executed comparison against
+your crate**.
+
 ## What the crate contains
 
 Everything, with line counts as shipped.
@@ -349,12 +375,12 @@ Everything, with line counts as shipped.
 |---|---|---|
 | `src/stf.rs` | 2067 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, nineteen helpers of ours, and your 437-line test module with ten tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
-| `src/tipos.rs` | 510 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root` and `State::from_genesis`, copied unchanged. |
+| `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root` and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
 | `src/mapa.rs` | 262 | ours — an association list replacing one `HashMap`. |
 | `src/stubs.rs` | 49 | ours — no-op `tracing` and metrics. |
 | `src/lib.rs` | 51 | ours — module wiring. |
-| `Cargo.toml` | 10 | ours. |
+| `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
 | `regenerar.sh` | 43 | ours — extract, restore, build, check the trust base. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
@@ -366,9 +392,10 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 149 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 1831 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 1890 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
+| `../mini-stf-diferencial/` | 1207 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 
@@ -527,9 +554,78 @@ little, not advancing the segment when writing votes, and serializing despite
 an error. Each one makes at least one of these five fail. The thirteen earlier
 tests pass under all six: those paths were not covered.
 
-The expected values, again, come from reading your code. What is still
-missing is a test that runs the two versions on the same input and compares;
-it is under **Honest limits**.
+The expected values, again, come from reading your code. Running the two
+versions on the same input is what the next section does.
+
+### The executed comparison against your crate
+
+Everything above exercises this copy. `../mini-stf-diferencial/` does what was
+missing: it runs these same sources next to `ethlambda-state-transition`,
+fetched by Cargo at `35c074b`, and compares.
+
+**The hash was the obstacle, and five lines settle it.** With the stand-in
+hash the two versions compute different roots and there is nothing to compare.
+In `src/tipos.rs` the five implementations of the stand-in now carry
+`#[cfg(not(hash_real))]`. In this crate that flag is never on. The harness
+turns it on: it includes these files with `#[path]`, without copying them, and
+puts in their place five implementations that convert the value to your type
+and ask your code for the root. The attribute sits on a line that was blank,
+so the translation does not notice: `Funs.lean` and `Types.lean` come out
+byte-identical to before.
+
+With the same hash, the whole `state_transition` is compared, which is public
+in both crates and goes through the four rewritten functions. Equality is
+demanded: the same result — accept, reject with the same error and the same
+fields, or panic — and the same final state, field by field, on rejection
+too.
+
+| Test | What it compares | Cases |
+|---|---|---|
+| `el_genesis_es_el_mismo` | `State::from_genesis` on both sides | 5 |
+| `guion_desde_el_genesis` | a hand-built chain up to slot 60, with skipped slots, and eight invalid blocks over each state | 486 transitions |
+| `bloques_al_azar_desde_el_genesis` | 300 random chains from genesis, with 1 to 9 validators | 11,784 transitions |
+| `estados_mal_formados` | 600 reachable states with one invariant broken, and random blocks on top | 3,734 transitions |
+| `el_limite_del_historial` | a block that fills the history exactly, and two that would overflow it | 3 transitions |
+| `la_poda_en_el_borde` | finality advances with one pending root on the finalized slot and another on the next one | 1 transition |
+| `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` and `attestation_data_matches_chain`, called directly | 450,000 calls |
+| `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences | 80,000 operations |
+
+That is 16,008 transitions: 9,578 accepted and 6,430 rejected. **None showed a
+difference.** The same holds for the direct calls. The eighteen tests of this
+crate also pass with the real hash.
+
+Three things about how far it reaches:
+
+- Of the fourteen errors `state_transition` can return, thirteen show up. The
+  missing one, `SlotMismatch`, cannot be reached from there: `process_slots`
+  sets the state's slot to the block's before the two are compared.
+- Of the 6,430 rejections, 5,116 leave the state different from how it was.
+  That half-modified state matches too.
+- The malformed states are those of a broken checkpoint-sync anchor: twelve
+  kinds, among them pending roots that are repeated, unsorted or zero, and the
+  justified checkpoint pointing at a root that is not in the history. Over
+  them there was no difference either, and no panics: the guards reject first.
+
+**It confirms by another route what `ST-7` says.** In the 11,784 transitions
+over reachable states the justified checkpoint never changed root without
+changing slot. In the malformed states it did so 87 times, in both versions.
+
+**Controls.** We seeded fourteen differences into these sources, one at a
+time, and ran the comparison: it detects all fourteen. Four are not detected by
+any of this crate's eighteen tests: the supermajority with a strict `>`, never
+seeing a justifiable slot between source and target, reporting the last
+out-of-range bit instead of the first, and also pruning the slot right after
+the finalized one. And three only show up over malformed states: the slot tie
+with `>`, keeping the first occurrence of a repeated root, and not pruning a
+root missing from the history. The first version of the generator let two of
+the fourteen through; that is why there is a hand-built case for pruning at
+the boundary, and votes with several out-of-range bits at once.
+
+The random cases come from a generator with a fixed seed, so every run compares
+exactly the same thing and the figures above are the ones it prints. The
+detail, and what this comparison does not say, is in
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md) and
+under **Honest limits**.
 
 ## What you get
 
@@ -2014,8 +2110,8 @@ and none stands in for another:
 | `ST-7` | proved with the hypothesis `hhist` | proved, from the first accepted block on | not transferred |
 
 "Not transferred" means the same in every row: the theorem is about the adapted
-copy, and between that copy and your code there are tests and a comparison by
-reading, not a proof.
+copy, and between that copy and your code there are tests, a comparison by
+reading and an executed comparison, not a proof.
 
 The properties were not chosen because they looked provable. That catalog has
 thirty-five propositions — seven about the state transition, the rest about
@@ -2362,22 +2458,24 @@ production code.
 Between the two there are four rewritten functions, `MapaVotos` in place of a
 `HashMap`, our `SszList` and `SszBitlist`, a hash that is not SSZ, logging and
 metrics that do nothing, and five hand-written models on the Lean side. What
-backs their behaving the same is the tests and a function-by-function
-comparison, done by reading. A refinement proof — production, adapted copy,
+backs their behaving the same is the tests, a function-by-function comparison
+done by reading, and the executed comparison against your crate. A refinement
+proof — production, adapted copy,
 translated definitions — does not exist. Nor is it stated that the theorems
 hold for any hash: the hypothesis `HashDevuelve` is about the hash functions
 of this crate. That no proof uses the value of the hash makes it plausible, not
 proved.
 
-**The tests do not compare the two versions.** All eighteen run on this crate.
-Your six pin the behaviour you expected; the expected values of our twelve come
-from reading your code. What is missing is a harness that hands the same state
-and the same block to both and compares the result and the state left behind,
-on rejection too. There are two obstacles. The hash here is not yours, so from
-`state_transition` the two versions compute different roots. And
-`process_attestations`, which does not use the hash, is private in your crate.
-The harness would have to live on your side, or this crate would have to be
-able to plug in the real hash for the tests only.
+**The comparison against your crate is executed, not proved.** It is 16,008
+transitions with no difference, not all possible ones. It is against one
+commit, `35c074b`. It reaches states of 9 validators and a few dozen slots,
+except for one case that fills the history: it does not generate states with
+thousands of pending roots, which is where the cost of the rewrites weighs. It
+compares with your hash on both sides, so the stand-in hash is not exercised
+there. Of a panic it compares that it happens, not its message. And the bridge
+that converts between the two sets of types is our code: every comparison
+checks that converting there and back changes nothing, but it is taken on
+trust.
 
 **"Does not panic or hang" is about the translated program.** The final result
 says that the translation of `state_transition` returns a value under its

@@ -1,0 +1,16 @@
+[package]
+name = "mini-stf-diferencial"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Este crate NO se traduce a Lean. Corre los fuentes de ../mini-stf al lado del
+# crate de ethlambda, sobre las mismas entradas, y compara. Ver README.md.
+
+[dependencies]
+# La misma que usa ../mini-stf, cuyos fuentes se compilan aca adentro.
+thiserror = "2"
+
+# El codigo de ethlambda, fijado en el commit contra el que esta hecho mini-stf.
+ethlambda-state-transition = { git = "https://github.com/lambdaclass/ethlambda", rev = "35c074badf975210a7ab3668040aabdd1d80c20f" }
+ethlambda-types = { git = "https://github.com/lambdaclass/ethlambda", rev = "35c074badf975210a7ab3668040aabdd1d80c20f" }

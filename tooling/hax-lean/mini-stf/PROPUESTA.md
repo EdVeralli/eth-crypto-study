@@ -11,7 +11,9 @@ las otras cuatro se reescribieron, y este documento dice exactamente qué
 necesitó cada una y por qué. Alrededor de ellas hay sustitutos nuestros: los
 tipos copiados, las listas SSZ, el mapa de votos, el hash y el logging. Todo lo
 que sigue está demostrado sobre esa copia, y lo que la separa del código de
-ustedes está en **Límites honestos**.
+ustedes está en **Límites honestos**. Que la copia hace lo mismo que el
+original no está demostrado, pero está comparado ejecutando los dos: 16.008
+transiciones sobre las mismas entradas, sin ninguna diferencia.
 
 Trae además teoremas, porque una traducción que chequea es sólo la mitad de la
 pregunta — la otra mitad es si se puede demostrar algo sobre lo que sale. No son
@@ -88,14 +90,16 @@ Lo que **no** está demostrado, dicho de una vez:
   y la cuarta, `process_block_header`, tiene un test nuestro. Revisando contra
   su código encontramos además un punto donde no hacían lo mismo, con una raíz
   pendiente repetida, y lo arreglamos. Las dos cosas están en **Un bug que la
-  reescritura introdujo**. Ningún test corre las dos versiones lado a lado:
-  todos ejercitan esta, y los valores esperados de los nuestros salen de leer
-  su código. Que la cadena de herramientas traduce bien se le cree a la cadena
-  de herramientas.
+  reescritura introdujo**. Aparte hay una comparación ejecutada: un crate al
+  lado de éste corre estos mismos fuentes y el crate de ustedes sobre las
+  mismas entradas, y exige el mismo resultado y el mismo estado final. Está en
+  **La comparación ejecutada contra su crate**. Que la cadena de herramientas
+  traduce bien se le cree a la cadena de herramientas.
 - **Que valga sobre el código de producción.** Los teoremas hablan de las
   definiciones que salen de traducir este crate. Entre este crate y el de
-  ustedes hay sustitutos, y no hay una demostración de que se comporten igual.
-  Lo exacto es "demostrado sobre la copia adaptada".
+  ustedes hay sustitutos. Que se comportan igual lo respaldan los tests y esa
+  comparación; una demostración no hay. Lo exacto es "demostrado sobre la copia
+  adaptada".
 
 "Cero `sorry`" quiere decir que no hay ningún hueco en lo que sí se afirma. No
 quiere decir que esté todo afirmado.
@@ -347,6 +351,27 @@ cargo test
 
 Pasan dieciocho.
 
+### La comparación contra su crate
+
+Es un comando aparte, porque necesita red y mucho más disco. Desde
+`tooling/hax-lean`, fuera del contenedor:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" \
+  -v dif-target:/target -e CARGO_TARGET_DIR=/target \
+  -v dif-cargo-registry:/root/.cargo/registry \
+  -v dif-cargo-git:/root/.cargo/git \
+  -v dif-rustup:/root/.rustup \
+  hax-lean bash /hax/mini-stf-diferencial/correr.sh
+```
+
+Tiene que terminar en `test result: ok. 26 passed`. La primera vez baja el
+compilador que ustedes fijan, su repo en `35c074b` y sus dependencias, y las
+compila: unos diez minutos y alrededor de 15 GB en esos cuatro volúmenes. Las
+siguientes tardan un minuto y medio. Qué compara está en **La comparación
+ejecutada contra su crate**.
+
 ## Qué contiene el crate
 
 Todo, con las líneas tal como se entrega.
@@ -355,12 +380,12 @@ Todo, con las líneas tal como se entrega.
 |---|---|---|
 | `src/stf.rs` | 2067 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, diecinueve auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
 | `src/justified_slots_ops.rs` | 90 | **de ustedes** — sin cambios salvo las líneas de `use`. |
-| `src/tipos.rs` | 510 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto y `State::from_genesis`, copiada sin cambios. |
+| `src/tipos.rs` | 529 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto y `State::from_genesis`, copiada sin cambios. Las cinco implementaciones del sustituto llevan un `#[cfg(not(hash_real))]`, que es por donde la comparación enchufa el hash de ustedes. |
 | `src/ssz.rs` | 154 | nuestro — sustitutos de `SszList` y `SszBitlist`. |
 | `src/mapa.rs` | 262 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
 | `src/stubs.rs` | 49 | nuestro — `tracing` y métricas que no hacen nada. |
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
-| `Cargo.toml` | 10 | nuestro. |
+| `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
 | `regenerar.sh` | 43 | nuestro — extraer, restaurar, compilar, chequear la base de confianza. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
@@ -372,9 +397,10 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 149 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 1831 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 1890 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
+| `../mini-stf-diferencial/` | 1207 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes: siete archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
 
 Los dos archivos marcados **imprescindible** no son extras opcionales; ver
 **Cómo correrlo**.
@@ -536,9 +562,78 @@ avanzar el tramo al escribir los votos, y serializar aunque haya error. Cada
 uno hace fallar al menos uno de estos cinco. Los trece tests anteriores pasan
 con los seis: esos caminos no estaban cubiertos.
 
-Los valores esperados, otra vez, salen de leer su código. Lo que sigue
-faltando es un test que corra las dos versiones sobre la misma entrada y
-compare; está en **Límites honestos**.
+Los valores esperados, otra vez, salen de leer su código. Correr las dos
+versiones sobre la misma entrada es lo que hace la sección que sigue.
+
+### La comparación ejecutada contra su crate
+
+Todo lo anterior ejercita esta copia. `../mini-stf-diferencial/` hace lo que
+faltaba: corre estos mismos fuentes al lado de `ethlambda-state-transition`,
+bajado por Cargo en `35c074b`, y compara.
+
+**El hash era la traba, y se resuelve con cinco líneas.** Con el hash
+sustituto las dos versiones calculan raíces distintas y no hay nada que
+comparar. En `src/tipos.rs` las cinco implementaciones del sustituto llevan
+ahora `#[cfg(not(hash_real))]`. En este crate esa marca nunca se prende. La
+prende el arnés, que incluye estos archivos con `#[path]`, sin copiarlos, y
+pone en su lugar cinco implementaciones que convierten el valor a su tipo y le
+piden la raíz a su código. El atributo ocupa un renglón que estaba en blanco,
+así que la traducción no se entera: `Funs.lean` y `Types.lean` salen byte a
+byte iguales que antes.
+
+Con el mismo hash se compara `state_transition` entera, que es pública en los
+dos crates y pasa por las cuatro funciones reescritas. Se pide igualdad: el
+mismo resultado —aceptar, rechazar con el mismo error y los mismos campos, o
+entrar en pánico— y el mismo estado final, campo por campo, también cuando
+rechaza.
+
+| Test | Qué compara | Casos |
+|---|---|---|
+| `el_genesis_es_el_mismo` | `State::from_genesis` de los dos lados | 5 |
+| `guion_desde_el_genesis` | una cadena de bloques armada a mano hasta el slot 60, con slots salteados, y ocho bloques inválidos sobre cada estado | 486 transiciones |
+| `bloques_al_azar_desde_el_genesis` | 300 cadenas de bloques al azar desde el génesis, de 1 a 9 validadores | 11.784 transiciones |
+| `estados_mal_formados` | 600 estados alcanzables con un invariante roto, y bloques al azar encima | 3.734 transiciones |
+| `el_limite_del_historial` | un bloque que llena el historial justo, y dos que lo pasarían | 3 transiciones |
+| `la_poda_en_el_borde` | la finalidad avanza con una raíz pendiente en el slot finalizado y otra en el siguiente | 1 transición |
+| `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` y `attestation_data_matches_chain`, llamadas directo | 450.000 llamadas |
+| `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar | 80.000 operaciones |
+
+Son 16.008 transiciones: 9.578 aceptadas y 6.430 rechazadas. **En ninguna hubo
+diferencia.** Lo mismo en las llamadas directas. Los dieciocho tests de este
+crate pasan también con el hash real.
+
+Tres cosas sobre qué tan lejos llega:
+
+- De los catorce errores que puede devolver `state_transition` aparecen trece.
+  El que falta, `SlotMismatch`, no se alcanza desde ahí: `process_slots` deja
+  el slot del estado igual al del bloque antes de que se lo compare.
+- De los 6.430 rechazos, 5.116 dejan el estado distinto de como estaba. Ese
+  estado a medio modificar también coincide.
+- Los estados mal formados son los de un ancla de checkpoint-sync rota: doce
+  clases, entre ellas las raíces pendientes repetidas, desordenadas o en cero,
+  y el justificado apuntando a una raíz que no está en el historial. Sobre
+  ellos tampoco hubo diferencia, ni pánicos: las guardas rechazan antes.
+
+**Confirma por otro camino lo que dice `ST-7`.** En las 11.784 transiciones
+sobre estados alcanzables el justificado nunca cambió de raíz sin cambiar de
+slot. En los estados mal formados lo hizo 87 veces, en las dos versiones.
+
+**Controles.** Sembramos catorce diferencias en estos fuentes, una por vez, y
+corrimos la comparación: detecta las catorce. Cuatro no las detecta ninguno de
+los dieciocho tests de este crate: la supermayoría con `>` estricto, no ver
+nunca un slot justificable entre el source y el target, informar el último bit
+fuera de rango en vez del primero, y podar también el slot siguiente al
+finalizado. Y tres sólo aparecen sobre estados mal formados: el empate de
+slots con `>`, quedarse con la primera aparición de una raíz repetida, y no
+podar una raíz que falta del historial. La primera versión del generador
+dejaba pasar dos de las catorce; por eso hay un caso armado a mano para la
+poda en el borde, y votos con varios bits fuera de rango a la vez.
+
+Los casos al azar salen de un generador con semilla fija, así que cada corrida
+compara exactamente lo mismo y las cifras de arriba son las que imprime. El
+detalle, y lo que esta comparación no dice, está en
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md) y en
+**Límites honestos**.
 
 ## Qué recibe
 
@@ -2017,8 +2112,8 @@ distintas y ninguna reemplaza a otra:
 | `ST-7` | demostrada con la hipótesis `hhist` | demostrada, del primer bloque aceptado en adelante | no transferida |
 
 "No transferida" quiere decir lo mismo en todas las filas: el teorema habla de
-la copia adaptada, y entre esa copia y el código de ustedes hay tests y una
-comparación por lectura, no una demostración.
+la copia adaptada, y entre esa copia y el código de ustedes hay tests, una
+comparación por lectura y una comparación ejecutada, no una demostración.
 
 Las propiedades no se eligieron porque parecieran demostrables. Ese catálogo
 tiene treinta y cinco proposiciones — siete sobre la transición de estado, el
@@ -2369,22 +2464,23 @@ verificado **sea** el código de producción.
 producción.** Entre los dos hay cuatro funciones reescritas, `MapaVotos` en
 lugar de un `HashMap`, nuestras `SszList` y `SszBitlist`, un hash que no es
 SSZ, logging y métricas que no hacen nada, y cinco modelos escritos a mano del
-lado de Lean. Lo que respalda que se comportan igual son los tests y una
-comparación función por función, hecha leyendo. Una demostración de
+lado de Lean. Lo que respalda que se comportan igual son los tests, una
+comparación función por función hecha leyendo, y la comparación ejecutada
+contra su crate. Una demostración de
 refinamiento —producción, copia adaptada, definiciones traducidas— no existe.
 Tampoco está enunciado que los teoremas valgan para cualquier hash: la
 hipótesis `HashDevuelve` habla de las funciones de hash de este crate. Que
 ninguna demostración use el valor del hash lo hace plausible, no demostrado.
 
-**Los tests no comparan las dos versiones.** Corren los dieciocho sobre este
-crate. Los seis de ustedes fijan el comportamiento que ustedes esperaban; los
-valores esperados de los doce nuestros salen de leer su código. Falta un
-arnés que le pase el mismo estado y el mismo bloque a las dos y compare el
-resultado y el estado que queda, también cuando rechaza. Hay dos trabas. El
-hash de acá no es el de ustedes, así que desde `state_transition` las dos
-versiones calculan raíces distintas. Y `process_attestations`, que no usa el
-hash, es privada en su crate. El arnés tendría que vivir del lado de ustedes, o
-este crate tendría que poder enchufar el hash real sólo para los tests.
+**La comparación con su crate es ejecutada, no demostrada.** Son 16.008
+transiciones sin diferencia, no todas las posibles. Es contra un commit,
+`35c074b`. Llega hasta estados de 9 validadores y unas decenas de slots, salvo
+un caso que llena el historial: no genera estados con miles de raíces
+pendientes, que es donde pesa el costo de las reescrituras. Compara con el
+hash de ustedes en los dos lados, así que el hash sustituto no se ejercita
+ahí. De un pánico compara que ocurra, no su mensaje. Y el puente que convierte
+entre los dos juegos de tipos es código nuestro: cada comparación verifica
+que convertir de ida y vuelta no cambie nada, pero se le cree.
 
 **"No entra en pánico ni se cuelga" es sobre el programa traducido.** El
 resultado final dice que la traducción de `state_transition` devuelve un valor
