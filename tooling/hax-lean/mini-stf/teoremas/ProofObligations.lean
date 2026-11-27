@@ -13063,6 +13063,258 @@ theorem try_finalize_exacta (h64 : UScalarTy.Usize.numBits = 64)
 
 end FIN
 
+/- ===========================================================================
+   Teorema 32 — `process_slots`: que deja, y que es el lazo de la especificacion
+
+   De `process_slots` habia dos enunciados (`ST-1`): si acepta, el estado
+   queda en el slot pedido; y si el slot pedido no esta en el futuro, rechaza
+   sin tocar el estado. Ninguno dice que estado deja cuando acepta.
+
+   - `process_slots_exacta`: el estado que deja es el de antes con dos
+     cambios y nada mas. El slot pasa a ser el pedido, y el ultimo header
+     tiene guardada la raiz del estado: el hash del estado si el header no
+     la tenia, y la que ya tenia si la tenia.
+
+   Y hay un comentario de ethlambda sobre esta funcion. La especificacion
+   avanza de a un slot, en un `while`; el codigo salta directo al slot
+   pedido, y el comentario dice que es equivalente y da tres razones. Aca
+   esta enunciado y demostrado, con la condicion que le hacia falta:
+
+   - `process_slots_es_el_lazo`: lo que devuelve es lo mismo que correr el
+     lazo de la especificacion (`lazo`), siempre que, si el header no tenia
+     guardada la raiz, el hash del estado no sea cero.
+   - `process_slots_no_es_el_lazo`: y la condicion hace falta. Si el hash
+     del estado es cero y hay mas de un slot que avanzar, el lazo vuelve a
+     calcular el hash en la segunda vuelta, sobre el estado con el slot ya
+     incrementado, y el codigo no. Quedan dos estados distintos.
+
+   El motivo esta en como se sabe si la raiz ya esta guardada: tanto el
+   codigo como la especificacion preguntan si es cero. Un hash que da cero
+   se confunde con "todavia no se guardo". Con SHA-256 eso no pasa en la
+   practica; pero la primera razon del comentario ("the state root is only
+   cached on the first iteration") lo esta suponiendo sin decirlo.
+
+   `lazo` es el `while` de `process_slots` en leanSpec, leido en `0b7d33e`:
+   mientras el slot sea menor que el pedido, guardar el hash si el header no
+   tiene raiz, y sumar uno al slot. Lleva la cantidad de vueltas como
+   argumento para que Lean vea que termina.
+
+   El hash entra como una funcion `H` cualquiera, con una sola hipotesis:
+   que el hash traducido del estado de partida devuelva `H state`. No se
+   usa nada mas del hash.
+   =========================================================================== -/
+
+namespace PS
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 JS EX
+
+/-- El hash traducido del estado, "reflejado": lo que devuelve es lo que
+    devuelve. Sirve para nombrar la raiz sin suponer nada del hash. -/
+theorem state_hash_refleja (s : tipos.State) :
+    ⦃ ⌜ True ⌝ ⦄ tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root s
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root s = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ hr => hr)
+
+/-- El estado con el slot en `t` y la raiz `raiz` guardada en el ultimo
+    header. Todo lo demas, igual. -/
+def conRaiz (s : tipos.State) (raiz : tipos.H256) (t : Std.U64) : tipos.State :=
+  { s with slot := t,
+           latest_block_header := { s.latest_block_header with state_root := raiz } }
+
+section
+attribute [local spec] EX.h256_eq_exacta_spec state_hash_refleja time_slots_total
+  inc_slots_total
+
+theorem process_slots_exacta_spec (state : tipos.State) (t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
+    ⦃ PostCond.mayThrow (fun r => ⌜
+        (t.val ≤ state.slot.val →
+          r = (.Err (stf.Error.StateSlotIsNewer t state.slot), state)) ∧
+        (state.slot.val < t.val →
+          ∃ raiz,
+            (state.latest_block_header.state_root = tipos.H256.ZERO →
+              tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root state = ok raiz) ∧
+            (state.latest_block_header.state_root ≠ tipos.H256.ZERO →
+              raiz = state.latest_block_header.state_root) ∧
+            r = (.Ok (), conRaiz state raiz t)) ⌝) ⦄ := by
+  unfold stf.process_slots
+  hax_mvcgen
+  -- 1. el slot pedido no esta en el futuro: rechaza sin tocar el estado
+  · rename_i g hge
+    exact ⟨fun _ => trivial, fun hlt => absurd hlt (by scalar_tac)⟩
+  -- 2. el header no tenia la raiz: se guarda el hash del estado
+  · rename_i g hnge b hb hbt raiz hraiz d hd hle u
+    exact ⟨fun h => absurd h (by scalar_tac),
+      fun _ => ⟨raiz, fun _ => hraiz, fun hne => absurd (hb.mp hbt) hne, rfl⟩⟩
+  -- 3. ya la tenia: queda la que estaba
+  · rename_i g hnge b hb hbf d hd hle u
+    exact ⟨fun h => absurd h (by scalar_tac),
+      fun _ => ⟨state.latest_block_header.state_root,
+        fun hz => absurd (hb.mpr hz) hbf, fun _ => rfl, rfl⟩⟩
+end
+
+/-- `process_slots`, exacta. Si el slot pedido no esta en el futuro, rechaza
+    con `StateSlotIsNewer` y devuelve el estado sin tocar. Si esta en el
+    futuro, acepta, y el estado que deja es el de antes con dos cambios: el
+    slot es el pedido, y el ultimo header tiene guardada la raiz del estado
+    (el hash, si no la tenia; la que ya tenia, si la tenia). -/
+theorem process_slots_exacta (state : tipos.State) (t : Std.U64)
+    (r : (core.result.Result Unit stf.Error) × tipos.State)
+    (h : stf.process_slots state t = ok r) :
+    (t.val ≤ state.slot.val →
+      r = (.Err (stf.Error.StateSlotIsNewer t state.slot), state)) ∧
+    (state.slot.val < t.val →
+      ∃ raiz,
+        (state.latest_block_header.state_root = tipos.H256.ZERO →
+          tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root state = ok raiz) ∧
+        (state.latest_block_header.state_root ≠ tipos.H256.ZERO →
+          raiz = state.latest_block_header.state_root) ∧
+        r = (.Ok (), conRaiz state raiz t)) :=
+  of_triple_mayThrow (process_slots_exacta_spec state t) h
+
+open Classical in
+/-- Un paso del lazo de la especificacion: si el header no tiene guardada la
+    raiz del estado la guarda, y avanza un slot. -/
+noncomputable def paso (H : tipos.State → tipos.H256) (s : tipos.State) (t : Std.U64)
+    (h : s.slot.val < t.val) : tipos.State :=
+  { s with
+    slot := Aeneas.Std.U64.ofNatCore (s.slot.val + 1)
+      (Nat.lt_of_le_of_lt (Nat.succ_le_of_lt h) t.hBounds),
+    latest_block_header :=
+      { s.latest_block_header with
+        state_root :=
+          if s.latest_block_header.state_root = tipos.H256.ZERO then H s
+          else s.latest_block_header.state_root } }
+
+/-- El lazo de la especificacion: mientras el slot sea menor que `t`, un
+    paso. El primer argumento es el tope de vueltas. -/
+noncomputable def lazo (H : tipos.State → tipos.H256) :
+    ℕ → tipos.State → Std.U64 → tipos.State
+  | 0, s, _ => s
+  | k + 1, s, t => if h : s.slot.val < t.val then lazo H k (paso H s t h) t else s
+
+theorem paso_slot (H : tipos.State → tipos.H256) (s : tipos.State) (t : Std.U64)
+    (h : s.slot.val < t.val) : (paso H s t h).slot.val = s.slot.val + 1 := by
+  simp [paso]
+
+theorem lazo_solo_avanza (H : tipos.State → tipos.H256) (k : ℕ) :
+    ∀ (s : tipos.State) (t : Std.U64),
+      s.latest_block_header.state_root ≠ tipos.H256.ZERO →
+      s.slot.val ≤ t.val → k = t.val - s.slot.val →
+      lazo H k s t = { s with slot := t } := by
+  induction k with
+  | zero =>
+    intro s t _ hle hk
+    have ht : t = s.slot := UScalar.eq_of_val_eq (by omega)
+    subst ht
+    rfl
+  | succ k ih =>
+    intro s t hne hle hk
+    have hlt : s.slot.val < t.val := by omega
+    unfold lazo
+    rw [dif_pos hlt]
+    have hs := paso_slot H s t hlt
+    rw [ih (paso H s t hlt) t (by simp [paso, hne]) (by omega) (by omega)]
+    simp [paso, hne]
+
+open Classical in
+/-- `process_slots` hace lo mismo que el lazo de la especificacion, que avanza
+    de a un slot. Pide una sola cosa: que si el header no tenia guardada la
+    raiz, el hash del estado no sea cero. -/
+theorem process_slots_es_el_lazo (H : tipos.State → tipos.H256)
+    (state : tipos.State) (t : Std.U64)
+    (r : (core.result.Result Unit stf.Error) × tipos.State)
+    (h : stf.process_slots state t = ok r)
+    (hlt : state.slot.val < t.val)
+    (hH : tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root state = ok (H state))
+    (hno : state.latest_block_header.state_root = tipos.H256.ZERO →
+      H state ≠ tipos.H256.ZERO) :
+    r = (.Ok (), lazo H (t.val - state.slot.val) state t) := by
+  obtain ⟨raiz, hz, hnz, hr⟩ := (process_slots_exacta state t r h).2 hlt
+  rw [hr]
+  congr 1
+  obtain ⟨k, hk⟩ : ∃ k, t.val - state.slot.val = k + 1 :=
+    ⟨t.val - state.slot.val - 1, by omega⟩
+  rw [hk]
+  unfold lazo
+  rw [dif_pos hlt]
+  have hs := paso_slot H state t hlt
+  have hraiz : (paso H state t hlt).latest_block_header.state_root = raiz := by
+    by_cases hc : state.latest_block_header.state_root = tipos.H256.ZERO
+    · have he := hz hc
+      rw [hH] at he
+      simp only [RustM.ok.injEq] at he
+      simp [paso, hc, he]
+    · simp [paso, hc, hnz hc]
+  have hne : (paso H state t hlt).latest_block_header.state_root ≠ tipos.H256.ZERO := by
+    rw [hraiz]
+    by_cases hc : state.latest_block_header.state_root = tipos.H256.ZERO
+    · have he := hz hc
+      rw [hH] at he
+      simp only [RustM.ok.injEq] at he
+      rw [← he]
+      exact hno hc
+    · rw [hnz hc]
+      exact hc
+  rw [lazo_solo_avanza H k _ t hne (by omega) (by omega)]
+  have hp : paso H state t hlt =
+      { state with slot := (paso H state t hlt).slot,
+                   latest_block_header :=
+                     { state.latest_block_header with state_root := raiz } } := by
+    rw [← hraiz]
+    rfl
+  rw [hp]
+  rfl
+
+open Classical in
+/-- Y la condicion hace falta. Si el header no tenia la raiz, el hash del
+    estado es cero y hay mas de un slot que avanzar, el lazo de la
+    especificacion vuelve a calcular el hash en la segunda vuelta y
+    `process_slots` no: quedan dos estados distintos. -/
+theorem process_slots_no_es_el_lazo (H : tipos.State → tipos.H256)
+    (state : tipos.State) (t : Std.U64)
+    (r : (core.result.Result Unit stf.Error) × tipos.State)
+    (h : stf.process_slots state t = ok r)
+    (hlt1 : state.slot.val < t.val)
+    (hlt2 : (paso H state t hlt1).slot.val < t.val)
+    (hH : tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root state = ok (H state))
+    (hz : state.latest_block_header.state_root = tipos.H256.ZERO)
+    (hcero : H state = tipos.H256.ZERO)
+    (hsig : H (paso H state t hlt1) ≠ tipos.H256.ZERO) :
+    r.2 ≠ lazo H (t.val - state.slot.val) state t := by
+  obtain ⟨raiz, hz', -, hr⟩ := (process_slots_exacta state t r h).2 hlt1
+  have hraiz : raiz = tipos.H256.ZERO := by
+    have he := hz' hz
+    rw [hH] at he
+    simp only [RustM.ok.injEq] at he
+    rw [← he, hcero]
+  intro heq
+  have h1 : r.2.latest_block_header.state_root = tipos.H256.ZERO := by
+    rw [hr]
+    simp [conRaiz, hraiz]
+  have hs1 := paso_slot H state t hlt1
+  have hs2 := paso_slot H (paso H state t hlt1) t hlt2
+  obtain ⟨k, hk⟩ : ∃ k, t.val - state.slot.val = k + 2 :=
+    ⟨t.val - state.slot.val - 2, by omega⟩
+  have h2 : (lazo H (t.val - state.slot.val) state t).latest_block_header.state_root =
+      H (paso H state t hlt1) := by
+    rw [hk]
+    unfold lazo
+    rw [dif_pos hlt1]
+    unfold lazo
+    rw [dif_pos hlt2]
+    have hr2 : (paso H (paso H state t hlt1) t hlt2).latest_block_header.state_root =
+        H (paso H state t hlt1) := by
+      simp [paso, hz, hcero]
+    rw [lazo_solo_avanza H k _ t (by rw [hr2]; exact hsig) (by omega) (by omega)]
+    exact hr2
+  rw [heq, h2] at h1
+  exact hsig h1
+
+end PS
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -13180,3 +13432,6 @@ end FIN
 #print axioms FIN.try_finalize_finaliza
 #print axioms FIN.try_finalize_raices
 #print axioms FIN.try_finalize_exacta
+#print axioms PS.process_slots_exacta
+#print axioms PS.process_slots_es_el_lazo
+#print axioms PS.process_slots_no_es_el_lazo

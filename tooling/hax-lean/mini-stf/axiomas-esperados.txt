@@ -44,7 +44,7 @@ supuestos/FunsExternal.lean: hash
 supuestos/FunsExternal.lean: BuildHasher
 supuestos/FunsExternal.lean: RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (119) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (122) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -164,3 +164,6 @@ FIN.try_finalize_no_finaliza: Classical.choice, Quot.sound, core.Array.Insts.Cor
 FIN.try_finalize_finaliza: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 FIN.try_finalize_raices: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 FIN.try_finalize_exacta: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+PS.process_slots_exacta: Classical.choice, Quot.sound, propext
+PS.process_slots_es_el_lazo: Classical.choice, Quot.sound, propext
+PS.process_slots_no_es_el_lazo: Classical.choice, Quot.sound, propext

@@ -60,7 +60,7 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento diecinueve,
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento veintidós,
 listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
 la vista.
 
@@ -75,8 +75,9 @@ Lo que **no** está demostrado, dicho de una vez:
   la lista de attestations no tenga más de 4096 elementos. En Rust el tipo lo
   garantiza; la traducción a Lean no lo conserva, y hay que pedirlo.
 - **Que el código sea equivalente a la especificación.** Sobre estados
-  arbitrarios no lo es: encontramos tres puntos donde se comportan distinto
-  —el tercero, inalcanzable en la práctica—, y están contados más abajo.
+  arbitrarios no lo es: encontramos cuatro puntos donde se comportan distinto
+  —el tercero y el cuarto, inalcanzables en la práctica—, y están contados más
+  abajo.
 - **Que `ST-7` valga sin condiciones.** Sobre los estados alcanzables desde el
   génesis vale a partir del primer bloque aceptado, que es como la enuncia el
   catálogo: en ese primer bloque la raíz cambia en el slot 0 a propósito. Sobre
@@ -231,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (119 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `119` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (122 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `122` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento diecinueve demostraciones. Al final imprime de qué axiomas
+Lean aceptó las ciento veintidós demostraciones. Al final imprime de qué axiomas
 depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -391,13 +392,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 13182 | nuestro — los teoremas. |
-| `axiomas.txt` | 1795 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 13437 | nuestro — los teoremas. |
+| `axiomas.txt` | 1809 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 166 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 169 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 1996 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2030 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1219 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes: siete archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -637,7 +638,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento diecinueve resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento veintidós resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -759,6 +760,9 @@ detalle, y lo que esta comparación no dice, está en
 | `FIN.try_finalize_finaliza` | **cuando finaliza, qué deja**: el finalizado es el source, la ventana pierde los bits que quedaron atrás, el resto del estado no cambia, y del mapa quedan las raíces posteriores al source con sus votos |
 | `FIN.try_finalize_raices` | las raíces que quedan son las del mapa que `root_to_slot` pone después del source, en el mismo orden |
 | `FIN.try_finalize_exacta` | todo junto, con la función devolviendo |
+| `PS.process_slots_exacta` | **qué deja `process_slots`**: el estado de antes con el slot pedido y la raíz del estado guardada en el header, y nada más |
+| `PS.process_slots_es_el_lazo` | **`process_slots` hace lo mismo que el lazo de la especificación**, si el hash del estado no es cero |
+| `PS.process_slots_no_es_el_lazo` | y esa condición hace falta: con el hash en cero, el lazo y el código dejan estados distintos |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2218,8 +2222,54 @@ cuatro resultados sobre `try_finalize`, de los mismos diez que su `def`.
 **Lo que no está.** "Queda" está dicho sobre lo que responde la búsqueda
 traducida, `slot_de_raiz`, sin abrir el modelo del `HashMap`. Piden `usize` de
 64 bits. Y de las funciones que tocan el estado faltan el conteo de votos con
-la justificación al alcanzar la supermayoría, la serialización completa y
-`process_slots`.
+la justificación al alcanzar la supermayoría y la serialización completa.
+
+### `process_slots` es el lazo de la especificación
+
+De `process_slots` había dos enunciados, los de `ST-1`: si acepta, el estado
+queda en el slot pedido; y si el slot pedido no está en el futuro, rechaza sin
+tocar el estado. Faltaba decir qué estado deja.
+
+**Qué deja.** `PS.process_slots_exacta`: el estado de antes con dos cambios y
+nada más. El slot pasa a ser el pedido, y el último header queda con la raíz
+del estado guardada: el hash del estado si el header no la tenía, y la que ya
+tenía si la tenía.
+
+**Un comentario de ustedes, verificado.** La especificación avanza de a un
+slot, en un `while`. Su código salta directo al slot pedido, y el comentario de
+arriba de la función dice que es equivalente y da tres razones. Escribimos ese
+`while` en Lean, tal como está en leanSpec en `0b7d33e`:
+
+```lean
+def lazo (H : tipos.State → tipos.H256) : ℕ → tipos.State → Std.U64 → tipos.State
+  | 0, s, _ => s
+  | k + 1, s, t => if h : s.slot.val < t.val then lazo H k (paso H s t h) t else s
+```
+
+donde `paso` guarda el hash en el header si el header no tiene raíz, y le suma
+uno al slot. `PS.process_slots_es_el_lazo` dice que lo que devuelve
+`process_slots` es lo que devuelve ese lazo. Pide una condición que el
+comentario no menciona: que, si el header no tenía guardada la raíz, **el hash
+del estado no sea cero**.
+
+**La condición hace falta** (`PS.process_slots_no_es_el_lazo`). Tanto el código
+como la especificación saben si la raíz ya está guardada preguntando si es
+cero. Si el hash del estado diera cero, guardarlo deja el header igual que
+antes; en la vuelta siguiente la especificación vuelve a calcular el hash,
+ahora sobre el estado con el slot ya incrementado, y el código de ustedes no.
+Quedan dos estados distintos. Con SHA-256 eso no pasa en la práctica. Pero la
+primera de las tres razones del comentario —que la raíz sólo se guarda en la
+primera vuelta— lo está suponiendo.
+
+El hash entra como una función cualquiera, con una sola hipótesis: que el hash
+traducido del estado de partida devuelva ese valor. No se usa nada más de él,
+así que el resultado no depende de que el hash de este crate sea un sustituto.
+
+Controles negativos, dos. Con los dos campos del error cambiados de lugar, la
+especificación exacta no cierra. Y con un lazo que guarda el hash en todas las
+vueltas, la equivalencia tampoco.
+
+Los tres resultados dependen sólo de los tres axiomas de Lean.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2271,7 +2321,7 @@ distintas y ninguna reemplaza a otra:
 
 | Proposición | En Lean, sobre este crate | En todo estado alcanzable desde el génesis | Sobre el código de producción |
 |---|---|---|---|
-| `ST-1` | demostrada, en dos enunciados | no pide hipótesis sobre el estado | no transferida |
+| `ST-1` | demostrada, en dos enunciados, más el estado exacto que deja | no pide hipótesis sobre el estado | no transferida |
 | `ST-2` | demostrada | no pide hipótesis sobre el estado | no transferida |
 | `ST-3` | demostrada, sobre la transición entera | no pide hipótesis sobre el estado | no transferida |
 | `ST-4` | demostrada: el paso y el invariante | demostrada | no transferida |
@@ -2349,6 +2399,7 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | `hay_slot_justificable`, exacta | 3 | 3 | — | — |
 | la bandera de "la raíz queda" | 6 | 3 | — | 3 |
 | qué hace `try_finalize`, los cuatro resultados | 10 | 3 | 3 | 4 |
+| `process_slots`: qué deja y que es el lazo de la especificación, los tres resultados | 3 | 3 | — | — |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2437,7 +2488,7 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento diecinueve y
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento veintidós y
 no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
 `chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
 contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
@@ -2662,6 +2713,12 @@ la cadena de herramientas al traducir. Sí cubre el desborde aritmético: en la
 traducción una suma que desborda es una falla, así que demostrar que devuelve
 es demostrar que no desborda, y ahí un build de debug y uno de release hacen lo
 mismo.
+
+**`process_slots` es el lazo de la especificación salvo que el hash del estado
+sea cero.** Está demostrado en los dos sentidos: con el hash distinto de cero
+coinciden, y con el hash en cero y más de un slot que avanzar dejan estados
+distintos. Con SHA-256 no se alcanza en la práctica. Está en **`process_slots`
+es el lazo de la especificación**.
 
 **La regla de justificabilidad se corta en `2^62`.** Para distancias al
 finalizado de `2^62` slots o más, `slot_is_justifiable_after` deja de reconocer

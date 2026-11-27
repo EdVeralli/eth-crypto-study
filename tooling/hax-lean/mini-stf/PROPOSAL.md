@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and nineteen here, listed under **What you get**. Each
+about it are. There are one hundred and twenty-two here, listed under **What you get**. Each
 says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -73,8 +73,8 @@ What is **not** proved, said once:
   has no more than 4096 elements. In Rust the type guarantees it; the
   translation to Lean does not keep it, and it has to be asked.
 - **That the code is equivalent to the spec.** On arbitrary states it is not:
-  we found three points where they behave differently — the third one
-  unreachable in practice — and they are set out below.
+  we found four points where they behave differently — the third and the
+  fourth unreachable in practice — and they are set out below.
 - **That `ST-7` holds unconditionally.** On the states reachable from genesis
   it holds from the first accepted block onwards, which is how the catalog
   states it: in that first block the root changes at slot 0 on purpose. On an
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (119 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `119` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (122 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `122` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and nineteen proofs. At the end it prints which axioms each one depends
+one hundred and twenty-two proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -386,13 +386,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 13182 | ours — the theorems. |
-| `axiomas.txt` | 1795 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 13437 | ours — the theorems. |
+| `axiomas.txt` | 1809 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 166 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 169 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 1996 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2030 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1219 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -629,7 +629,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and nineteen named results:
+`teoremas/ProofObligations.lean` holds one hundred and twenty-two named results:
 
 | Result | What it is |
 |---|---|
@@ -751,6 +751,9 @@ under **Honest limits**.
 | `FIN.try_finalize_finaliza` | **when it finalizes, what it leaves**: the finalized checkpoint is the source, the window loses the bits left behind, the rest of the state does not change, and of the map the roots after the source stay, with their votes |
 | `FIN.try_finalize_raices` | the roots that stay are the map's roots that `root_to_slot` places after the source, in the same order |
 | `FIN.try_finalize_exacta` | all of it together, with the function returning |
+| `PS.process_slots_exacta` | **what `process_slots` leaves**: the state from before with the requested slot and the state root stored in the header, and nothing else |
+| `PS.process_slots_es_el_lazo` | **`process_slots` does the same as the spec's loop**, if the state's hash is not zero |
+| `PS.process_slots_no_es_el_lazo` | and that condition is needed: with a zero hash, the loop and the code leave different states |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2217,8 +2220,56 @@ results about `try_finalize`, on the same ten as its `def`.
 **What is not there.** "Stays" is said about what the translated lookup,
 `slot_de_raiz`, answers, without opening the `HashMap` model. They ask for a
 64-bit `usize`. And of the functions that touch the state, the vote count with
-justification on reaching the supermajority, the full serialization and
-`process_slots` are still missing.
+justification on reaching the supermajority and the full serialization are
+still missing.
+
+### `process_slots` is the spec's loop
+
+About `process_slots` there were two statements, those of `ST-1`: if it
+accepts, the state ends up at the requested slot; and if the requested slot is
+not in the future, it rejects without touching the state. What state it leaves
+was not said.
+
+**What it leaves.** `PS.process_slots_exacta`: the state from before with two
+changes and nothing else. The slot becomes the requested one, and the latest
+header ends up with the state root stored: the state's hash if the header did
+not have it, and the one it already had if it did.
+
+**A comment of yours, verified.** The spec advances one slot at a time, in a
+`while`. Your code jumps straight to the requested slot, and the comment above
+the function says that is equivalent and gives three reasons. We wrote that
+`while` in Lean, as it stands in leanSpec at `0b7d33e`:
+
+```lean
+def lazo (H : tipos.State → tipos.H256) : ℕ → tipos.State → Std.U64 → tipos.State
+  | 0, s, _ => s
+  | k + 1, s, t => if h : s.slot.val < t.val then lazo H k (paso H s t h) t else s
+```
+
+where `paso` stores the hash in the header if the header has no root, and adds
+one to the slot. `PS.process_slots_es_el_lazo` says that what `process_slots`
+returns is what that loop returns. It asks for a condition the comment does not
+mention: that, if the header did not have the root stored, **the state's hash
+is not zero**.
+
+**The condition is needed** (`PS.process_slots_no_es_el_lazo`). Both the code
+and the spec tell whether the root is already stored by asking if it is zero.
+If the state's hash came out zero, storing it leaves the header as it was; on
+the next iteration the spec computes the hash again, now over the state with
+the slot already incremented, and your code does not. Two different states
+result. With SHA-256 that does not happen in practice. But the first of the
+comment's three reasons — that the root is only cached on the first iteration —
+is assuming it.
+
+The hash comes in as an arbitrary function, with a single hypothesis: that the
+translated hash of the starting state returns that value. Nothing else about it
+is used, so the result does not depend on this crate's hash being a stand-in.
+
+Negative controls, two. With the two fields of the error swapped, the exact
+specification does not close. And with a loop that stores the hash on every
+iteration, neither does the equivalence.
+
+The three results depend only on Lean's three axioms.
 
 ### What this is against the catalog, stated exactly
 
@@ -2270,7 +2321,7 @@ and none stands in for another:
 
 | Proposition | In Lean, over this crate | In every state reachable from genesis | Over the production code |
 |---|---|---|---|
-| `ST-1` | proved, as two statements | asks nothing of the state | not transferred |
+| `ST-1` | proved, as two statements, plus the exact state it leaves | asks nothing of the state | not transferred |
 | `ST-2` | proved | asks nothing of the state | not transferred |
 | `ST-3` | proved, over the whole transition | asks nothing of the state | not transferred |
 | `ST-4` | proved: the step and the invariant | proved | not transferred |
@@ -2348,6 +2399,7 @@ own properties makes the exercise circular.
 | `hay_slot_justificable`, exact | 3 | 3 | — | — |
 | the flag for "the root stays" | 6 | 3 | — | 3 |
 | what `try_finalize` does, the four results | 10 | 3 | 3 | 4 |
+| `process_slots`: what it leaves and that it is the spec's loop, the three results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -2436,7 +2488,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and nineteen and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and twenty-two and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -2658,6 +2710,11 @@ mistake of the toolchain in translating. It does cover arithmetic overflow: in
 the translation an overflowing sum is a failure, so proving that it returns is
 proving that it does not overflow, and there a debug build and a release build
 do the same.
+
+**`process_slots` is the spec's loop unless the state's hash is zero.** It is
+proved both ways: with a non-zero hash they agree, and with a zero hash and
+more than one slot to advance they leave different states. With SHA-256 it is
+not reached in practice. It is under **`process_slots` is the spec's loop**.
 
 **The justifiability rule is cut off at `2^62`.** For distances to the
 finalized slot of `2^62` slots or more, `slot_is_justifiable_after` stops

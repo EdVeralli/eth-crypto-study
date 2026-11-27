@@ -1992,5 +1992,39 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Quedan, de las que tocan el estado: el conteo de votos y la
    >   justificacion al alcanzar la supermayoria, la serializacion completa y
    >   `process_slots`.
+
+   > Quinta nota del 27 nov 2026: **teorema 32, `process_slots` exacta y
+   > contra el lazo de la especificacion**. Namespace `PS`, tres resultados;
+   > el paquete pasa de 119 a 122.
+   >
+   > - `process_slots_exacta`: lo que deja es el estado de antes con el slot
+   >   pedido y la raiz del estado guardada en el header (el hash si no la
+   >   tenia, la que tenia si la tenia), y nada mas.
+   > - El comentario de ethlambda sobre esta funcion dice que saltar directo
+   >   al slot pedido equivale al `while` de la especificacion y da tres
+   >   razones. Se escribio ese `while` en Lean (`lazo`, leido de leanSpec en
+   >   `0b7d33e`) y se demostro la equivalencia: `process_slots_es_el_lazo`.
+   > - Pide una condicion que el comentario no dice: que el hash del estado
+   >   no sea cero. Y HACE FALTA: `process_slots_no_es_el_lazo` muestra que
+   >   con el hash en cero y mas de un slot que avanzar los dos dejan estados
+   >   distintos. El motivo: tanto el codigo como la especificacion saben si
+   >   la raiz esta guardada preguntando si es cero, asi que un hash que da
+   >   cero se confunde con "todavia no se guardo", y la especificacion lo
+   >   vuelve a calcular en la vuelta siguiente, con el slot ya incrementado.
+   > - Es un cuarto punto donde el codigo se aparta de la especificacion,
+   >   inalcanzable con SHA-256.
+   > - El hash entra como una funcion `H` cualquiera con una sola hipotesis
+   >   (el hash traducido del estado de partida devuelve `H state`), asi que
+   >   el resultado no depende de que nuestro hash sea un sustituto.
+   > - `lazo` lleva la cantidad de vueltas como argumento, para que Lean vea
+   >   que termina; y `paso` arma el slot nuevo con `U64.ofNatCore` y la
+   >   prueba de que `slot + 1` no pasa del slot pedido.
+   > - `paso` usa un `if` sobre una igualdad de `H256`, que no tiene
+   >   `DecidableEq` generado: va con `open Classical in` y `noncomputable`.
+   > - Salio a la primera. Controles negativos, dos: los campos del error
+   >   cambiados de lugar, y un lazo que guarda el hash en todas las vueltas.
+   > - Los tres dependen solo de los tres axiomas de Lean.
+   > - Quedan, de las que tocan el estado: el conteo de votos con la
+   >   justificacion al alcanzar la supermayoria, y la serializacion completa.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
