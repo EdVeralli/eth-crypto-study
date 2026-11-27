@@ -5,9 +5,13 @@ transición de estado de `crates/blockchain/state_transition`, y al correrle la
 cadena de herramientas de Rust a Lean produce un proyecto Lean que chequea: las
 doce funciones traducidas, cero `sorry`.
 
-No es un fork ni una reimplementación. Ocho de las doce funciones están sin
-cambios salvo comentarios; las otras cuatro se reescribieron, y este documento
-dice exactamente qué necesitó cada una y por qué.
+Es una copia adaptada de la STF, hecha para poder traducirla; no es el código
+de producción. Ocho de las doce funciones están sin cambios salvo comentarios;
+las otras cuatro se reescribieron, y este documento dice exactamente qué
+necesitó cada una y por qué. Alrededor de ellas hay sustitutos nuestros: los
+tipos copiados, las listas SSZ, el mapa de votos, el hash y el logging. Todo lo
+que sigue está demostrado sobre esa copia, y lo que la separa del código de
+ustedes está en **Límites honestos**.
 
 Trae además teoremas, porque una traducción que chequea es sólo la mitad de la
 pregunta — la otra mitad es si se puede demostrar algo sobre lo que sale. No son
@@ -30,11 +34,13 @@ Para ese módulo está además la condición exacta bajo la que una de sus
 funciones aborta. Y un comentario de su código sobre esa ventana queda
 verificado, con la hipótesis que le hacía falta.
 
-Y hay un tercer resultado de punta a punta: la transición entera no entra en
-pánico ni se cuelga, en ningún estado al que se llegue desde el génesis. Lo que
-sigue pidiendo está escrito: `usize` de 64 bits, que la lista de attestations
-del bloque respete la capacidad de su tipo, y algo que este paquete no puede
-demostrar, que el hash devuelva.
+Y hay un tercer resultado de punta a punta: la transición entera, tal como
+queda traducida, no entra en pánico ni se cuelga en ningún estado al que se
+llegue desde el génesis. Es una afirmación sobre el programa traducido: dice que
+devuelve un valor, no cuánta memoria usa ni cuánto tarda. Lo que sigue pidiendo
+está escrito: `usize` de 64 bits, que la lista de attestations del bloque
+respete la capacidad de su tipo, y algo que este paquete no puede demostrar,
+que el hash devuelva.
 
 Y dos resultados sobre un comentario de su código, el que explica por qué
 `serialize_justifications` ordena las raíces. El ordenamiento escrito a mano
@@ -82,8 +88,14 @@ Lo que **no** está demostrado, dicho de una vez:
   y la cuarta, `process_block_header`, tiene un test nuestro. Revisando contra
   su código encontramos además un punto donde no hacían lo mismo, con una raíz
   pendiente repetida, y lo arreglamos. Las dos cosas están en **Un bug que la
-  reescritura introdujo**. Que la cadena de herramientas traduce bien se le
-  cree a la cadena de herramientas.
+  reescritura introdujo**. Ningún test corre las dos versiones lado a lado:
+  todos ejercitan esta, y los valores esperados de los nuestros salen de leer
+  su código. Que la cadena de herramientas traduce bien se le cree a la cadena
+  de herramientas.
+- **Que valga sobre el código de producción.** Los teoremas hablan de las
+  definiciones que salen de traducir este crate. Entre este crate y el de
+  ustedes hay sustitutos, y no hay una demostración de que se comporten igual.
+  Lo exacto es "demostrado sobre la copia adaptada".
 
 "Cero `sorry`" quiere decir que no hay ningún hueco en lo que sí se afirma. No
 quiere decir que esté todo afirmado.
@@ -95,19 +107,43 @@ quiere decir que esté todo afirmado.
 Beacon Chain support, #661, 2026-10-20)* — el commit que lo tocó por última
 vez, no lo que `main` tuviera en ese momento.
 
-Chequeado de nuevo el 20 nov 2026: el archivo en `main` es byte a byte idéntico
-al de `35c074b`. Comparamos contenidos en vez de rastrear commits, porque el
-contenido es de lo que dependen los números. El mismo chequeo, para que no
-tengan que creernos:
+Ese archivo no es lo único copiado. De `state_transition/src/` sale también
+`justified_slots_ops.rs`, y de `common/types/src/` salen las definiciones de
+tipos de `src/tipos.rs`. Son siete archivos, con el principio de su SHA-256 en
+`35c074b`:
+
+| Archivo | SHA-256 en `35c074b` | En `main` |
+|---|---|---|
+| `state_transition/src/lib.rs` | `259d780d00000a31` | igual |
+| `state_transition/src/justified_slots_ops.rs` | `90f45203810beb6c` | igual |
+| `common/types/src/state.rs` | `248a46a211fcf623` | igual |
+| `common/types/src/checkpoint.rs` | `28071a1625d86c28` | igual |
+| `common/types/src/attestation.rs` | `d9047c0d23f8aacf` | igual |
+| `common/types/src/block.rs` | `8d47131e83fb540a` | igual |
+| `common/types/src/primitives.rs` | `861360620193c080` | **cambió** |
+
+Chequeado el 27 nov 2026 contra `main` en `5ac5a48`. Seis están byte a byte
+como en `35c074b`. `primitives.rs` cambió: el `HashTreeRoot` de `H256` pasó de
+derivado a escrito a mano, con tests nuevos. La definición de `H256`, que es lo
+que copiamos, es la misma, y el `HashTreeRoot` de este crate es un sustituto en
+cualquier caso, así que ninguna cifra de abajo se mueve. Comparamos contenidos
+en vez de rastrear commits, porque el contenido es de lo que dependen los
+números. El mismo chequeo, para que no tengan que creernos:
 
 ```bash
-P=crates/blockchain/state_transition/src/lib.rs
-curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/35c074b/$P | sha256sum
-curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/main/$P | sha256sum
+for P in crates/blockchain/state_transition/src/{lib,justified_slots_ops}.rs \
+         crates/common/types/src/{state,checkpoint,attestation,block,primitives}.rs; do
+  for R in 35c074b main; do
+    curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/$R/$P \
+      | sha256sum | cut -c1-16
+  done
+  echo "  $P"
+done
 ```
 
-Si esos hashes difieren, toda cifra de abajo está vieja y el diff hay que
-rehacerlo.
+Si los dos hashes de `lib.rs` o de `justified_slots_ops.rs` difieren, toda cifra
+de abajo está vieja y el diff hay que rehacerlo. Si difiere uno de los de tipos,
+hay que mirar si cambió una definición que `src/tipos.rs` copia.
 
 Cadena de herramientas: `cargo-hax 0.4.2`, `charon nightly-2026.09.02`,
 `aeneas build-183e4f0`, y `elan` para Lean. Corrimos todo en x86-64 Linux; la
@@ -130,7 +166,8 @@ De ahí salen cuatro clases de diferencia:
 2. diecinueve funciones auxiliares, nuevas y nuestras, que las funciones
    reescritas llaman;
 3. las cuatro funciones de la tabla de **Qué cambió de su código**;
-4. cinco tests nuestros agregados a su módulo de tests, que vive en este archivo.
+4. diez tests nuestros, con tres funciones de apoyo, agregados a su módulo de
+   tests, que vive en este archivo.
 
 Los comentarios difieren en todo el archivo, así que para chequear
 específicamente la afirmación de "ocho de doce sin cambios", saquen primero
@@ -189,15 +226,17 @@ Qué tiene que dar cada paso:
 
 | Paso | Resultado |
 |---|---|
-| 4 | `test result: ok. 13 passed` |
-| 5 | `Build completed successfully (1742 jobs).` y después `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 4 | `test result: ok. 18 passed` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (102 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
 | 6 | `102` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
 Lean aceptó las ciento dos demostraciones. Al final imprime de qué axiomas
-depende cada una, que es lo que cuenta el paso 6.
+depende cada una, y el mismo paso 5 compara esa salida contra
+`axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
+cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
 
 Para convencerse de que el chequeo es real, rompan un enunciado a mano. En
 `proofs/lean/MiniStf/Verification/ProofObligations.lean`, dentro de
@@ -251,11 +290,12 @@ Desde la raíz del crate:
 bash regenerar.sh
 ```
 
-Hace tres cosas en orden, y **la del medio no es opcional**:
+Hace cuatro cosas en orden, y **la segunda no es opcional**:
 
 1. extraer — `cargo hax into lean`, con los dos flags de abajo;
 2. restaurar el Lean escrito a mano;
-3. `lake build`.
+3. `lake build`, guardando la salida en `proofs/lean/build.log`;
+4. `chequear-axiomas.sh` sobre esa salida — ver **La base de confianza**.
 
 El paso 2 existe porque `proofs/` es salida generada y no está en control de
 versiones, mientras el Lean que escribimos a mano sí. En un checkout limpio hax
@@ -276,7 +316,7 @@ lakefile. Ese no es parte del build: es el script que imprime los axiomas de
 cada función traducida, y se corre a mano con
 `lake env lean RevisarAxiomas.lean`.
 
-A mano, los mismos tres pasos son:
+A mano, los mismos cuatro pasos son:
 
 ```bash
 cargo hax into lean \
@@ -285,7 +325,8 @@ cargo hax into lean \
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
-cd proofs/lean && lake build
+(cd proofs/lean && lake build 2>&1 | tee build.log)
+bash chequear-axiomas.sh proofs/lean/build.log
 ```
 
 Los dos `--opaque` son imprescindibles: sin ellos cada `#[derive(Debug)]` falla
@@ -298,13 +339,13 @@ con las doce funciones presentes como `def` en
 `proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1742; el primer
 build sobre un checkout limpio da 1743, uno más que todos los que le siguen.
 
-Los tests — sus seis más siete nuestros:
+Los tests — sus seis más doce nuestros:
 
 ```bash
 cargo test
 ```
 
-Pasan trece.
+Pasan dieciocho.
 
 ## Qué contiene el crate
 
@@ -312,7 +353,7 @@ Todo, con las líneas tal como se entrega.
 
 | Archivo | Líneas | Origen |
 |---|---|---|
-| `src/stf.rs` | 1742 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, diecinueve auxiliares nuestras, y su módulo de tests de 437 líneas con cinco tests agregados. |
+| `src/stf.rs` | 2067 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, diecinueve auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
 | `src/justified_slots_ops.rs` | 90 | **de ustedes** — sin cambios salvo las líneas de `use`. |
 | `src/tipos.rs` | 510 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto y `State::from_genesis`, copiada sin cambios. |
 | `src/ssz.rs` | 154 | nuestro — sustitutos de `SszList` y `SszBitlist`. |
@@ -321,15 +362,17 @@ Todo, con las líneas tal como se entrega.
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 10 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
-| `regenerar.sh` | 36 | nuestro — extraer, restaurar, compilar. |
+| `regenerar.sh` | 43 | nuestro — extraer, restaurar, compilar, chequear la base de confianza. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 11867 | nuestro — los teoremas. |
 | `axiomas.txt` | 1668 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
-| `axiomas.py` | 204 | nuestro — arma `axiomas.txt` a partir del log del build. |
+| `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
+| `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
+| `axiomas-esperados.txt` | 149 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 1768 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 1831 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 
@@ -473,6 +516,29 @@ correrlo.
 En Lean el cambio costó poco: tres lemas para `poner`, gemelos de los de
 `poner_si_falta`, y las tres demostraciones que pasan por
 `construir_mapa_de_votos` cambiaron de lema sin cambiar de enunciado.
+
+**Cinco tests más, por caminos que ninguno ejercitaba.** Los señalaron una
+revisión de ustedes y una comparación nuestra contra su código, las dos
+posteriores a la entrega:
+
+| Test | Qué fuerza |
+|---|---|
+| `process_attestations_rejects_a_slot_past_the_justified_window` | la tercera salida de error del loop, el `?` de `is_valid_vote`: `JustifiedSlotOutOfRange`, con el target fuera de la ventana y con el source fuera de la ventana |
+| `process_attestations_error_keeps_what_earlier_attestations_changed` | un error en la segunda attestation, después de que la primera justificó y finalizó: lo que hizo la primera queda en el estado, y las raíces pendientes no se reescriben |
+| `process_attestations_finalizes_shifts_the_window_and_prunes` | el camino en que `try_finalize` finaliza: la ventana se corre, y se podan una raíz que quedó en un slot finalizado y otra que no está en el historial |
+| `process_attestations_writes_pending_roots_sorted_with_their_votes` | `serialize_justifications` con tres raíces: salen ordenadas, cada una con sus votos en el tramo que le toca |
+| `process_attestations_counts_distinct_attestation_data` | el reemplazo del `HashSet`: ocho datos distintos, cada uno dos veces, pasan; nueve se rechazan con `count: 9`; nueve más tres repetidos, también con `count: 9` |
+
+Los chequeamos contra el defecto con seis cambios hechos a propósito: contar
+todas las attestations en vez de las distintas, tragarse el error de
+`is_valid_vote`, no podar la raíz que falta del historial, podar de menos, no
+avanzar el tramo al escribir los votos, y serializar aunque haya error. Cada
+uno hace fallar al menos uno de estos cinco. Los trece tests anteriores pasan
+con los seis: esos caminos no estaban cubiertos.
+
+Los valores esperados, otra vez, salen de leer su código. Lo que sigue
+faltando es un test que corra las dos versiones sobre la misma entrada y
+compare; está en **Límites honestos**.
 
 ## Qué recibe
 
@@ -1925,14 +1991,34 @@ falsa. Acá la diferencia no es de modelado sino de comportamiento: ante un
 empate de slots, su código y la especificación eligen distinto. Sobre los
 estados alcanzables desde el génesis la diferencia desaparece:
 `G7.st7_alcanzable` pide lo mismo que el catálogo. Chequeado contra `leanSpec`
-`main` del 15 nov 2026 (`Checkpoint.advance_to` y `state_transition.py`) y
-contra el `main` de ustedes, que ese día seguía idéntico a `35c074b`.
+el 15 nov 2026 y de nuevo el 27 nov 2026, en el commit `0b7d33e`
+(`Checkpoint.advance_to` en `containers/checkpoint.py` y `state_transition.py`,
+los dos bajo `src/lean_spec/spec/forks/lstar/`): la comparación sigue siendo
+`>` estricta. Y contra el `main` de ustedes, donde `lib.rs` sigue idéntico al
+de `35c074b`.
 
 **`ST-4` está como en el catálogo.** El catálogo demuestra
 `justified_ge_finalized` por inducción sobre sus estados alcanzables. Acá
 también: `ST4.state_transition_justificado_ge_finalizado` es el paso —si vale
 antes de un bloque, vale después— y `GEN.st4_alcanzable` es el invariante sobre
 los estados alcanzables desde `from_genesis`.
+
+La cuenta, proposición por proposición. Las tres columnas dicen cosas
+distintas y ninguna reemplaza a otra:
+
+| Proposición | En Lean, sobre este crate | En todo estado alcanzable desde el génesis | Sobre el código de producción |
+|---|---|---|---|
+| `ST-1` | demostrada, en dos enunciados | no pide hipótesis sobre el estado | no transferida |
+| `ST-2` | demostrada | no pide hipótesis sobre el estado | no transferida |
+| `ST-3` | demostrada, sobre la transición entera | no pide hipótesis sobre el estado | no transferida |
+| `ST-4` | demostrada: el paso y el invariante | demostrada | no transferida |
+| `ST-5` | no enunciada: es `rfl` para cualquier función de Lean | — | no demostrada: que una `def` de Lean sea pura no dice que el Rust sea determinista |
+| `ST-6` | demostrada: es la mitad de `ST-3` | no pide hipótesis sobre el estado | no transferida |
+| `ST-7` | demostrada con la hipótesis `hhist` | demostrada, del primer bloque aceptado en adelante | no transferida |
+
+"No transferida" quiere decir lo mismo en todas las filas: el teorema habla de
+la copia adaptada, y entre esa copia y el código de ustedes hay tests y una
+comparación por lectura, no una demostración.
 
 Las propiedades no se eligieron porque parecieran demostrables. Ese catálogo
 tiene treinta y cinco proposiciones — siete sobre la transición de estado, el
@@ -2083,6 +2169,27 @@ demostraciones, leída de ellas.
 comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
+**El build frena si esta base cambia.** `#print axioms` informa, no frena: con
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento dos y
+no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
+`chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
+contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
+declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
+resultado con los axiomas de los que depende. Falla si aparece un axioma que no
+estaba, si un resultado cambia de qué depende, si falta, sobra o se repite un
+resultado, o si alguien agrega una declaración `axiom`. Lo probamos agregando
+al archivo de teoremas un axioma y un teorema que lo usa: el build compila y
+`regenerar.sh` termina en error.
+
+Falla también si el archivo de teoremas declara algo con el nombre de un módulo
+traducido —un `def stf.algo`, un `namespace stf`—, que es la manera en que un
+teorema podría terminar hablando de una definición nuestra y no de la función
+traducida sin que `#print axioms` lo note. Ese chequeo es por texto: cubre
+declaraciones y `namespace`, no cualquier forma de tapar un nombre.
+
+Cambiar la base a propósito es correr el script con `--fijar` y commitear
+`axiomas-esperados.txt`, así que el cambio queda a la vista en el diff.
+
 ## Cómo demostrar sobre lo traducido
 
 Estos teoremas no se escribieron a mano contra ecuaciones peladas. Hay un flujo
@@ -2190,11 +2297,33 @@ Cuando saquen un `--opaque`, saquen también su axioma.
 
 ## Qué les cuesta
 
-**Una regresión de complejidad.** La búsqueda en `justifications` pasa de
-constante a lineal. En la práctica ese mapa guarda las raíces esperando
-finalización, que son pocas — pero el tipo permite hasta
-`HISTORICAL_ROOTS_LIMIT` entradas, así que con la finalización estancada mucho
-tiempo es una regresión real.
+**Una regresión de complejidad, y no es chica.** Las reescrituras cambian
+estructuras de costo esperado constante por recorridos, y en varios lugares el
+costo pasa a ser cuadrático:
+
+| Dónde | En su código | Acá | Peor caso |
+|---|---|---|---|
+| `contar_datos_distintos` | `HashSet`, lineal | cada dato se compara con todos los anteriores | con 4096 attestations, 8.386.560 comparaciones, y es lo primero que corre: antes de rechazar el bloque |
+| `construir_mapa_de_votos` | `collect()` a un `HashMap`, lineal | `poner` busca en la lista cada vez | con 262.144 raíces pendientes, 34.359.607.296 comparaciones |
+| `volcar_votos` | `get` del `HashMap` | `posicion`, una vez por raíz | cuadrático en las raíces pendientes |
+| `claves_ordenadas` | `sort()` | ordenamiento por inserción | cuadrático si las raíces llegan desordenadas; si el estado anterior las traía ordenadas, que es como las deja esta misma función, sólo hay que acomodar las nuevas del bloque |
+| `sin`, `filtrado` | `remove` y `retain`, en el lugar | arman un mapa nuevo copiando los votos | el doble de memoria en el pico |
+| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: cortan al encontrar | recorren hasta el final | lineal siempre, también cuando lo buscado está primero |
+
+Las dos cifras son cuentas —`n·(n−1)/2` comparaciones—, no mediciones: no
+medimos tiempos.
+
+En la práctica el mapa guarda las raíces esperando finalización, que son pocas.
+Pero el tipo permite hasta `HISTORICAL_ROOTS_LIMIT`, y con la finalización
+estancada mucho tiempo esos números se alcanzan: en el tope, procesar un bloque
+no entra en un slot. Los teoremas dicen que la función devuelve, no cuánto
+tarda.
+
+Una parte es el precio del subconjunto traducible: no hay `HashSet` ni closures.
+Otra parte se puede mejorar sin salir de él. Cortar al encontrar se escribe con
+una bandera en la condición del loop, como ya hace `burbujear`, y no lo hicimos.
+Tal como están, estas cuatro funciones sirven para demostrar sobre ellas y no
+para producción: antes habría que medirlas con entradas adversarias.
 
 **Código menos idiomático.** Un `for` con índices donde había
 `.iter().filter().count()` es más feo y más fácil de leer mal. Eso es costo de
@@ -2205,8 +2334,9 @@ mantenimiento, y es el precio del ejercicio.
 El crate funciona tal como se entrega: lo clonan, corren `bash regenerar.sh`, y
 la STF está en Lean. Nada de él queda pendiente de nuestro lado.
 
-Si lo meten en `ethlambda` es decisión suya, y hay dos cosas en el camino.
-Ninguna es código; las dos son empaquetado.
+Si lo meten en `ethlambda` es decisión suya, y hay dos cosas de empaquetado en
+el camino. La tercera es de código y está en la sección anterior: el costo de
+las funciones reescritas.
 
 **La clausura de dependencias tiene que estar libre de `dyn`.**
 `state_transition` depende de `ethlambda-storage`, y un solo `dyn Error` en esa
@@ -2234,6 +2364,36 @@ la STF terminan en un mismo crate, que es además lo que haría que el código
 verificado **sea** el código de producción.
 
 ## Límites honestos
+
+**Los teoremas valen sobre la copia adaptada, no sobre el código de
+producción.** Entre los dos hay cuatro funciones reescritas, `MapaVotos` en
+lugar de un `HashMap`, nuestras `SszList` y `SszBitlist`, un hash que no es
+SSZ, logging y métricas que no hacen nada, y cinco modelos escritos a mano del
+lado de Lean. Lo que respalda que se comportan igual son los tests y una
+comparación función por función, hecha leyendo. Una demostración de
+refinamiento —producción, copia adaptada, definiciones traducidas— no existe.
+Tampoco está enunciado que los teoremas valgan para cualquier hash: la
+hipótesis `HashDevuelve` habla de las funciones de hash de este crate. Que
+ninguna demostración use el valor del hash lo hace plausible, no demostrado.
+
+**Los tests no comparan las dos versiones.** Corren los dieciocho sobre este
+crate. Los seis de ustedes fijan el comportamiento que ustedes esperaban; los
+valores esperados de los doce nuestros salen de leer su código. Falta un
+arnés que le pase el mismo estado y el mismo bloque a las dos y compare el
+resultado y el estado que queda, también cuando rechaza. Hay dos trabas. El
+hash de acá no es el de ustedes, así que desde `state_transition` las dos
+versiones calculan raíces distintas. Y `process_attestations`, que no usa el
+hash, es privada en su crate. El arnés tendría que vivir del lado de ustedes, o
+este crate tendría que poder enchufar el hash real sólo para los tests.
+
+**"No entra en pánico ni se cuelga" es sobre el programa traducido.** El
+resultado final dice que la traducción de `state_transition` devuelve un valor
+bajo sus hipótesis. No cubre quedarse sin memoria, ni el tiempo —ver **Qué les
+cuesta**—, ni el logging y las métricas reales, ni el hash real, ni un error de
+la cadena de herramientas al traducir. Sí cubre el desborde aritmético: en la
+traducción una suma que desborda es una falla, así que demostrar que devuelve
+es demostrar que no desborda, y ahí un build de debug y uno de release hacen lo
+mismo.
 
 **El hash no es SSZ.** `hash_tree_root` acá es un hash polinomial escrito en el
 subconjunto traducible: mezcla los campos en un acumulador de 64 bits. Dos

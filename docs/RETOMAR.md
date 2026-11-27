@@ -5,9 +5,10 @@ _Ultima actualizacion: 2026-11-20_
 > **Estado al 20 nov 2026.** Las entradas de abajo llegan hasta el 22 oct y no se
 > reescribieron. Lo que vino despues (23 oct - 6 nov) es el paquete
 > `tooling/hax-lean/mini-stf/`: la transicion de estado de ethlambda pasada de Rust a
-> Lean. Se entra por su `PROPUESTA.md` (castellano) o `PROPOSAL.md` (ingles); lo unico
-> pendiente es enviarlo a LambdaClass. Los comandos del entorno estan en la seccion
-> "Entorno" del `README.md` de la raiz.
+> Lean. Se entra por su `PROPUESTA.md` (castellano) o `PROPOSAL.md` (ingles). Se
+> entrego a LambdaClass el 25 nov 2026 y el 26 nov devolvieron una revision: lo que
+> queda esta en el pendiente 10 del `README.md` de la raiz. Los comandos del entorno
+> estan en la seccion "Entorno" de ese mismo `README.md`.
 >
 > El 15 nov el paquete se amplio: ese dia quedo con veintidos resultados demostrados y cubre
 > las siete proposiciones de transicion de estado del catalogo de `formal-leanSpec`
@@ -329,8 +330,9 @@ La lista al dia esta arriba, en **"Pendiente inmediato"** (seccion del 19 oct).
 En dos palabras: el cruce con el repo de apuntes del paper y las dos guias de
 estudio que vienen de antes (`accountable_safety` y el piso 2, `Bls/G1.lean`).
 La pagina de `verified-consensus` ya esta hecha (20-21 oct), y el experimento con
-ethlambda termino en `tooling/hax-lean/mini-stf/`, donde lo unico pendiente es
-enviar el paquete a LambdaClass.
+ethlambda termino en `tooling/hax-lean/mini-stf/`. El paquete se entrego a
+LambdaClass el 25 nov 2026; lo que queda despues de su revision esta en el
+pendiente 10 del `README.md` de la raiz.
 
 De infraestructura y de repaso de mapas no queda nada, salvo repasar
 `fp-paso-a-paso.html`.

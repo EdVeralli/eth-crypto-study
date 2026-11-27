@@ -82,6 +82,8 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 102 resultados. Lo único
-pendiente es enviárselo a LambdaClass; qué quedó abierto está en los
-pendientes 8 y 9 del `README.md`.
+comentario del código de ethlambda verificado. Son 102 resultados. Se entregó
+a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
+revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
+9 y 10 del `README.md`. Desde la entrega, lo que llega a `master` lo lee
+gente de afuera.

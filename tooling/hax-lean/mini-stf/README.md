@@ -1764,5 +1764,68 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   `poner_si_falta`, que para un voto nuevo es lo correcto (el original
    >   usa `entry().or_insert_with()`).
    > - Los 102 resultados y sus enunciados no cambian.
+
+   > Nota del 27 nov 2026: **respuesta a la revision de ethlambda**. El
+   > paquete se entrego el 25 nov en `ecf1c53` y el 26 nov devolvieron una
+   > revision escrita. No encontro un teorema falso ni vacio. Su punto
+   > central: demostramos sobre una copia adaptada, no sobre el codigo de
+   > produccion. Se contrasto cada hecho que cita contra el codigo y son
+   > correctos. Lo que se hizo, sin tocar ninguna demostracion:
+   >
+   > - **Chequeo de axiomas que frena el build.** Tenian razon: `axiomas.py`
+   >   clasificaba cualquier axioma desconocido como "modelo", solo fallaba
+   >   con `sorryAx`, y `regenerar.sh` no lo corria. Ahora `regenerar.sh`
+   >   guarda la salida de `lake build` y corre `chequear-axiomas.sh`, que la
+   >   compara contra `axiomas-esperados.txt`: los 16 axiomas, las 20
+   >   declaraciones `axiom` escritas a mano y cada uno de los 102 resultados
+   >   con sus axiomas. Es shell y awk porque en la imagen no hay python.
+   >   Falla tambien si el archivo de teoremas declara algo con el nombre de
+   >   un modulo traducido (`def stf.algo`, `namespace stf`). `axiomas.py`
+   >   ahora corta si ve un axioma que no esta en `QUE_ES`.
+   > - Controles negativos del chequeo. Con logs adulterados: un axioma de mas
+   >   en un teorema, un teorema que pierde un axioma, uno que falta, uno que
+   >   cambia de nombre, `sorryAx`. Los cinco fallan. Y uno real: un `axiom
+   >   trampa` y un teorema que lo usa agregados al archivo de teoremas. Lean
+   >   compila (1742 jobs) y `regenerar.sh` sale con error, mostrando el
+   >   axioma, la declaracion y el resultado de mas.
+   > - **Cinco tests nuevos** (son 18: seis de ellos y doce nuestros). Los dos
+   >   que pedia la revision: el `?` de `is_valid_vote`
+   >   (`JustifiedSlotOutOfRange`) y el conteo de datos distintos
+   >   (`TooManyAttestationData`, con repetidos). Y tres por caminos que marco
+   >   una comparacion nuestra contra el original, hecha el 25 nov: un error
+   >   despues de que una attestation anterior ya finalizo, la finalizacion
+   >   con corrimiento de ventana y poda, y la serializacion con tres raices.
+   >   Pasaron a la primera con valores esperados calculados a mano leyendo el
+   >   original.
+   > - Controles negativos de los tests: seis cambios a proposito en
+   >   `stf.rs` (contar todas las attestations, tragarse el error de
+   >   `is_valid_vote`, no podar la raiz que falta, podar de menos, no avanzar
+   >   la base al volcar, serializar aunque haya error). Cada uno hace fallar
+   >   uno o dos de los cinco nuevos y NINGUNO de los trece anteriores: esos
+   >   caminos no estaban cubiertos.
+   > - **Textos de las dos propuestas.** "Copia adaptada" en lugar de "no es
+   >   un fork ni una reimplementacion". La seccion de costo completa: la
+   >   revision tenia razon en que estaba subestimado (`contar_datos_distintos`
+   >   y `construir_mapa_de_votos` son cuadraticos, 8.386.560 y
+   >   34.359.607.296 comparaciones en el tope; las busquedas no cortan al
+   >   encontrar). Una matriz por proposicion con la columna "sobre el codigo
+   >   de produccion". Tres limites nuevos: los teoremas valen sobre la copia,
+   >   los tests no comparan las dos versiones, y "no entra en panico" es
+   >   sobre el programa traducido.
+   > - **Toda la superficie copiada, con hash.** La propuesta fijaba el hash
+   >   de `lib.rs` solo. Ahora lista los siete archivos. Al chequearlos
+   >   aparecio que `primitives.rs` cambio en `main` de ethlambda (`5ac5a48`):
+   >   el `HashTreeRoot` de `H256` paso de derivado a escrito a mano. La
+   >   definicion de `H256`, que es lo copiado, no cambio. Los otros seis
+   >   estan identicos a `35c074b`.
+   > - leanSpec con commit: la comparacion estricta del empate se volvio a
+   >   leer en `0b7d33e` y sigue igual.
+   > - Un punto de la revision es discutible y esta dicho en la propuesta: el
+   >   desborde aritmetico SI esta cubierto por el resultado final, porque en
+   >   la traduccion una suma que desborda es una falla.
+   > - Lo que queda de la revision esta en el pendiente 10 del `README.md` de
+   >   la raiz. Las cinco mejoras que proponen para el codigo de ethlambda son
+   >   de ellos.
+   > - Los 102 resultados, sus enunciados y `axiomas.txt` no cambian.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

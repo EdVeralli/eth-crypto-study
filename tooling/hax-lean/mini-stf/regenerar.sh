@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenera la traduccion a Lean desde cero y la compila.
+# Regenera la traduccion a Lean desde cero, la compila y chequea que la base
+# de confianza sea la esperada.
 #
 # Se corre ADENTRO del contenedor, desde /work:
 #     bash regenerar.sh
@@ -30,7 +31,13 @@ cp supuestos/RevisarAxiomas.lean proofs/lean/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
 
 echo "=== 3. compilar ==="
-cd proofs/lean
-lake build
+# El log se guarda porque de ahi sale el chequeo del paso 4. Con `pipefail`,
+# si `lake build` falla el script corta aca.
+(cd proofs/lean && lake build 2>&1 | tee build.log)
+
+echo "=== 4. chequear la base de confianza ==="
+# Falla si aparece un axioma que no estaba, si un resultado cambia de que
+# depende, o si falta o sobra alguno. Lo esperado esta en axiomas-esperados.txt.
+bash chequear-axiomas.sh proofs/lean/build.log
 
 echo "=== listo ==="

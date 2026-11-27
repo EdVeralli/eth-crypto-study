@@ -12,6 +12,9 @@ El archivo que sale tiene dos partes, y las dos se generan del mismo log:
 
   1. cada teorema, con los axiomas que utiliza;
   2. cada axioma, con los teoremas donde aparece.
+
+Este script arma el reporte para leer. El que frena el build si la base de
+confianza cambia es chequear-axiomas.sh, que corre adentro de regenerar.sh.
 """
 import collections
 import re
@@ -123,7 +126,7 @@ def parte_dos(teoremas):
 
     out += [RAYITA, "MODELOS (declaraciones sin contenido)", RAYITA, ""]
     for a in por_uso("modelo"):
-        out += bloque(a, QUE_ES.get(a, "(sin descripcion: agregarla en axiomas.py)"))
+        out += bloque(a, QUE_ES[a])
     out += [RAYITA, "NATIVOS (cuentas que hizo el compilador)", RAYITA, ""]
     for a in por_uso("nativo"):
         f = a.replace("mini_stf.", "").split("._native")[0]
@@ -145,6 +148,14 @@ def main():
         sys.exit("no encontre ningun `depends on axioms` en ese log")
     if any("sorryAx" in ax for _, ax in teoremas):
         sys.exit("HAY sorryAx: algun teorema quedo sin demostrar")
+    # Un axioma que no es de Lean ni nativo tiene que estar descripto arriba.
+    # Sin esto, uno nuevo entraria al reporte como "modelo" sin que nadie lo
+    # mire. El chequeo que frena el build es chequear-axiomas.sh; este es el
+    # mismo criterio para el reporte.
+    nuevos = sorted({a for _, ax in teoremas for a in ax
+                     if clase(a) == "modelo" and a not in QUE_ES})
+    if nuevos:
+        sys.exit("HAY axiomas que no estan en QUE_ES:\n  " + "\n  ".join(nuevos))
 
     dos, donde = parte_dos(teoremas)
     nativos = sorted(a for a in donde if clase(a) == "nativo")

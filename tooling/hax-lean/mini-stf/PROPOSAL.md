@@ -5,9 +5,13 @@ from `crates/blockchain/state_transition`, and running the Rust → Lean
 toolchain on it produces a Lean project that typechecks: all twelve functions
 translated, no `sorry`.
 
-It is not a fork and not a reimplementation. Eight of the twelve functions are
-unchanged apart from comments; the other four were rewritten, and this document
-says exactly what each one needed and why.
+It is an adapted copy of the STF, made so that it can be translated; it is not
+the production code. Eight of the twelve functions are unchanged apart from
+comments; the other four were rewritten, and this document says exactly what
+each one needed and why. Around them there are stand-ins of ours: the copied
+types, the SSZ lists, the vote map, the hash and the logging. Everything below
+is proved over that copy, and what separates it from your code is under
+**Honest limits**.
 
 It also carries theorems, because a translation that typechecks is only half
 the question — the other half is whether you can prove anything on the output.
@@ -30,11 +34,12 @@ module there is also the exact condition under which one of its functions
 aborts. And a comment in your code about that window is checked, with the
 hypothesis it was missing.
 
-And there is a third end-to-end result: the whole transition does not panic or
-hang, in any state reached from genesis. What it still asks for is written
-down: a 64-bit `usize`, that the block's attestation list respects the
-capacity of its type, and something this package cannot prove, that the hash
-returns.
+And there is a third end-to-end result: the whole transition, as translated,
+does not panic or hang in any state reached from genesis. It is a claim about
+the translated program: it says that it returns a value, not how much memory it
+uses or how long it takes. What it still asks for is written down: a 64-bit
+`usize`, that the block's attestation list respects the capacity of its type,
+and something this package cannot prove, that the hash returns.
 
 And two results about a comment in your code, the one that explains why
 `serialize_justifications` sorts the roots. The hand-written sort we replaced
@@ -80,8 +85,14 @@ What is **not** proved, said once:
   run on this crate: yours cover three of the four, and the fourth,
   `process_block_header`, has a test of ours. Reviewing against your code we
   also found one point where they did not do the same, with a repeated pending
-  root, and fixed it. Both are under **A bug the rewrite introduced**. That the
-  toolchain translates correctly is taken on trust from the toolchain.
+  root, and fixed it. Both are under **A bug the rewrite introduced**. No test
+  runs the two versions side by side: all of them exercise this one, and the
+  expected values of ours come from reading your code. That the toolchain
+  translates correctly is taken on trust from the toolchain.
+- **That it holds for the production code.** The theorems are about the
+  definitions that come out of translating this crate. Between this crate and
+  yours there are stand-ins, and there is no proof that they behave the same.
+  The exact wording is "proved over the adapted copy".
 
 "No `sorry`" means there is no gap in what is claimed. It does not mean
 everything is claimed.
@@ -93,18 +104,43 @@ everything is claimed.
 Beacon Chain support, #661, 2026-10-20)* — the commit that last touched it, not
 whatever `main` happened to be.
 
-Checked again on 20 Nov 2026: the file on `main` is byte-identical to the one at
-`35c074b`. We compared contents rather than tracking commits, since contents
-are what the numbers depend on. The same check, so you need not take our word:
+That file is not the only thing copied. `justified_slots_ops.rs` also comes
+from `state_transition/src/`, and the type definitions in `src/tipos.rs` come
+from `common/types/src/`. That is seven files, with the start of their SHA-256
+at `35c074b`:
+
+| File | SHA-256 at `35c074b` | On `main` |
+|---|---|---|
+| `state_transition/src/lib.rs` | `259d780d00000a31` | same |
+| `state_transition/src/justified_slots_ops.rs` | `90f45203810beb6c` | same |
+| `common/types/src/state.rs` | `248a46a211fcf623` | same |
+| `common/types/src/checkpoint.rs` | `28071a1625d86c28` | same |
+| `common/types/src/attestation.rs` | `d9047c0d23f8aacf` | same |
+| `common/types/src/block.rs` | `8d47131e83fb540a` | same |
+| `common/types/src/primitives.rs` | `861360620193c080` | **changed** |
+
+Checked on 27 Nov 2026 against `main` at `5ac5a48`. Six are byte-identical to
+`35c074b`. `primitives.rs` changed: the `HashTreeRoot` of `H256` went from
+derived to hand-written, with new tests. The definition of `H256`, which is
+what we copied, is the same, and the `HashTreeRoot` in this crate is a stand-in
+either way, so no figure below moves. We compared contents rather than tracking
+commits, since contents are what the numbers depend on. The same check, so you
+need not take our word:
 
 ```bash
-P=crates/blockchain/state_transition/src/lib.rs
-curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/35c074b/$P | sha256sum
-curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/main/$P | sha256sum
+for P in crates/blockchain/state_transition/src/{lib,justified_slots_ops}.rs \
+         crates/common/types/src/{state,checkpoint,attestation,block,primitives}.rs; do
+  for R in 35c074b main; do
+    curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/$R/$P \
+      | sha256sum | cut -c1-16
+  done
+  echo "  $P"
+done
 ```
 
-If those hashes differ, every figure below is stale and the diff has to be
-redone.
+If the two hashes of `lib.rs` or of `justified_slots_ops.rs` differ, every
+figure below is stale and the diff has to be redone. If one of the type files
+differs, check whether a definition that `src/tipos.rs` copies has changed.
 
 Toolchain: `cargo-hax 0.4.2`, `charon nightly-2026.09.02`,
 `aeneas build-183e4f0`, and `elan` for Lean. We ran on x86-64 Linux; the
@@ -126,7 +162,8 @@ Four kinds of difference come out of it:
 1. the `use` block — our types come from this crate instead of yours;
 2. nineteen helper functions, new and ours, which the rewritten functions call;
 3. the four functions in the table under **What changed in your code**;
-4. five tests of ours appended to your test module, which lives in this file.
+4. ten tests of ours, with three support functions, appended to your test
+   module, which lives in this file.
 
 Comments differ throughout, so to check the "eight of twelve unchanged" claim
 specifically, strip comments and blank lines first:
@@ -183,15 +220,17 @@ What each step should give:
 
 | Step | Result |
 |---|---|
-| 4 | `test result: ok. 13 passed` |
-| 5 | `Build completed successfully (1742 jobs).` and then `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 4 | `test result: ok. 18 passed` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (102 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
 | 6 | `102` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and two proofs. At the end it prints which axioms each one depends on, which
-is what step 6 counts.
+one hundred and two proofs. At the end it prints which axioms each one depends
+on, and the same step 5 compares that output against `axiomas-esperados.txt`:
+if an axiom shows up that was not there, or a result changes what it depends
+on, it fails. Step 6 counts the same thing by hand.
 
 To convince yourself the check is real, break a statement by hand. In
 `proofs/lean/MiniStf/Verification/ProofObligations.lean`, inside
@@ -245,11 +284,12 @@ From the crate root:
 bash regenerar.sh
 ```
 
-It does three things in order, and **the middle one is not optional**:
+It does four things in order, and **the second one is not optional**:
 
 1. extract — `cargo hax into lean`, with the two flags below;
 2. restore the hand-written Lean;
-3. `lake build`.
+3. `lake build`, saving the output to `proofs/lean/build.log`;
+4. `chequear-axiomas.sh` over that output — see **The trust base**.
 
 Step 2 exists because `proofs/` is generated output and is not in version
 control, while the Lean we wrote by hand is. On a fresh checkout hax seeds
@@ -269,7 +309,7 @@ teoremas/ProofObligations.lean  →  proofs/lean/MiniStf/Verification/
 That one is not part of the build: it is the script that prints the axioms of
 each translated function, run by hand with `lake env lean RevisarAxiomas.lean`.
 
-By hand, the same three steps are:
+By hand, the same four steps are:
 
 ```bash
 cargo hax into lean \
@@ -278,7 +318,8 @@ cargo hax into lean \
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
-cd proofs/lean && lake build
+(cd proofs/lean && lake build 2>&1 | tee build.log)
+bash chequear-axiomas.sh proofs/lean/build.log
 ```
 
 Both `--opaque` are required: without them every `#[derive(Debug)]` fails with
@@ -292,13 +333,13 @@ the twelve functions present as `def`s in
 first build on a clean checkout reports 1743, one more than every build after
 it.
 
-The tests — your six plus seven of ours:
+The tests — your six plus twelve of ours:
 
 ```bash
 cargo test
 ```
 
-Thirteen pass.
+Eighteen pass.
 
 ## What the crate contains
 
@@ -306,7 +347,7 @@ Everything, with line counts as shipped.
 
 | File | Lines | Origin |
 |---|---|---|
-| `src/stf.rs` | 1742 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, nineteen helpers of ours, and your 437-line test module with five tests appended. |
+| `src/stf.rs` | 2067 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, nineteen helpers of ours, and your 437-line test module with ten tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
 | `src/tipos.rs` | 510 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root` and `State::from_genesis`, copied unchanged. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
@@ -315,15 +356,17 @@ Everything, with line counts as shipped.
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 10 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
-| `regenerar.sh` | 36 | ours — extract, restore, build. |
+| `regenerar.sh` | 43 | ours — extract, restore, build, check the trust base. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 11867 | ours — the theorems. |
 | `axiomas.txt` | 1668 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
-| `axiomas.py` | 204 | ours — builds `axiomas.txt` from the build log. |
+| `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
+| `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
+| `axiomas-esperados.txt` | 149 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 1768 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 1831 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 
@@ -465,6 +508,28 @@ code and not from running it.
 In Lean the change cost little: three lemmas for `poner`, twins of the ones for
 `poner_si_falta`, and the three proofs that go through
 `construir_mapa_de_votos` changed lemma without changing statement.
+
+**Five more tests, on paths none exercised.** A review of yours and a
+comparison of ours against your code pointed them out, both after delivery:
+
+| Test | What it forces |
+|---|---|
+| `process_attestations_rejects_a_slot_past_the_justified_window` | the third error exit of the loop, the `?` on `is_valid_vote`: `JustifiedSlotOutOfRange`, with the target past the window and with the source past the window |
+| `process_attestations_error_keeps_what_earlier_attestations_changed` | an error on the second attestation, after the first one justified and finalized: what the first did stays in the state, and the pending roots are not rewritten |
+| `process_attestations_finalizes_shifts_the_window_and_prunes` | the path where `try_finalize` finalizes: the window shifts, and a root left on a finalized slot and one missing from the history are pruned |
+| `process_attestations_writes_pending_roots_sorted_with_their_votes` | `serialize_justifications` with three roots: they come out sorted, each with its votes in its own segment |
+| `process_attestations_counts_distinct_attestation_data` | the replacement of the `HashSet`: eight distinct data, each twice, pass; nine are rejected with `count: 9`; nine plus three repeats, also with `count: 9` |
+
+We checked them against the defect with six deliberate changes: counting all
+attestations instead of the distinct ones, swallowing the error from
+`is_valid_vote`, not pruning the root missing from the history, pruning too
+little, not advancing the segment when writing votes, and serializing despite
+an error. Each one makes at least one of these five fail. The thirteen earlier
+tests pass under all six: those paths were not covered.
+
+The expected values, again, come from reading your code. What is still
+missing is a test that runs the two versions on the same input and compares;
+it is under **Honest limits**.
 
 ## What you get
 
@@ -1923,14 +1988,34 @@ is false. Here the difference is not one of modeling but of behaviour: on a slot
 tie, your code and the spec choose differently. On the states reachable from
 genesis the difference goes away: `G7.st7_alcanzable` asks for the same as the
 catalog. Checked against `leanSpec`
-`main` as of 15 Nov 2026 (`Checkpoint.advance_to` and `state_transition.py`) and
-against your `main`, which that day was still identical to `35c074b`.
+on 15 Nov 2026 and again on 27 Nov 2026, at commit `0b7d33e`
+(`Checkpoint.advance_to` in `containers/checkpoint.py` and
+`state_transition.py`, both under `src/lean_spec/spec/forks/lstar/`): the
+comparison is still a strict `>`. And against your `main`, where `lib.rs` is
+still identical to the one at `35c074b`.
 
 **`ST-4` is as in the catalog.** The catalog proves `justified_ge_finalized` by
 induction over its reachable states. So do we:
 `ST4.state_transition_justificado_ge_finalizado` is the step — if it holds
 before a block, it holds after — and `GEN.st4_alcanzable` is the invariant over
 the states reachable from `from_genesis`.
+
+The count, proposition by proposition. The three columns say different things
+and none stands in for another:
+
+| Proposition | In Lean, over this crate | In every state reachable from genesis | Over the production code |
+|---|---|---|---|
+| `ST-1` | proved, as two statements | asks nothing of the state | not transferred |
+| `ST-2` | proved | asks nothing of the state | not transferred |
+| `ST-3` | proved, over the whole transition | asks nothing of the state | not transferred |
+| `ST-4` | proved: the step and the invariant | proved | not transferred |
+| `ST-5` | not stated: it is `rfl` for any Lean function | — | not proved: a Lean `def` being pure does not say the Rust is deterministic |
+| `ST-6` | proved: it is half of `ST-3` | asks nothing of the state | not transferred |
+| `ST-7` | proved with the hypothesis `hhist` | proved, from the first accepted block on | not transferred |
+
+"Not transferred" means the same in every row: the theorem is about the adapted
+copy, and between that copy and your code there are tests and a comparison by
+reading, not a proof.
 
 The properties were not chosen because they looked provable. That catalog has
 thirty-five propositions — seven about the state transition, the rest about
@@ -2080,6 +2165,27 @@ axioms` tells you what a theorem depends on, not whether it leans on that
 dependency's behaviour, and that distinction is ours to argue rather than the
 tool's to measure.
 
+**The build stops if this base changes.** `#print axioms` reports, it does not
+stop anything: with a new axiom the build would stay green, the count would
+stay at one hundred and two and there would be no `sorryAx`. So `regenerar.sh`
+ends by running `chequear-axiomas.sh`, which builds three lists from the build
+and compares them against `axiomas-esperados.txt`: the axioms some result uses,
+the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
+each result with the axioms it depends on. It fails if an axiom shows up that
+was not there, if a result changes what it depends on, if a result is missing,
+extra or repeated, or if someone adds an `axiom` declaration. We tested it by
+adding to the theorems file an axiom and a theorem that uses it: the build
+compiles and `regenerar.sh` ends in error.
+
+It also fails if the theorems file declares something under the name of a
+translated module — a `def stf.something`, a `namespace stf` — which is how a
+theorem could end up talking about a definition of ours and not about the
+translated function without `#print axioms` noticing. That check is textual: it
+covers declarations and `namespace`, not every way of shadowing a name.
+
+Changing the base on purpose means running the script with `--fijar` and
+committing `axiomas-esperados.txt`, so the change shows in the diff.
+
 ## Proving on the output
 
 These theorems were not written by hand against raw equations. There is a
@@ -2184,10 +2290,33 @@ an `--opaque`, remove its axiom too.
 
 ## What it costs you
 
-**One complexity regression.** Lookup in `justifications` goes from constant to
-linear. In practice that map holds the roots awaiting finalization, which is
-small — but the type allows up to `HISTORICAL_ROOTS_LIMIT` entries, so with
-finalization stalled for a long time it is a real regression.
+**A complexity regression, and not a small one.** The rewrites trade
+structures with constant expected cost for scans, and in several places the
+cost becomes quadratic:
+
+| Where | In your code | Here | Worst case |
+|---|---|---|---|
+| `contar_datos_distintos` | `HashSet`, linear | each datum is compared with all the earlier ones | with 4096 attestations, 8,386,560 comparisons, and it is the first thing that runs: before the block is rejected |
+| `construir_mapa_de_votos` | `collect()` into a `HashMap`, linear | `poner` searches the list every time | with 262,144 pending roots, 34,359,607,296 comparisons |
+| `volcar_votos` | `get` on the `HashMap` | `posicion`, once per root | quadratic in the pending roots |
+| `claves_ordenadas` | `sort()` | insertion sort | quadratic if the roots arrive unsorted; if the previous state had them sorted, which is how this same function leaves them, only the block's new ones need placing |
+| `sin`, `filtrado` | `remove` and `retain`, in place | build a new map, copying the votes | twice the memory at the peak |
+| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | scan to the end | always linear, also when what is sought comes first |
+
+The two figures are counts — `n·(n−1)/2` comparisons — not measurements: we
+did not measure times.
+
+In practice the map holds the roots awaiting finalization, which is small. But
+the type allows up to `HISTORICAL_ROOTS_LIMIT`, and with finalization stalled
+for a long time those numbers are reached: at the cap, processing a block does
+not fit in a slot. The theorems say the function returns, not how long it
+takes.
+
+Part of this is the price of the translatable subset: no `HashSet`, no
+closures. Part can be improved without leaving it. Stopping on a hit is written
+with a flag in the loop condition, as `burbujear` already does, and we did not
+do it. As they stand, these four functions are for proving things about, not
+for production: they would first have to be measured on adversarial inputs.
 
 **Less idiomatic code.** A `for` with indices where there was
 `.iter().filter().count()` is uglier and easier to misread. That is a
@@ -2199,7 +2328,8 @@ The crate works as delivered: clone it, run `bash regenerar.sh`, and the STF is
 in Lean. Nothing in it is pending on our side.
 
 Whether to fold it into `ethlambda` is a decision on yours, and there are two
-things in the way. Neither is code; both are packaging.
+packaging matters in the way. The third is code and is in the previous
+section: the cost of the rewritten functions.
 
 **The dependency closure has to be free of `dyn`.** `state_transition` depends
 on `ethlambda-storage`, and a single `dyn Error` in that dependency aborts the
@@ -2227,6 +2357,36 @@ in one crate, which is also what would make the verified code *be* the
 production code.
 
 ## Honest limits
+
+**The theorems hold over the adapted copy, not over the production code.**
+Between the two there are four rewritten functions, `MapaVotos` in place of a
+`HashMap`, our `SszList` and `SszBitlist`, a hash that is not SSZ, logging and
+metrics that do nothing, and five hand-written models on the Lean side. What
+backs their behaving the same is the tests and a function-by-function
+comparison, done by reading. A refinement proof — production, adapted copy,
+translated definitions — does not exist. Nor is it stated that the theorems
+hold for any hash: the hypothesis `HashDevuelve` is about the hash functions
+of this crate. That no proof uses the value of the hash makes it plausible, not
+proved.
+
+**The tests do not compare the two versions.** All eighteen run on this crate.
+Your six pin the behaviour you expected; the expected values of our twelve come
+from reading your code. What is missing is a harness that hands the same state
+and the same block to both and compares the result and the state left behind,
+on rejection too. There are two obstacles. The hash here is not yours, so from
+`state_transition` the two versions compute different roots. And
+`process_attestations`, which does not use the hash, is private in your crate.
+The harness would have to live on your side, or this crate would have to be
+able to plug in the real hash for the tests only.
+
+**"Does not panic or hang" is about the translated program.** The final result
+says that the translation of `state_transition` returns a value under its
+hypotheses. It does not cover running out of memory, nor time — see **What it
+costs you** —, nor the real logging and metrics, nor the real hash, nor a
+mistake of the toolchain in translating. It does cover arithmetic overflow: in
+the translation an overflowing sum is a failure, so proving that it returns is
+proving that it does not overflow, and there a debug build and a release build
+do the same.
 
 **The hash is not SSZ.** `hash_tree_root` here is a polynomial hash written in
 the translatable subset: it mixes the fields into a 64-bit accumulator. Two

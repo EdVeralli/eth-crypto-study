@@ -1739,4 +1739,329 @@ mod tests {
             "y no los de la primera"
         );
     }
+
+    // ---------------------------------------------------------------------
+    // NUEVOS, del 26 nov 2026. Cubren caminos de las funciones reescritas que
+    // ningun test ejercitaba. Como en los anteriores, los valores esperados
+    // salen de leer el original, no de correrlo.
+    // ---------------------------------------------------------------------
+
+    /// Estado de partida de los tests de abajo: cuatro validadores, finalizado
+    /// en el slot 0, ventana de slots justificados hasta el 9 con el 3
+    /// justificado, e historial de diez slots con `r3` en el 3 y las raices que
+    /// se pasan en `raices`. `pendientes` y `votos` son las raices esperando
+    /// justificacion y sus votos, cuatro por raiz.
+    fn estado_con_el_slot_3_justificado(
+        raices: &[(usize, H256)],
+        pendientes: Vec<H256>,
+        votos: JustificationValidators,
+    ) -> State {
+        let r3 = H256([3u8; 32]);
+        let mut hashes: Vec<H256> = vec![H256::ZERO; 10];
+        hashes[3] = r3;
+        for &(slot, raiz) in raices {
+            hashes[slot] = raiz;
+        }
+
+        let mut justified_slots = JustifiedSlots::new();
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+
+        State {
+            config: StateConfig { genesis_time: 0 },
+            slot: 10,
+            latest_block_header: BlockHeader {
+                slot: 9,
+                proposer_index: 0,
+                parent_root: H256::ZERO,
+                state_root: H256::ZERO,
+                body_root: BlockBody::default().hash_tree_root(),
+            },
+            latest_justified: Checkpoint { slot: 3, root: r3 },
+            latest_finalized: Checkpoint {
+                slot: 0,
+                root: H256::ZERO,
+            },
+            historical_block_hashes: SszList::try_from(hashes).unwrap(),
+            justified_slots,
+            validators: SszList::try_from(make_validators(4)).unwrap(),
+            justifications_roots: SszList::try_from(pendientes).unwrap(),
+            justifications_validators: votos,
+        }
+    }
+
+    /// Una lista de votos de `largo` bits con los indices de `prendidos` en uno.
+    fn votos_con(prendidos: &[usize], largo: usize) -> JustificationValidators {
+        let mut v = JustificationValidators::with_length(largo).unwrap();
+        for &i in prendidos {
+            v.set(i, true).unwrap();
+        }
+        v
+    }
+
+    /// Los indices en uno de una lista de votos, en orden.
+    fn prendidos_de(v: &JustificationValidators) -> Vec<usize> {
+        (0..v.len()).filter(|&i| v.get(i) == Some(true)).collect()
+    }
+
+    /// El tercer error que vivia adentro del loop: el que propaga el `?` de
+    /// `is_valid_vote` (leanSpec #1023). Los otros dos ya tenian test.
+    ///
+    /// La ventana cubre los slots 1 a 9, o sea nueve bits. Un voto con el
+    /// target en el slot 10 pide el bit de indice 9, que no existe: el bloque
+    /// entero se rechaza con `JustifiedSlotOutOfRange`, y el estado no cambia
+    /// porque es la primera attestation.
+    ///
+    /// Con el source en el slot 10 pasa lo mismo, y el error nombra al source:
+    /// se lo mira antes que al target.
+    #[test]
+    fn process_attestations_rejects_a_slot_past_the_justified_window() {
+        let r3 = H256([3u8; 32]);
+        let r4 = H256([4u8; 32]);
+        let antes =
+            estado_con_el_slot_3_justificado(&[(4, r4)], Vec::new(), JustificationValidators::new());
+
+        // Target fuera de la ventana.
+        let mut state = antes.clone();
+        let atts: AggregatedAttestations =
+            vec![make_attestation(3, (3, r3), (10, r4), (4, r4), &[0, 1, 2], 4)]
+                .try_into()
+                .unwrap();
+        let err = process_attestations(&mut state, &atts).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                Error::JustifiedSlotOutOfRange {
+                    slot: 10,
+                    finalized_slot: 0,
+                    tracked_length: 9
+                }
+            ),
+            "expected JustifiedSlotOutOfRange for the target, got {err:?}"
+        );
+        assert_eq!(state, antes, "el rechazo no puede tocar el estado");
+
+        // Source fuera de la ventana, con el target todavia mas lejos.
+        let mut state = antes.clone();
+        let atts: AggregatedAttestations =
+            vec![make_attestation(3, (10, r3), (11, r4), (4, r4), &[0, 1, 2], 4)]
+                .try_into()
+                .unwrap();
+        let err = process_attestations(&mut state, &atts).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                Error::JustifiedSlotOutOfRange {
+                    slot: 10,
+                    finalized_slot: 0,
+                    tracked_length: 9
+                }
+            ),
+            "expected JustifiedSlotOutOfRange for the source, got {err:?}"
+        );
+        assert_eq!(state, antes, "el rechazo no puede tocar el estado");
+    }
+
+    /// Un error en la segunda attestation NO deshace lo que hizo la primera.
+    /// El original corta con `return Err` adentro del loop, sobre un `&mut
+    /// State` que ya modifico; la reescritura junta el error en una bandera y
+    /// tiene que dejar el estado exactamente igual.
+    ///
+    /// La primera attestation justifica el slot 4 desde el 3 con tres votos de
+    /// cuatro. Entre el 3 y el 4 no hay slots, asi que tambien finaliza el 3:
+    /// la ventana se corre tres lugares y queda de seis bits (slots 4 a 9).
+    /// La segunda vota un target en el slot 10, que ahora pide el bit de
+    /// indice 6 de una ventana de seis: `JustifiedSlotOutOfRange`, con el
+    /// finalizado y el largo NUEVOS.
+    ///
+    /// Las raices pendientes del estado de partida estan a proposito
+    /// desordenadas (`r9` antes que `r6`). Si la funcion llegara a serializar
+    /// saldrian ordenadas; como el error corta antes, tienen que quedar como
+    /// estaban.
+    #[test]
+    fn process_attestations_error_keeps_what_earlier_attestations_changed() {
+        let r3 = H256([3u8; 32]);
+        let r4 = H256([4u8; 32]);
+        let r6 = H256([6u8; 32]);
+        let r9 = H256([9u8; 32]);
+        let antes = estado_con_el_slot_3_justificado(
+            &[(4, r4), (6, r6), (9, r9)],
+            vec![r9, r6],
+            votos_con(&[0, 7], 8),
+        );
+        let mut state = antes.clone();
+
+        let atts: AggregatedAttestations = vec![
+            make_attestation(3, (3, r3), (4, r4), (4, r4), &[0, 1, 2], 4),
+            make_attestation(3, (3, r3), (10, r4), (4, r4), &[0], 4),
+        ]
+        .try_into()
+        .unwrap();
+
+        let err = process_attestations(&mut state, &atts).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                Error::JustifiedSlotOutOfRange {
+                    slot: 10,
+                    finalized_slot: 3,
+                    tracked_length: 6
+                }
+            ),
+            "expected JustifiedSlotOutOfRange after the window moved, got {err:?}"
+        );
+
+        // Lo que hizo la primera attestation queda.
+        assert_eq!(state.latest_justified, Checkpoint { slot: 4, root: r4 });
+        assert_eq!(state.latest_finalized, Checkpoint { slot: 3, root: r3 });
+        assert_eq!(state.justified_slots.len(), 6);
+        assert_eq!(state.justified_slots.get(0), Some(true), "el slot 4 quedo justificado");
+        assert_eq!(state.justified_slots.count_ones(), 1);
+
+        // Y no se serializo: raices y votos son los del estado de partida.
+        assert_eq!(&state.justifications_roots[..], &[r9, r6][..]);
+        assert_eq!(state.justifications_validators, antes.justifications_validators);
+    }
+
+    /// El camino feliz de `try_finalize`, que no tenia test: la finalidad
+    /// avanza, la ventana se corre y se podan las raices pendientes que
+    /// quedaron en el slot finalizado o antes.
+    ///
+    /// Tres votos de cuatro justifican el slot 4 desde el 3, y con eso se
+    /// finaliza el 3. De las cuatro raices pendientes:
+    ///   - `r2` esta en el slot 2, que no supera al finalizado: se poda;
+    ///   - `r6` y `r9` estan en los slots 6 y 9: quedan;
+    ///   - `rx` no esta en el historial: se poda (es la rama del `warn!`).
+    ///
+    /// Lo que queda se escribe ordenado y con los votos de cada raiz en su
+    /// tramo: el validador 1 para `r6` (bit 1) y los validadores 2 y 3 para
+    /// `r9` (bits 4+2 y 4+3).
+    #[test]
+    fn process_attestations_finalizes_shifts_the_window_and_prunes() {
+        let r2 = H256([2u8; 32]);
+        let r3 = H256([3u8; 32]);
+        let r4 = H256([4u8; 32]);
+        let r6 = H256([6u8; 32]);
+        let r9 = H256([9u8; 32]);
+        let rx = H256([0xAAu8; 32]);
+        let mut state = estado_con_el_slot_3_justificado(
+            &[(2, r2), (4, r4), (6, r6), (9, r9)],
+            vec![r2, r6, r9, rx],
+            // r2: validador 0. r6: validador 1. r9: validadores 2 y 3. rx: validador 0.
+            votos_con(&[0, 4 + 1, 8 + 2, 8 + 3, 12], 16),
+        );
+
+        let atts: AggregatedAttestations =
+            vec![make_attestation(3, (3, r3), (4, r4), (4, r4), &[0, 1, 2], 4)]
+                .try_into()
+                .unwrap();
+        process_attestations(&mut state, &atts).expect("process_attestations should succeed");
+
+        assert_eq!(state.latest_justified, Checkpoint { slot: 4, root: r4 });
+        assert_eq!(state.latest_finalized, Checkpoint { slot: 3, root: r3 });
+
+        // La ventana paso de nueve bits (slots 1 a 9) a seis (slots 4 a 9), y
+        // el unico justificado que queda adentro es el 4.
+        assert_eq!(state.justified_slots.len(), 6);
+        assert_eq!(state.justified_slots.get(0), Some(true));
+        assert_eq!(state.justified_slots.count_ones(), 1);
+
+        assert_eq!(&state.justifications_roots[..], &[r6, r9][..]);
+        assert_eq!(state.justifications_validators.len(), 8);
+        assert_eq!(prendidos_de(&state.justifications_validators), vec![1, 6, 7]);
+    }
+
+    /// `serialize_justifications` con mas de una raiz, que no tenia test:
+    /// las raices salen ordenadas y cada una se lleva sus votos al tramo que
+    /// le toca.
+    ///
+    /// El estado de partida trae `r9` antes que `r6`, con un voto cada una. El
+    /// bloque agrega un voto solo para `r4`, que no alcanza la supermayoria
+    /// (uno de cuatro) y por eso queda pendiente. Salen `r4`, `r6`, `r9`: la
+    /// nueva va primera aunque entro ultima, y `r6` y `r9` cambian de lugar
+    /// con sus votos.
+    #[test]
+    fn process_attestations_writes_pending_roots_sorted_with_their_votes() {
+        let r3 = H256([3u8; 32]);
+        let r4 = H256([4u8; 32]);
+        let r6 = H256([6u8; 32]);
+        let r9 = H256([9u8; 32]);
+        let mut state = estado_con_el_slot_3_justificado(
+            &[(4, r4), (6, r6), (9, r9)],
+            vec![r9, r6],
+            // r9: validador 0. r6: validador 3.
+            votos_con(&[0, 4 + 3], 8),
+        );
+
+        let atts: AggregatedAttestations =
+            vec![make_attestation(3, (3, r3), (4, r4), (4, r4), &[2], 4)]
+                .try_into()
+                .unwrap();
+        process_attestations(&mut state, &atts).expect("process_attestations should succeed");
+
+        // Nada se justifico ni se finalizo.
+        assert_eq!(state.latest_justified, Checkpoint { slot: 3, root: r3 });
+        assert_eq!(state.latest_finalized.slot, 0);
+
+        assert_eq!(&state.justifications_roots[..], &[r4, r6, r9][..]);
+        assert_eq!(state.justifications_validators.len(), 12);
+        // r4: validador 2. r6: validador 3, ahora en el segundo tramo. r9:
+        // validador 0, ahora en el tercero.
+        assert_eq!(prendidos_de(&state.justifications_validators), vec![2, 4 + 3, 8]);
+    }
+
+    /// El tope de datos de attestation distintos por bloque (leanSpec #536).
+    /// El original los cuenta con un `HashSet`; la reescritura, con dos loops.
+    /// No habia test que mirara ese conteo.
+    ///
+    /// Los datos de abajo solo difieren en el campo `slot`, que alcanza para
+    /// que sean distintos. Se cuentan los DISTINTOS, no las attestations:
+    ///   - ocho datos distintos, cada uno dos veces (16 attestations): pasa;
+    ///   - nueve distintos: se rechaza, con `count: 9`;
+    ///   - nueve distintos y tres repetidos (12 attestations): `count` sigue
+    ///     siendo 9.
+    /// El chequeo es el primero de la funcion, asi que el rechazo no toca el
+    /// estado.
+    #[test]
+    fn process_attestations_counts_distinct_attestation_data() {
+        let r3 = H256([3u8; 32]);
+        let r4 = H256([4u8; 32]);
+        let antes =
+            estado_con_el_slot_3_justificado(&[(4, r4)], Vec::new(), JustificationValidators::new());
+        let voto = |slot: u64| make_attestation(slot, (3, r3), (4, r4), (4, r4), &[0], 4);
+
+        // Ocho distintos, cada uno dos veces.
+        let mut state = antes.clone();
+        let mut atts: Vec<AggregatedAttestation> = (0..8).map(voto).collect();
+        atts.extend((0..8).map(voto));
+        assert_eq!(atts.len(), 16);
+        let atts: AggregatedAttestations = atts.try_into().unwrap();
+        process_attestations(&mut state, &atts).expect("ocho datos distintos entran");
+        // Todos votan lo mismo con el validador 0: una raiz pendiente, un voto.
+        assert_eq!(&state.justifications_roots[..], &[r4][..]);
+        assert_eq!(prendidos_de(&state.justifications_validators), vec![0]);
+
+        // Nueve distintos.
+        let mut state = antes.clone();
+        let atts: AggregatedAttestations =
+            (0..9).map(voto).collect::<Vec<_>>().try_into().unwrap();
+        let err = process_attestations(&mut state, &atts).unwrap_err();
+        assert!(
+            matches!(err, Error::TooManyAttestationData { count: 9, max: 8 }),
+            "expected TooManyAttestationData with count 9, got {err:?}"
+        );
+        assert_eq!(state, antes, "el rechazo no puede tocar el estado");
+
+        // Nueve distintos y tres repetidos.
+        let mut state = antes.clone();
+        let mut atts: Vec<AggregatedAttestation> = (0..9).map(voto).collect();
+        atts.extend((0..3).map(voto));
+        let atts: AggregatedAttestations = atts.try_into().unwrap();
+        let err = process_attestations(&mut state, &atts).unwrap_err();
+        assert!(
+            matches!(err, Error::TooManyAttestationData { count: 9, max: 8 }),
+            "expected TooManyAttestationData with count 9, got {err:?}"
+        );
+        assert_eq!(state, antes, "el rechazo no puede tocar el estado");
+    }
 }

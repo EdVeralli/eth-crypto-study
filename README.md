@@ -245,12 +245,12 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    que volver a clonarlo. Al hacerlo hay que recompilar y volver a correr
    `docs/native_axioms.lean`, porque los conteos de esta documentación son de
    `09deaff`.
-7. **Enviar el paquete `mini-stf` a LambdaClass**: el paquete de
-   [`tooling/hax-lean/mini-stf/`](tooling/hax-lean/mini-stf/) está terminado
-   (ver su [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md)); lo único
-   pendiente es mandarlo. Antes de mandarlo conviene releer la sección "El
-   reemplazo de checkpoint, y dónde su código se aparta de la especificación":
-   es la que les dice que su código y leanSpec difieren en un punto.
+7. **El paquete `mini-stf` se entregó a LambdaClass** el 25 nov 2026, en el
+   commit `ecf1c53` (el paquete es
+   [`tooling/hax-lean/mini-stf/`](tooling/hax-lean/mini-stf/); se entra por su
+   [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md)). El 26 nov
+   devolvieron una revisión. Lo que se hizo con ella y lo que queda está en el
+   punto 10.
 8. **Lo que el paquete ya vale "en todo estado alcanzable"**:
    desde el 19 nov el génesis está en el crate (`State::from_genesis`, copiada
    de ethlambda) y hay una noción de estado alcanzable. Sobre ella valen los
@@ -288,6 +288,32 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    está, para no rehacerlo: las doce funciones (17 y 18 nov), la cota de las
    listas de votos del mapa, y los dos invariantes de la ventana de slots
    justificados (dónde termina y que no pasa de su capacidad).
+10. **Lo que pide la revisión de ethlambda** (26 nov 2026). No encontró un
+   teorema falso ni vacío; señaló que el paquete demuestra sobre una copia
+   adaptada y no sobre el código de producción, y cuatro cosas concretas.
+   Hecho el 27 nov, sin tocar ninguna demostración:
+   - el chequeo de axiomas que frena el build (`chequear-axiomas.sh`, que
+     `regenerar.sh` corre al final contra `axiomas-esperados.txt`);
+   - cinco tests por caminos que ninguno ejercitaba (son 18 en total);
+   - los textos de la propuesta: "copia adaptada" en vez de "no es una
+     reimplementación", el costo completo de las reescrituras con sus
+     números, la matriz por proposición con la columna "sobre el código de
+     producción", los hashes de los siete archivos copiados y el commit de
+     leanSpec.
+
+   Queda, en el orden que ellos recomiendan:
+   - la comparación ejecutada contra el crate real. Tiene dos trabas: nuestro
+     hash no es el de ellos, y `process_attestations` es privada en su crate;
+   - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
+     toca Rust y las demostraciones de esos loops, y revisar el costo
+     cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;
+   - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
+   - especificaciones funcionales contra leanSpec, no sólo invariantes y
+     ausencia de pánico.
+
+   Las cinco mejoras que proponen para el código de ethlambda (el empate de
+   `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,
+   los `as usize`, llevar los tests a su crate) son de ellos.
 
 ## Entorno
 
