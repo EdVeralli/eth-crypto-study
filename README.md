@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 27 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento trece resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento diecinueve resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -107,9 +107,10 @@ a los estados alcanzables desde el génesis y cierran lo que la reescritura
 dejaba abierto: el génesis y la conservación de las hipótesis, `ST-7` desde el
 génesis, que el ordenamiento escrito a mano ordena, la cota de raíces como
 invariante, y que `serialize_justifications` no depende del orden del mapa de
-votos. Once, del 27 nov, son de otra clase: dicen qué devuelven
+votos. Diecisiete, del 27 nov, son de otra clase: dicen qué devuelven
 `slot_is_justifiable_after`, `attestation_data_matches_chain` e
-`is_valid_vote`, en los dos sentidos. Los demás cubren las siete
+`is_valid_vote`, en los dos sentidos, y cuándo finaliza `try_finalize` y qué
+deja. Los demás cubren las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
 cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
@@ -316,7 +317,13 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      De ahí salió un tercer punto donde el código se aparta de la
      especificación: para distancias de `2^62` slots o más la regla de los
      pronics deja de aplicarse, porque `4·delta` no entra en 64 bits. No se
-     alcanza en la práctica.
+     alcanza en la práctica;
+   - la especificación exacta de la finalización (teorema 31, namespace
+     `FIN`): `try_finalize` finaliza exactamente cuando el source supera al
+     finalizado y no hay un slot justificable entre el source y el target; si
+     no finaliza no toca nada, y si finaliza deja el finalizado en el source,
+     la ventana corrida, el resto del estado igual y, del mapa de votos, las
+     raíces posteriores al source con sus votos.
 
    Queda, en el orden que ellos recomiendan:
    - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
@@ -324,8 +331,8 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;
    - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
    - el resto de las especificaciones funcionales: el conteo de votos y la
-     justificación al alcanzar la supermayoría, la finalización, la
-     serialización completa y `process_slots`. Son las que tocan el estado.
+     justificación al alcanzar la supermayoría, la serialización completa y
+     `process_slots`.
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

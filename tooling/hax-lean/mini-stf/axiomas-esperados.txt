@@ -44,7 +44,7 @@ supuestos/FunsExternal.lean: hash
 supuestos/FunsExternal.lean: BuildHasher
 supuestos/FunsExternal.lean: RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (113) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (119) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -158,3 +158,9 @@ EX.is_valid_vote_acepta_iff: Classical.choice, Quot.sound, propext
 EX.is_valid_vote_error_iff: Classical.choice, Quot.sound, propext
 EX.is_valid_vote_rechaza_iff: Classical.choice, Quot.sound, propext
 EX.is_valid_vote_descarta_iff: Classical.choice, Quot.sound, propext
+FIN.hay_slot_justificable_exacta: Classical.choice, Quot.sound, propext
+FIN.quedaB_iff: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, propext, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+FIN.try_finalize_no_finaliza: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+FIN.try_finalize_finaliza: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+FIN.try_finalize_raices: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+FIN.try_finalize_exacta: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher

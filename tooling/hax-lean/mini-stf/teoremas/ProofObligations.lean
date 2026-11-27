@@ -12438,6 +12438,631 @@ theorem is_valid_vote_descarta_iff (h64 : UScalarTy.Usize.numBits = 64)
 
 end EX
 
+/- ===========================================================================
+   Teorema 31 — `try_finalize`: cuando finaliza y que deja
+
+   De `try_finalize` habia invariantes (la finalidad no retrocede, no toca
+   el justificado, conserva las hipotesis) y que no entra en panico. Nada de
+   eso dice CUANDO finaliza ni QUE DEJA. Este si.
+
+   Cuando finaliza (`Finaliza`): el source esta por encima del finalizado y
+   no hay ningun slot justificable entre el source y el target. La segunda
+   mitad sale de `hay_slot_justificable`, que ahora esta especificada
+   exacta (`hay_slot_justificable_exacta`), sobre la regla del teorema 28.
+
+   Que deja:
+
+   - `try_finalize_no_finaliza`: si no finaliza, devuelve el estado y el
+     mapa de votos tal como estaban. No toca nada.
+   - `try_finalize_finaliza`: si finaliza, el finalizado pasa a ser el
+     source; la ventana de slots justificados pierde exactamente los bits de
+     los slots que quedaron atras (`drop` de la distancia); TODOS los demas
+     campos del estado quedan igual; y del mapa de votos quedan las
+     posiciones `quedan`, en su orden, cada raiz con su lista de votos.
+   - `try_finalize_raices`: lo mismo sobre las raices, sin posiciones: son
+     las del mapa que cumplen `Queda`, filtradas en orden.
+   - `try_finalize_exacta`: todo junto con la funcion devolviendo, bajo las
+     dos hipotesis del teorema 19.
+
+   `Queda rts fs root` dice que `root_to_slot` le da a la raiz un slot
+   posterior al finalizado nuevo. Esta dicho sobre lo que responde
+   `slot_de_raiz`, la busqueda traducida; no se abre el modelo del `HashMap`.
+   Una raiz que `root_to_slot` no tiene no queda: es la rama del `warn!`.
+
+   Como. Tres lazos, cada uno con su invariante exacto:
+
+   - el que busca un slot justificable (`hay_slot_loop_exacta`): la bandera
+     vale `true` sii hay uno entre el principio y donde va;
+   - el que decide que raices quedan (`tf_loop_exacta`): la lista de banderas
+     es `quedaB` aplicado a las claves recorridas;
+   - el de `filtrado` (`filtrado_loop_exacta`): claves y votos son los de las
+     posiciones marcadas hasta ahi.
+
+   Para los votos hizo falta que copiar una lista de votos de la misma lista
+   (`clone_exacta`); lo que habia solo decia que no la alarga.
+
+   Los cuatro resultados sobre `try_finalize` piden `usize` de 64 bits, por
+   el `as usize` de la distancia que se corre la ventana.
+   =========================================================================== -/
+
+namespace FIN
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX
+
+/-- Hay un slot justificable en `[a, b)`, contando desde el finalizado `f`. -/
+def HayJustificable (a b f : ℕ) : Prop :=
+  ∃ slot, a ≤ slot ∧ slot < b ∧ f ≤ slot ∧ Regla (slot - f)
+
+theorem hay_extiende (a f d : ℕ) (had : a ≤ d) :
+    HayJustificable a (d + 1) f ↔ HayJustificable a d f ∨ (f ≤ d ∧ Regla (d - f)) := by
+  constructor
+  · rintro ⟨slot, h1, h2, h3, h4⟩
+    by_cases h : slot = d
+    · subst h; exact Or.inr ⟨h3, h4⟩
+    · exact Or.inl ⟨slot, h1, by omega, h3, h4⟩
+  · rintro (⟨slot, h1, h2, h3, h4⟩ | ⟨h3, h4⟩)
+    · exact ⟨slot, h1, by omega, h3, h4⟩
+    · exact ⟨d, had, by omega, h3, h4⟩
+
+section
+attribute [local spec] EX.slot_is_justifiable_exacta_spec NP5.IteratorRange_next_spec_u64
+
+theorem hay_slot_loop_exacta (a b f : Std.U64) (h0 : Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.hay_slot_justificable_loop { start := a, «end» := b } f h0
+    ⦃ ⇓ r => ⌜ r = true ↔ h0 = true ∨ HayJustificable a.val b.val f.val ⌝ ⦄ := by
+  unfold stf.hay_slot_justificable_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.U64) × Bool =>
+       x.1.«end» = b ∧ a.val ≤ x.1.start.val ∧
+       (x.2 = true ↔ h0 = true ∨
+          HayJustificable a.val (min x.1.start.val b.val) f.val))
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, Nat.le_refl _, ?_⟩
+    constructor
+    · intro h; exact Or.inl h
+    · rintro (h | ⟨slot, h1, h2, -⟩)
+      · exact h
+      · exfalso; simp at h2; omega
+  · intro x hinv
+    obtain ⟨iter, hay⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hiff⟩ := hinv
+    simp only at hend hle hiff
+    subst hend
+    unfold stf.hay_slot_justificable_loop.body
+    hax_mvcgen
+    -- 1. el slot es justificable: la bandera queda prendida
+    · rename_i hlt s hs r hrt hr
+      have hm : min s.val hasta.val = desde.val + 1 := by omega
+      refine ⟨⟨trivial, by omega, ?_⟩, Or.inl (by omega)⟩
+      rw [hm, hay_extiende _ _ _ hle]
+      exact ⟨fun _ => Or.inr (Or.inr (hr.mp hrt)), fun _ => trivial⟩
+    -- 2. no lo es: la bandera queda como estaba
+    · rename_i hlt s hs r hrf hr
+      have hm : min s.val hasta.val = desde.val + 1 := by omega
+      have hm0 : min desde.val hasta.val = desde.val := by omega
+      rw [hm0] at hiff
+      have hno : ¬ (f.val ≤ desde.val ∧ Regla (desde.val - f.val)) := fun h => hrf (hr.mpr h)
+      refine ⟨⟨trivial, by omega, ?_⟩, Or.inl (by omega)⟩
+      rw [hm, hay_extiende _ _ _ hle, hiff]
+      constructor
+      · rintro (h | h)
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+      · rintro (h | h | h)
+        · exact Or.inl h
+        · exact Or.inr h
+        · exact absurd h hno
+    -- 3. se termino el rango
+    · rename_i hge
+      have hm : min desde.val hasta.val = hasta.val := by omega
+      rw [hm] at hiff
+      exact hiff
+end
+
+/-- `hay_slot_justificable`, exacta: devuelve siempre, y responde `true`
+    exactamente cuando hay un slot justificable en el rango. -/
+theorem hay_slot_justificable_exacta (a b f : Std.U64) :
+    ∃ r, stf.hay_slot_justificable a b f = ok r ∧
+      (r = true ↔ HayJustificable a.val b.val f.val) := by
+  obtain ⟨r, hr, h⟩ := of_triple_total (hay_slot_loop_exacta a b f false)
+  refine ⟨r, ?_, ?_⟩
+  · unfold stf.hay_slot_justificable
+    exact hr
+  · simpa using h
+
+/- La copia de una lista de votos es la misma lista. -/
+
+theorem iter_next_exacta {T : Type} (it : core.slice.iter.Iter T) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next it
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ it.val = r.1.toList ++ r.2.val ∧ (r.1 = none → it.val = []) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next at hr
+    simp [rust_primitives.sequence.seq_len, rust_primitives.sequence.seq_remove] at hr
+    by_cases h0 : Slice.len it = 0#usize
+    · simp [h0] at hr
+      subst hr
+      have hl : it.val.length = 0 := by
+        have := congrArg UScalar.val h0
+        simpa using this
+      simp [List.length_eq_zero_iff.mp hl]
+    · by_cases h : 0 < it.val.length
+      · simp [h0, h] at hr
+        subst hr
+        obtain ⟨l, hl⟩ := it
+        cases l <;> simp_all
+      · simp [h0, h] at hr)
+
+theorem seq_push_exacta {T : Type} (s : rust_primitives.sequence.Seq T) (x : T) :
+    ⦃ ⌜ True ⌝ ⦄ rust_primitives.sequence.seq_push s x
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.val = s.val ++ [x] ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold rust_primitives.sequence.seq_push at hr
+    dsimp only at hr
+    split at hr
+    · simp only [RustM.ok.injEq] at hr
+      subst hr
+      rfl
+    · cases hr)
+
+theorem bool_clone_exacta (b : Bool) :
+    ⦃ ⌜ True ⌝ ⦄ core.Bool.Insts.CoreCloneClone.clone b
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = b ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    simp [core.Bool.Insts.CoreCloneClone.clone] at hr
+    exact hr.symm)
+
+section
+attribute [local spec] iter_next_exacta seq_push_exacta bool_clone_exacta
+
+theorem clone_loop_exacta (it : core.slice.iter.Iter Bool)
+    (nv : rust_primitives.sequence.Seq Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    alloc.vec.Vec.Insts.CoreCloneClone.clone_loop core.Bool.Insts.CoreCloneClone it nv
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.val = nv.val ++ it.val ⌝) ⦄ := by
+  unfold alloc.vec.Vec.Insts.CoreCloneClone.clone_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.slice.iter.Iter Bool) × (rust_primitives.sequence.Seq Bool) =>
+       x.2.val ++ x.1.val = nv.val ++ it.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · rfl
+  · intro x hinv
+    obtain ⟨it1, nv1⟩ := x
+    simp only at hinv
+    unfold alloc.vec.Vec.Insts.CoreCloneClone.clone_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- se termino el iterador: no quedaba nada por copiar
+    · rename_i r hx h
+      show nv1.val = nv.val ++ it.val
+      rw [← hinv, h.2 hx]
+      simp
+    -- se copio un elemento
+    · rename_i r b hx h c hc ext hext
+      rw [hx] at h
+      show (nv1.val ++ [c]) ++ r.2.val = nv.val ++ it.val
+      rw [← hinv, h.1, hc]
+      simp
+end
+
+section
+attribute [local spec] seq_empty_spec vec_deref_total slice_iter_spec clone_loop_exacta
+
+/-- Copiar una lista de votos da la misma lista. -/
+theorem clone_exacta (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    alloc.vec.Vec.Insts.CoreCloneClone.clone core.Bool.Insts.CoreCloneClone v
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.val = v.val ⌝) ⦄ := by
+  unfold alloc.vec.Vec.Insts.CoreCloneClone.clone
+  hax_mvcgen
+  rename_i e he s hs it hit r hr
+  rw [hit, hs] at hr
+  rw [hr, List.length_eq_zero_iff.mp he]
+  simp
+end
+
+theorem bandera_exacta (v : Slice Bool) (i : Std.Usize) :
+    ∃ b, mapa.bandera v i = ok b ∧ (b = true ↔ v.val[i.val]? = some true) := by
+  unfold mapa.bandera
+  rw [slice_get_eq]
+  cases h : v.val[i.val]? with
+  | none => exact ⟨false, by simp, by simp⟩
+  | some b => cases b <;> simp
+
+theorem bandera_exacta_spec (v : Slice Bool) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.bandera v i
+    ⦃ ⇓ b => ⌜ b = true ↔ v.val[i.val]? = some true ⌝ ⦄ :=
+  triple_total_of (bandera_exacta v i)
+
+theorem slice_get_exacta_spec {T : Type} (s : Slice T) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+    ⦃ ⇓ r => ⌜ r = s.val[i.val]? ⌝ ⦄ :=
+  triple_total_of ⟨_, slice_get_eq s i, rfl⟩
+
+/-- La lista de votos de la posicion `i`, como lista. Vacia si no hay. -/
+def votosDe (m : mapa.MapaVotos) (i : ℕ) : List Bool :=
+  ((m.valores.val[i]?).map (·.val)).getD []
+
+section
+attribute [local spec] vec_deref_total slice_get_exacta_spec vec_new_total clone_exacta
+
+theorem votos_exacta_spec (m : mapa.MapaVotos) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.votos m i
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.val = votosDe m i.val ⌝) ⦄ := by
+  unfold mapa.MapaVotos.votos
+  hax_mvcgen
+  · rename_i s hs o ho hget w hw
+    unfold votosDe
+    rw [← hs, ← hget]
+    simpa using List.length_eq_zero_iff.mp hw
+  · rename_i s hs o v ho hget w hw
+    unfold votosDe
+    rw [← hs, ← hget]
+    simpa using hw
+end
+
+/-- Los indices por debajo de `k` con la bandera prendida. -/
+def marcados (cons : List Bool) (k : ℕ) : List ℕ :=
+  (List.range k).filter (fun i => cons[i]? = some true)
+
+theorem marcados_succ (cons : List Bool) (k : ℕ) :
+    marcados cons (k + 1) =
+      marcados cons k ++ (if cons[k]? = some true then [k] else []) := by
+  unfold marcados
+  rw [List.range_succ, List.filter_append]
+  by_cases h : cons[k]? = some true <;> simp [h]
+
+section
+attribute [local spec] bandera_exacta_spec ORD.clave_contenido MV.push_largo_spec
+  votos_exacta_spec
+
+theorem filtrado_loop_exacta (n : Std.Usize)
+    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
+    (cons : Slice Bool) (m0 : mapa.MapaVotos) (hn : n.val ≤ cl.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } cl vl cons m0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val = m0.claves.val ++
+            (marcados cons.val n.val).filterMap (fun i => cl.val[i]?) ∧
+          r.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+            (marcados cons.val n.val).map
+              (votosDe { claves := cl, valores := vl }) ⌝) ⦄ := by
+  unfold mapa.MapaVotos.filtrado_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val = m0.claves.val ++
+         (marcados cons.val x.1.start.val).filterMap (fun i => cl.val[i]?) ∧
+       x.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+         (marcados cons.val x.1.start.val).map
+           (votosDe { claves := cl, valores := vl }))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [marcados], by simp [marcados]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc, hv⟩ := hinv
+    simp only at hend hle hc hv
+    subst hend
+    unfold mapa.MapaVotos.filtrado_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. la posicion esta marcada: se agregan su clave y sus votos
+    · rename_i hlt s hs b hbt hb c hc' cl2 hcl2 w hw vl2 hvl2
+      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
+      have hflag : cons.val[desde.val]? = some true := hb.mp hbt
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hcl2, hc, hs, marcados_succ, if_pos hflag, List.filterMap_append]
+        simp [e]
+      · rw [hvl2, List.map_append, hv, hs, marcados_succ, if_pos hflag, List.map_append]
+        simp [hw]
+    -- 2. no esta marcada
+    · rename_i hlt s hs b hbf hb
+      have hflag : ¬ cons.val[desde.val]? = some true := fun h => hbf (hb.mpr h)
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hs, marcados_succ, if_neg hflag]
+        simpa using hc
+      · rw [hs, marcados_succ, if_neg hflag]
+        simpa using hv
+    -- 3. se termino el rango
+    · rename_i hge
+      have he : hasta.val = desde.val := by omega
+      show m.claves.val = m0.claves.val ++
+          (marcados cons.val hasta.val).filterMap (fun i => cl.val[i]?) ∧
+        m.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+          (marcados cons.val hasta.val).map (votosDe { claves := cl, valores := vl })
+      rw [he]
+      exact ⟨hc, hv⟩
+end
+
+section
+attribute [local spec] nuevo_total vec_len_total filtrado_loop_exacta
+
+/-- `filtrado`, exacto: quedan las claves de las posiciones marcadas, en su
+    orden, cada una con su lista de votos. -/
+theorem filtrado_exacta_spec (m : mapa.MapaVotos) (cons : Slice Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado m cons
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val =
+            (marcados cons.val m.claves.val.length).filterMap (fun i => m.claves.val[i]?) ∧
+          r.valores.val.map (·.val) =
+            (marcados cons.val m.claves.val.length).map (votosDe m) ⌝) ⦄ := by
+  unfold mapa.MapaVotos.filtrado
+  hax_mvcgen
+  · rename_i m1 hm1 n hn r hc hv
+    refine ⟨?_, ?_⟩
+    · rw [hc, hn, List.length_eq_zero_iff.mp hm1.1]
+      simp only [List.nil_append]
+    · rw [hv, hn, List.length_eq_zero_iff.mp hm1.2]
+      simp only [List.map_nil, List.nil_append]
+  · omega
+end
+
+/-- `root_to_slot` le da a la raiz un slot posterior a `fs`. -/
+def Queda (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fs : Std.U64) (root : tipos.H256) : Prop :=
+  ∃ slot : Std.U64, stf.slot_de_raiz rts root = ok (some slot) ∧ fs.val < slot.val
+
+open Classical in
+/-- Lo mismo, como bandera. -/
+noncomputable def quedaB (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fs : Std.U64) (root : tipos.H256) : Bool :=
+  decide (Queda rts fs root)
+
+theorem slot_de_raiz_refleja (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global) (root : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ stf.slot_de_raiz rts root
+    ⦃ ⇓ o => ⌜ stf.slot_de_raiz rts root = ok o ⌝ ⦄ := by
+  obtain ⟨o, ho⟩ := slot_de_raiz_devuelve rts root
+  exact triple_total_of ⟨o, ho, ho⟩
+
+section
+attribute [local spec] ORD.clave_contenido slot_de_raiz_refleja MV.push_largo_spec
+
+theorem tf_loop_exacta (n : Std.Usize) (fs : Std.U64) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (c0 : alloc.vec.Vec Bool) (hn : n.val ≤ j.claves.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.try_finalize_loop { start := 0#usize, «end» := n } fs j rts c0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = c0.val ++ (j.claves.val.take n.val).map (quedaB rts fs) ⌝) ⦄ := by
+  unfold stf.try_finalize_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Bool) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.val = c0.val ++ (j.claves.val.take x.1.start.val).map (quedaB rts fs))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, v⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hv⟩ := hinv
+    simp only at hend hle hv
+    subst hend
+    unfold stf.try_finalize_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. `root_to_slot` no tiene la raiz: no queda
+    · rename_i hlt s hs root hroot o ho hnone w hw
+      have e : j.claves.val[desde.val]? = some root :=
+        ORD.leido j.claves.val desde.val root (by omega) hroot
+      have hq : quedaB rts fs root = false := by
+        unfold quedaB
+        rw [decide_eq_false_iff_not]
+        rintro ⟨slot, h1, -⟩
+        rw [ho, hnone] at h1
+        simp at h1
+      refine ⟨by omega, ?_⟩
+      rw [hw, hv, hs, ← List.map_take, List.take_add_one, e]
+      simp [hq]
+    -- 2. la tiene: queda si su slot es posterior al finalizado
+    · rename_i hlt s hs root hroot o ho slot hsome w hw
+      have e : j.claves.val[desde.val]? = some root :=
+        ORD.leido j.claves.val desde.val root (by omega) hroot
+      have hq : quedaB rts fs root = decide (slot > fs) := by
+        unfold quedaB
+        rw [decide_eq_decide]
+        constructor
+        · rintro ⟨s', h1, h2⟩
+          rw [ho, hsome] at h1
+          simp at h1
+          subst h1
+          scalar_tac
+        · intro h
+          exact ⟨slot, by rw [ho, hsome], by scalar_tac⟩
+      refine ⟨by omega, ?_⟩
+      rw [hw, hv, hs, ← List.map_take, List.take_add_one, e]
+      simp [hq]
+    -- 3. se termino el rango
+    · rename_i hge
+      have he : hasta.val = desde.val := by omega
+      show v.val = c0.val ++ List.take hasta.val (List.map (quedaB rts fs) j.claves.val)
+      rw [he, hv, List.map_take]
+end
+
+/-- Las posiciones que marcan las banderas de `p` son las de los elementos que
+    cumplen `p`. -/
+theorem marcados_filtra {α : Type} (l : List α) (p : α → Bool) (k : ℕ)
+    (hk : k ≤ l.length) :
+    (marcados (l.map p) k).filterMap (fun i => l[i]?) = (l.take k).filter p := by
+  induction k with
+  | zero => simp [marcados]
+  | succ k ih =>
+    have hlt : k < l.length := by omega
+    have hg : l[k]? = some l[k] := List.getElem?_eq_getElem hlt
+    have hm : (l.map p)[k]? = some (p l[k]) := by simp [hg]
+    rw [marcados_succ, List.filterMap_append, ih (by omega), List.take_add_one,
+      List.filter_append, hm, hg]
+    cases h : p l[k] <;> simp [h, hg]
+
+/-- Las posiciones del mapa cuyas raices quedan despues de finalizar `fs`. -/
+noncomputable def quedan (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fs : Std.U64) : List ℕ :=
+  marcados (j.claves.val.map (quedaB rts fs)) j.claves.val.length
+
+/-- `try_finalize` finaliza: el source esta por encima del finalizado y no hay
+    ningun slot justificable entre el source y el target. -/
+def Finaliza (state : tipos.State) (source target : tipos.Checkpoint) : Prop :=
+  state.latest_finalized.slot.val < source.slot.val ∧
+  ¬ HayJustificable (source.slot.val + 1) target.slot.val
+      state.latest_finalized.slot.val
+
+theorem hay_slot_exacta_spec (a b f : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.hay_slot_justificable a b f
+    ⦃ ⇓ r => ⌜ r = true ↔ HayJustificable a.val b.val f.val ⌝ ⦄ :=
+  triple_total_of (hay_slot_justificable_exacta a b f)
+
+section
+attribute [local spec] hay_slot_exacta_spec inc_fin_total JS.shift_window_spec
+  vec_new_total largo_total tf_loop_exacta vec_deref_total filtrado_exacta_spec
+
+theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
+    (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global) :
+    ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
+    ⦃ PostCond.mayThrow (fun r => ⌜
+        (¬ Finaliza state source target → r = (state, j)) ∧
+        (Finaliza state source target →
+          r.1 = { state with latest_finalized := source,
+                             justified_slots := r.1.justified_slots } ∧
+          r.1.justified_slots.bits.val = state.justified_slots.bits.val.drop
+            (source.slot.val - state.latest_finalized.slot.val) ∧
+          r.2.claves.val = (quedan j rts source.slot).filterMap (fun i => j.claves.val[i]?) ∧
+          r.2.valores.val.map (·.val) = (quedan j rts source.slot).map (votosDe j)) ⌝) ⦄ := by
+  have h1 : (1#u64 : Std.U64).val = 1 := rfl
+  unfold stf.try_finalize
+  hax_mvcgen
+  -- 1. el source no supera al finalizado: no hace nada
+  · rename_i hle
+    exact ⟨fun _ => trivial, fun hf => absurd hf.1 (by scalar_tac)⟩
+  -- 2. hay un slot justificable en el medio: no hace nada
+  · rename_i hgt s1 hs1 b hbt hiff u
+    refine ⟨fun _ => trivial, fun hf => absurd (hiff.mp hbt) ?_⟩
+    rw [hs1, h1]
+    exact hf.2
+  -- 3. la lista de banderas tiene una por raiz
+  · omega
+  -- 4. finaliza
+  · rename_i hgt s1 hs1 b hbf hiff u i1 hi1 hle delta hdelta sb hdrop c0 hc0 n hn c1 hc1 cons hcons r h
+    have hfin : Finaliza state source target := by
+      refine ⟨by scalar_tac, fun hh => hbf (hiff.mpr ?_)⟩
+      rw [hs1, h1]
+      exact hh
+    have hb : cons.val = j.claves.val.map (quedaB rts source.slot) := by
+      rw [hcons, hc1, List.length_eq_zero_iff.mp hc0, hn, List.take_length]
+      simp
+    refine ⟨fun hn => absurd hfin hn, fun _ => ⟨trivial, ?_, ?_, ?_⟩⟩
+    · rw [hdrop, hdelta, VI.cast_usize_64 h64, hi1]
+    · rw [h.1, hb]
+      rfl
+    · rw [h.2, hb]
+      rfl
+end
+
+open Classical in
+/-- La bandera `quedaB` dice lo que dice `Queda`. -/
+theorem quedaB_iff (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fs : Std.U64) (root : tipos.H256) :
+    quedaB rts fs root = true ↔ Queda rts fs root := by
+  unfold quedaB
+  exact decide_eq_true_iff
+
+/-- Cuando no finaliza, `try_finalize` no toca nada: ni el estado ni el mapa
+    de votos. -/
+theorem try_finalize_no_finaliza (h64 : UScalarTy.Usize.numBits = 64)
+    (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (r : tipos.State × mapa.MapaVotos)
+    (h : stf.try_finalize state source target j rts = ok r)
+    (hno : ¬ Finaliza state source target) : r = (state, j) :=
+  (of_triple_mayThrow (try_finalize_exacta_spec h64 state source target j rts) h).1 hno
+
+/-- Cuando finaliza, lo que deja: el finalizado pasa a ser el source, la
+    ventana pierde los bits de los slots que quedaron atras, el resto del
+    estado no cambia, y del mapa quedan las posiciones cuyas raices
+    `root_to_slot` pone despues del source, en su orden y con sus votos. -/
+theorem try_finalize_finaliza (h64 : UScalarTy.Usize.numBits = 64)
+    (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (r : tipos.State × mapa.MapaVotos)
+    (h : stf.try_finalize state source target j rts = ok r)
+    (hsi : Finaliza state source target) :
+    r.1 = { state with latest_finalized := source,
+                       justified_slots := r.1.justified_slots } ∧
+    r.1.justified_slots.bits.val = state.justified_slots.bits.val.drop
+      (source.slot.val - state.latest_finalized.slot.val) ∧
+    r.2.claves.val = (quedan j rts source.slot).filterMap (fun i => j.claves.val[i]?) ∧
+    r.2.valores.val.map (·.val) = (quedan j rts source.slot).map (votosDe j) :=
+  (of_triple_mayThrow (try_finalize_exacta_spec h64 state source target j rts) h).2 hsi
+
+/-- Las raices que quedan, dicho sin posiciones: las del mapa que cumplen
+    `Queda`, en el mismo orden. -/
+theorem try_finalize_raices (h64 : UScalarTy.Usize.numBits = 64)
+    (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (r : tipos.State × mapa.MapaVotos)
+    (h : stf.try_finalize state source target j rts = ok r)
+    (hsi : Finaliza state source target) :
+    r.2.claves.val = j.claves.val.filter (quedaB rts source.slot) := by
+  rw [(try_finalize_finaliza h64 state source target j rts r h hsi).2.2.1]
+  unfold quedan
+  rw [marcados_filtra _ _ _ (Nat.le_refl _), List.take_length]
+
+/-- Todo junto, con la funcion devolviendo: bajo las dos hipotesis con que
+    `try_finalize` no entra en panico, devuelve, y lo que devuelve es lo de
+    arriba. -/
+theorem try_finalize_exacta (h64 : UScalarTy.Usize.numBits = 64)
+    (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (horden : source.slot.val < target.slot.val)
+    (hcap : state.justified_slots.bits.val.length ≤ 262144) :
+    ∃ r, stf.try_finalize state source target j rts = ok r ∧
+      (¬ Finaliza state source target → r = (state, j)) ∧
+      (Finaliza state source target →
+        r.1.latest_finalized = source ∧
+        r.1.justified_slots.bits.val = state.justified_slots.bits.val.drop
+          (source.slot.val - state.latest_finalized.slot.val) ∧
+        r.2.claves.val = j.claves.val.filter (quedaB rts source.slot)) := by
+  obtain ⟨r, hr⟩ := try_finalize_devuelve state source target j rts horden hcap
+  refine ⟨r, hr, try_finalize_no_finaliza h64 state source target j rts r hr, fun hsi => ?_⟩
+  obtain ⟨h1, h2, -, -⟩ := try_finalize_finaliza h64 state source target j rts r hr hsi
+  exact ⟨by rw [h1], h2, try_finalize_raices h64 state source target j rts r hr hsi⟩
+
+end FIN
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -12549,3 +13174,9 @@ end EX
 #print axioms EX.is_valid_vote_error_iff
 #print axioms EX.is_valid_vote_rechaza_iff
 #print axioms EX.is_valid_vote_descarta_iff
+#print axioms FIN.hay_slot_justificable_exacta
+#print axioms FIN.quedaB_iff
+#print axioms FIN.try_finalize_no_finaliza
+#print axioms FIN.try_finalize_finaliza
+#print axioms FIN.try_finalize_raices
+#print axioms FIN.try_finalize_exacta

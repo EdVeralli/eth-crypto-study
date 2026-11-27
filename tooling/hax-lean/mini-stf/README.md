@@ -1943,5 +1943,54 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - De la lista de la revision quedan las que tocan el estado: el conteo
    >   de votos y la justificacion, la finalizacion, la serializacion completa
    >   y `process_slots`.
+
+   > Cuarta nota del 27 nov 2026: **teorema 31, la finalizacion exacta**. Es
+   > la primera especificacion exacta de una funcion que TOCA el estado.
+   > Namespace `FIN`, seis resultados; el paquete pasa de 113 a 119.
+   >
+   > - Cuando finaliza (`Finaliza`): el source supera al finalizado y no hay
+   >   un slot justificable entre el source y el target. La segunda mitad es
+   >   `hay_slot_justificable_exacta`, sobre la `Regla` del teorema 28.
+   > - Si no finaliza devuelve el estado y el mapa tal como estaban
+   >   (`try_finalize_no_finaliza`).
+   > - Si finaliza (`try_finalize_finaliza`): el finalizado es el source, la
+   >   ventana es la vieja sin los bits de los slots que quedaron atras, TODOS
+   >   los demas campos del estado quedan igual, y del mapa quedan las
+   >   posiciones `quedan`, en orden, cada raiz con su lista de votos.
+   > - `try_finalize_raices` lo dice sin posiciones: las raices que quedan
+   >   son `claves.filter quedaB`.
+   > - Son tres lazos y cada uno pidio su invariante exacto. Los tres
+   >   salieron con el mismo molde: `loop_spec` con el invariante dicho sobre
+   >   "lo recorrido hasta `start`", y `List.range_succ` o `List.take_add_one`
+   >   para el paso.
+   > - Para el lazo de slots el invariante lleva `min start hasta`: si el
+   >   rango arranca vacio (`desde > hasta`), `start` queda por encima de
+   >   `hasta` y sin el `min` el invariante no vale al principio.
+   > - Hizo falta `clone_exacta`: copiar una lista de votos da la misma
+   >   lista. Lo que habia (teorema 17) solo decia que no la alarga. Pidio
+   >   fortalecer la especificacion del iterador de slices: cuando `next` da
+   >   `None`, la lista estaba vacia. Sin eso no cierra el caso de salida.
+   > - `Queda` esta dicho sobre lo que responde `slot_de_raiz`, con una
+   >   especificacion "que refleja" (`slot_de_raiz_refleja`: lo que devuelve
+   >   es lo que devuelve). No se abre el modelo del `HashMap`.
+   > - `quedaB` usa `decide` clasico, asi que la definicion es
+   >   `noncomputable` y `quedaB_iff` necesita `open Classical in`.
+   > - Controles negativos, tres enunciados alterados: `Finaliza` con `≤`,
+   >   `Queda` con `≤`, y la ventana corrida uno de mas. Las tres
+   >   demostraciones dejan de cerrar.
+   > - Axiomas: `hay_slot_justificable_exacta` usa solo los tres de Lean; los
+   >   cuatro sobre `try_finalize`, los mismos diez que su `def`.
+   > - Un susto que no era del teorema: el primer build despues de integrar
+   >   llevaba 95 minutos en el archivo de teoremas, que tarda entre 6 y 10.
+   >   Docker se habia reiniciado en el medio y la maquina estaba ocupada por
+   >   procesos del sistema. Relanzado, el archivo compilo en 567 segundos.
+   >   Leccion: antes de sospechar de una demostracion, medir una compilacion
+   >   de referencia (`Funs.lean` tarda unos 50 segundos).
+   > - Build completo: 18 tests, 1742 jobs, 119 resultados, 0 sorry.
+   >   `axiomas-esperados.txt` se reescribio a proposito: seis resultados
+   >   nuevos, ningun axioma nuevo.
+   > - Quedan, de las que tocan el estado: el conteo de votos y la
+   >   justificacion al alcanzar la supermayoria, la serializacion completa y
+   >   `process_slots`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

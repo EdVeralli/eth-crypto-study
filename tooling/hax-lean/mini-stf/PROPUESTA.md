@@ -60,7 +60,7 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento trece,
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento diecinueve,
 listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
 la vista.
 
@@ -231,13 +231,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (113 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `113` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (119 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `119` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento trece demostraciones. Al final imprime de qué axiomas
+Lean aceptó las ciento diecinueve demostraciones. Al final imprime de qué axiomas
 depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -391,13 +391,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 12551 | nuestro — los teoremas. |
-| `axiomas.txt` | 1717 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 13182 | nuestro — los teoremas. |
+| `axiomas.txt` | 1795 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 160 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 166 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 1947 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 1996 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1219 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes: siete archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -637,7 +637,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento trece resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento diecinueve resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -753,6 +753,12 @@ detalle, y lo que esta comparación no dice, está en
 | `EX.is_valid_vote_error_iff` | devuelve un error exactamente cuando un slot cae fuera de la ventana, y dice cuál error |
 | `EX.is_valid_vote_rechaza_iff` | lo mismo, sin el contenido del error |
 | `EX.is_valid_vote_descarta_iff` | en todos los demás casos descarta el voto sin rechazar el bloque |
+| `FIN.hay_slot_justificable_exacta` | `hay_slot_justificable` responde `true` exactamente cuando hay un slot justificable en el rango |
+| `FIN.quedaB_iff` | una herramienta: la bandera de "la raíz queda" dice lo mismo que su enunciado |
+| `FIN.try_finalize_no_finaliza` | **cuando no finaliza, `try_finalize` no toca nada**: ni el estado ni el mapa de votos |
+| `FIN.try_finalize_finaliza` | **cuando finaliza, qué deja**: el finalizado es el source, la ventana pierde los bits que quedaron atrás, el resto del estado no cambia, y del mapa quedan las raíces posteriores al source con sus votos |
+| `FIN.try_finalize_raices` | las raíces que quedan son las del mapa que `root_to_slot` pone después del source, en el mismo orden |
+| `FIN.try_finalize_exacta` | todo junto, con la función devolviendo |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2150,12 +2156,70 @@ target ya justificado, falla la de las guardas.
 
 Los once resultados dependen sólo de los tres axiomas de Lean.
 
-**Lo que no está.** De las funciones de la transición quedan sin una
-especificación de este tipo las que tocan el estado: el conteo de votos y la
-justificación al alcanzar la supermayoría, la finalización, la serialización
-completa y `process_slots`. Y esto dice qué devuelve el código, no que eso sea
-lo que pide la especificación: salvo el punto de `2^62`, esa comparación sigue
-siendo por lectura.
+**Lo que no está.** Esto dice qué devuelve el código, no que eso sea lo que
+pide la especificación: salvo el punto de `2^62`, esa comparación sigue siendo
+por lectura.
+
+### Qué hace `try_finalize`, exacto
+
+Las tres funciones de arriba no tocan el estado. `try_finalize` sí, y es la
+primera de ésas con una especificación exacta. Lo que había sobre ella eran
+invariantes: que la finalidad no retrocede, que no toca el justificado. Eso no
+dice **cuándo** finaliza ni **qué deja**.
+
+**Cuándo finaliza.** Exactamente cuando el source está por encima del
+finalizado y no hay ningún slot justificable entre el source y el target:
+
+```lean
+def Finaliza (state : tipos.State) (source target : tipos.Checkpoint) : Prop :=
+  state.latest_finalized.slot.val < source.slot.val ∧
+  ¬ HayJustificable (source.slot.val + 1) target.slot.val
+      state.latest_finalized.slot.val
+```
+
+`HayJustificable a b f` dice que hay un slot en `[a, b)` que cumple la regla
+de la sección anterior, contando desde `f`. Que el lazo que lo busca responde
+eso, en los dos sentidos, es `FIN.hay_slot_justificable_exacta`.
+
+**Qué deja.**
+
+| Caso | Qué devuelve | Resultado |
+|---|---|---|
+| no finaliza | el estado y el mapa de votos, tal como estaban | `FIN.try_finalize_no_finaliza` |
+| finaliza | el finalizado pasa a ser el source; la ventana de slots justificados pierde exactamente los bits de los slots que quedaron atrás; **todos los demás campos del estado quedan igual**; del mapa de votos quedan las raíces que `root_to_slot` pone después del source, en su orden y cada una con su lista de votos | `FIN.try_finalize_finaliza` |
+
+Sobre las raíces, sin hablar de posiciones (`FIN.try_finalize_raices`):
+
+```lean
+r.2.claves.val = j.claves.val.filter (quedaB rts source.slot)
+```
+
+donde "queda" quiere decir que `root_to_slot` le da a la raíz un slot
+posterior al finalizado nuevo. Una raíz que `root_to_slot` no tiene no queda:
+es la rama de su `warn!`.
+
+`FIN.try_finalize_exacta` junta todo con la función devolviendo, bajo las dos
+hipótesis con que `try_finalize` no entra en pánico: que el source sea anterior
+al target y que la ventana esté en capacidad.
+
+**Cómo.** Son tres lazos, y cada uno necesitó su invariante exacto: el que
+busca un slot justificable, el que decide qué raíces quedan y el de `filtrado`.
+Para los votos hizo falta además que copiar una lista de votos da la misma
+lista; lo que había demostrado sólo decía que no la alarga.
+
+Controles negativos, tres. Con `Finaliza` pidiendo "finalizado ≤ source" en
+vez de "<", la demostración no cierra. Con "queda" aceptando un slot igual al
+finalizado, tampoco. Y con la ventana corrida un lugar de más, falla la parte
+de la ventana.
+
+`FIN.hay_slot_justificable_exacta` depende de los tres axiomas de Lean. Los
+cuatro resultados sobre `try_finalize`, de los mismos diez que su `def`.
+
+**Lo que no está.** "Queda" está dicho sobre lo que responde la búsqueda
+traducida, `slot_de_raiz`, sin abrir el modelo del `HashMap`. Piden `usize` de
+64 bits. Y de las funciones que tocan el estado faltan el conteo de votos con
+la justificación al alcanzar la supermayoría, la serialización completa y
+`process_slots`.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2282,6 +2346,9 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | `volcar_votos` desde dos mapas con las mismas entradas | 5 | 3 | 1 | 1 |
 | `serialize_justifications` no depende del orden, los dos resultados | 7 | 3 | 3 | 1 |
 | qué devuelven `slot_is_justifiable_after`, `attestation_data_matches_chain` e `is_valid_vote`, los once resultados | 3 | 3 | — | — |
+| `hay_slot_justificable`, exacta | 3 | 3 | — | — |
+| la bandera de "la raíz queda" | 6 | 3 | — | 3 |
+| qué hace `try_finalize`, los cuatro resultados | 10 | 3 | 3 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2370,7 +2437,7 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento trece y
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento diecinueve y
 no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
 `chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
 contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
