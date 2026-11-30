@@ -91,8 +91,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 29 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento cincuenta resultados demostrados encima. Veinte son sobre la
+Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y ciento cincuenta y nueve resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -379,15 +379,21 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      paso quedó demostrado algo que su revisión ya señalaba: un bloque
      rechazado por `SlotGapTooLarge` puede dejar los checkpoints ya anclados.
      El teorema agrega que es el único rechazo del header que modifica el
-     estado.
+     estado;
+   - las dos piezas que `process_attestations` dejaba dichas como "lo que
+     devuelve" (30 nov, teoremas 40 y 41, namespaces `DAT` y `SEG`, nueve
+     resultados): `contar_datos_distintos` devuelve la cantidad de datos
+     distintos del bloque, dicha como el largo de cualquier lista sin
+     repetidos con exactamente esos datos; y el mapa de votos que se arma
+     desde el estado tiene las raíces pendientes en orden, cada una con su
+     tramo de la lista plana de votos. Esto último pide que las raíces
+     pendientes no se repitan, que vale en todo estado alcanzable.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión y las que habían quedado afuera. No está la meta de fondo: una
    función de especificación que diga el estado final a partir del bloque, y
    el teorema de que si el bloque es válido según la especificación, se
-   acepta y deja ese estado. Tampoco la cantidad de datos distintos como
-   propiedad de la lista, ni el contenido del mapa que se arma desde el
-   estado.
+   acepta y deja ese estado.
 
    Queda, en el orden que ellos recomiendan:
    - del costo, lo que sigue siendo cuadrático: un estado con las raíces

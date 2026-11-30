@@ -16171,11 +16171,12 @@ end HDR
    La funcion entera, con `mvcgen` y un lema por paso que repite lo que el
    paso devolvio.
 
-   Lo que NO esta: la cantidad de datos distintos entra como lo que devuelve
-   `contar_datos_distintos`, no como la cantidad de elementos distintos de
-   la lista. Y el lazo entra como lo que devuelve: no hay una funcion de
+   Lo que NO esta: el lazo entra como lo que devuelve: no hay una funcion de
    especificacion que diga el estado final a partir de la lista de
-   attestations. Esa sigue siendo la meta de fondo.
+   attestations. Esa sigue siendo la meta de fondo. La cantidad de datos
+   distintos y el mapa del que parte el lazo entran aca como lo que
+   devuelven `contar_datos_distintos` y `construir_mapa_de_votos`; que son,
+   esta en los teoremas 40 y 41.
    =========================================================================== -/
 
 namespace CMP
@@ -16570,6 +16571,654 @@ theorem process_attestations_exacta (state state' : tipos.State)
 
 end CMP
 
+/- ===========================================================================
+   Teorema 40 — cuantos datos distintos trae el bloque
+
+   El teorema 39 dice que `process_attestations` rechaza con
+   `TooManyAttestationData` cuando lo que devuelve `contar_datos_distintos`
+   pasa de 8. Faltaba que es ese numero.
+
+   Que se prueba:
+
+   - `attdata_eq_iff`: la igualdad traducida de `AttestationData` es la
+     igualdad. Compara el slot y los tres checkpoints, y cada checkpoint su
+     slot y su raiz.
+   - `dato_es_exacta` y `dato_visto_exacta`: la busqueda entre los datos ya
+     vistos responde `true` exactamente cuando el dato esta.
+   - `contar_datos_exacta`: hay una lista sin repetidos que tiene
+     exactamente los datos de las attestations del bloque, y lo que la
+     funcion devuelve es su largo.
+   - `contar_datos_cualquiera`: y es el largo de CUALQUIER lista sin
+     repetidos con exactamente esos datos. O sea: la cantidad de datos
+     distintos, sin que importe como se la cuente.
+
+   Como. El lazo lleva la lista de los datos ya vistos. El invariante dice
+   que no tiene repetidos y que sus elementos son los de las primeras `i`
+   attestations. El segundo enunciado sale del primero porque dos listas sin
+   repetidos con los mismos elementos son permutacion una de la otra.
+
+   Lo que NO esta: que la funcion siempre devuelve (eso es el teorema de
+   ausencia de panico). Y el numero esta dicho como el largo de una lista
+   sin repetidos, no con una funcion que cuente.
+   =========================================================================== -/
+
+namespace DAT
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- La igualdad traducida de `Checkpoint` es la igualdad. -/
+theorem checkpoint_eq_iff (a b : tipos.Checkpoint) (r : Bool)
+    (h : tipos.Checkpoint.Insts.CoreCmpPartialEqCheckpoint.eq a b = ok r) :
+    r = true ↔ a = b := by
+  unfold tipos.Checkpoint.Insts.CoreCmpPartialEqCheckpoint.eq at h
+  by_cases hs : a.slot = b.slot
+  · rw [if_pos hs] at h
+    have e := RZ.h256_eq_iff a.root b.root r h
+    rw [e]
+    constructor
+    · intro hr
+      cases a
+      cases b
+      simp_all
+    · intro hab
+      rw [hab]
+  · rw [if_neg hs] at h
+    simp only [RustM.ok.injEq] at h
+    subst h
+    constructor
+    · intro hf
+      cases hf
+    · intro hab
+      exact absurd (by rw [hab]) hs
+
+/-- La igualdad traducida de `AttestationData` es la igualdad. -/
+theorem attdata_eq_iff (a b : tipos.AttestationData) (r : Bool)
+    (h : tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq a b = ok r) :
+    r = true ↔ a = b := by
+  unfold tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq at h
+  by_cases hs : a.slot = b.slot
+  · rw [if_pos hs] at h
+    obtain ⟨b1, hb1, h⟩ := bind_da_ok h
+    have e1 := checkpoint_eq_iff a.head b.head b1 hb1
+    cases b1 with
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, RustM.ok.injEq] at h
+      subst h
+      constructor
+      · intro hf
+        cases hf
+      · intro hab
+        have hx := e1.mpr (by rw [hab])
+        cases hx
+    | true =>
+      simp only [↓reduceIte] at h
+      obtain ⟨b2, hb2, h⟩ := bind_da_ok h
+      have e2 := checkpoint_eq_iff a.target b.target b2 hb2
+      cases b2 with
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, RustM.ok.injEq] at h
+        subst h
+        constructor
+        · intro hf
+          cases hf
+        · intro hab
+          have hx := e2.mpr (by rw [hab])
+          cases hx
+      | true =>
+        simp only [↓reduceIte] at h
+        have e3 := checkpoint_eq_iff a.source b.source r h
+        have h1 : a.head = b.head := e1.mp rfl
+        have h2 : a.target = b.target := e2.mp rfl
+        rw [e3]
+        constructor
+        · intro h3
+          cases a
+          cases b
+          simp_all
+        · intro hab
+          rw [hab]
+  · rw [if_neg hs] at h
+    simp only [RustM.ok.injEq] at h
+    subst h
+    constructor
+    · intro hf
+      cases hf
+    · intro hab
+      exact absurd (by rw [hab]) hs
+
+/-- `dato_es`, como funcion de lo que hay en la posicion. -/
+theorem dato_es_eq (v : alloc.vec.Vec tipos.AttestationData) (j : Std.Usize)
+    (d : tipos.AttestationData) :
+    stf.dato_es v j d =
+      (match v.val[j.val]? with
+       | none => ok false
+       | some b => tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq b d) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq v
+  unfold stf.dato_es
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s j), hv]
+  cases v.val[j.val]? <;> rfl
+
+theorem dato_es_exacta (v : alloc.vec.Vec tipos.AttestationData) (j : Std.Usize)
+    (d : tipos.AttestationData) (r : Bool) (h : stf.dato_es v j d = ok r) :
+    r = true ↔ v.val[j.val]? = some d := by
+  rw [dato_es_eq] at h
+  cases hc : v.val[j.val]? with
+  | none =>
+    rw [hc] at h
+    have h' : (ok false : RustM Bool) = ok r := h
+    simp only [RustM.ok.injEq] at h'
+    subst h'
+    simp
+  | some b =>
+    rw [hc] at h
+    have h' : tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq b d = ok r := h
+    rw [attdata_eq_iff b d r h']
+    simp
+
+theorem dato_es_exacta_spec (v : alloc.vec.Vec tipos.AttestationData) (j : Std.Usize)
+    (d : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_es v j d
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ v.val[j.val]? = some d ⌝) ⦄ :=
+  triple_mayThrow_of (fun r h => dato_es_exacta v j d r h)
+
+section
+attribute [local spec] vec_len_total dato_es_exacta_spec
+
+theorem dato_visto_loop_exacta (v : alloc.vec.Vec tipos.AttestationData)
+    (d : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_visto_loop v d false 0#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ d ∈ v.val ⌝) ⦄ := by
+  unfold stf.dato_visto_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize =>
+       (x.1 = true → d ∈ v.val) ∧
+       (x.1 = false → ∀ p, p < x.2.val → v.val[p]? ≠ some d))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨?_, ?_⟩
+    · intro h
+      cases h
+    · intro _ p hp
+      simp at hp
+  · intro x hinv
+    obtain ⟨esta, j⟩ := x
+    obtain ⟨h1, h2⟩ := hinv
+    simp only at h1 h2
+    unfold stf.dato_visto_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. ya lo habia encontrado: corta
+    · rename_i hh
+      show (true = true ↔ d ∈ v.val)
+      exact ⟨fun _ => h1 hh, fun _ => rfl⟩
+    -- 2. el dato del lugar `j` es el buscado
+    · rename_i hhf n hlt hn b hb hbt j2 hj2
+      exact List.mem_of_getElem? (hb.mp hbt)
+    -- 3. no lo es
+    · rename_i hhf n hlt hn b hb hbf j2 hj2
+      intro p hp
+      by_cases hpi : p < j.val
+      · exact h2 (by simpa using hhf) p hpi
+      · have e : p = j.val := by scalar_tac
+        subst e
+        exact fun h => hbf (hb.mpr h)
+    -- 4. se recorrieron todos sin encontrarlo
+    · rename_i hhf n hge hn
+      show (false = true ↔ d ∈ v.val)
+      constructor
+      · intro h
+        cases h
+      · intro hmem
+        exfalso
+        obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
+        have hpl := (List.getElem?_eq_some_iff.mp hp).1
+        exact h2 (by simpa using hhf) p (by scalar_tac) hp
+end
+
+/-- `dato_visto`, exacta: responde `true` exactamente cuando el dato esta
+    en la lista. -/
+theorem dato_visto_exacta (v : alloc.vec.Vec tipos.AttestationData)
+    (d : tipos.AttestationData) (r : Bool) (h : stf.dato_visto v d = ok r) :
+    r = true ↔ d ∈ v.val := by
+  unfold stf.dato_visto at h
+  exact of_triple_mayThrow (dato_visto_loop_exacta v d) h
+
+/-- Los datos de las attestations del bloque, en orden. -/
+def datosDe (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    List tipos.AttestationData :=
+  atts.items.val.map (·.data)
+
+section
+attribute [local spec] ssz_get_total attdata_default_total
+
+theorem dato_en_contenido (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_en atts i
+    ⦃ ⇓ r => ⌜ ∀ a, atts.items.val[i.val]? = some a → r = a.data ⌝ ⦄ := by
+  unfold stf.dato_en
+  hax_mvcgen
+  all_goals simp_all
+end
+
+section
+attribute [local spec] dato_en_contenido dato_visto_loop_exacta MV.push_largo_spec
+
+theorem contar_loop_exacta (n : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (v0 : alloc.vec.Vec tipos.AttestationData) (hv0 : v0.val = [])
+    (hn : n.val ≤ atts.items.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.contar_datos_distintos_loop { start := 0#usize, «end» := n } atts v0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val.Nodup ∧ ∀ d, d ∈ r.val ↔ d ∈ (datosDe atts).take n.val ⌝) ⦄ := by
+  unfold stf.contar_datos_distintos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) ×
+              (alloc.vec.Vec tipos.AttestationData) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.Nodup ∧
+       ∀ d, d ∈ x.2.val ↔ d ∈ (datosDe atts).take x.1.start.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, by simp [hv0], ?_⟩
+    intro d
+    simp [hv0]
+  · intro x hinv
+    obtain ⟨iter, vistos⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hnd, hmem⟩ := hinv
+    simp only at hend hle hnd hmem
+    subst hend
+    unfold stf.contar_datos_distintos_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el dato ya estaba entre los vistos
+    · rename_i hlt s hs dato hdato b hbt hb
+      have hi : desde.val < atts.items.val.length := by omega
+      have ha := List.getElem?_eq_getElem hi
+      have ed := hdato _ ha
+      have hget : (datosDe atts)[desde.val]? = some dato := by
+        unfold datosDe
+        rw [List.getElem?_map, ha, ed]
+        rfl
+      refine ⟨by omega, hnd, ?_⟩
+      intro d'
+      rw [hs, List.take_add_one, hget]
+      constructor
+      · intro h
+        exact List.mem_append_left _ ((hmem d').mp h)
+      · intro h
+        rcases List.mem_append.mp h with h | h
+        · exact (hmem d').mpr h
+        · have e : d' = dato := by simpa using h
+          rw [e]
+          exact hb.mp hbt
+    -- 2. es nuevo: se agrega
+    · rename_i hlt s hs dato hdato b hbf hb v1 hv1
+      have hi : desde.val < atts.items.val.length := by omega
+      have ha := List.getElem?_eq_getElem hi
+      have ed := hdato _ ha
+      have hget : (datosDe atts)[desde.val]? = some dato := by
+        unfold datosDe
+        rw [List.getElem?_map, ha, ed]
+        rfl
+      have hno : dato ∉ vistos.val := fun h => hbf (hb.mpr h)
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hv1]
+        refine List.nodup_append.mpr ⟨hnd, List.nodup_singleton _, ?_⟩
+        intro x hx y hy
+        have e : y = dato := by simpa using hy
+        rw [e]
+        intro hxy
+        exact hno (hxy ▸ hx)
+      · intro d'
+        rw [hv1, hs, List.take_add_one, hget]
+        constructor
+        · intro h
+          rcases List.mem_append.mp h with h | h
+          · exact List.mem_append_left _ ((hmem d').mp h)
+          · exact List.mem_append_right _ (by simpa using h)
+        · intro h
+          rcases List.mem_append.mp h with h | h
+          · exact List.mem_append_left _ ((hmem d').mpr h)
+          · exact List.mem_append_right _ (by simpa using h)
+    -- 3. se recorrieron todas las attestations
+    · rename_i hge
+      show vistos.val.Nodup ∧ ∀ d, d ∈ vistos.val ↔ d ∈ (datosDe atts).take hasta.val
+      have he : hasta.val = desde.val := by omega
+      rw [he]
+      exact ⟨hnd, hmem⟩
+end
+
+/-- `contar_datos_distintos`, exacta: devuelve la cantidad de datos distintos
+    del bloque. Dicho sin contar: hay una lista sin repetidos con exactamente
+    los datos del bloque, y lo que devuelve es su largo. -/
+theorem contar_datos_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c) :
+    ∃ vistos : List tipos.AttestationData,
+      vistos.Nodup ∧ (∀ d, d ∈ vistos ↔ d ∈ datosDe atts) ∧ c.val = vistos.length := by
+  unfold stf.contar_datos_distintos at h
+  obtain ⟨v0, hv0, h⟩ := bind_da_ok h
+  obtain ⟨n, hn, h⟩ := bind_da_ok h
+  obtain ⟨v1, hv1, h⟩ := bind_da_ok h
+  have e0 : v0.val = [] :=
+    List.eq_nil_of_length_eq_zero (NP4.de_total (vec_new_total _) hv0)
+  have en : n.val = atts.items.val.length := NP4.de_total (ssz_len_total atts) hn
+  obtain ⟨hnd, hmem⟩ := of_triple_mayThrow (contar_loop_exacta n atts v0 e0 (by omega)) hv1
+  have ec : c.val = v1.val.length := NP4.de_total (vec_len_total v1) h
+  refine ⟨v1.val, hnd, ?_, ec⟩
+  intro d
+  rw [hmem d, en]
+  have hl : (datosDe atts).length = atts.items.val.length := by simp [datosDe]
+  rw [List.take_of_length_le (by omega)]
+
+/-- Y esa cantidad no depende de la lista que se elija: es el largo de
+    CUALQUIER lista sin repetidos que tenga exactamente los datos del
+    bloque. -/
+theorem contar_datos_cualquiera
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c)
+    (l : List tipos.AttestationData) (hl : l.Nodup)
+    (hm : ∀ d, d ∈ l ↔ d ∈ datosDe atts) : c.val = l.length := by
+  obtain ⟨vistos, hnd, hmem, ec⟩ := contar_datos_exacta atts c h
+  rw [ec]
+  exact ((List.perm_ext_iff_of_nodup hnd hl).mpr
+    (fun d => by rw [hmem d, hm d])).length_eq
+
+end DAT
+
+/- ===========================================================================
+   Teorema 41 — que contiene el mapa de votos que se arma desde el estado
+
+   De `construir_mapa_de_votos` habia que no repite claves, que las claves
+   son raices pendientes del estado, y que sus dos caminos son el mismo
+   programa (teorema 36). Faltaba que hay adentro del mapa.
+
+   Que se prueba:
+
+   - `votos_del_segmento_exacta`: los votos que se leen para la raiz `i` son
+     `segmento bits i vc`: los `vc` bits de la lista plana a partir de
+     `i * vc`. Un lugar que no existe cuenta como `false`.
+   - `construir_mapa_exacta`: si las raices pendientes del estado no se
+     repiten, el mapa tiene por claves esas raices, en el orden del estado,
+     y por votos, en el mismo orden, el segmento de cada una.
+   - `construir_mapa_votos`: lo mismo entrada por entrada.
+   - `construir_mapa_alcanzable`: en todo estado alcanzable desde el genesis
+     la hipotesis sobra, porque ahi las raices pendientes no se repiten
+     (`RZ.alcanzable_raices`).
+
+   Como. Se prueba sobre el camino que agrega sin buscar, con un invariante
+   que dice las dos listas del mapa despues de `i` raices. Pasa a
+   `construir_mapa_de_votos` con las dos igualdades de programas del
+   teorema 36, asi que vale tambien cuando la funcion toma el camino que
+   busca.
+
+   Lo que NO esta: el caso con raices pendientes repetidas. Ahi gana la
+   ultima aparicion (es lo que hace `poner`, igual que el `collect` del
+   original), y eso no esta enunciado. Ningun estado alcanzable desde el
+   genesis las tiene repetidas. Tampoco esta que armar el mapa y volver a
+   serializarlo devuelva las dos listas de las que se partio.
+   =========================================================================== -/
+
+namespace SEG
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- El segmento de votos de la raiz `i` en la lista plana: `vc` bits a partir
+    de `i * vc`. Un lugar que no existe cuenta como `false`. -/
+def segmento (bits : List Bool) (i vc : ℕ) : List Bool :=
+  (List.range vc).map (fun j => decide (bits[i * vc + j]? = some true))
+
+section
+attribute [local spec] JS.bl_get_spec JS.opt_eq_true_spec MV.push_largo_spec
+
+theorem segmento_loop_exacta (a b : Std.Usize) (st : tipos.State)
+    (v0 : alloc.vec.Vec Bool) (hab : a.val ≤ b.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.votos_del_segmento_loop { start := a, «end» := b } st v0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = v0.val ++ (List.range (b.val - a.val)).map (fun j =>
+            decide (st.justifications_validators.bits.val[a.val + j]? = some true)) ⌝) ⦄ := by
+  unfold stf.votos_del_segmento_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Bool) =>
+       x.1.«end» = b ∧ a.val ≤ x.1.start.val ∧ x.1.start.val ≤ b.val ∧
+       x.2.val = v0.val ++ (List.range (x.1.start.val - a.val)).map (fun j =>
+         decide (st.justifications_validators.bits.val[a.val + j]? = some true)))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, Nat.le_refl _, hab, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, v⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hle2, hv⟩ := hinv
+    simp only at hend hle hle2 hv
+    subst hend
+    unfold stf.votos_del_segmento_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. un voto mas
+    · rename_i hlt s hs o ho bb hbb v1 hv1
+      refine ⟨by omega, by omega, ?_⟩
+      have hd : s.val - a.val = (desde.val - a.val) + 1 := by omega
+      have hbit : bb = decide (st.justifications_validators.bits.val[
+          a.val + (desde.val - a.val)]? = some true) := by
+        have e : a.val + (desde.val - a.val) = desde.val := by omega
+        rw [e, ← ho]
+        rcases Bool.eq_false_or_eq_true bb with hb | hb
+        · rw [hb]
+          exact (decide_eq_true (hbb.mp hb)).symm
+        · rw [hb]
+          have hno : ¬ o = some true := fun h => by
+            have ht := hbb.mpr h
+            rw [hb] at ht
+            cases ht
+          exact (decide_eq_false hno).symm
+      rw [hv1, hv, hd, List.range_succ, List.map_append]
+      simp [hbit]
+    -- 2. se termino el rango
+    · rename_i hge
+      have he : hasta.val = desde.val := by omega
+      rw [he]
+      exact hv
+end
+
+section
+attribute [local spec] vec_new_total segmento_loop_exacta
+
+/-- `votos_del_segmento`, exacta: los `vc` bits del tramo de la raiz `i`. -/
+theorem votos_del_segmento_exacta_spec (st : tipos.State) (i vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.votos_del_segmento st i vc
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = segmento st.justifications_validators.bits.val i.val vc.val ⌝) ⦄ := by
+  unfold stf.votos_del_segmento
+  hax_mvcgen
+  · rename_i v0 hv0 i1 hi1 i2 hi2 i3 hi3
+    have h1 : i.val ≤ i2.val := by scalar_tac
+    rw [hi1, hi3]
+    exact Nat.mul_le_mul_right _ h1
+  · rename_i v0 hv0 i1 hi1 i2 hi2 i3 hi3 r hr
+    have e2 : i2.val = i.val + 1 := by scalar_tac
+    have ed : i3.val - i1.val = vc.val := by
+      rw [hi3, hi1, e2, Nat.add_mul, Nat.one_mul]
+      omega
+    rw [hr, ed, hi1, List.eq_nil_of_length_eq_zero hv0]
+    simp [segmento]
+end
+
+/-- `votos_del_segmento`, exacta: devuelve el segmento `i` de la lista plana
+    de votos del estado. -/
+theorem votos_del_segmento_exacta (st : tipos.State) (i vc : Std.Usize)
+    (r : alloc.vec.Vec Bool) (h : stf.votos_del_segmento st i vc = ok r) :
+    r.val = segmento st.justifications_validators.bits.val i.val vc.val :=
+  of_triple_mayThrow (votos_del_segmento_exacta_spec st i vc) h
+
+theorem agregar_exacta_spec (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.agregar m k v
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.claves.val = m.claves.val ++ [k] ∧
+        r.valores.val = m.valores.val ++ [v] ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => MV.agregar_eq m k v r hr)
+
+section
+attribute [local spec] RZ.raiz_just_contenido votos_del_segmento_exacta_spec
+  agregar_exacta_spec
+
+theorem construir_mapa_directo_loop_exacta (n : Std.Usize)
+    (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
+    (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
+    (sb : ssz.SszBitlist 262144#usize)
+    (sl1 : ssz.SszList tipos.Validator 4096#usize)
+    (sl2 : ssz.SszList tipos.H256 262144#usize)
+    (sb1 : ssz.SszBitlist 1073741824#usize) (vc : Std.Usize)
+    (m0 : mapa.MapaVotos)
+    (hn : n.val = sl2.items.val.length)
+    (hc0 : m0.claves.val = []) (hv0 : m0.valores.val = []) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_directo_loop { start := 0#usize, «end» := n }
+      sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.claves.val = sl2.items.val ∧
+        r.valores.val.map (·.val) =
+          (List.range n.val).map (fun k => segmento sb1.bits.val k vc.val) ⌝) ⦄ := by
+  unfold stf.construir_mapa_directo_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val = sl2.items.val.take x.1.start.val ∧
+       x.2.valores.val.map (·.val) =
+         (List.range x.1.start.val).map (fun k => segmento sb1.bits.val k vc.val))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [hc0], by simp [hv0]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hcl, hvl⟩ := hinv
+    simp only at hend hle hcl hvl
+    subst hend
+    unfold stf.construir_mapa_directo_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. una vuelta: se agrega la raiz con su segmento
+    · rename_i hlt s hs raiz hraiz votos hvotos m1 hm1
+      obtain ⟨hk1, hw1⟩ := hm1
+      have hi : desde.val < sl2.items.val.length := by omega
+      have ha := List.getElem?_eq_getElem hi
+      have er := hraiz _ ha
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hk1, hs, List.take_add_one, ha, hcl, er]
+        rfl
+      · rw [hw1, hs, List.range_succ, List.map_append, List.map_append, hvl]
+        simp [hvotos]
+    -- 2. se recorrieron todas las raices
+    · rename_i hge
+      show m.claves.val = sl2.items.val ∧
+        m.valores.val.map (·.val) =
+          (List.range hasta.val).map (fun k => segmento sb1.bits.val k vc.val)
+      have he : hasta.val = desde.val := by omega
+      refine ⟨?_, ?_⟩
+      · rw [hcl]
+        exact List.take_of_length_le (by omega)
+      · rw [he]
+        exact hvl
+end
+
+theorem nuevo_valores (m : mapa.MapaVotos) (h : mapa.MapaVotos.nuevo = ok m) :
+    m.claves.val = [] ∧ m.valores.val = [] := by
+  unfold mapa.MapaVotos.nuevo at h
+  simp [alloc.vec.Vec.new, rust_primitives.sequence.seq_empty] at h
+  subst h
+  exact ⟨rfl, rfl⟩
+
+/-- `construir_mapa_directo`, exacta: las claves son las raices pendientes
+    del estado, en el orden del estado, y los votos de la raiz `k` son el
+    segmento `k` de `justifications_validators`. -/
+theorem construir_mapa_directo_exacta_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_directo st vc
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val = st.justifications_roots.items.val ∧
+          r.valores.val.map (·.val) =
+            (List.range st.justifications_roots.items.val.length).map
+              (fun k => segmento st.justifications_validators.bits.val k vc.val) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold stf.construir_mapa_directo at hr
+    obtain ⟨m0, hm0, hr⟩ := bind_da_ok hr
+    obtain ⟨n, hn, hr⟩ := bind_da_ok hr
+    obtain ⟨e0, w0⟩ := nuevo_valores m0 hm0
+    have en : n.val = st.justifications_roots.items.val.length :=
+      NP4.de_total (ssz_len_total st.justifications_roots) hn
+    have h := of_triple_mayThrow
+      (construir_mapa_directo_loop_exacta n _ _ _ _ _ _ _ _ _ _ vc m0 en e0 w0) hr
+    rw [en] at h
+    exact h)
+
+/-- Lo que contiene el mapa de votos que la STF arma desde el estado, cuando
+    las raices pendientes no se repiten: una entrada por raiz, en el orden
+    del estado, con el segmento de bits que le toca. Vale para
+    `construir_mapa_de_votos` por cualquiera de sus dos caminos. -/
+theorem construir_mapa_exacta (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    m.claves.val = st.justifications_roots.items.val ∧
+    m.valores.val.map (·.val) =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => segmento st.justifications_validators.bits.val k vc.val) := by
+  rw [ATA.construir_mapa_es_buscando,
+    ← ATA.construir_mapa_directo_es_buscando st vc hnd] at h
+  exact of_triple_mayThrow (construir_mapa_directo_exacta_spec st vc) h
+
+/-- Lo mismo, entrada por entrada: los votos de la posicion `k` del mapa son
+    el segmento `k`. -/
+theorem construir_mapa_votos (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (k : ℕ) (hk : k < st.justifications_roots.items.val.length) :
+    (m.valores.val[k]?).map (·.val) =
+      some (segmento st.justifications_validators.bits.val k vc.val) := by
+  obtain ⟨-, hv⟩ := construir_mapa_exacta st vc m h hnd
+  have e := congrArg (fun l => l[k]?) hv
+  simp only [List.getElem?_map] at e
+  rw [e, List.getElem?_range hk]
+  rfl
+
+/-- En todo estado alcanzable desde el genesis la hipotesis sobra: ahi las
+    raices pendientes no se repiten (`RZ.alcanzable_raices`). -/
+theorem construir_mapa_alcanzable (st : tipos.State) (ha : GEN.Alcanzable st)
+    (vc : Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m) :
+    m.claves.val = st.justifications_roots.items.val ∧
+    m.valores.val.map (·.val) =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => segmento st.justifications_validators.bits.val k vc.val) :=
+  construir_mapa_exacta st vc m h (RZ.alcanzable_raices st ha).1
+
+end SEG
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -16718,3 +17367,12 @@ end CMP
 #print axioms CMP.lazo_tras_error
 #print axioms CMP.hay_raiz_cero_exacta
 #print axioms CMP.process_attestations_exacta
+#print axioms DAT.attdata_eq_iff
+#print axioms DAT.dato_es_exacta
+#print axioms DAT.dato_visto_exacta
+#print axioms DAT.contar_datos_exacta
+#print axioms DAT.contar_datos_cualquiera
+#print axioms SEG.votos_del_segmento_exacta
+#print axioms SEG.construir_mapa_exacta
+#print axioms SEG.construir_mapa_votos
+#print axioms SEG.construir_mapa_alcanzable

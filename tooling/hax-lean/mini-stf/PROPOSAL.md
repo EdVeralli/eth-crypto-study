@@ -59,8 +59,8 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and fifty here, listed under **What you get**. Each
-says one precise thing, with its hypotheses in plain sight.
+about it are. There are one hundred and fifty-nine here, listed under **What
+you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
 
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (150 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `150` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (159 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `159` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and fifty proofs. At the end it prints which axioms each one depends
+one hundred and fifty-nine proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 16720 | ours — the theorems. |
-| `axiomas.txt` | 2115 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 17378 | ours — the theorems. |
+| `axiomas.txt` | 2173 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 204 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 213 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2309 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2358 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and fifty named results:
+`teoremas/ProofObligations.lean` holds one hundred and fifty-nine named results:
 
 | Result | What it is |
 |---|---|
@@ -795,6 +795,15 @@ under **Honest limits**.
 | `CMP.lazo_tras_error` | **the first error stops it**: once recorded, the rest of the loop touches nothing |
 | `CMP.hay_raiz_cero_exacta` | `hay_raiz_cero` answers `true` exactly when the zero root is among the pending ones |
 | `CMP.process_attestations_exacta` | **what the whole `process_attestations` does**: four rejections before looking at a vote, each with its condition, and then the loop, which either records an error or finishes and gets serialized |
+| `DAT.attdata_eq_iff` | a tool: the translated equality of `AttestationData` is equality |
+| `DAT.dato_es_exacta` | a tool: the comparison with the datum at one position of the list |
+| `DAT.dato_visto_exacta` | the search among the data already seen answers `true` exactly when the datum is there |
+| `DAT.contar_datos_exacta` | **what `contar_datos_distintos` returns**: the length of a list without repeats holding exactly the block's data |
+| `DAT.contar_datos_cualquiera` | and it is the length of any such list: the number of distinct data in the block |
+| `SEG.votos_del_segmento_exacta` | the votes read from the state for a pending root are its stretch of the flat list |
+| `SEG.construir_mapa_exacta` | **what is in the vote map built from the state**, with the pending roots not repeating: those roots in order, each with its stretch |
+| `SEG.construir_mapa_votos` | the same entry by entry |
+| `SEG.construir_mapa_alcanzable` | and in every state reachable from genesis, without that hypothesis |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2608,13 +2617,101 @@ The seven on the loop depend on the same eleven axioms as the body;
 `hay_raiz_cero_exacta`, on Lean's three; and the whole function, on the
 fourteen of `process_attestations`.
 
-**What is not there.** The number of distinct data comes in as what
-`contar_datos_distintos` returns, not as the number of distinct elements of
-the list. And the loop comes in as what it returns: there is no specification
-function giving the final state from the list of attestations. With the eight
+**What is not there.** The loop comes in as what it returns: there is no
+specification function giving the final state from the list of attestations.
+The number of distinct data and the map the loop starts from come in here as
+what `contar_datos_distintos` and `construir_mapa_de_votos` return; what they
+are is in the two sections that follow. With the eight
 iterations and what each piece returns the ingredients are there; composing
 them into a single statement against the spec is still the underlying
 goal.
+
+### How many distinct data the block carries
+
+**The whole of `process_attestations`** says the block is rejected with
+`TooManyAttestationData` when what `contar_datos_distintos` returns exceeds 8.
+What that number is was missing.
+
+```lean
+theorem contar_datos_cualquiera (atts) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c)
+    (l : List tipos.AttestationData) (hl : l.Nodup)
+    (hm : ∀ d, d ∈ l ↔ d ∈ datosDe atts) : c.val = l.length
+```
+
+`datosDe atts` is the `data` of the block's attestations, in order.
+
+| Result | What it says |
+|---|---|
+| `DAT.contar_datos_exacta` | there is a list without repeats holding exactly the data of the block's attestations, and what the function returns is its length |
+| `DAT.contar_datos_cualquiera` | and it is the length of any list without repeats holding exactly those data: the number of distinct data, however it is counted |
+| `DAT.dato_visto_exacta` | the search among the data already seen answers `true` exactly when the datum is there |
+| `DAT.dato_es_exacta` | a tool: the comparison with the datum at one position |
+| `DAT.attdata_eq_iff` | a tool: the translated equality of `AttestationData` is equality |
+
+The loop carries the list of the data already seen. The invariant says it has
+no repeats and that its elements are those of the attestations visited so
+far. The second result follows from the first because two lists without
+repeats and with the same elements are permutations of each other.
+
+Read together with `CMP.process_attestations_exacta`, the first rejection is
+now stated on the list: `TooManyAttestationData` comes out exactly when the
+block carries more than eight distinct data. It is not written as a separate
+theorem; these are two results read together.
+
+Negative controls, three. With the search answering the other way round, its
+proof fails at both exits. Without asking that the list have no repeats,
+`contar_datos_cualquiera` does not close. And claiming the seen ones are as
+many as the attestations — counting with repeats — the loop does not close.
+
+All five depend only on Lean's three axioms.
+
+**What is not there.** The number is given as the length of a list without
+repeats, not through a counting function. And that the function always
+returns is another result, `NP6.contar_datos_devuelve`.
+
+### What is in the vote map built from the state
+
+`process_attestations` starts by building the vote map from two lists of the
+state: the pending roots and the flat list of votes. About
+`construir_mapa_de_votos` there was that it does not repeat roots, that it
+meets the bound and that its two paths are the same program (**The cost
+shortcuts do not change what is computed**). What is inside was missing.
+
+```lean
+def segmento (bits : List Bool) (i vc : ℕ) : List Bool :=
+  (List.range vc).map (fun j => decide (bits[i * vc + j]? = some true))
+```
+
+It is the stretch of root `i`: `vc` bits of the flat list starting at
+`i * vc`. A place that does not exist counts as `false`.
+
+| Result | What it says |
+|---|---|
+| `SEG.construir_mapa_exacta` | if the state's pending roots do not repeat, the map has those roots, in the state's order, and as votes, in the same order, the stretch of each |
+| `SEG.construir_mapa_votos` | the same entry by entry: the votes at position `k` are stretch `k` |
+| `SEG.construir_mapa_alcanzable` | in every state reachable from genesis the hypothesis is not needed: there the pending roots do not repeat |
+| `SEG.votos_del_segmento_exacta` | the votes read for root `i` are its stretch |
+
+It is proved on the path that appends without searching, with an invariant
+giving the map's two lists after `i` roots. It carries over to
+`construir_mapa_de_votos` through the two program equalities of the cost
+shortcuts, so it also holds when the function takes the searching path.
+
+Negative controls, three. With the stretch shifted by one place, the read
+does not close. Without the hypothesis that the roots do not repeat,
+`construir_mapa_exacta` does not close: there is no way over to the path that
+appends without searching. And claiming the roots end up in reverse order,
+the loop does not close.
+
+Three depend only on Lean's three axioms. `construir_mapa_alcanzable` depends
+on all sixteen, because it uses the invariant of the pending roots over the
+reachable states.
+
+**What is not there.** The case with repeated pending roots: there the last
+occurrence wins, as in the original's `collect`, and that is not stated. No
+state reachable from genesis has them repeated. Nor is it there that building
+the map and serializing it back returns the two lists one started from.
 
 ### What this is against the catalog, stated exactly
 
@@ -2754,6 +2851,9 @@ own properties makes the exercise circular.
 | the six missing iterations of the attestation loop and the stop after the first error | 11 | 3 | 4 | 4 |
 | `hay_raiz_cero`, exact | 3 | 3 | — | — |
 | the whole of `process_attestations` | 14 | 3 | 7 | 4 |
+| how many distinct data the block carries, the five results | 3 | 3 | — | — |
+| what is in the vote map built from the state, three results | 3 | 3 | — | — |
+| the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -2846,7 +2946,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and fifty and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and fifty-nine and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

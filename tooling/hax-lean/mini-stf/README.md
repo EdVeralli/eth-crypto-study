@@ -2305,5 +2305,54 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   `construir_mapa_de_votos`; y una funcion de especificacion que diga el
    >   estado final a partir de la lista de attestations. Esa es la meta de
    >   fondo de la revision y sigue abierta.
+   > Nota del 30 nov 2026: **teoremas 40 y 41: cuantos datos distintos trae
+   > el bloque, y que hay en el mapa de votos armado desde el estado**. Eran
+   > las dos piezas que el teorema 39 dejaba dichas como "lo que devuelve".
+   > Nueve resultados; el paquete pasa de 150 a 159. La base de confianza no
+   > cambia.
+   >
+   > - Teorema 40, namespace `DAT`. `contar_datos_exacta`: hay una lista sin
+   >   repetidos con exactamente los datos de las attestations del bloque, y
+   >   lo que devuelve `contar_datos_distintos` es su largo.
+   >   `contar_datos_cualquiera`: es el largo de CUALQUIER lista asi.
+   > - El segundo sale del primero con `List.perm_ext_iff_of_nodup`: dos
+   >   listas sin repetidos con los mismos elementos son permutacion, y las
+   >   permutaciones miden lo mismo.
+   > - `attdata_eq_iff`: la igualdad traducida de `AttestationData` es la
+   >   igualdad. La traduccion compara el slot con un `if` y despues los tres
+   >   checkpoints con `bind`; cada checkpoint, su slot y su raiz. Se abre
+   >   por casos y se cierra con `cases a; cases b; simp_all`.
+   > - `dato_visto` corta al encontrar, igual que `hay_raiz_cero`: mismo
+   >   invariante de dos mitades (bandera prendida: el dato esta; apagada: no
+   >   esta entre los recorridos).
+   > - El invariante del lazo de contar: los vistos no se repiten, y son los
+   >   datos de las primeras `i` attestations (`List.take`). Avanza con
+   >   `List.take_add_one`.
+   > - Teorema 41, namespace `SEG`. `segmento bits i vc`: los `vc` bits de la
+   >   lista plana a partir de `i * vc`; un lugar que no existe cuenta como
+   >   `false`. `construir_mapa_exacta`: con las raices pendientes sin
+   >   repetir, las claves del mapa son esas raices en el orden del estado, y
+   >   los votos, en el mismo orden, el segmento de cada una.
+   > - Se prueba sobre `construir_mapa_directo` (el camino que agrega sin
+   >   buscar) y pasa a `construir_mapa_de_votos` con las dos igualdades de
+   >   programas del teorema 36 (`ATA.construir_mapa_es_buscando` y
+   >   `ATA.construir_mapa_directo_es_buscando`). Asi el lazo que hay que
+   >   razonar es el simple, y el resultado vale por los dos caminos.
+   > - `construir_mapa_alcanzable`: en todo estado alcanzable desde el
+   >   genesis la hipotesis sobra (`RZ.alcanzable_raices`). Por eso este
+   >   depende de los dieciseis axiomas y los otros ocho solo de los tres de
+   >   Lean.
+   > - En `votos_del_segmento` el rango va de `i * vc` a `(i + 1) * vc`. El
+   >   largo sale con `Nat.add_mul` y `omega`; `scalar_tac` da `i2 = i + 1`.
+   > - Controles negativos, seis, con la prueba tal cual esta y la misma
+   >   alterada: `dato_visto` al reves; `contar_datos_cualquiera` sin pedir
+   >   que la lista no tenga repetidos; los vistos tantos como las
+   >   attestations (contar con repetidos); el segmento corrido un lugar;
+   >   `construir_mapa_exacta` sin la hipotesis de raices sin repetir; y las
+   >   claves en el orden inverso.
+   > - Lo que NO esta: el mapa con raices pendientes repetidas (gana la
+   >   ultima; no lo tiene ningun estado alcanzable); que armar el mapa y
+   >   serializarlo devuelva las dos listas de partida; y la meta de fondo,
+   >   una funcion de especificacion del estado final a partir del bloque.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

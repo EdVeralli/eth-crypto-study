@@ -60,9 +60,9 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento cincuenta,
-listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
-la vista.
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento cincuenta y
+nueve, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
 
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (150 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `150` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (159 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `159` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento cincuenta demostraciones. Al final imprime de qué axiomas
-depende cada una, y el mismo paso 5 compara esa salida contra
+Lean aceptó las ciento cincuenta y nueve demostraciones. Al final imprime de
+qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
 
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 16720 | nuestro — los teoremas. |
-| `axiomas.txt` | 2115 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 17378 | nuestro — los teoremas. |
+| `axiomas.txt` | 2173 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 204 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 213 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2309 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2358 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento cincuenta resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento cincuenta y nueve resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -804,6 +804,15 @@ detalle, y lo que esta comparación no dice, está en
 | `CMP.lazo_tras_error` | **el primer error corta**: una vez anotado, el resto del lazo no toca nada |
 | `CMP.hay_raiz_cero_exacta` | `hay_raiz_cero` responde `true` exactamente cuando la raíz cero está entre las pendientes |
 | `CMP.process_attestations_exacta` | **qué hace `process_attestations` entera**: cuatro rechazos antes de mirar un voto, cada uno con su condición, y después el lazo, que o anota un error o termina y se serializa |
+| `DAT.attdata_eq_iff` | una herramienta: la igualdad traducida de `AttestationData` es la igualdad |
+| `DAT.dato_es_exacta` | una herramienta: la comparación con el dato de una posición de la lista |
+| `DAT.dato_visto_exacta` | la búsqueda entre los datos ya vistos responde `true` exactamente cuando el dato está |
+| `DAT.contar_datos_exacta` | **qué devuelve `contar_datos_distintos`**: el largo de una lista sin repetidos que tiene exactamente los datos del bloque |
+| `DAT.contar_datos_cualquiera` | y es el largo de cualquier lista así: la cantidad de datos distintos del bloque |
+| `SEG.votos_del_segmento_exacta` | los votos que se leen del estado para una raíz pendiente son su tramo de la lista plana |
+| `SEG.construir_mapa_exacta` | **qué hay en el mapa de votos que se arma desde el estado**, con las raíces pendientes sin repetir: esas raíces en orden, cada una con su tramo |
+| `SEG.construir_mapa_votos` | lo mismo entrada por entrada |
+| `SEG.construir_mapa_alcanzable` | y en todo estado alcanzable desde el génesis, sin esa hipótesis |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2608,13 +2617,102 @@ Las siete del lazo dependen de los mismos once axiomas que el cuerpo;
 `hay_raiz_cero_exacta`, de los tres de Lean; y la función entera, de los
 catorce de `process_attestations`.
 
-**Lo que no está.** La cantidad de datos distintos entra como lo que devuelve
-`contar_datos_distintos`, no como la cantidad de elementos distintos de la
-lista. Y el lazo entra como lo que devuelve: no hay una función de
+**Lo que no está.** El lazo entra como lo que devuelve: no hay una función de
 especificación que diga el estado final a partir de la lista de attestations.
+La cantidad de datos distintos y el mapa del que parte el lazo entran acá como
+lo que devuelven `contar_datos_distintos` y `construir_mapa_de_votos`; qué
+son, está en las dos secciones que siguen.
 Con las ocho vueltas y lo que devuelve cada pieza están los ingredientes;
 componerlos en un enunciado único contra la especificación sigue siendo la
 meta de fondo.
+
+### Cuántos datos distintos trae el bloque
+
+**`process_attestations` entera** dice que el bloque se rechaza con
+`TooManyAttestationData` cuando lo que devuelve `contar_datos_distintos` pasa
+de 8. Faltaba qué es ese número.
+
+```lean
+theorem contar_datos_cualquiera (atts) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c)
+    (l : List tipos.AttestationData) (hl : l.Nodup)
+    (hm : ∀ d, d ∈ l ↔ d ∈ datosDe atts) : c.val = l.length
+```
+
+`datosDe atts` son los `data` de las attestations del bloque, en orden.
+
+| Resultado | Qué dice |
+|---|---|
+| `DAT.contar_datos_exacta` | hay una lista sin repetidos que tiene exactamente los datos de las attestations del bloque, y lo que la función devuelve es su largo |
+| `DAT.contar_datos_cualquiera` | y es el largo de cualquier lista sin repetidos con exactamente esos datos: la cantidad de datos distintos, se la cuente como se la cuente |
+| `DAT.dato_visto_exacta` | la búsqueda entre los datos ya vistos responde `true` exactamente cuando el dato está |
+| `DAT.dato_es_exacta` | una herramienta: la comparación con el dato de una posición |
+| `DAT.attdata_eq_iff` | una herramienta: la igualdad traducida de `AttestationData` es la igualdad |
+
+El lazo lleva la lista de los datos ya vistos. El invariante dice que no tiene
+repetidos y que sus elementos son los de las attestations recorridas. El
+segundo resultado sale del primero porque dos listas sin repetidos con los
+mismos elementos son permutación una de la otra.
+
+Leído junto con `CMP.process_attestations_exacta`, el primer rechazo queda
+dicho sobre la lista: `TooManyAttestationData` sale exactamente cuando el
+bloque trae más de ocho datos distintos. No está escrito como un teorema
+aparte; son dos resultados que se leen juntos.
+
+Controles negativos, tres. Con la búsqueda respondiendo al revés, su
+demostración falla en las dos salidas. Sin pedir que la lista no tenga
+repetidos, `contar_datos_cualquiera` no cierra. Y afirmando que los vistos son
+tantos como las attestations —contar con repetidos—, el lazo no cierra.
+
+Los cinco dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** El número está dicho como el largo de una lista sin
+repetidos, no con una función que cuente. Y que la función siempre devuelve es
+otro resultado, `NP6.contar_datos_devuelve`.
+
+### Qué hay en el mapa de votos que se arma desde el estado
+
+`process_attestations` empieza armando el mapa de votos a partir de dos listas
+del estado: las raíces pendientes y la lista plana de votos. De
+`construir_mapa_de_votos` había que no repite raíces, que cumple la cota y que
+sus dos caminos son el mismo programa (**Los atajos de costo no cambian lo que
+se calcula**). Faltaba qué hay adentro.
+
+```lean
+def segmento (bits : List Bool) (i vc : ℕ) : List Bool :=
+  (List.range vc).map (fun j => decide (bits[i * vc + j]? = some true))
+```
+
+Es el tramo de la raíz `i`: `vc` bits de la lista plana a partir de `i * vc`.
+Un lugar que no existe cuenta como `false`.
+
+| Resultado | Qué dice |
+|---|---|
+| `SEG.construir_mapa_exacta` | si las raíces pendientes del estado no se repiten, el mapa tiene esas raíces, en el orden del estado, y por votos, en el mismo orden, el tramo de cada una |
+| `SEG.construir_mapa_votos` | lo mismo entrada por entrada: los votos de la posición `k` son el tramo `k` |
+| `SEG.construir_mapa_alcanzable` | en todo estado alcanzable desde el génesis la hipótesis sobra: ahí las raíces pendientes no se repiten |
+| `SEG.votos_del_segmento_exacta` | los votos que se leen para la raíz `i` son su tramo |
+
+Se demuestra sobre el camino que agrega sin buscar, con un invariante que dice
+las dos listas del mapa después de `i` raíces. Pasa a
+`construir_mapa_de_votos` con las dos igualdades de programas de los atajos de
+costo, así que vale también cuando la función toma el camino que busca.
+
+Controles negativos, tres. Con el tramo corrido un lugar, la lectura no
+cierra. Sin la hipótesis de que las raíces no se repiten,
+`construir_mapa_exacta` no cierra: no se puede pasar al camino que agrega sin
+buscar. Y afirmando que las raíces quedan en el orden inverso, el lazo no
+cierra.
+
+Tres dependen sólo de los tres axiomas de Lean. `construir_mapa_alcanzable`
+depende de los dieciséis, porque usa el invariante de las raíces pendientes
+sobre los estados alcanzables.
+
+**Lo que no está.** El caso con raíces pendientes repetidas: ahí gana la
+última aparición, igual que en el `collect` del original, y eso no está
+enunciado. Ningún estado alcanzable desde el génesis las tiene repetidas.
+Tampoco está que armar el mapa y volver a serializarlo devuelva las dos listas
+de las que se partió.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2754,6 +2852,9 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | las seis vueltas que faltaban del lazo de attestations y el corte tras el primer error | 11 | 3 | 4 | 4 |
 | `hay_raiz_cero`, exacta | 3 | 3 | — | — |
 | `process_attestations` entera | 14 | 3 | 7 | 4 |
+| cuántos datos distintos trae el bloque, los cinco resultados | 3 | 3 | — | — |
+| qué hay en el mapa de votos armado desde el estado, tres resultados | 3 | 3 | — | — |
+| lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2846,10 +2947,10 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento cincuenta y
-no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
-`chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
-contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
+cincuenta y nueve y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
+las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
 resultado con los axiomas de los que depende. Falla si aparece un axioma que no
 estaba, si un resultado cambia de qué depende, si falta, sobra o se repite un
