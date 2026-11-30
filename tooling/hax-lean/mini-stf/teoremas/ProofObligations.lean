@@ -15346,6 +15346,1230 @@ theorem posiciones_de_es_posicion (m : mapa.MapaVotos) (bs : alloc.vec.Vec tipos
 
 end ATA
 
+/- ===========================================================================
+   Teorema 37 — `poner_si_falta` y `sin`, exactas
+
+   De las dos operaciones del mapa de votos que usa la vuelta del lazo habia
+   cotas, ausencia de panico y que no repiten claves. Faltaba que hacen.
+
+   Que se prueba:
+
+   - `ne_h256_exacta`: la desigualdad traducida de `H256` es la desigualdad.
+   - `poner_si_falta_exacta`: si la raiz ya estaba, el mapa no cambia y la
+     posicion devuelta es una donde esta. Si no estaba, la raiz y la lista de
+     votos van al final, y la posicion devuelta es la ultima.
+   - `sin_exacta`: quedan las raices distintas de la que se saca, en el mismo
+     orden, cada una con su lista de votos. Y la que se saco no queda.
+
+   Como. `poner_si_falta` sale abriendo los binds, con lo que la busqueda
+   dice en los dos sentidos (`CAN.posicion_exacta_spec`). `sin` es el mismo
+   lazo que `filtrado` con otra condicion, y la prueba es la del teorema 31
+   con `distintos` en lugar de `marcados`.
+
+   Lo que NO esta: en `sin_exacta` las raices que quedan estan dichas por
+   posicion (`distintos`), no como un `filter` de la lista.
+   =========================================================================== -/
+
+namespace MVX
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN SER
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- La desigualdad traducida de `H256` es la desigualdad. -/
+theorem ne_h256_exacta (a b : tipos.H256) (r : Bool)
+    (h : core.cmp.PartialEq.ne.default tipos.H256.Insts.CoreCmpPartialEqH256 a b = ok r) :
+    r = true ↔ a ≠ b := by
+  unfold core.cmp.PartialEq.ne.default at h
+  have h' : (do let e ← tipos.H256.Insts.CoreCmpPartialEqH256.eq a b
+                ok (decide (e = false))) = ok r := h
+  obtain ⟨e, he, h2⟩ := bind_da_ok h'
+  have hiff := RZ.h256_eq_iff a b e he
+  simp only [RustM.ok.injEq] at h2
+  subst h2
+  constructor
+  · intro hd hab
+    have ht : e = true := hiff.mpr hab
+    simp [ht] at hd
+  · intro hne
+    cases e with
+    | false => simp
+    | true => exact absurd (hiff.mp rfl) hne
+
+theorem ne_exacta_spec (a b : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialEq.ne.default tipos.H256.Insts.CoreCmpPartialEqH256 a b
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ a ≠ b ⌝) ⦄ :=
+  triple_mayThrow_of (fun r h => ne_h256_exacta a b r h)
+
+theorem sub_valor (x y z : Std.Usize) (h : x - y = ok z) : z.val = x.val - y.val := by
+  have t : ⦃ ⌜ True ⌝ ⦄ (x - y : RustM Std.Usize)
+      ⦃ PostCond.mayThrow (fun r => ⌜ r.val = x.val - y.val ⌝) ⦄ := by
+    hax_mvcgen
+  exact of_triple_mayThrow t h
+
+/-- `poner_si_falta`, exacta. Si la raiz ya estaba, el mapa no cambia y la
+    posicion que devuelve es una donde esta. Si no estaba, la raiz y la lista
+    de votos van al final, y la posicion es la ultima. -/
+theorem poner_si_falta_exacta (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) (p : Std.Usize) (m' : mapa.MapaVotos)
+    (h : mapa.MapaVotos.poner_si_falta m k v = ok (p, m')) :
+    (k ∈ m.claves.val → m' = m ∧ m.claves.val[p.val]? = some k) ∧
+    (k ∉ m.claves.val → m'.claves.val = m.claves.val ++ [k] ∧
+       m'.valores.val = m.valores.val ++ [v] ∧ p.val = m.claves.val.length) := by
+  unfold mapa.MapaVotos.poner_si_falta at h
+  obtain ⟨o, ho, h⟩ := bind_da_ok h
+  obtain ⟨hesta, hfalta⟩ := of_triple_mayThrow (CAN.posicion_exacta_spec m k) ho
+  cases o with
+  | none =>
+    have hno := hfalta rfl
+    obtain ⟨v1, h1, h⟩ := bind_da_ok h
+    obtain ⟨v2, h2, h⟩ := bind_da_ok h
+    obtain ⟨i, hi, h⟩ := bind_da_ok h
+    obtain ⟨q, hq, h⟩ := bind_da_ok h
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have e1 := of_triple_mayThrow (MV.push_largo_spec _ _) h1
+    have e2 := of_triple_mayThrow (MV.push_largo_spec _ _) h2
+    have ei : i.val = v1.val.length := NP4.de_total (vec_len_total v1) hi
+    have eq := sub_valor i 1#usize q hq
+    refine ⟨fun hin => absurd hin hno, fun _ => ⟨e1, e2, ?_⟩⟩
+    rw [eq, ei, e1]
+    simp
+  | some p0 =>
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have hp := hesta p0 rfl
+    exact ⟨fun _ => ⟨rfl, hp⟩, fun hno => absurd (List.mem_of_getElem? hp) hno⟩
+
+open Classical in
+/-- Los indices por debajo de `n` cuya clave no es `k`. -/
+noncomputable def distintos (cl : List tipos.H256) (k : tipos.H256) (n : ℕ) : List ℕ :=
+  (List.range n).filter (fun i => decide (cl[i]? ≠ some k))
+
+open Classical in
+theorem distintos_succ (cl : List tipos.H256) (k : tipos.H256) (n : ℕ) :
+    distintos cl k (n + 1) =
+      distintos cl k n ++ (if cl[n]? ≠ some k then [n] else []) := by
+  unfold distintos
+  rw [List.range_succ, List.filter_append]
+  by_cases h : cl[n]? = some k <;> simp [h]
+
+section
+attribute [local spec] ORD.clave_contenido ne_exacta_spec MV.push_largo_spec
+  votos_exacta_spec
+
+theorem sin_loop_exacta (n : Std.Usize)
+    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
+    (k : tipos.H256) (m0 : mapa.MapaVotos) (hn : n.val ≤ cl.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.sin_loop { start := 0#usize, «end» := n } cl vl k m0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val = m0.claves.val ++
+            (distintos cl.val k n.val).filterMap (fun i => cl.val[i]?) ∧
+          r.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+            (distintos cl.val k n.val).map
+              (votosDe { claves := cl, valores := vl }) ⌝) ⦄ := by
+  unfold mapa.MapaVotos.sin_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val = m0.claves.val ++
+         (distintos cl.val k x.1.start.val).filterMap (fun i => cl.val[i]?) ∧
+       x.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+         (distintos cl.val k x.1.start.val).map
+           (votosDe { claves := cl, valores := vl }))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [distintos], by simp [distintos]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc, hv⟩ := hinv
+    simp only at hend hle hc hv
+    subst hend
+    unfold mapa.MapaVotos.sin_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. la clave no es `k`: se copian la clave y sus votos
+    · rename_i hlt s hs c hc' b hbt hb cl2 hcl2 w hw vl2 hvl2
+      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
+      have hflag : cl.val[desde.val]? ≠ some k := by
+        rw [e]
+        intro h
+        exact hb.mp hbt (Option.some.inj h)
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hcl2, hc, hs, distintos_succ, if_pos hflag, List.filterMap_append]
+        simp [e]
+      · rw [hvl2, List.map_append, hv, hs, distintos_succ, if_pos hflag, List.map_append]
+        simp [hw]
+    -- 2. es `k`: se saltea
+    · rename_i hlt s hs c hc' b hbf hb
+      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
+      have hck : c = k := by
+        by_contra hne
+        exact hbf (hb.mpr hne)
+      have hflag : ¬ cl.val[desde.val]? ≠ some k := by
+        rw [e, hck]
+        simp
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [hs, distintos_succ, if_neg hflag]
+        simpa using hc
+      · rw [hs, distintos_succ, if_neg hflag]
+        simpa using hv
+    -- 3. se termino el rango
+    · rename_i hge
+      have he : hasta.val = desde.val := by omega
+      show m.claves.val = m0.claves.val ++
+          (distintos cl.val k hasta.val).filterMap (fun i => cl.val[i]?) ∧
+        m.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+          (distintos cl.val k hasta.val).map (votosDe { claves := cl, valores := vl })
+      rw [he]
+      exact ⟨hc, hv⟩
+end
+
+section
+attribute [local spec] nuevo_total vec_len_total sin_loop_exacta
+
+theorem sin_exacta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.sin m k
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val =
+            (distintos m.claves.val k m.claves.val.length).filterMap
+              (fun i => m.claves.val[i]?) ∧
+          r.valores.val.map (·.val) =
+            (distintos m.claves.val k m.claves.val.length).map (votosDe m) ⌝) ⦄ := by
+  unfold mapa.MapaVotos.sin
+  hax_mvcgen
+  · rename_i m1 hm1 n hn r hc hv
+    refine ⟨?_, ?_⟩
+    · rw [hc, hn, List.length_eq_zero_iff.mp hm1.1]
+      simp only [List.nil_append]
+    · rw [hv, hn, List.length_eq_zero_iff.mp hm1.2]
+      simp only [List.map_nil, List.nil_append]
+  · omega
+end
+
+/-- `sin`, exacta: quedan las raices distintas de `k`, en el mismo orden,
+    cada una con su lista de votos. Y `k` no queda. -/
+theorem sin_exacta (m m' : mapa.MapaVotos) (k : tipos.H256)
+    (h : mapa.MapaVotos.sin m k = ok m') :
+    m'.claves.val =
+      (distintos m.claves.val k m.claves.val.length).filterMap
+        (fun i => m.claves.val[i]?) ∧
+    m'.valores.val.map (·.val) =
+      (distintos m.claves.val k m.claves.val.length).map (votosDe m) ∧
+    k ∉ m'.claves.val := by
+  obtain ⟨hc, hv⟩ := of_triple_mayThrow (sin_exacta_spec m k) h
+  refine ⟨hc, hv, ?_⟩
+  rw [hc]
+  intro hmem
+  obtain ⟨i, hi, hik⟩ := List.mem_filterMap.mp hmem
+  unfold distintos at hi
+  have hd := (List.mem_filter.mp hi).2
+  simp at hd
+  exact hd hik
+
+end MVX
+
+/- ===========================================================================
+   Teorema 38 — `process_block_header`, exacta
+
+   Del header habia que no retrocede, que conserva los invariantes y que no
+   entra en panico. Faltaba decir exactamente cuando acepta, con que error
+   rechaza y que estado deja en cada caso.
+
+   Que se prueba:
+
+   - `process_block_header_exacta`: lo que devuelve y el estado que deja son
+     una de las siete ramas de `HeaderHizo`, en el orden en que la funcion
+     chequea: el slot no coincide, el padre no es anterior, no hay
+     validadores, el proponente no es el que toca, la raiz del padre no
+     coincide, el hueco de slots no entra en el historial, o acepta.
+   - `process_block_header_acepta_iff`: acepta EXACTAMENTE cuando el bloque
+     cumple las seis condiciones de `HeaderAcepta`. En los dos sentidos.
+   - `process_block_header_deja`: cuando acepta, el estado es el de
+     `HeaderDeja`: el header nuevo con `state_root` en cero, los dos
+     checkpoints anclados si el padre era el del genesis, el historial con la
+     raiz del padre y un cero por cada slot salteado, la ventana extendida
+     hasta el slot anterior al del bloque, y nada mas.
+   - `process_block_header_rechaza`: cuando rechaza, el estado queda como
+     estaba, salvo en un caso. Si el hueco de slots no entra en el historial
+     y el padre era el del genesis, los dos checkpoints ya quedaron anclados.
+
+   Ese ultimo caso no es un hallazgo nuestro: la revision de ethlambda ya
+   decia que el anclaje del genesis ocurre antes del chequeo de
+   `SlotGapTooLarge` y que un bloque rechazado puede cambiar las raices. Lo
+   que agrega el teorema es que es el UNICO rechazo del header que deja el
+   estado modificado, y exactamente que cambia.
+
+   Hipotesis: `usize` de 64 bits, por las dos conversiones entre `u64` y
+   `usize`. El hash entra como lo que devuelve: los enunciados nombran la
+   raiz del header anterior y la del cuerpo, y no dicen nada de ellas.
+
+   Como. `mvcgen` sobre la funcion entera con un lema exacto por paso
+   (`current_proposer`, `ok_or`, el `?`, la desigualdad, el lazo de ceros).
+   Deja nueve hojas: las siete ramas, con las dos ultimas duplicadas por el
+   `if` del genesis.
+
+   Lo que NO esta: la ventana que queda esta dicha como "lo que devuelve
+   `extend_to_slot`", no bit por bit; eso esta en los teoremas de la ventana.
+   =========================================================================== -/
+
+namespace HDR
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN SER
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+theorem cast_u64_de_usize (h64 : UScalarTy.Usize.numBits = 64) (x : Std.Usize) :
+    (UScalar.cast .U64 x).val = x.val := by
+  rw [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  have hx : x.val < 2 ^ UScalarTy.Usize.numBits := x.bv.isLt
+  have h2 : 2 ^ UScalarTy.Usize.numBits = 2 ^ 64 := by rw [h64]
+  exact lt_of_lt_of_eq hx h2
+
+theorem current_proposer_exacta_spec (a b : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.current_proposer a b
+    ⦃ PostCond.mayThrow (fun r => ⌜ (b.val = 0 → r = none) ∧
+        (b.val ≠ 0 → ∃ x : Std.U64, r = some x ∧ x.val = a.val % b.val) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    obtain ⟨h0, h1⟩ := NP2.current_proposer_eq a b
+    refine ⟨fun hb => ?_, fun hb => ?_⟩
+    · have e := h0 hb
+      rw [e] at hr
+      simp only [RustM.ok.injEq] at hr
+      exact hr.symm
+    · obtain ⟨x, hx, hv⟩ := h1 hb
+      rw [hx] at hr
+      simp only [RustM.ok.injEq] at hr
+      exact ⟨x, hr.symm, hv⟩)
+
+theorem ok_or_exacta_spec {T E : Type} (o : core.option.Option T) (e : E) :
+    ⦃ ⌜ True ⌝ ⦄ core.option.Option.ok_or o e
+    ⦃ PostCond.mayThrow (fun r => ⌜ (o = none → r = core.result.Result.Err e) ∧
+        (∀ v, o = some v → r = core.result.Result.Ok v) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    cases o with
+    | none =>
+      have e1 : core.option.Option.ok_or (none : core.option.Option T) e =
+          ok (core.result.Result.Err e) := rfl
+      rw [e1] at hr
+      simp only [RustM.ok.injEq] at hr
+      refine ⟨fun _ => hr.symm, ?_⟩
+      intro v hv
+      cases hv
+    | some w =>
+      have e1 : core.option.Option.ok_or (some w) e = ok (core.result.Result.Ok w) := rfl
+      rw [e1] at hr
+      simp only [RustM.ok.injEq] at hr
+      refine ⟨?_, ?_⟩
+      · intro h
+        cases h
+      · intro v hv
+        cases hv
+        exact hr.symm)
+
+theorem branch_exacta_spec {T E : Type} (r : core.result.Result T E) :
+    ⦃ ⌜ True ⌝ ⦄ core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    ⦃ PostCond.mayThrow (fun cf => ⌜
+        (∀ v, r = core.result.Result.Ok v →
+           cf = core.ops.control_flow.ControlFlow.Continue v) ∧
+        (∀ e, r = core.result.Result.Err e →
+           cf = core.ops.control_flow.ControlFlow.Break (core.result.Result.Err e)) ⌝) ⦄ :=
+  triple_mayThrow_of (fun cf hcf => by
+    cases r with
+    | Ok x =>
+      simp [core.result.Result.Insts.CoreOpsTry_traitTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hcf
+      refine ⟨?_, ?_⟩
+      · intro v hv
+        cases hv
+        first | exact hcf | exact hcf.symm
+      · intro e he
+        cases he
+    | Err e0 =>
+      simp [core.result.Result.Insts.CoreOpsTry_traitTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hcf
+      refine ⟨?_, ?_⟩
+      · intro v hv
+        cases hv
+      · intro e he
+        cases he
+        first | exact hcf | exact hcf.symm)
+
+theorem from_residual_exacta_spec (T : Type) {E : Type}
+    (r : core.result.Result core.convert.Infallible E) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual
+      T (core.convert.From.Blanket E) r
+    ⦃ PostCond.mayThrow (fun res =>
+        ⌜ ∀ e, r = core.result.Result.Err e → res = core.result.Result.Err e ⌝) ⦄ :=
+  triple_mayThrow_of (fun res hres e he => by
+    subst he
+    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at hres
+    first | exact hres | exact hres.symm)
+
+theorem header_hash_refleja (h : tipos.BlockHeader) :
+    ⦃ ⌜ True ⌝ ⦄ tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root h
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root h = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem body_hash_refleja (b : tipos.BlockBody) :
+    ⦃ ⌜ True ⌝ ⦄ tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root b
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root b = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+section
+attribute [local spec] HC.push_exacto_spec
+
+/-- El lazo que rellena los slots vacios agrega `n` ceros al final. -/
+theorem header_loop_exacta (n : Std.Usize) (v0 : alloc.vec.Vec tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.process_block_header_loop { start := 0#usize, «end» := n } v0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = v0.val ++ List.replicate n.val tipos.H256.ZERO ⌝) ⦄ := by
+  unfold stf.process_block_header_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec tipos.H256) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.val = v0.val ++ List.replicate x.1.start.val tipos.H256.ZERO)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, v⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hlen⟩ := hinv
+    simp only at hend hle hlen
+    subst hend
+    unfold stf.process_block_header_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.div, PostCond.mayThrow]
+    · rename_i hlt s hs r hr
+      refine ⟨by omega, ?_⟩
+      rw [hr, hlen, hs, List.replicate_succ']
+      simp
+    · rename_i hge
+      show v.val = v0.val ++ List.replicate hasta.val tipos.H256.ZERO
+      rw [show hasta.val = desde.val by omega]
+      exact hlen
+end
+
+/-- El estado con los dos checkpoints anclados a la raiz del padre, cuando el
+    padre es el header del genesis. Si no, el estado como esta. -/
+def anclado (state : tipos.State) (pr : tipos.H256) : tipos.State :=
+  if state.latest_block_header.slot = 0#u64 then
+    { state with latest_justified := { state.latest_justified with root := pr },
+                 latest_finalized := { state.latest_finalized with root := pr } }
+  else state
+
+/-- Lo que deja `process_block_header` cuando acepta. -/
+def HeaderDeja (state : tipos.State) (block : tipos.Block) (pr br : tipos.H256)
+    (st' : tipos.State) : Prop :=
+  st' = { anclado state pr with
+            latest_block_header :=
+              { slot := block.slot, proposer_index := block.proposer_index,
+                parent_root := block.parent_root, state_root := tipos.H256.ZERO,
+                body_root := br },
+            historical_block_hashes := st'.historical_block_hashes,
+            justified_slots := st'.justified_slots } ∧
+  st'.historical_block_hashes.items.val =
+    state.historical_block_hashes.items.val ++
+      pr :: List.replicate
+        (block.slot.val - state.latest_block_header.slot.val - 1) tipos.H256.ZERO ∧
+  ∃ u : Std.U64, u.val + 1 = block.slot.val ∧
+    justified_slots_ops.extend_to_slot state.justified_slots
+      state.latest_finalized.slot u = ok st'.justified_slots
+
+/-- Todo lo que puede hacer `process_block_header`, rama por rama, en el
+    orden en que chequea. -/
+def HeaderHizo (state : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (st' : tipos.State) : Prop :=
+  (block.slot ≠ state.slot ∧
+     res = .Err (.SlotMismatch state.slot block.slot) ∧ st' = state) ∨
+  (block.slot = state.slot ∧ block.slot.val ≤ state.latest_block_header.slot.val ∧
+     res = .Err (.ParentSlotIsNewer state.latest_block_header.slot block.slot) ∧
+     st' = state) ∨
+  (block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length = 0 ∧
+     res = .Err .NoValidators ∧ st' = state) ∨
+  (block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length ≠ 0 ∧
+     ∃ x : Std.U64, x.val = block.slot.val % state.validators.items.val.length ∧
+       block.proposer_index ≠ x ∧
+       res = .Err (.InvalidProposer x block.proposer_index) ∧ st' = state) ∨
+  (∃ pr, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+           state.latest_block_header = ok pr ∧
+     block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length ≠ 0 ∧
+     block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
+     ((block.parent_root ≠ pr ∧
+         res = .Err (.InvalidParent pr block.parent_root) ∧ st' = state) ∨
+      (block.parent_root = pr ∧
+         262144 < state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ∧
+         (∃ g l : Std.Usize,
+            g.val = block.slot.val - state.latest_block_header.slot.val - 1 ∧
+            l.val = state.historical_block_hashes.items.val.length ∧
+            res = .Err (.SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT)) ∧
+         st' = anclado state pr) ∨
+      (block.parent_root = pr ∧
+         state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+         res = .Ok () ∧
+         ∃ br, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+                 block.body = ok br ∧ HeaderDeja state block pr br st')))
+
+/-- Si el `?` de `current_proposer` sigue, hay validadores y el valor es el
+    proponente del slot. -/
+theorem sigue_es_proponente (slot nv : Std.U64) (o : core.option.Option Std.U64)
+    (r : core.result.Result Std.U64 stf.Error) (val : Std.U64)
+    (ho : (nv.val = 0 → o = none) ∧
+          (nv.val ≠ 0 → ∃ x : Std.U64, o = some x ∧ x.val = slot.val % nv.val))
+    (hr : (o = none → r = core.result.Result.Err stf.Error.NoValidators) ∧
+          ∀ v, o = some v → r = core.result.Result.Ok v)
+    (hbr : (∀ v, r = core.result.Result.Ok v →
+              (core.ops.control_flow.ControlFlow.Continue val :
+                core.ops.control_flow.ControlFlow
+                  (core.result.Result core.convert.Infallible stf.Error) Std.U64) =
+              core.ops.control_flow.ControlFlow.Continue v) ∧
+           (∀ e, r = core.result.Result.Err e →
+              (core.ops.control_flow.ControlFlow.Continue val :
+                core.ops.control_flow.ControlFlow
+                  (core.result.Result core.convert.Infallible stf.Error) Std.U64) =
+              core.ops.control_flow.ControlFlow.Break (core.result.Result.Err e))) :
+    nv.val ≠ 0 ∧ val.val = slot.val % nv.val := by
+  by_cases hz : nv.val = 0
+  · have hx := hbr.2 _ (hr.1 (ho.1 hz))
+    cases hx
+  · obtain ⟨x, hx, hv⟩ := ho.2 hz
+    have hc := hbr.1 x (hr.2 x hx)
+    cases hc
+    exact ⟨hz, hv⟩
+
+/-- Si corta, es porque no hay validadores. -/
+theorem corta_es_sin_validadores (slot nv : Std.U64) (o : core.option.Option Std.U64)
+    (r : core.result.Result Std.U64 stf.Error)
+    (res0 : core.result.Result core.convert.Infallible stf.Error)
+    (ho : (nv.val = 0 → o = none) ∧
+          (nv.val ≠ 0 → ∃ x : Std.U64, o = some x ∧ x.val = slot.val % nv.val))
+    (hr : (o = none → r = core.result.Result.Err stf.Error.NoValidators) ∧
+          ∀ v, o = some v → r = core.result.Result.Ok v)
+    (hbr : (∀ v, r = core.result.Result.Ok v →
+              (core.ops.control_flow.ControlFlow.Break res0 :
+                core.ops.control_flow.ControlFlow
+                  (core.result.Result core.convert.Infallible stf.Error) Std.U64) =
+              core.ops.control_flow.ControlFlow.Continue v) ∧
+           (∀ e, r = core.result.Result.Err e →
+              (core.ops.control_flow.ControlFlow.Break res0 :
+                core.ops.control_flow.ControlFlow
+                  (core.result.Result core.convert.Infallible stf.Error) Std.U64) =
+              core.ops.control_flow.ControlFlow.Break (core.result.Result.Err e))) :
+    nv.val = 0 ∧ res0 = core.result.Result.Err stf.Error.NoValidators := by
+  by_cases hz : nv.val = 0
+  · have hx := hbr.2 _ (hr.1 (ho.1 hz))
+    cases hx
+    exact ⟨hz, rfl⟩
+  · obtain ⟨x, hx, hv⟩ := ho.2 hz
+    have hc := hbr.1 x (hr.2 x hx)
+    cases hc
+
+section
+attribute [local spec] HC.ssz_len_modelo_spec current_proposer_exacta_spec
+  ok_or_exacta_spec branch_exacta_spec header_hash_refleja MVX.ne_exacta_spec
+  ST7.take_modelo_spec ST7.into_inner_modelo_spec HC.push_exacto_spec
+  header_loop_exacta ST7.try_from_modelo_spec ST7.expect_modelo_spec
+  VC.extend_eco_spec body_hash_refleja from_residual_exacta_spec
+
+theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
+        HeaderHizo state block r.1 r.2 ⌝) ⦄ := by
+  unfold stf.process_block_header
+  hax_mvcgen
+  -- 1. el slot del bloque no es el del estado
+  · rename_i hne h64
+    exact Or.inl ⟨by simpa using hne, rfl, rfl⟩
+  -- 2. el padre no es anterior
+  · rename_i hs hle h64
+    exact Or.inr (Or.inl ⟨UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac, rfl, rfl⟩)
+  -- 3. el proponente no es el que toca
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac, by omega,
+      val, by rw [hval, hnv'], by simpa using hpi, rfl, rfl⟩)))
+  -- 4. la raiz del padre no coincide
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbt hb h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
+      by omega, by rw [hpi', hval, hnv'], Or.inl ⟨hb.mp hbt, rfl, rfl⟩⟩)))
+  -- 5. el hueco de slots no entra en el historial (padre del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
+      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hgt h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hgv := VI.cast_usize_64 h64 g
+    have hlim := HC.limite_val
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by scalar_tac,
+        ⟨UScalar.cast .Usize g, l, by scalar_tac, hl, rfl⟩, ?_⟩)⟩)))
+    unfold anclado
+    rw [if_pos hgen]
+  -- 6. acepta (padre del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
+      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hle tk htk v hv v1 hv1 v2 hv2 tf htf
+      sl1 hsl1 u hu hu2 sb hsb br hbody h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hgv := VI.cast_usize_64 h64 g
+    have hlim := HC.limite_val
+    have hitems : sl1.items = v2 := htf sl1 hsl1
+    have hgval : g.val = block.slot.val - state.latest_block_header.slot.val - 1 := by
+      scalar_tac
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr ⟨hroot, by scalar_tac, rfl,
+        br, hbody, ?_⟩)⟩)))
+    refine ⟨?_, ?_, ⟨u, by scalar_tac, hsb⟩⟩
+    · unfold anclado
+      rw [if_pos hgen]
+    · show sl1.items.val = _
+      rw [hitems, hv2, hv1, hv, htk, hgv, hgval]
+      simp
+  -- 7. el hueco no entra (padre que no es el del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
+      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hgt h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hgv := VI.cast_usize_64 h64 g
+    have hlim := HC.limite_val
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by scalar_tac,
+        ⟨UScalar.cast .Usize g, l, by scalar_tac, hl, rfl⟩, ?_⟩)⟩)))
+    unfold anclado
+    rw [if_neg hgen]
+  -- 8. acepta (padre que no es el del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
+      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hle tk htk v hv v1 hv1 v2 hv2 tf htf
+      sl1 hsl1 u hu hu2 sb hsb br hbody h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hgv := VI.cast_usize_64 h64 g
+    have hlim := HC.limite_val
+    have hitems : sl1.items = v2 := htf sl1 hsl1
+    have hgval : g.val = block.slot.val - state.latest_block_header.slot.val - 1 := by
+      scalar_tac
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr ⟨hroot, by scalar_tac, rfl,
+        br, hbody, ?_⟩)⟩)))
+    refine ⟨?_, ?_, ⟨u, by scalar_tac, hsb⟩⟩
+    · unfold anclado
+      rw [if_neg hgen]
+    · show sl1.items.val = _
+      rw [hitems, hv2, hv1, hv, htk, hgv, hgval]
+      simp
+  -- 9. no hay validadores
+  · rename_i hs hps n hn nv hnv o ho r hr cf res0 hcf hbr res hres h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hz, hres0⟩ := corta_es_sin_validadores block.slot nv o r res0 ho hr hbr
+    have e := hres _ hres0
+    subst e
+    exact Or.inr (Or.inr (Or.inl ⟨UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac, by omega, rfl, rfl⟩))
+end
+
+/-- `process_block_header`, exacta: lo que devuelve y el estado que deja son
+    una de las siete ramas de `HeaderHizo`. -/
+theorem process_block_header_exacta (h64 : UScalarTy.Usize.numBits = 64)
+    (state state' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_block_header state block = ok (res, state')) :
+    HeaderHizo state block res state' :=
+  of_triple_mayThrow (header_exacta_spec state block) h h64
+
+/-- Lo que `process_block_header` le pide al bloque, con `pr` la raiz del
+    ultimo header del estado. -/
+def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) : Prop :=
+  block.slot = state.slot ∧
+  state.latest_block_header.slot.val < block.slot.val ∧
+  state.validators.items.val.length ≠ 0 ∧
+  block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
+  block.parent_root = pr ∧
+  state.historical_block_hashes.items.val.length +
+    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144
+
+/-- `process_block_header` acepta EXACTAMENTE los bloques que cumplen las
+    seis condiciones. -/
+theorem process_block_header_acepta_iff (h64 : UScalarTy.Usize.numBits = 64)
+    (state state' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (pr : tipos.H256)
+    (hpr : tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+             state.latest_block_header = ok pr)
+    (h : stf.process_block_header state block = ok (res, state')) :
+    res = .Ok () ↔ HeaderAcepta state block pr := by
+  have hh := process_block_header_exacta h64 state state' block res h
+  unfold HeaderHizo at hh
+  unfold HeaderAcepta
+  constructor
+  · intro hok
+    subst hok
+    rcases hh with ⟨-, he, -⟩ | ⟨-, -, he, -⟩ | ⟨-, -, -, he, -⟩ |
+      ⟨-, -, -, x, -, -, he, -⟩ | ⟨pr', hpr', h1, h2, h3, h4, hh⟩
+    · cases he
+    · cases he
+    · cases he
+    · cases he
+    · have e : pr' = pr := by
+        rw [hpr'] at hpr
+        simpa using hpr
+      subst e
+      rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ | ⟨h5, h6, -, -⟩
+      · cases he
+      · cases he
+      · exact ⟨h1, h2, h3, h4, h5, h6⟩
+  · rintro ⟨a1, a2, a3, a4, a5, a6⟩
+    rcases hh with ⟨hne, -, -⟩ | ⟨-, hle, -, -⟩ | ⟨-, -, h0, -, -⟩ |
+      ⟨-, -, -, x, hx, hpx, -, -⟩ | ⟨pr', hpr', -, -, -, -, hh⟩
+    · exact absurd a1 hne
+    · omega
+    · exact absurd h0 a3
+    · exact absurd (UScalar.eq_of_val_eq (by rw [a4, hx])) hpx
+    · have e : pr' = pr := by
+        rw [hpr'] at hpr
+        simpa using hpr
+      subst e
+      rcases hh with ⟨hne, -, -⟩ | ⟨-, hgt, -, -⟩ | ⟨-, -, hok, -⟩
+      · exact absurd a5 hne
+      · omega
+      · exact hok
+
+/-- Cuando acepta, el bloque cumple las seis condiciones y el estado que
+    queda es el de `HeaderDeja`. -/
+theorem process_block_header_deja (h64 : UScalarTy.Usize.numBits = 64)
+    (state state' : tipos.State) (block : tipos.Block)
+    (h : stf.process_block_header state block = ok (.Ok (), state')) :
+    ∃ pr br,
+      tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+        state.latest_block_header = ok pr ∧
+      tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root block.body = ok br ∧
+      HeaderAcepta state block pr ∧ HeaderDeja state block pr br state' := by
+  have hh := process_block_header_exacta h64 state state' block _ h
+  unfold HeaderHizo at hh
+  rcases hh with ⟨-, he, -⟩ | ⟨-, -, he, -⟩ | ⟨-, -, -, he, -⟩ |
+    ⟨-, -, -, x, -, -, he, -⟩ | ⟨pr, hpr, h1, h2, h3, h4, hh⟩
+  · cases he
+  · cases he
+  · cases he
+  · cases he
+  · rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ | ⟨h5, h6, -, br, hbr, hd⟩
+    · cases he
+    · cases he
+    · exact ⟨pr, br, hpr, hbr, ⟨h1, h2, h3, h4, h5, h6⟩, hd⟩
+
+/-- Cuando rechaza, el estado queda como estaba, salvo en un caso: si el
+    hueco de slots no entra en el historial, los dos checkpoints ya quedaron
+    anclados a la raiz del padre. -/
+theorem process_block_header_rechaza (h64 : UScalarTy.Usize.numBits = 64)
+    (state state' : tipos.State) (block : tipos.Block) (e : stf.Error)
+    (h : stf.process_block_header state block = ok (.Err e, state')) :
+    state' = state ∨
+    ∃ pr g l,
+      tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+        state.latest_block_header = ok pr ∧
+      e = .SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT ∧
+      state' = anclado state pr := by
+  have hh := process_block_header_exacta h64 state state' block _ h
+  unfold HeaderHizo at hh
+  rcases hh with ⟨-, -, hs⟩ | ⟨-, -, -, hs⟩ | ⟨-, -, -, -, hs⟩ |
+    ⟨-, -, -, x, -, -, -, hs⟩ | ⟨pr, hpr, -, -, -, -, hh⟩
+  · exact Or.inl hs
+  · exact Or.inl hs
+  · exact Or.inl hs
+  · exact Or.inl hs
+  · rcases hh with ⟨-, -, hs⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, hs⟩ | ⟨-, -, he, -⟩
+    · exact Or.inl hs
+    · cases he
+      exact Or.inr ⟨pr, g, l, hpr, rfl, hs⟩
+    · cases he
+
+end HDR
+
+/- ===========================================================================
+   Teorema 39 — `process_attestations` entera: las vueltas que faltaban, el
+   corte tras el primer error y las guardas
+
+   El teorema 35 dice que hace una vuelta del lazo cuando el voto cuenta.
+   Faltaban las demas vueltas, y un enunciado sobre la funcion entera.
+
+   Que se prueba:
+
+   - Las seis vueltas que faltaban, cada una como una igualdad sobre el
+     cuerpo del lazo: `vuelta_fin` (no quedan attestations), `vuelta_ya_fallo`
+     (ya habia un error: no hace nada), `vuelta_voto_descartado` (el voto no
+     cuenta: no toca nada), `vuelta_voto_invalida` (`is_valid_vote` da un
+     error: queda anotado), `vuelta_bits_vacios` y `vuelta_bit_fuera` (los
+     otros dos errores). Con las dos del teorema 35, toda vuelta es una de
+     ocho.
+   - `lazo_tras_error`: una vez anotado un error, el resto del lazo no toca
+     nada, cualquiera sea la cantidad de attestations que queden. Es lo que
+     hace que el estado de un bloque rechazado sea el que dejaron las
+     attestations anteriores a la que fallo.
+   - `hay_raiz_cero_exacta`: responde `true` exactamente cuando la raiz cero
+     esta entre las pendientes.
+   - `process_attestations_exacta`: lo que devuelve la funcion entera y el
+     estado que deja son una de las ramas de `AttHizo`. Cuatro rechazos antes
+     de mirar un voto, cada uno con su condicion exacta y con el estado sin
+     tocar: demasiados datos distintos, sin validadores, la lista plana de
+     votos de otro largo, una raiz pendiente en cero. Y despues el lazo: si
+     anoto un error, se devuelve ese error y el estado es el del lazo, sin
+     serializar; si no, se serializa.
+
+   Como. Las vueltas salen desplegando el cuerpo y con un `simp` con las
+   ecuaciones de cada paso, igual que la del teorema 35. `lazo_tras_error`
+   es por induccion fuerte sobre lo que queda del rango, con `loop.eq_1`.
+   La funcion entera, con `mvcgen` y un lema por paso que repite lo que el
+   paso devolvio.
+
+   Lo que NO esta: la cantidad de datos distintos entra como lo que devuelve
+   `contar_datos_distintos`, no como la cantidad de elementos distintos de
+   la lista. Y el lazo entra como lo que devuelve: no hay una funcion de
+   especificacion que diga el estado final a partir de la lista de
+   attestations. Esa sigue siendo la meta de fondo.
+   =========================================================================== -/
+
+namespace CMP
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN SER VOT
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- El `next` de un rango de `usize` devuelve siempre, y que devuelve. -/
+theorem rango_next_devuelve (i e : Std.Usize) :
+    ∃ o it1,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+        core.Usize.Insts.CoreIterRangeStep { start := i, «end» := e } = ok (o, it1) ∧
+      ((o = none ∧ e.val ≤ i.val) ∨
+       (o = some i ∧ i.val < e.val ∧ it1.«end» = e ∧ it1.start.val = i.val + 1)) := by
+  have hs : ⦃ ⌜ True ⌝ ⦄
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+        core.Usize.Insts.CoreIterRangeStep { start := i, «end» := e }
+      ⦃ ⇓ r => ⌜ (r.1 = none ∧ e.val ≤ i.val) ∨
+          (r.1 = some i ∧ i.val < e.val ∧ r.2.«end» = e ∧ r.2.start.val = i.val + 1) ⌝ ⦄ :=
+    Hax.IteratorRange_next_spec_usize i e
+      (fun hlt s hs => Or.inr ⟨rfl, hlt, rfl, hs⟩) (fun hge => Or.inl ⟨rfl, hge⟩)
+  obtain ⟨r, hr, hp⟩ := of_triple_total hs
+  exact ⟨r.1, r.2, hr, hp⟩
+
+/- ====================================================================
+   Las vueltas del lazo de attestations que faltaban.
+   ==================================================================== -/
+
+/-- Se terminaron las attestations: el lazo devuelve lo que tenia. -/
+theorem vuelta_fin
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (fallo : core.option.Option stf.Error)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (none, iter1)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j fallo =
+      ok (done (state, ap, j, fallo)) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext]
+
+/-- Ya hubo un error: la vuelta no hace nada. -/
+theorem vuelta_ya_fallo
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (idx : Std.Usize) (e : stf.Error)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j (some e) =
+      ok (cont (iter1, state, ap, j, some e)) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext, core.option.Option.is_none, core.option.Option.is_some]
+
+/-- El voto no cuenta: la vuelta no toca nada. -/
+theorem vuelta_voto_descartado
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (idx b1 : Std.Usize)
+    (datos : tipos.AttestationData)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1))
+    (hdatos : stf.dato_en atts idx = ok datos)
+    (hbits : stf.bits_en_uno_en atts idx = ok b1)
+    (hv : stf.is_valid_vote state datos = ok (.Ok false)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, state, ap, j, none)) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext, hdatos, hbits, hv, core.option.Option.is_none, core.option.Option.is_some]
+
+/-- `is_valid_vote` devuelve un error: queda anotado, y nada mas cambia. -/
+theorem vuelta_voto_invalida
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (idx b1 : Std.Usize)
+    (datos : tipos.AttestationData) (e : stf.Error)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1))
+    (hdatos : stf.dato_en atts idx = ok datos)
+    (hbits : stf.bits_en_uno_en atts idx = ok b1)
+    (hv : stf.is_valid_vote state datos = ok (.Err e)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, state, ap, j, some e)) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext, hdatos, hbits, hv, core.option.Option.is_none, core.option.Option.is_some]
+
+/-- El voto cuenta pero no trae ningun participante: es un error. -/
+theorem vuelta_bits_vacios
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (idx : Std.Usize)
+    (datos : tipos.AttestationData)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1))
+    (hdatos : stf.dato_en atts idx = ok datos)
+    (hbits : stf.bits_en_uno_en atts idx = ok 0#usize)
+    (hv : stf.is_valid_vote state datos = ok (.Ok true)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, state, ap, j, some .EmptyAggregationBits)) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext, hdatos, hbits, hv, core.option.Option.is_none, core.option.Option.is_some]
+
+/-- El voto cuenta pero trae un bit mas alla de los validadores: es un error,
+    y dice cual es el primero. -/
+theorem vuelta_bit_fuera
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (state : tipos.State)
+    (ap : Std.U64) (j : mapa.MapaVotos) (idx b1 index : Std.Usize)
+    (datos : tipos.AttestationData)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1))
+    (hdatos : stf.dato_en atts idx = ok datos)
+    (hbits : stf.bits_en_uno_en atts idx = ok b1) (hb1 : b1 ≠ 0#usize)
+    (hv : stf.is_valid_vote state datos = ok (.Ok true))
+    (hfuera : stf.primer_bit_fuera_de_rango atts idx vc = ok (some index)) :
+    stf.process_attestations_loop.body atts vc rts iter state ap j none =
+      ok (cont (iter1, state, ap, j, some (.AggregationBitsOutOfBounds index vc))) := by
+  unfold stf.process_attestations_loop.body
+  simp [hnext, hdatos, hbits, hb1, hv, hfuera, core.option.Option.is_none,
+    core.option.Option.is_some]
+
+/- ====================================================================
+   El primer error corta: de ahi en mas el lazo no toca nada.
+   ==================================================================== -/
+
+theorem lazo_tras_error
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (state : tipos.State) (ap : Std.U64) (j : mapa.MapaVotos) (e : stf.Error) :
+    ∀ (n : ℕ) (a b : Std.Usize), b.val - a.val = n →
+      stf.process_attestations_loop { start := a, «end» := b } state atts vc ap j rts
+        (some e) = ok (state, ap, j, some e) := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro a b hn
+    obtain ⟨o, it1, hnext, hcasos⟩ := rango_next_devuelve a b
+    unfold stf.process_attestations_loop
+    rw [loop.eq_1]
+    rcases hcasos with ⟨rfl, hle⟩ | ⟨rfl, hlt, hend, hst⟩
+    · have hb := vuelta_fin atts vc rts _ it1 state ap j (some e) hnext
+      simp only [hb]
+    · have hb := vuelta_ya_fallo atts vc rts _ it1 state ap j a e hnext
+      simp only [hb]
+      obtain ⟨a', b'⟩ := it1
+      simp only at hend hst
+      subst hend
+      have hrec := ih (b'.val - a'.val) (by omega) a' b' rfl
+      unfold stf.process_attestations_loop at hrec
+      exact hrec
+
+/- ====================================================================
+   `hay_raiz_cero`, exacta.
+   ==================================================================== -/
+
+section
+attribute [local spec] RZ.raiz_just_contenido EX.h256_eq_exacta_spec ssz_len_total
+
+theorem hay_raiz_cero_loop_exacta (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.hay_raiz_cero_loop roots false 0#usize
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r = true ↔ tipos.H256.ZERO ∈ roots.items.val ⌝) ⦄ := by
+  unfold stf.hay_raiz_cero_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize =>
+       (x.1 = true → tipos.H256.ZERO ∈ roots.items.val) ∧
+       (x.1 = false → ∀ p, p < x.2.val → roots.items.val[p]? ≠ some tipos.H256.ZERO))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨?_, ?_⟩
+    · intro h
+      cases h
+    · intro _ p hp
+      simp at hp
+  · intro x hinv
+    obtain ⟨hay, i⟩ := x
+    obtain ⟨h1, h2⟩ := hinv
+    simp only at h1 h2
+    unfold stf.hay_raiz_cero_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. ya habia una: corta
+    · rename_i hh
+      show (true = true ↔ tipos.H256.ZERO ∈ roots.items.val)
+      exact ⟨fun _ => h1 hh, fun _ => rfl⟩
+    -- 2. la raiz del lugar `i` es cero
+    · rename_i hhf n hlt hn r hr b hb hbt i2 hi2
+      have e := ORD.leido roots.items.val i.val r (by scalar_tac) hr
+      rw [hb.mp hbt] at e
+      exact List.mem_of_getElem? e
+    -- 3. no lo es: hasta `i` inclusive no hay ninguna
+    · rename_i hhf n hlt hn r hr b hb hbf i2 hi2
+      intro p hp
+      by_cases hpi : p < i.val
+      · exact h2 (by simpa using hhf) p hpi
+      · have e : p = i.val := by scalar_tac
+        subst e
+        have el := ORD.leido roots.items.val i.val r (by scalar_tac) hr
+        rw [el]
+        intro h
+        exact hbf (hb.mpr (Option.some.inj h))
+    -- 4. se recorrieron todas sin encontrar ninguna
+    · rename_i hhf n hge hn
+      show (false = true ↔ tipos.H256.ZERO ∈ roots.items.val)
+      constructor
+      · intro h
+        cases h
+      · intro hmem
+        exfalso
+        obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
+        have hpl := (List.getElem?_eq_some_iff.mp hp).1
+        exact h2 (by simpa using hhf) p (by scalar_tac) hp
+end
+
+/-- `hay_raiz_cero`, exacta: responde `true` exactamente cuando la raiz cero
+    esta entre las pendientes. -/
+theorem hay_raiz_cero_exacta (roots : ssz.SszList tipos.H256 262144#usize) (r : Bool)
+    (h : stf.hay_raiz_cero roots = ok r) :
+    r = true ↔ tipos.H256.ZERO ∈ roots.items.val := by
+  unfold stf.hay_raiz_cero at h
+  exact of_triple_mayThrow (hay_raiz_cero_loop_exacta roots) h
+
+/- ====================================================================
+   `process_attestations`, la funcion entera.
+   ==================================================================== -/
+
+theorem max_att_val : tipos.MAX_ATTESTATIONS_DATA.val = 8 := by
+  first
+    | (simp [tipos.MAX_ATTESTATIONS_DATA]; done)
+    | (unfold tipos.MAX_ATTESTATIONS_DATA; rfl)
+    | scalar_tac
+
+theorem contar_refleja (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.contar_datos_distintos atts
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.contar_datos_distintos atts = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem construir_mapa_refleja (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.construir_mapa_de_votos st vc = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem construir_rts_refleja (st : tipos.State) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_root_to_slot st
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.construir_root_to_slot st = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem lazo_refleja (it : core.ops.range.Range Std.Usize) (st : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (ap : Std.U64) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fl : core.option.Option stf.Error) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations_loop it st atts vc ap j rts fl
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ stf.process_attestations_loop it st atts vc ap j rts fl = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem serialize_refleja (st : tipos.State) (j : mapa.MapaVotos) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.serialize_justifications st j vc
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.serialize_justifications st j vc = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+/-- Todo lo que puede hacer `process_attestations`, rama por rama, en el
+    orden en que chequea: cuatro rechazos antes de mirar un solo voto, y
+    despues el lazo, que o bien anota un error o bien termina y se
+    serializa. -/
+def AttHizo (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error) (st' : tipos.State) : Prop :=
+  ∃ dist : Std.Usize, stf.contar_datos_distintos atts = ok dist ∧
+  ((8 < dist.val ∧
+      res = .Err (.TooManyAttestationData dist tipos.MAX_ATTESTATIONS_DATA) ∧
+      st' = state) ∨
+   (dist.val ≤ 8 ∧ state.validators.items.val.length = 0 ∧
+      res = .Err .NoValidators ∧ st' = state) ∨
+   (dist.val ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length ≠
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      (∃ ex ac : Std.Usize,
+         ex.val = state.justifications_roots.items.val.length *
+           state.validators.items.val.length ∧
+         ac.val = state.justifications_validators.bits.val.length ∧
+         res = .Err (.JustificationVotesLengthMismatch ex ac)) ∧
+      st' = state) ∨
+   (dist.val ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length =
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      tipos.H256.ZERO ∈ state.justifications_roots.items.val ∧
+      res = .Err .ZeroHashInJustificationRoots ∧ st' = state) ∨
+   (dist.val ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length =
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      tipos.H256.ZERO ∉ state.justifications_roots.items.val ∧
+      ∃ (vc : Std.Usize) (j0 : mapa.MapaVotos)
+        (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+                 std.hash.random.RandomState alloc.alloc.Global)
+        (i1 : Std.Usize) (r : Acc),
+        vc.val = state.validators.items.val.length ∧
+        stf.construir_mapa_de_votos state vc = ok j0 ∧
+        stf.construir_root_to_slot state = ok rts ∧
+        i1.val = atts.items.val.length ∧
+        stf.process_attestations_loop { start := 0#usize, «end» := i1 } state atts vc
+          0#u64 j0 rts none = ok r ∧
+        ((∃ e, r.2.2.2 = some e ∧ res = .Err e ∧ st' = r.1) ∨
+         (r.2.2.2 = none ∧ res = .Ok () ∧
+            stf.serialize_justifications r.1 r.2.2.1 vc = ok st'))))
+
+section
+attribute [local spec] timer_spec contar_refleja HC.ssz_len_modelo_spec JS.bl_len_spec
+  hay_raiz_cero_loop_exacta construir_mapa_refleja construir_rts_refleja lazo_refleja
+  serialize_refleja inc_procesadas_spec
+
+theorem process_attestations_exacta_spec (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
+    ⦃ PostCond.mayThrow (fun r => ⌜ AttHizo state atts r.1 r.2 ⌝) ⦄ := by
+  have hmax := max_att_val
+  unfold stf.process_attestations
+  hax_mvcgen
+  -- 1. demasiados datos distintos
+  · rename_i tg dist hgt hdist
+    exact ⟨dist, hdist, Or.inl ⟨by scalar_tac, rfl, rfl⟩⟩
+  -- 2. no hay validadores
+  · rename_i tg dist hle hdist n hz hn
+    have hz' : n.val = 0 := by
+      rw [hz]
+      simp
+    exact ⟨dist, hdist, Or.inr (Or.inl ⟨by scalar_tac, by omega, rfl, rfl⟩)⟩
+  -- 3. la lista plana de votos no mide lo que tiene que medir
+  · rename_i tg dist hle hdist n hnz hn nr hnr ex hex ac hne hac
+    have hnz' : n.val ≠ 0 := fun h => hnz (UScalar.eq_of_val_eq (by simpa using h))
+    have hne' : ac ≠ ex := by simpa using hne
+    have hval : ac.val ≠ ex.val := fun h => hne' (UScalar.eq_of_val_eq h)
+    refine ⟨dist, hdist, Or.inr (Or.inr (Or.inl ⟨by scalar_tac, by omega, ?_,
+      ⟨ex, ac, by rw [hex, hnr, hn], hac, rfl⟩, rfl⟩))⟩
+    rw [← hac, ← hnr, ← hn, ← hex]
+    exact hval
+  -- 4. hay una raiz pendiente en cero
+  · rename_i tg dist hle hdist n hnz hn nr hnr ex hex ac heq hac b hbt hb
+    have hnz' : n.val ≠ 0 := fun h => hnz (UScalar.eq_of_val_eq (by simpa using h))
+    have heq' : ac.val = ex.val := by simpa using heq
+    exact ⟨dist, hdist, Or.inr (Or.inr (Or.inr (Or.inl ⟨by scalar_tac, by omega,
+      by rw [← hac, heq', hex, hnr, hn], hb.mp hbt, rfl, rfl⟩)))⟩
+  -- 5. el lazo termino sin error: se serializa
+  · rename_i tg dist hle hdist n hnz hn nr hnr ex hex ac heq hac b hbf hb j0 hj0 rts hrts
+      i1 hi1 r hfl hloop st2 hser u
+    have hnz' : n.val ≠ 0 := fun h => hnz (UScalar.eq_of_val_eq (by simpa using h))
+    have heq' : ac.val = ex.val := by simpa using heq
+    exact ⟨dist, hdist, Or.inr (Or.inr (Or.inr (Or.inr ⟨by scalar_tac, by omega,
+      by rw [← hac, heq', hex, hnr, hn], fun h => hbf (hb.mpr h),
+      n, j0, rts, i1, r, hn, hj0, hrts, hi1, hloop, Or.inr ⟨hfl, rfl, hser⟩⟩)))⟩
+  -- 6. el lazo anoto un error: se devuelve, sin serializar
+  · rename_i tg dist hle hdist n hnz hn nr hnr ex hex ac heq hac b hbf hb j0 hj0 rts hrts
+      i1 hi1 r e hfl hloop
+    have hnz' : n.val ≠ 0 := fun h => hnz (UScalar.eq_of_val_eq (by simpa using h))
+    have heq' : ac.val = ex.val := by simpa using heq
+    exact ⟨dist, hdist, Or.inr (Or.inr (Or.inr (Or.inr ⟨by scalar_tac, by omega,
+      by rw [← hac, heq', hex, hnr, hn], fun h => hbf (hb.mpr h),
+      n, j0, rts, i1, r, hn, hj0, hrts, hi1, hloop, Or.inl ⟨e, hfl, rfl, rfl⟩⟩)))⟩
+end
+
+/-- `process_attestations`, exacta: lo que devuelve y el estado que deja son
+    una de las ramas de `AttHizo`. -/
+theorem process_attestations_exacta (state state' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_attestations state atts = ok (res, state')) :
+    AttHizo state atts res state' :=
+  of_triple_mayThrow (process_attestations_exacta_spec state atts) h
+
+end CMP
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -15478,3 +16702,19 @@ end ATA
 #print axioms ATA.construir_mapa_directo_es_buscando
 #print axioms ATA.construir_mapa_es_buscando
 #print axioms ATA.posiciones_de_es_posicion
+#print axioms MVX.ne_h256_exacta
+#print axioms MVX.poner_si_falta_exacta
+#print axioms MVX.sin_exacta
+#print axioms HDR.process_block_header_exacta
+#print axioms HDR.process_block_header_acepta_iff
+#print axioms HDR.process_block_header_deja
+#print axioms HDR.process_block_header_rechaza
+#print axioms CMP.vuelta_fin
+#print axioms CMP.vuelta_ya_fallo
+#print axioms CMP.vuelta_voto_descartado
+#print axioms CMP.vuelta_voto_invalida
+#print axioms CMP.vuelta_bits_vacios
+#print axioms CMP.vuelta_bit_fuera
+#print axioms CMP.lazo_tras_error
+#print axioms CMP.hay_raiz_cero_exacta
+#print axioms CMP.process_attestations_exacta

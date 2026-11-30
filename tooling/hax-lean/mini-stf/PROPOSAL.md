@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and thirty-four here, listed under **What you get**. Each
+about it are. There are one hundred and fifty here, listed under **What you get**. Each
 says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (134 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `134` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (150 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `150` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and thirty-four proofs. At the end it prints which axioms each one depends
+one hundred and fifty proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 15480 | ours — the theorems. |
-| `axiomas.txt` | 1897 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 16720 | ours — the theorems. |
+| `axiomas.txt` | 2115 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 188 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 204 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2233 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2309 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and thirty-four named results:
+`teoremas/ProofObligations.lean` holds one hundred and fifty named results:
 
 | Result | What it is |
 |---|---|
@@ -779,6 +779,22 @@ under **Honest limits**.
 | `ATA.construir_mapa_directo_es_buscando` | with no repeated pending roots, building the map without searching is the same program as building it by searching |
 | `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` is always the same program as the version that searches for each root**: the cost shortcut changes nothing |
 | `ATA.posiciones_de_es_posicion` | with no repeated roots in the map, finding the positions in one pass gives the same as searching for each root |
+| `MVX.ne_h256_exacta` | a tool: the translated inequality of `H256` is inequality |
+| `MVX.poner_si_falta_exacta` | **what `poner_si_falta` does**: if the root was there, nothing, and it returns where; if not, it appends it with its vote list |
+| `MVX.sin_exacta` | **what `sin` does**: the roots other than the removed one stay, in order and with their votes, and the removed one does not |
+| `HDR.process_block_header_exacta` | **what `process_block_header` does**, branch by branch: which error it rejects with and which state it leaves in each case |
+| `HDR.process_block_header_acepta_iff` | **`process_block_header` accepts exactly the blocks that meet six conditions**, in both directions |
+| `HDR.process_block_header_deja` | when it accepts, what it leaves: the new header, the checkpoints anchored if the parent was the genesis header, the history with the parent root and the zeros, and the window extended |
+| `HDR.process_block_header_rechaza` | when it rejects, the state is left as it was, unless the slot gap does not fit in the history: there the checkpoints are already anchored |
+| `CMP.vuelta_fin` | when no attestations remain, the loop returns what it had |
+| `CMP.vuelta_ya_fallo` | with an error already recorded, the iteration does nothing |
+| `CMP.vuelta_voto_descartado` | if the vote does not count, the iteration touches nothing |
+| `CMP.vuelta_voto_invalida` | if `is_valid_vote` returns an error, the iteration records it and nothing else changes |
+| `CMP.vuelta_bits_vacios` | a vote that counts and carries no participants records `EmptyAggregationBits` |
+| `CMP.vuelta_bit_fuera` | a vote that counts and carries an out-of-range bit records `AggregationBitsOutOfBounds`, with the first one |
+| `CMP.lazo_tras_error` | **the first error stops it**: once recorded, the rest of the loop touches nothing |
+| `CMP.hay_raiz_cero_exacta` | `hay_raiz_cero` answers `true` exactly when the zero root is among the pending ones |
+| `CMP.process_attestations_exacta` | **what the whole `process_attestations` does**: four rejections before looking at a vote, each with its condition, and then the loop, which either records an error or finishes and gets serialized |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2370,15 +2386,13 @@ nothing is justified, the case without supermajority fails.
 The four results on adding and counting depend only on Lean's three axioms. The
 two on the iteration, on the same eleven as the loop body.
 
-**What is not there.** The iterations where the vote does not count have no
-statement of their own: whether it is dropped or invalidates the block is
-decided by `is_valid_vote`, and the other two rejections are empty bits and
-out-of-range bits.
-`poner_si_falta` and `sin` come in through their result, without an exact
-specification. There is no statement composing all the iterations over the
-whole `process_attestations`, nor the exact specification of
-`process_block_header`. And this says what the code does: that it is what the
-spec asks for is still by reading.
+**What was not here, and where it is now.** The iterations where the vote does
+not count and a statement about the whole function are under **The whole of
+`process_attestations`**. The exact ones for `poner_si_falta` and `sin`, under
+**`poner_si_falta` and `sin`, exact**. That of `process_block_header`, under
+**What `process_block_header` does, exactly**. What is still missing: this says
+what the code does, and that it is what the spec asks for is still by
+reading.
 
 ### The cost shortcuts do not change what is computed
 
@@ -2453,6 +2467,154 @@ two on the proofs: without the hypothesis that the roots do not repeat, in
 both equalities exactly that one is left open.
 
 The four results depend only on Lean's three axioms.
+
+### `poner_si_falta` and `sin`, exact
+
+These are the two vote-map operations an iteration of the loop uses when the
+vote counts: find or create the target's entry, and remove it when it gets
+justified. There were bounds, absence of panics and that they do not repeat
+roots. What they do was missing.
+
+| Result | What it says |
+|---|---|
+| `MVX.poner_si_falta_exacta` | if the root was already there, the map does not change and the position returned is one where it is; if it was not, the root and its vote list go at the end and the position returned is the last |
+| `MVX.sin_exacta` | the roots other than the removed one stay, in the same order, each with its vote list; and the removed one does not stay |
+| `MVX.ne_h256_exacta` | a tool: the translated inequality of `H256` is inequality |
+
+`sin` is the same loop as `filtrado` with another condition, and the proof is
+the one under **What `try_finalize` does, exactly** with another criterion.
+
+Negative controls, two. Saying the new position is one past the last,
+`poner_si_falta_exacta` does not close. And claiming the removed root stays,
+neither does `sin_exacta`.
+
+All three depend only on Lean's three axioms.
+
+**What is not there.** In `sin_exacta` the roots that stay are given by
+position, not as a filter of the list.
+
+### What `process_block_header` does, exactly
+
+For the header there was that it does not go backwards, that it preserves the
+invariants and that it does not panic. When it accepts, which error it rejects
+with and which state it leaves were missing.
+
+**When it accepts.** With `pr` the root of the state's last header, exactly
+when the block meets six conditions:
+
+```lean
+def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) : Prop :=
+  block.slot = state.slot ∧
+  state.latest_block_header.slot.val < block.slot.val ∧
+  state.validators.items.val.length ≠ 0 ∧
+  block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
+  block.parent_root = pr ∧
+  state.historical_block_hashes.items.val.length +
+    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144
+```
+
+`HDR.process_block_header_acepta_iff` says it in both directions: if it
+accepts, the block meets them; if the block meets them, it accepts.
+
+**What it leaves when it accepts** (`HDR.process_block_header_deja`). The new
+header, with the slot, the proposer and the parent root the block carries, the
+body root and `state_root` zeroed. The two checkpoints with the parent root, if
+the parent was the genesis header; otherwise as they were. The history with the
+parent root appended and one zero per skipped slot. The window extended up to
+the slot before the block's. And nothing else.
+
+**Which error it rejects with** (`HDR.process_block_header_exacta`). In the
+order it checks:
+
+| If | Error | State |
+|---|---|---|
+| the block's slot is not the state's | `SlotMismatch` | untouched |
+| the previous header is not from a lower slot | `ParentSlotIsNewer` | untouched |
+| there are no validators | `NoValidators` | untouched |
+| the proposer is not `slot % validators` | `InvalidProposer`, with the expected one and the one found | untouched |
+| the parent root is not that of the previous header | `InvalidParent`, with both roots | untouched |
+| the history plus the slot gap exceeds 262,144 | `SlotGapTooLarge` | **with both checkpoints already anchored**, if the parent was the genesis header |
+
+**The last row is something you had already seen.** Your review says the
+genesis anchoring happens before the `SlotGapTooLarge` check, and that a
+rejected block can change the roots. What
+`HDR.process_block_header_rechaza` adds is that it is the only header
+rejection that leaves the state modified, and exactly what changes.
+
+It asks for 64-bit `usize`, because of the two conversions between `u64` and
+`usize`. The hash comes in as what it returns: the statements name the root of
+the previous header and that of the body, and say nothing about them.
+
+Negative controls, two. Without the proposer condition, "if the block meets
+them, it accepts" does not close: the `InvalidProposer` branch is left open.
+And claiming that a rejection always leaves the state as it was fails exactly
+in the `SlotGapTooLarge` branch.
+
+The four results depend on the same seven axioms as the `def`.
+
+**What is not there.** The window that is left is given as what
+`extend_to_slot` returns, not bit by bit: that is under **The justified-slots window**.
+And this says what the code does: that the six conditions are the spec's is by
+reading.
+
+### The whole of `process_attestations`
+
+**The vote** says what an iteration of the loop does when the vote
+counts. The other iterations and a statement about the whole function were
+missing.
+
+**Every iteration is one of eight.** Each is an equality on the loop
+body:
+
+| Iteration | What it does | Result |
+|---|---|---|
+| no attestations remain | the loop returns what it had | `CMP.vuelta_fin` |
+| an error was already recorded | nothing | `CMP.vuelta_ya_fallo` |
+| the vote does not count | nothing | `CMP.vuelta_voto_descartado` |
+| `is_valid_vote` returns an error | records it, and nothing else changes | `CMP.vuelta_voto_invalida` |
+| the vote counts and carries no participants | records `EmptyAggregationBits` | `CMP.vuelta_bits_vacios` |
+| the vote counts and carries an out-of-range bit | records `AggregationBitsOutOfBounds`, with the first one | `CMP.vuelta_bit_fuera` |
+| the vote counts, no supermajority | adds the votes | `VOT.vuelta_sin_supermayoria` |
+| the vote counts, with supermajority | justifies and tries to finalize | `VOT.vuelta_con_supermayoria` |
+
+**The first error stops it.** `CMP.lazo_tras_error`: once an error is recorded,
+the rest of the loop touches nothing, however many attestations remain. It is
+what makes the state of a rejected block be the one left by the attestations
+before the failing one, no more and no less.
+
+**The whole function** (`CMP.process_attestations_exacta`). Before looking at
+a vote there are four rejections, each with its exact condition and with the
+state untouched:
+
+| If | Error |
+|---|---|
+| the block's distinct data are more than 8 | `TooManyAttestationData`, with the count |
+| there are no validators | `NoValidators` |
+| the flat vote list is not `roots × validators` long | `JustificationVotesLengthMismatch`, with both lengths |
+| there is a zero pending root | `ZeroHashInJustificationRoots` |
+
+Then the loop runs. If it recorded an error, the function returns that error
+and the state is the loop's, with no serialization. If not, it serializes, and
+what it writes is under **The serialization, exactly**. `CMP.hay_raiz_cero_exacta` is the
+fourth condition: `hay_raiz_cero` answers `true` exactly when the zero root is
+among the pending ones.
+
+Negative controls, three. Claiming that a dropped vote records an error, the
+equality for that iteration does not close. Without the recorded error,
+`lazo_tras_error` does not hold: the iteration can change the state. And with
+`hay_raiz_cero` answering the other way round, its proof fails at both exits.
+
+The seven on the loop depend on the same eleven axioms as the body;
+`hay_raiz_cero_exacta`, on Lean's three; and the whole function, on the
+fourteen of `process_attestations`.
+
+**What is not there.** The number of distinct data comes in as what
+`contar_datos_distintos` returns, not as the number of distinct elements of
+the list. And the loop comes in as what it returns: there is no specification
+function giving the final state from the list of attestations. With the eight
+iterations and what each piece returns the ingredients are there; composing
+them into a single statement against the spec is still the underlying
+goal.
 
 ### What this is against the catalog, stated exactly
 
@@ -2587,6 +2749,11 @@ own properties makes the exercise circular.
 | what `serialize_justifications` writes | 7 | 3 | 3 | 1 |
 | the loop iteration without and with supermajority | 11 | 3 | 4 | 4 |
 | the cost shortcuts: `poner` is `agregar`, building the map without searching and the positions in one pass, the four results | 3 | 3 | — | — |
+| `poner_si_falta` and `sin`, exact, and the inequality of `H256` | 3 | 3 | — | — |
+| what `process_block_header` does, the four results | 7 | 3 | 3 | 1 |
+| the six missing iterations of the attestation loop and the stop after the first error | 11 | 3 | 4 | 4 |
+| `hay_raiz_cero`, exact | 3 | 3 | — | — |
+| the whole of `process_attestations` | 14 | 3 | 7 | 4 |
 
 Three categories, with three different weights.
 
@@ -2679,7 +2846,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and thirty-four and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and fifty and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

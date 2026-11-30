@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 29 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento treinta y cuatro resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento cincuenta resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -115,7 +115,10 @@ especificación, qué bits escribe `serialize_justifications`, y qué hace una
 vuelta del lazo de attestations cuando el voto cuenta: cómo se suman y se
 cuentan los votos y qué pasa al alcanzar la supermayoría. Cuatro, del 29 nov,
 dicen que los atajos que se agregaron para bajar el costo no cambian lo que se
-calcula. Los demás cubren
+calcula. Dieciséis más, también del 29 nov, completan esas especificaciones
+exactas: qué hacen `poner_si_falta` y `sin`, cuándo acepta
+`process_block_header` y qué deja, y qué hace `process_attestations` entera,
+vuelta por vuelta. Los demás cubren
 las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
@@ -360,17 +363,31 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      que la hipótesis sobre el hash hablaba del sustituto de este crate. Ahora
      las cinco implementaciones se extraen con `--opaque` y quedan declaradas
      con `opaque`: Lean conoce su tipo y nada más, así que ningún teorema
-     puede depender de qué hash es. No agrega axiomas, y los 134 resultados
+     puede depender de qué hash es. No agrega axiomas, y los 134 resultados de ese momento
      compilaron sin tocar una demostración. No es un enunciado "para todo
      hash" adentro de Lean, y no dice nada del hash real;
    - los controles negativos de las cuarenta demostraciones rehechas (29
      nov): trece, cada uno con la prueba tal cual está y la misma alterada.
 
+   - lo que quedaba de las especificaciones exactas (29 nov, teoremas 37, 38
+     y 39, namespaces `MVX`, `HDR` y `CMP`, dieciséis resultados):
+     `poner_si_falta` y `sin`; `process_block_header`, que acepta exactamente
+     los bloques que cumplen seis condiciones, con el estado que deja y el
+     error de cada rechazo; y `process_attestations` entera: las seis vueltas
+     del lazo que faltaban, que el primer error corta y lo que sigue no toca
+     nada, y los cuatro rechazos previos al lazo con su condición exacta. De
+     paso quedó demostrado algo que su revisión ya señalaba: un bloque
+     rechazado por `SlotGapTooLarge` puede dejar los checkpoints ya anclados.
+     El teorema agrega que es el único rechazo del header que modifica el
+     estado.
+
    Con esto están las ocho especificaciones funcionales que listaba la
-   revisión. No están: las exactas de `poner_si_falta`, `sin` y
-   `process_block_header`, un enunciado que componga todas las vueltas sobre
-   `process_attestations` entera, y la meta de fondo (si el bloque es válido
-   según la especificación, se acepta y deja el estado especificado).
+   revisión y las que habían quedado afuera. No está la meta de fondo: una
+   función de especificación que diga el estado final a partir del bloque, y
+   el teorema de que si el bloque es válido según la especificación, se
+   acepta y deja ese estado. Tampoco la cantidad de datos distintos como
+   propiedad de la lista, ni el contenido del mapa que se arma desde el
+   estado.
 
    Queda, en el orden que ellos recomiendan:
    - del costo, lo que sigue siendo cuadrático: un estado con las raíces

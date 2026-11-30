@@ -60,7 +60,7 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento treinta y cuatro,
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento cincuenta,
 listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
 la vista.
 
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (134 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `134` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (150 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `150` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento treinta y cuatro demostraciones. Al final imprime de qué axiomas
+Lean aceptó las ciento cincuenta demostraciones. Al final imprime de qué axiomas
 depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 15480 | nuestro — los teoremas. |
-| `axiomas.txt` | 1897 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 16720 | nuestro — los teoremas. |
+| `axiomas.txt` | 2115 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 188 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 204 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2233 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2309 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento treinta y cuatro resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento cincuenta resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -788,6 +788,22 @@ detalle, y lo que esta comparación no dice, está en
 | `ATA.construir_mapa_directo_es_buscando` | con las raíces pendientes sin repetir, armar el mapa sin buscar es el mismo programa que armarlo buscando |
 | `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` es siempre el mismo programa que la versión que busca cada raíz**: el atajo de costo no cambia nada |
 | `ATA.posiciones_de_es_posicion` | con el mapa sin raíces repetidas, averiguar las posiciones de una vez da lo mismo que buscar cada raíz |
+| `MVX.ne_h256_exacta` | una herramienta: la desigualdad traducida de `H256` es la desigualdad |
+| `MVX.poner_si_falta_exacta` | **qué hace `poner_si_falta`**: si la raíz estaba, nada, y devuelve dónde; si no, la agrega al final con su lista de votos |
+| `MVX.sin_exacta` | **qué hace `sin`**: quedan las raíces distintas de la que se saca, en orden y con sus votos, y la que se sacó no queda |
+| `HDR.process_block_header_exacta` | **qué hace `process_block_header`**, rama por rama: con qué error rechaza y qué estado deja en cada caso |
+| `HDR.process_block_header_acepta_iff` | **`process_block_header` acepta exactamente los bloques que cumplen seis condiciones**, en los dos sentidos |
+| `HDR.process_block_header_deja` | cuando acepta, qué deja: el header nuevo, los checkpoints anclados si el padre era el del génesis, el historial con la raíz del padre y los ceros, y la ventana extendida |
+| `HDR.process_block_header_rechaza` | cuando rechaza, el estado queda como estaba, salvo si el hueco de slots no entra en el historial: ahí los checkpoints ya quedaron anclados |
+| `CMP.vuelta_fin` | cuando no quedan attestations, el lazo devuelve lo que tenía |
+| `CMP.vuelta_ya_fallo` | con un error ya anotado, la vuelta no hace nada |
+| `CMP.vuelta_voto_descartado` | si el voto no cuenta, la vuelta no toca nada |
+| `CMP.vuelta_voto_invalida` | si `is_valid_vote` devuelve un error, la vuelta lo anota y nada más cambia |
+| `CMP.vuelta_bits_vacios` | un voto que cuenta y no trae participantes anota `EmptyAggregationBits` |
+| `CMP.vuelta_bit_fuera` | un voto que cuenta y trae un bit fuera de rango anota `AggregationBitsOutOfBounds`, con el primero |
+| `CMP.lazo_tras_error` | **el primer error corta**: una vez anotado, el resto del lazo no toca nada |
+| `CMP.hay_raiz_cero_exacta` | `hay_raiz_cero` responde `true` exactamente cuando la raíz cero está entre las pendientes |
+| `CMP.process_attestations_exacta` | **qué hace `process_attestations` entera**: cuatro rechazos antes de mirar un voto, cada uno con su condición, y después el lazo, que o anota un error o termina y se serializa |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2372,14 +2388,13 @@ falla el caso sin supermayoría.
 Los cuatro resultados de agregar y contar dependen sólo de los tres axiomas de
 Lean. Los dos de la vuelta, de los mismos once que el cuerpo del lazo.
 
-**Lo que no está.** Las vueltas donde el voto no cuenta no tienen un enunciado
-propio: que se descarta o que invalida el bloque lo decide `is_valid_vote`, y
-los otros dos rechazos son los bits vacíos y los bits fuera de rango.
-`poner_si_falta` y `sin` entran por su resultado, sin una especificación
-exacta. No hay un enunciado que componga todas las vueltas sobre
-`process_attestations` entera, ni la especificación exacta de
-`process_block_header`. Y esto dice qué hace el código: que sea lo que pide la
-especificación sigue siendo por lectura.
+**Lo que no estaba acá, y dónde está ahora.** Las vueltas donde el voto no
+cuenta y un enunciado sobre la función entera están en
+**`process_attestations` entera**. Las exactas de `poner_si_falta` y `sin`, en
+**`poner_si_falta` y `sin`, exactas**. La de `process_block_header`, en **Qué
+hace `process_block_header`, exacto**. Lo que sigue sin estar: esto dice qué
+hace el código, y que sea lo que pide la especificación sigue siendo por
+lectura.
 
 ### Los atajos de costo no cambian lo que se calcula
 
@@ -2454,6 +2469,152 @@ dos sobre las demostraciones: sin la hipótesis de que las raíces no se
 repiten, en las dos igualdades queda abierta exactamente esa.
 
 Los cuatro resultados dependen sólo de los tres axiomas de Lean.
+
+### `poner_si_falta` y `sin`, exactas
+
+Son las dos operaciones del mapa de votos que usa una vuelta del lazo cuando
+el voto cuenta: buscar o crear la entrada del target, y sacarla cuando se
+justifica. Había cotas, ausencia de pánico y que no repiten raíces. Faltaba
+qué hacen.
+
+| Resultado | Qué dice |
+|---|---|
+| `MVX.poner_si_falta_exacta` | si la raíz ya estaba, el mapa no cambia y la posición devuelta es una donde está; si no estaba, la raíz y su lista de votos van al final y la posición devuelta es la última |
+| `MVX.sin_exacta` | quedan las raíces distintas de la que se saca, en el mismo orden, cada una con su lista de votos; y la que se sacó no queda |
+| `MVX.ne_h256_exacta` | una herramienta: la desigualdad traducida de `H256` es la desigualdad |
+
+`sin` es el mismo lazo que `filtrado` con otra condición, y la demostración es
+la de **Qué hace `try_finalize`, exacto** con otro criterio.
+
+Controles negativos, dos. Diciendo que la posición nueva es una más que la
+última, `poner_si_falta_exacta` no cierra. Y afirmando que la raíz sacada
+queda, tampoco `sin_exacta`.
+
+Los tres dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** En `sin_exacta` las raíces que quedan están dichas por
+posición, no como un filtro de la lista.
+
+### Qué hace `process_block_header`, exacto
+
+Del header había que no retrocede, que conserva los invariantes y que no entra
+en pánico. Faltaba cuándo acepta, con qué error rechaza y qué estado deja.
+
+**Cuándo acepta.** Con `pr` la raíz del último header del estado, exactamente
+cuando el bloque cumple seis condiciones:
+
+```lean
+def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) : Prop :=
+  block.slot = state.slot ∧
+  state.latest_block_header.slot.val < block.slot.val ∧
+  state.validators.items.val.length ≠ 0 ∧
+  block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
+  block.parent_root = pr ∧
+  state.historical_block_hashes.items.val.length +
+    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144
+```
+
+`HDR.process_block_header_acepta_iff` lo dice en los dos sentidos: si acepta,
+las cumple; si las cumple, acepta.
+
+**Qué deja cuando acepta** (`HDR.process_block_header_deja`). El header nuevo,
+con el slot, el proponente y la raíz del padre que trae el bloque, la raíz del
+cuerpo y `state_root` en cero. Los dos checkpoints con la raíz del padre, si el
+padre era el header del génesis; si no, como estaban. El historial con la raíz
+del padre agregada y un cero por cada slot salteado. La ventana extendida hasta
+el slot anterior al del bloque. Y nada más.
+
+**Con qué error rechaza** (`HDR.process_block_header_exacta`). En el orden en
+que chequea:
+
+| Si | Error | Estado |
+|---|---|---|
+| el slot del bloque no es el del estado | `SlotMismatch` | sin tocar |
+| el header anterior no es de un slot menor | `ParentSlotIsNewer` | sin tocar |
+| no hay validadores | `NoValidators` | sin tocar |
+| el proponente no es `slot % validadores` | `InvalidProposer`, con el que tocaba y el que vino | sin tocar |
+| la raíz del padre no es la del header anterior | `InvalidParent`, con las dos raíces | sin tocar |
+| el historial más el hueco de slots pasa de 262.144 | `SlotGapTooLarge` | **con los dos checkpoints ya anclados**, si el padre era el del génesis |
+
+**El último renglón ya lo habían visto ustedes.** Su revisión dice que el
+anclaje del génesis ocurre antes del chequeo de `SlotGapTooLarge`, y que un
+bloque rechazado puede cambiar las raíces. Lo que agrega
+`HDR.process_block_header_rechaza` es que es el único rechazo del header que
+deja el estado modificado, y exactamente qué cambia.
+
+Pide `usize` de 64 bits, por las dos conversiones entre `u64` y `usize`. El
+hash entra como lo que devuelve: los enunciados nombran la raíz del header
+anterior y la del cuerpo, y no dicen nada de ellas.
+
+Controles negativos, dos. Sin la condición del proponente, el "si las cumple,
+acepta" no cierra: queda abierta la rama de `InvalidProposer`. Y afirmando que
+un rechazo siempre deja el estado como estaba, falla exactamente en la rama de
+`SlotGapTooLarge`.
+
+Los cuatro resultados dependen de los mismos siete axiomas que el `def`.
+
+**Lo que no está.** La ventana que queda está dicha como lo que devuelve
+`extend_to_slot`, no bit por bit: eso está en **La ventana de slots
+justificados**. Y esto dice qué hace el código: que las seis condiciones sean
+las de la especificación es por lectura.
+
+### `process_attestations` entera
+
+**El voto** dice qué hace una vuelta del lazo cuando el voto cuenta. Faltaban
+las demás vueltas y un enunciado sobre la función entera.
+
+**Toda vuelta es una de ocho.** Cada una es una igualdad sobre el cuerpo del
+lazo:
+
+| Vuelta | Qué hace | Resultado |
+|---|---|---|
+| no quedan attestations | el lazo devuelve lo que tenía | `CMP.vuelta_fin` |
+| ya había un error anotado | nada | `CMP.vuelta_ya_fallo` |
+| el voto no cuenta | nada | `CMP.vuelta_voto_descartado` |
+| `is_valid_vote` devuelve un error | lo anota, y nada más cambia | `CMP.vuelta_voto_invalida` |
+| el voto cuenta y no trae participantes | anota `EmptyAggregationBits` | `CMP.vuelta_bits_vacios` |
+| el voto cuenta y trae un bit fuera de rango | anota `AggregationBitsOutOfBounds`, con el primero | `CMP.vuelta_bit_fuera` |
+| el voto cuenta, sin supermayoría | suma los votos | `VOT.vuelta_sin_supermayoria` |
+| el voto cuenta, con supermayoría | justifica y prueba finalizar | `VOT.vuelta_con_supermayoria` |
+
+**El primer error corta.** `CMP.lazo_tras_error`: una vez anotado un error, el
+resto del lazo no toca nada, queden las attestations que queden. Es lo que
+hace que el estado de un bloque rechazado sea el que dejaron las attestations
+anteriores a la que falló, ni más ni menos.
+
+**La función entera** (`CMP.process_attestations_exacta`). Antes de mirar un
+voto hay cuatro rechazos, cada uno con su condición exacta y con el estado sin
+tocar:
+
+| Si | Error |
+|---|---|
+| los datos distintos del bloque son más de 8 | `TooManyAttestationData`, con la cuenta |
+| no hay validadores | `NoValidators` |
+| la lista plana de votos no mide `raíces × validadores` | `JustificationVotesLengthMismatch`, con los dos largos |
+| hay una raíz pendiente en cero | `ZeroHashInJustificationRoots` |
+
+Después corre el lazo. Si anotó un error, la función devuelve ese error y el
+estado es el del lazo, sin serializar. Si no, serializa, y lo que escribe está
+en **La serialización, exacta**. `CMP.hay_raiz_cero_exacta` es la cuarta
+condición: `hay_raiz_cero` responde `true` exactamente cuando la raíz cero está
+entre las pendientes.
+
+Controles negativos, tres. Afirmando que un voto descartado anota un error, la
+igualdad de esa vuelta no cierra. Sin el error anotado, `lazo_tras_error` no
+vale: la vuelta puede cambiar el estado. Y con `hay_raiz_cero` respondiendo al
+revés, su demostración falla en las dos salidas.
+
+Las siete del lazo dependen de los mismos once axiomas que el cuerpo;
+`hay_raiz_cero_exacta`, de los tres de Lean; y la función entera, de los
+catorce de `process_attestations`.
+
+**Lo que no está.** La cantidad de datos distintos entra como lo que devuelve
+`contar_datos_distintos`, no como la cantidad de elementos distintos de la
+lista. Y el lazo entra como lo que devuelve: no hay una función de
+especificación que diga el estado final a partir de la lista de attestations.
+Con las ocho vueltas y lo que devuelve cada pieza están los ingredientes;
+componerlos en un enunciado único contra la especificación sigue siendo la
+meta de fondo.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2588,6 +2749,11 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | qué escribe `serialize_justifications` | 7 | 3 | 3 | 1 |
 | la vuelta del lazo sin y con supermayoría | 11 | 3 | 4 | 4 |
 | los atajos de costo: `poner` es `agregar`, armar el mapa sin buscar y las posiciones de una vez, los cuatro resultados | 3 | 3 | — | — |
+| `poner_si_falta` y `sin`, exactas, y la desigualdad de `H256` | 3 | 3 | — | — |
+| qué hace `process_block_header`, los cuatro resultados | 7 | 3 | 3 | 1 |
+| las seis vueltas que faltaban del lazo de attestations y el corte tras el primer error | 11 | 3 | 4 | 4 |
+| `hay_raiz_cero`, exacta | 3 | 3 | — | — |
+| `process_attestations` entera | 14 | 3 | 7 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2680,7 +2846,7 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento treinta y cuatro y
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento cincuenta y
 no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
 `chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
 contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las

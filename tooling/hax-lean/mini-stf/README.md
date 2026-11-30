@@ -2229,5 +2229,81 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   comparacion contra ethlambda usa el hash de ellos, como antes.
    > - Los trece controles negativos de las demostraciones rehechas estan en
    >   la nota anterior.
+
+   > Tercera nota del 29 nov 2026: **teoremas 37, 38 y 39: lo que quedaba
+   > de las especificaciones exactas**. `poner_si_falta` y `sin`,
+   > `process_block_header`, y `process_attestations` entera. Dieciseis
+   > resultados; el paquete pasa de 134 a 150. La base de confianza no cambia.
+   >
+   > - Teorema 37, namespace `MVX`. `poner_si_falta_exacta`: si la raiz
+   >   estaba, el mapa no cambia y devuelve donde; si no, va al final con su
+   >   lista de votos y devuelve la ultima posicion. `sin_exacta`: quedan las
+   >   raices distintas de la que se saca, en orden y con sus votos.
+   > - `sin` es el lazo de `filtrado` con otra condicion. La prueba es la del
+   >   teorema 31 cambiando `marcados` por `distintos`. `distintos` usa
+   >   `decide` sobre una igualdad de `H256`, que no es decidible: va con
+   >   `open Classical in`, y el lema `distintos_succ` tambien, porque su
+   >   `if` necesita la misma instancia.
+   > - `ne_h256_exacta`: `ne.default` es `do let e <- eq a b; ok (decide (e =
+   >   false))`. Sale con `bind_da_ok` y el `h256_eq_iff` del teorema 26.
+   > - Teorema 38, namespace `HDR`. `HeaderHizo` describe las siete ramas del
+   >   header en el orden en que chequea. `process_block_header_acepta_iff`:
+   >   acepta exactamente cuando el bloque cumple las seis condiciones de
+   >   `HeaderAcepta`. `process_block_header_deja`: el estado que queda.
+   > - `SlotGapTooLarge` es el unico rechazo del header que deja el estado
+   >   modificado. Si el padre era el header del genesis, los dos checkpoints
+   >   ya quedaron anclados cuando se chequea el hueco. Lo dice
+   >   `process_block_header_rechaza`. NO es un hallazgo nuestro: la revision
+   >   de ethlambda ya decia que un bloque rechazado puede cambiar las
+   >   raices. Lo nuevo es que es el unico, y exactamente que cambia.
+   > - Como: `mvcgen` sobre la funcion entera, con un lema EXACTO por paso.
+   >   Los que habia para el header decian `True`: alcanzaban para ausencia
+   >   de panico, no para decir que error sale. Hicieron falta
+   >   `current_proposer_exacta_spec`, `ok_or_exacta_spec`,
+   >   `branch_exacta_spec` y `from_residual_exacta_spec`.
+   > - El `?` sobre `current_proposer(...).ok_or(...)` deja tres hechos
+   >   encadenados (el `Option`, el `Result`, el `ControlFlow`). Para no
+   >   repetirlos en cada hoja: `sigue_es_proponente` (si sigue, hay
+   >   validadores y el valor es el proponente) y `corta_es_sin_validadores`.
+   > - OJO: `(a != b) = true` entre escalares, pasado por `simp`, queda como
+   >   desigualdad de los VALORES (`a.val`), no de los escalares. Para una
+   >   igualdad hay que cerrar con `UScalar.eq_of_val_eq (by simpa using h)`.
+   > - `cast_u64_de_usize`: pasar un `usize` a `u64` no cambia el valor, con
+   >   `usize` de 64 bits. `scalar_tac` no lo saca solo; va con `x.bv.isLt`.
+   > - Teorema 39, namespace `CMP`. Las seis vueltas del lazo que faltaban
+   >   (`vuelta_fin`, `vuelta_ya_fallo`, `vuelta_voto_descartado`,
+   >   `vuelta_voto_invalida`, `vuelta_bits_vacios`, `vuelta_bit_fuera`). Con
+   >   las dos del teorema 35, toda vuelta es una de ocho. Salieron todas al
+   >   primer intento con el molde de `vuelta_que_cuenta`: desplegar el
+   >   cuerpo y un `simp` con las ecuaciones de cada paso.
+   > - `lazo_tras_error`: con un error anotado, el resto del lazo no toca
+   >   nada. Induccion fuerte sobre lo que queda del rango, con `loop.eq_1`,
+   >   `rango_next_devuelve` y las dos vueltas que aplican.
+   > - `hay_raiz_cero_exacta`: `true` exactamente cuando la raiz cero esta.
+   >   El lazo corta al encontrar, asi que el invariante tiene dos mitades:
+   >   si la bandera esta prendida, la raiz esta; si esta apagada, no esta
+   >   entre las recorridas.
+   > - `process_attestations_exacta`: `AttHizo` describe la funcion entera.
+   >   Cuatro rechazos con su condicion exacta y el estado sin tocar, y
+   >   despues el lazo: o anoto un error (se devuelve, sin serializar) o
+   >   termino (se serializa).
+   > - Para las piezas que no se abren (contar, construir el mapa, el lazo,
+   >   serializar) se uso un lema que repite lo que el paso devolvio
+   >   (`f x = ok r`). Asi `mvcgen` las atraviesa y el enunciado las nombra.
+   > - Controles negativos, siete, con la prueba tal cual esta y la misma
+   >   alterada: la posicion nueva corrida uno; la raiz sacada que queda;
+   >   `HeaderAcepta` sin la condicion del proponente (queda abierta la rama
+   >   de `InvalidProposer`); "un rechazo nunca toca el estado" (falla
+   >   justo en `SlotGapTooLarge`); un voto descartado que anota un error;
+   >   `lazo_tras_error` sin error anotado; y `hay_raiz_cero` al reves.
+   > - Axiomas: los de `MVX` y `hay_raiz_cero_exacta`, los tres de Lean; los
+   >   de `HDR`, los siete de `process_block_header`; las vueltas y el corte,
+   >   los once del cuerpo del lazo; la funcion entera, los catorce.
+   > - Lo que NO esta: la cantidad de datos distintos como cantidad de
+   >   elementos distintos de la lista (entra como lo que devuelve
+   >   `contar_datos_distintos`); el contenido del mapa que arma
+   >   `construir_mapa_de_votos`; y una funcion de especificacion que diga el
+   >   estado final a partir de la lista de attestations. Esa es la meta de
+   >   fondo de la revision y sigue abierta.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
