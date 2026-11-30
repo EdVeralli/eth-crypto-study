@@ -326,7 +326,8 @@ A mano, los mismos cuatro pasos son:
 ```bash
 cargo hax into lean \
   --charon-args="--opaque '{impl core::fmt::Debug for _}' \
-                 --opaque '{impl core::fmt::Display for _}'"
+                 --opaque '{impl core::fmt::Display for _}' \
+                 --opaque '{impl mini_stf::tipos::HashTreeRoot for _}'"
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
@@ -334,9 +335,10 @@ cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
 bash chequear-axiomas.sh proofs/lean/build.log
 ```
 
-Los dos `--opaque` son imprescindibles: sin ellos cada `#[derive(Debug)]` falla
-con `[Error] Unreachable`, y sacar el derive no es salida porque `.expect()` lo
-necesita. El primer `lake build` compila además Aeneas, `CoreModels` y la
+Los dos primeros `--opaque` son imprescindibles: sin ellos cada
+`#[derive(Debug)]` falla con `[Error] Unreachable`, y sacar el derive no es
+salida porque `.expect()` lo necesita. El tercero deja el hash sin traducir, a
+propósito: está en **Límites honestos**. El primer `lake build` compila además Aeneas, `CoreModels` y la
 biblioteca de tácticas de hax, lo que tarda un rato; los siguientes no.
 
 Una corrida exitosa termina en `Build completed successfully`, sin `sorry` y
@@ -384,24 +386,24 @@ Todo, con las líneas tal como se entrega.
 |---|---|---|
 | `src/stf.rs` | 2131 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, veintitrés auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
 | `src/justified_slots_ops.rs` | 90 | **de ustedes** — sin cambios salvo las líneas de `use`. |
-| `src/tipos.rs` | 529 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto y `State::from_genesis`, copiada sin cambios. Las cinco implementaciones del sustituto llevan un `#[cfg(not(hash_real))]`, que es por donde la comparación enchufa el hash de ustedes. |
+| `src/tipos.rs` | 529 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto, que corre en los tests y no se traduce a Lean, y `State::from_genesis`, copiada sin cambios. Las cinco implementaciones del sustituto llevan un `#[cfg(not(hash_real))]`, que es por donde la comparación enchufa el hash de ustedes. |
 | `src/ssz.rs` | 154 | nuestro — sustitutos de `SszList` y `SszBitlist`. |
 | `src/mapa.rs` | 310 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
 | `src/stubs.rs` | 49 | nuestro — `tracing` y métricas que no hacen nada. |
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
-| `regenerar.sh` | 43 | nuestro — extraer, restaurar, compilar, chequear la base de confianza. |
+| `regenerar.sh` | 49 | nuestro — extraer, restaurar, compilar, chequear la base de confianza. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
-| `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
+| `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 15482 | nuestro — los teoremas. |
+| `teoremas/ProofObligations.lean` | 15480 | nuestro — los teoremas. |
 | `axiomas.txt` | 1897 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
-| `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 181 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
+| `axiomas-esperados.txt` | 188 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2171 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2233 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -1412,10 +1414,10 @@ Siguen las dos funciones de `stf.rs` que hashean.
 | `process_block_header` | devuelve siempre | `usize` de 64 bits; un hash por slot en el historial; que el hash del header anterior y el del cuerpo del bloque devuelvan |
 
 **El hash va como hipótesis, a propósito.** El `hash_tree_root` de este crate es
-un sustituto del de ustedes. Demostrar que el sustituto termina no diría nada
-sobre el suyo, así que cada enunciado lleva escrito "esta llamada al hash
+un sustituto del de ustedes, y del lado de Lean ni siquiera está definido: es
+una función declarada. Cada enunciado lleva escrito "esta llamada al hash
 devuelve", una vez por llamada. Es lo único que estos dos resultados le piden
-al hash.
+al hash, y no hay otra cosa que le puedan pedir.
 
 Dónde podía haber un pánico y por qué no lo hay:
 
@@ -1712,7 +1714,7 @@ Lo que el resultado descarta es el pánico y que la función no termine.
 | la ventana no pasa del último header; un hash por slot en el historial | dos invariantes, que la transición conserva |
 | a lo sumo 4096 validadores | el límite de su tipo |
 | las raíces pendientes más las attestations del bloque no pasan de 262144 | una condición suficiente sobre lo que entra |
-| los tres `hash_tree_root` devuelven | el hash de este crate es un sustituto |
+| los tres `hash_tree_root` devuelven | el hash no está definido del lado de Lean |
 
 Las dos funciones sólo encadenan otras que ya estaban. Lo nuevo es el
 pegamento, que lo que pide cada paso siga valiendo después del anterior:
@@ -2284,8 +2286,8 @@ primera de las tres razones del comentario —que la raíz sólo se guarda en la
 primera vuelta— lo está suponiendo.
 
 El hash entra como una función cualquiera, con una sola hipótesis: que el hash
-traducido del estado de partida devuelva ese valor. No se usa nada más de él,
-así que el resultado no depende de que el hash de este crate sea un sustituto.
+del estado de partida devuelva ese valor. No se usa nada más de él, ni se
+podría: del lado de Lean el hash no tiene definición.
 
 Controles negativos, dos. Con los dos campos del error cambiados de lugar, la
 especificación exacta no cierra. Y con un lazo que guarda el hash en todas las
@@ -2447,7 +2449,9 @@ diferencias en el código nuevo, una por vez, y corrimos la comparación contra
 su crate: detecta las seis. Entre ellas, aceptar raíces iguales seguidas como
 si estuvieran en orden, tomar siempre el camino sin búsqueda, y no buscar
 cuando la pista falla. Están en
-[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md). Y
+dos sobre las demostraciones: sin la hipótesis de que las raíces no se
+repiten, en las dos igualdades queda abierta exactamente esa.
 
 Los cuatro resultados dependen sólo de los tres axiomas de Lean.
 
@@ -2622,6 +2626,10 @@ catorce de `Debug`, tres de `Display`. Existen para que el Lean generado
 compile: Aeneas nombra esas operaciones en la salida, `CoreModels` no tiene
 modelo para ellas, y sin la declaración el módulo muere con `Unknown
 identifier` y no compila nada.
+
+Aparte hay cinco declaraciones `opaque`, las del hash. No son axiomas y
+`#print axioms` no las muestra, pero `chequear-axiomas.sh` las lista igual,
+para que agregar una quede a la vista.
 
 Es un agujero más leve que los axiomas nativos. Un axioma que no afirma nada no
 rinde nada: no se puede derivar algo falso de él porque no se puede derivar
@@ -2921,9 +2929,9 @@ lado de Lean. Lo que respalda que se comportan igual son los tests, una
 comparación función por función hecha leyendo, y la comparación ejecutada
 contra su crate. Una demostración de
 refinamiento —producción, copia adaptada, definiciones traducidas— no existe.
-Tampoco está enunciado que los teoremas valgan para cualquier hash: la
-hipótesis `HashDevuelve` habla de las funciones de hash de este crate. Que
-ninguna demostración use el valor del hash lo hace plausible, no demostrado.
+Del hash, en cambio, los teoremas no dependen: del lado de Lean no está
+definido. Lo cuenta el párrafo **El hash no es SSZ, y en Lean no está
+definido**, más abajo.
 
 **La comparación con su crate es ejecutada, no demostrada.** Son 16.008
 transiciones sin diferencia, no todas las posibles. Es contra un commit,
@@ -2956,14 +2964,26 @@ finalizado de `2^62` slots o más, `slot_is_justifiable_after` deja de reconocer
 los pronics, y ahí se aparta de la especificación. Está demostrado y contado en
 **Qué devuelven tres funciones, exacto**. No se alcanza en la práctica.
 
-**El hash no es SSZ.** `hash_tree_root` acá es un hash polinomial escrito en el
-subconjunto traducible: mezcla los campos en un acumulador de 64 bits. Dos
-estados distintos dan casi siempre raíces distintas, y con eso alcanza para los
-tests; no es resistente a colisiones ni interoperable. Ningún teorema de este
-paquete depende de qué raíz devuelve: lo único que se le pide es que devuelva,
-y va como hipótesis. Si alguno llegara a necesitar distinguir estados por su
-raíz, del lado de Lean lo correcto sería declararlo opaco y cargar esa
-propiedad como hipótesis explícita.
+**El hash no es SSZ, y en Lean no está definido.** En Rust, `hash_tree_root`
+acá es un hash polinomial escrito a mano: mezcla los campos en un acumulador
+de 64 bits. Dos estados distintos dan casi siempre raíces distintas, y con eso
+alcanza para los tests; no es resistente a colisiones ni interoperable. Ese
+sustituto no llega a Lean. Las cinco implementaciones se extraen con
+`--opaque` y en `supuestos/FunsExternal.lean` quedan declaradas con `opaque`:
+funciones de las que Lean conoce el tipo y nada más. No se pueden desplegar ni
+reducir, así que ningún teorema de este paquete depende de qué hash es, y no
+por cuidado nuestro sino porque no hay definición que usar. Lo único que los
+teoremas le piden al hash es que devuelva, y va como hipótesis
+(`HashDevuelve`).
+
+Dos cosas que esto no es. No es un enunciado "para todo hash" adentro de Lean:
+las funciones de la STF no reciben el hash como argumento, así que no hay sobre
+qué cuantificar. Y no dice nada del hash real: que el `hash_tree_root` de
+ustedes devuelve, y qué propiedades tiene, sigue afuera. Un `opaque` tampoco es
+un axioma: Lean exige que el tipo tenga algún habitante y después no deja ver
+cuál eligió, así que la base de confianza no cambia. Control: tres intentos de
+mirar adentro del hash —desplegarlo, reducirlo y simplificarlo— y Lean rechaza
+los tres.
 
 **`source.slot + 1` puede desbordar.** Enunciar el teorema de `try_finalize`
 como terna de Hoare en vez de como ecuación destapó esto: con

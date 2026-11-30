@@ -98,7 +98,12 @@ resultado y estado final. No se traduce a Lean ni forma parte de
 `regenerar.sh`. Incluye los archivos de `mini-stf/src` con `#[path]`, así que
 un cambio en esos fuentes hay que correrlo también ahí. Tiene además las
 mediciones de costo contra ethlambda (`medir.sh`, 29 nov 2026): si un cambio
-toca un loop de `mini-stf`, hay que volver a medir. Los cinco
+toca un loop de `mini-stf`, hay que volver a medir.
+
+Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
+tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29
+nov 2026). Es a propósito, para que ningún teorema dependa de qué hash es, y
+no hay que cambiarlo por una definición. Los cinco
 `#[cfg(not(hash_real))]` de `src/tipos.rs` son por donde enchufa el hash de
 ethlambda: van en un renglón que estaba en blanco para no correr ninguna línea
 del Lean generado, y no hay que moverlos.

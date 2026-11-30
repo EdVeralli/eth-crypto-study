@@ -122,14 +122,18 @@ La extracción que corre adentro es:
 ```bash
 cargo hax into lean \
   --charon-args="--opaque '{impl core::fmt::Debug for _}' \
-                 --opaque '{impl core::fmt::Display for _}'"
+                 --opaque '{impl core::fmt::Display for _}' \
+                 --opaque '{impl mini_stf::tipos::HashTreeRoot for _}'"
 ```
 
-⚠️ **Dos `--opaque`, no cuatro.** Hasta el 2 de noviembre hacían falta cuatro:
-también `process_attestations` y `serialize_justifications`. Las dos se
-reescribieron y hoy traducen con cuerpo completo. La sección de abajo cuenta los
-cuatro porque es la historia de cómo se descubrieron, pero el comando de arriba
-es el que vale.
+⚠️ **Tres `--opaque`, y ninguno es una función de la STF.** Hasta el 2 de
+noviembre hacían falta cuatro: los dos de `fmt` y también
+`process_attestations` y `serialize_justifications`. Las dos se reescribieron y
+hoy traducen con cuerpo completo. El tercero de ahora es otra cosa: desde el 29
+de noviembre el hash sustituto se deja sin traducir a propósito, para que
+ningún teorema pueda depender de lo que calcula. La sección de abajo cuenta los
+cuatro del principio porque es la historia de cómo se descubrieron, pero el
+comando de arriba es el que vale.
 
 ## Los `--opaque`: los cuatro del principio, y por qué cada uno
 
@@ -2162,10 +2166,68 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   busqueda tomado siempre, no buscar cuando la pista falla, mirar solo
    >   el primer slot, comparar cada dato solo contra el ultimo visto, y no
    >   cortar en el primer bit fuera de rango.
-   > - Los controles negativos de las demostraciones rehechas NO se
-   >   volvieron a correr. Los que figuran en las notas anteriores son de la
-   >   version anterior de cada prueba.
+   > - Controles negativos de las demostraciones rehechas, vueltos a correr
+   >   el 29 nov, despues de publicar. Trece, cada uno con la prueba tal
+   >   cual esta (compila) y la misma prueba alterada (deja de cerrar):
+   >   `serialize_loop_total` sin la cota de las listas de votos;
+   >   `serialize_justifications_total_spec` sin la cota de validadores
+   >   (queda la capacidad del bitlist y el producto);
+   >   `construir_mapa_directo_loop_spec` sin saber cuanto mide la lista
+   >   nueva; `construir_mapa_directo_loop_total` sin el producto acotado;
+   >   `posicion_esta_spec` diciendo la posicion siguiente;
+   >   `volcar_votos_mismas` sin usar que las dos posiciones tienen los
+   >   mismos votos; `hay_slot_loop_exacta` con el rango un slot mas largo;
+   >   `serialize_loop_exacta` con el tramo corrido un bit;
+   >   `try_finalize_total_spec` sin "source anterior al target" (queda el
+   >   desborde de `source.slot + 1`); `posicion_falta_spec` con un lema de
+   >   `clave_es` que no dice nada; y tres sin la hipotesis de que las
+   >   raices no se repiten (`construir_mapa_buenas_spec`,
+   >   `construir_mapa_directo_es_buscando`, `posiciones_de_es_posicion`),
+   >   donde queda abierta exactamente esa.
+   > - De paso aparecio un `have hprod` repetido dos veces seguidas en
+   >   `serialize_justifications_total_spec`, de cuando se integraron las
+   >   pruebas. No cambiaba nada; se saco.
    > - Lo que NO esta: nada demostrado sobre el costo; un ordenamiento que
    >   no sea por insercion; `sin` y `filtrado` siguen copiando el mapa.
+
+   > Segunda nota del 29 nov 2026: **el hash, sin definicion del lado de
+   > Lean; y los controles negativos que faltaban**. No cambia la cuenta:
+   > siguen siendo 134 resultados y 16 axiomas.
+   >
+   > - La revision marcaba que `HashDevuelve` habla del hash sustituto de
+   >   este crate, y que el paso a "vale para cualquier hash" no estaba
+   >   enunciado ni demostrado. Ninguna demostracion desplegaba el hash, pero
+   >   eso era un hecho sobre las pruebas, no sobre el modelo.
+   > - Ahora es un hecho sobre el modelo. Las cinco implementaciones de
+   >   `HashTreeRoot` se extraen con un tercer `--opaque`
+   >   (`{impl mini_stf::tipos::HashTreeRoot for _}`) y en
+   >   `supuestos/FunsExternal.lean` quedan declaradas con `opaque`. Lean
+   >   conoce su tipo y nada mas.
+   > - `opaque` y no `axiom`: no agrega nada a la base de confianza. Lean
+   >   exige que el tipo tenga un habitante y despues no deja ver cual
+   >   eligio. `#print axioms` de la funcion da los tres de Lean, por la
+   >   instancia de `Inhabited`.
+   > - Los 134 resultados compilaron sin tocar una sola demostracion. Lo
+   >   generado bajo de 4628 a 4290 lineas. La base de confianza no cambio:
+   >   los nativos no venian del cuerpo del hash.
+   > - Control: desplegar el hash (`unfold`), reducirlo (`rfl`) y
+   >   simplificarlo (`simp`). Lean rechaza los tres.
+   > - `chequear-axiomas.sh` lista ahora tambien las declaraciones `opaque`
+   >   escritas a mano, en una seccion aparte de `axiomas-esperados.txt`. Un
+   >   `opaque` no aparece en `#print axioms`, asi que sin eso agregar uno no
+   >   se veria.
+   > - OJO con los nombres: las declaraciones de `FunsExternal.lean` van sin
+   >   `namespace mini_stf`, igual que las de `fmt`. El generado las nombra
+   >   desde adentro del namespace y resuelve a la de afuera. Si falta la
+   >   declaracion, el error no es "falta tal cosa" sino `Unknown constant
+   >   mini_stf.tipos...hash_tree_root` y "fail to show termination" en la
+   >   instancia, que parece otra cosa.
+   > - Lo que NO es: un enunciado "para todo hash" adentro de Lean. Las
+   >   funciones de la STF no reciben el hash como argumento, asi que no hay
+   >   sobre que cuantificar. Y no dice nada del hash real de ethlambda.
+   > - El sustituto sigue en Rust y sigue corriendo en los 18 tests. La
+   >   comparacion contra ethlambda usa el hash de ellos, como antes.
+   > - Los trece controles negativos de las demostraciones rehechas estan en
+   >   la nota anterior.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

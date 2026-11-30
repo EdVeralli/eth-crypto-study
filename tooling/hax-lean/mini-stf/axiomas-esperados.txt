@@ -44,6 +44,13 @@ supuestos/FunsExternal.lean: hash
 supuestos/FunsExternal.lean: BuildHasher
 supuestos/FunsExternal.lean: RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
+== DECLARACIONES opaque ESCRITAS A MANO (5) ==
+supuestos/FunsExternal.lean: tipos.AttestationData.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+supuestos/FunsExternal.lean: tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+
 == RESULTADOS, CADA UNO CON SUS AXIOMAS (134) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext

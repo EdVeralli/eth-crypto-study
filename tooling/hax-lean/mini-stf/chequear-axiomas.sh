@@ -16,7 +16,9 @@
 #     (ver "nombres tapados" mas abajo);
 #   - lo que sale no es IGUAL a axiomas-esperados.txt: un axioma que no
 #     estaba, un teorema que cambio de que depende, un teorema que falta o
-#     sobra, o una declaracion `axiom` nueva en supuestos/ o teoremas/.
+#     sobra, o una declaracion `axiom` u `opaque` nueva en supuestos/ o
+#     teoremas/. Un `opaque` no es un axioma y `#print axioms` no lo
+#     muestra; se lista igual, para que agregar uno quede a la vista.
 #
 # Cambiar la base de confianza a proposito es correr `--fijar` y commitear
 # axiomas-esperados.txt: queda a la vista en el diff del commit.
@@ -136,6 +138,13 @@ for f in supuestos/*.lean teoremas/*.lean; do
     | sed "s|^|$f: |" >> "$T/declarados"
 done
 
+: > "$T/opacos"
+for f in supuestos/*.lean teoremas/*.lean; do
+  { grep -E "^[[:space:]]*((private|protected|noncomputable|unsafe)[[:space:]]+|@\[[^]]*\][[:space:]]*)*opaque[[:space:]]" "$f" || true; } \
+    | sed -E 's/^.*opaque[[:space:]]+//; s/[[:space:]:({].*$//' \
+    | sed "s|^|$f: |" >> "$T/opacos"
+done
+
 {
   echo "# Base de confianza esperada."
   echo "#"
@@ -148,6 +157,9 @@ done
   echo ""
   echo "== DECLARACIONES axiom ESCRITAS A MANO ($(wc -l < "$T/declarados" | tr -d ' ')) =="
   cat "$T/declarados"
+  echo ""
+  echo "== DECLARACIONES opaque ESCRITAS A MANO ($(wc -l < "$T/opacos" | tr -d ' ')) =="
+  cat "$T/opacos"
   echo ""
   echo "== RESULTADOS, CADA UNO CON SUS AXIOMAS ($n_log) =="
   cat "$T/teoremas"

@@ -183,6 +183,58 @@ axiom tipos.State.Insts.CoreFmtDebug.fmt
     core.fmt.Error) × core.fmt.Formatter)
 
 
+-- ---------------------------------------------------------------------------
+-- El hash: declarado, sin definicion.
+--
+-- `hash_tree_root` en este crate es un sustituto escrito en el subconjunto
+-- traducible; el de ethlambda vive en una dependencia que no se traduce con
+-- esta cadena de herramientas. Desde el 29 nov 2026 las cinco implementaciones
+-- van con `--opaque` (ver regenerar.sh) y aca quedan declaradas con `opaque`.
+--
+-- `opaque` y no `axiom`, a proposito. Un `opaque` no agrega nada a la base de
+-- confianza: Lean exige que el tipo tenga algun habitante, lo cual es cierto
+-- (una funcion que devuelve siempre lo mismo), y despues no deja ver cual
+-- eligio. No se puede desplegar ni reducir. Lo unico que una demostracion
+-- sabe de estas cinco funciones es su tipo.
+--
+-- Consecuencia: ningun teorema de este paquete depende de que hash es. Lo
+-- que los teoremas piden del hash lo piden como hipotesis escrita
+-- (`HashDevuelve`: que devuelve). Lo que NO es: un enunciado "para todo
+-- hash" adentro de Lean. Las funciones de la STF no reciben el hash como
+-- argumento, asi que no hay sobre que cuantificar.
+-- ---------------------------------------------------------------------------
+
+/-- [mini_stf::tipos::{impl mini_stf::tipos::HashTreeRoot for mini_stf::tipos::AttestationData}::hash_tree_root]:
+    Source: 'src/tipos.rs', lines 172:4-179:5
+    Visibility: public -/
+opaque tipos.AttestationData.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+  : tipos.AttestationData → RustM tipos.H256
+
+/-- [mini_stf::tipos::{impl mini_stf::tipos::HashTreeRoot for mini_stf::tipos::BlockHeader}::hash_tree_root]:
+    Source: 'src/tipos.rs', lines 228:4-236:5
+    Visibility: public -/
+opaque tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+  : tipos.BlockHeader → RustM tipos.H256
+
+/-- [mini_stf::tipos::{impl mini_stf::tipos::HashTreeRoot for mini_stf::tipos::BlockBody}::hash_tree_root]:
+    Source: 'src/tipos.rs', lines 247:4-261:5
+    Visibility: public -/
+opaque tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+  : tipos.BlockBody → RustM tipos.H256
+
+/-- [mini_stf::tipos::{impl mini_stf::tipos::HashTreeRoot for mini_stf::tipos::Block}::hash_tree_root]:
+    Source: 'src/tipos.rs', lines 280:4-288:5
+    Visibility: public -/
+opaque tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+  : tipos.Block → RustM tipos.H256
+
+/-- [mini_stf::tipos::{impl mini_stf::tipos::HashTreeRoot for mini_stf::tipos::State}::hash_tree_root]:
+    Source: 'src/tipos.rs', lines 375:4-430:5
+    Visibility: public -/
+opaque tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+  : tipos.State → RustM tipos.H256
+
+
 
 -- ---------------------------------------------------------------------------
 -- Modelos a mano de funciones de `core` que `CoreModels` no cubre.

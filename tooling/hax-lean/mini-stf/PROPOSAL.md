@@ -319,7 +319,8 @@ By hand, the same four steps are:
 ```bash
 cargo hax into lean \
   --charon-args="--opaque '{impl core::fmt::Debug for _}' \
-                 --opaque '{impl core::fmt::Display for _}'"
+                 --opaque '{impl core::fmt::Display for _}' \
+                 --opaque '{impl mini_stf::tipos::HashTreeRoot for _}'"
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
@@ -327,9 +328,10 @@ cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
 bash chequear-axiomas.sh proofs/lean/build.log
 ```
 
-Both `--opaque` are required: without them every `#[derive(Debug)]` fails with
-`[Error] Unreachable`, and dropping the derive is not a way out because
-`.expect()` needs it. The first `lake build` also compiles Aeneas, `CoreModels`
+The first two `--opaque` are required: without them every `#[derive(Debug)]`
+fails with `[Error] Unreachable`, and dropping the derive is not a way out
+because `.expect()` needs it. The third leaves the hash untranslated, on
+purpose: it is under **Honest limits**. The first `lake build` also compiles Aeneas, `CoreModels`
 and the hax tactic library, which takes a while; later ones do not.
 
 A successful run ends in `Build completed successfully`, with no `sorry` and
@@ -378,24 +380,24 @@ Everything, with line counts as shipped.
 |---|---|---|
 | `src/stf.rs` | 2131 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, twenty-three helpers of ours, and your 437-line test module with ten tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
-| `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root` and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
+| `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root`, which runs in the tests and is not translated to Lean, and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
 | `src/mapa.rs` | 310 | ours — an association list replacing one `HashMap`. |
 | `src/stubs.rs` | 49 | ours — no-op `tracing` and metrics. |
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
-| `regenerar.sh` | 43 | ours — extract, restore, build, check the trust base. |
+| `regenerar.sh` | 49 | ours — extract, restore, build, check the trust base. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
-| `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
+| `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 15482 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 15480 | ours — the theorems. |
 | `axiomas.txt` | 1897 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
-| `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 181 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
+| `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
+| `axiomas-esperados.txt` | 188 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2171 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2233 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -1402,10 +1404,10 @@ Next come the two functions of `stf.rs` that hash.
 | `process_block_header` | always returns | 64-bit `usize`; one hash per slot in the history; that the hash of the previous header and the hash of the block body return |
 
 **The hash is a hypothesis, on purpose.** The `hash_tree_root` in this crate is
-a stand-in for yours. Proving that the stand-in terminates would say nothing
-about yours, so each statement carries "this call to the hash returns" in
+a stand-in for yours, and on the Lean side it is not even defined: it is a
+declared function. Each statement carries "this call to the hash returns" in
 writing, once per call. It is the only thing these two results ask of the
-hash.
+hash, and there is nothing else they could ask of it.
 
 Where a panic could have been and why there is none:
 
@@ -1707,7 +1709,7 @@ them the result is about the function you export:
 | the window does not go past the last header; one hash per slot in the history | two invariants, which the transition preserves |
 | at most 4096 validators | the limit of its type |
 | the pending roots plus the block's attestations do not exceed 262144 | a sufficient condition on what goes in |
-| the three `hash_tree_root`s return | the hash in this crate is a stand-in |
+| the three `hash_tree_root`s return | the hash is not defined on the Lean side |
 
 The two functions only chain others that were already done. What is new is the
 glue, that what each step asks for still holds after the previous one:
@@ -2284,8 +2286,8 @@ comment's three reasons — that the root is only cached on the first iteration 
 is assuming it.
 
 The hash comes in as an arbitrary function, with a single hypothesis: that the
-translated hash of the starting state returns that value. Nothing else about it
-is used, so the result does not depend on this crate's hash being a stand-in.
+hash of the starting state returns that value. Nothing else about it is used,
+nor could it be: on the Lean side the hash has no definition.
 
 Negative controls, two. With the two fields of the error swapped, the exact
 specification does not close. And with a loop that stores the hash on every
@@ -2446,7 +2448,9 @@ in the new code, one at a time, and ran the comparison against your crate: it
 detects all six. Among them, accepting equal adjacent roots as if they were in
 order, always taking the path without the search, and not searching when the
 hint misses. They are in
-[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md). And
+two on the proofs: without the hypothesis that the roots do not repeat, in
+both equalities exactly that one is left open.
 
 The four results depend only on Lean's three axioms.
 
@@ -2620,6 +2624,10 @@ hasher, the `hash` of `[T; N]`, and seventeen `fmt` stubs — fourteen `Debug`,
 three `Display`. They exist so the generated Lean compiles: Aeneas names those
 operations in the output, `CoreModels` has no model for them, and without the
 declaration the module dies with `Unknown identifier` and nothing builds.
+
+Separately there are five `opaque` declarations, those of the hash. They are
+not axioms and `#print axioms` does not show them, but `chequear-axiomas.sh`
+lists them all the same, so that adding one stays visible.
 
 That is a milder gap than the native axioms. An axiom that states nothing yields
 nothing — you cannot derive a falsehood from it because you cannot derive
@@ -2917,10 +2925,9 @@ metrics that do nothing, and five hand-written models on the Lean side. What
 backs their behaving the same is the tests, a function-by-function comparison
 done by reading, and the executed comparison against your crate. A refinement
 proof — production, adapted copy,
-translated definitions — does not exist. Nor is it stated that the theorems
-hold for any hash: the hypothesis `HashDevuelve` is about the hash functions
-of this crate. That no proof uses the value of the hash makes it plausible, not
-proved.
+translated definitions — does not exist. The theorems do not depend on the
+hash, though: on the Lean side it is not defined. The paragraph **The hash is
+not SSZ, and in Lean it is not defined**, further down, tells it.
 
 **The comparison against your crate is executed, not proved.** It is 16,008
 transitions with no difference, not all possible ones. It is against one
@@ -2954,14 +2961,26 @@ recognizing pronics, and there it departs from the spec. It is proved and set
 out under **What three functions return, exactly**. It is not reached in
 practice.
 
-**The hash is not SSZ.** `hash_tree_root` here is a polynomial hash written in
-the translatable subset: it mixes the fields into a 64-bit accumulator. Two
-different states almost always give different roots, and that is enough for the
-tests; it is not collision resistant and not interoperable. No theorem in this
-package depends on which root it returns: the only thing asked of it is that it
-returns, and that goes as a hypothesis. Should one ever need to tell states
-apart by their root, the right treatment on the Lean side would be to declare
-it opaque and carry that property as an explicit hypothesis.
+**The hash is not SSZ, and in Lean it is not defined.** In Rust,
+`hash_tree_root` here is a hand-written polynomial hash: it mixes the fields
+into a 64-bit accumulator. Two different states almost always give different
+roots, and that is enough for the tests; it is not collision resistant and not
+interoperable. That stand-in does not reach Lean. The five implementations are
+extracted with `--opaque`, and in `supuestos/FunsExternal.lean` they are
+declared with `opaque`: functions of which Lean knows the type and nothing
+else. They cannot be unfolded or reduced, so no theorem in this package
+depends on which hash it is, and not through care on our part but because
+there is no definition to use. The only thing the theorems ask of the hash is
+that it returns, and that goes as a hypothesis (`HashDevuelve`).
+
+Two things this is not. It is not a statement "for every hash" inside Lean:
+the functions of the STF do not take the hash as an argument, so there is
+nothing to quantify over. And it says nothing about the real hash: that your
+`hash_tree_root` returns, and what properties it has, is still outside. Nor is
+an `opaque` an axiom: Lean requires the type to have some inhabitant and then
+does not let anyone see which one it picked, so the trust base does not
+change. Control: three attempts to look inside the hash — unfolding it,
+reducing it and simplifying it — and Lean rejects all three.
 
 **`source.slot + 1` can overflow.** Stating the `try_finalize` theorem as a
 Hoare triple rather than an equation surfaced this: with `source.slot =

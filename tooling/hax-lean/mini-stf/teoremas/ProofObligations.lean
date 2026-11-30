@@ -6356,10 +6356,6 @@ theorem serialize_justifications_total_spec (state : tipos.State)
     intro a ha
     have := Nat.mul_le_mul ha hvc
     omega
-  have hprod : ∀ a : Nat, a ≤ 262144 → a * vc.val ≤ 1073741824 := by
-    intro a ha
-    have := Nat.mul_le_mul ha hvc
-    omega
   unfold stf.serialize_justifications
   hax_mvcgen
   · rename_i roots hr n hn i hi
@@ -9087,7 +9083,8 @@ end NP7
    - a lo sumo 4096 validadores.
    - las raices pendientes del estado mas las attestations del bloque no
      pasan de 262144. Es la condicion suficiente del teorema 20.
-   - `HashDevuelve`: los tres `hash_tree_root` devuelven. Es un sustituto.
+   - `HashDevuelve`: los tres `hash_tree_root` devuelven. El hash no esta
+     definido del lado de Lean (es `opaque`), asi que se pide.
    - (Hasta el 19 nov 2026 se pedia ademas que el `HashMap` y la
      comparacion de `H256` devolvieran. Las dos cosas estan demostradas
      ahora.)
@@ -9156,8 +9153,9 @@ theorem header_registro_spec (state : tipos.State) (block : tipos.Block) :
     | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
 end
 
-/-- Los tres hashes devuelven. El `hash_tree_root` de este crate es un
-    sustituto; no se prueba que termine, se pide. -/
+/-- Los tres hashes devuelven. Del lado de Lean el hash no tiene definicion:
+    esta declarado `opaque` en supuestos/FunsExternal.lean, asi que esto no
+    se puede probar ni refutar. Se pide. Es lo unico que se pide del hash. -/
 structure HashDevuelve : Prop where
   estado : ∀ s : tipos.State,
     ∃ r, tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root s = ok r

@@ -356,6 +356,16 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      sin hipótesis. Los 130 enunciados anteriores quedaron iguales, con unas
      cuarenta demostraciones rehechas, y la base de confianza no cambió.
 
+   - el hash, sin definición del lado de Lean (29 nov). La revisión marcaba
+     que la hipótesis sobre el hash hablaba del sustituto de este crate. Ahora
+     las cinco implementaciones se extraen con `--opaque` y quedan declaradas
+     con `opaque`: Lean conoce su tipo y nada más, así que ningún teorema
+     puede depender de qué hash es. No agrega axiomas, y los 134 resultados
+     compilaron sin tocar una demostración. No es un enunciado "para todo
+     hash" adentro de Lean, y no dice nada del hash real;
+   - los controles negativos de las cuarenta demostraciones rehechas (29
+     nov): trece, cada uno con la prueba tal cual está y la misma alterada.
+
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión. No están: las exactas de `poner_si_falta`, `sin` y
    `process_block_header`, un enunciado que componga todas las vueltas sobre
@@ -369,7 +379,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      minutos con 262.100); haría falta
      un ordenamiento que no sea por inserción. Y `sin` y `filtrado` siguen
      copiando el mapa;
-   - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
+   - abstraer mapas y SSZ, y demostrar refinamiento hacia producción. Del
+     hash queda lo que no se puede hacer sin cambiar el Rust: que las
+     funciones lo reciban como argumento, para poder enunciar "para todo
+     hash";
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,
