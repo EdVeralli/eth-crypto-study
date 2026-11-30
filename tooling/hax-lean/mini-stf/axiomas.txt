@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean. La arma
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 130 teoremas. Tiene dos partes:
+Son 134 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -1291,6 +1291,22 @@ TEOREMA VOT.vuelta_con_supermayoria
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
+TEOREMA ATA.poner_es_agregar
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ATA.construir_mapa_directo_es_buscando
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ATA.construir_mapa_es_buscando
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ATA.posiciones_de_es_posicion
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
 ========================================================================
 PARTE 2 — EN QUE TEOREMAS APARECE CADA AXIOMA
 ========================================================================
@@ -1307,20 +1323,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 130 teoremas
+  aparece en los 134 teoremas
 
 AXIOMA Classical.choice
-  aparece en 129 de 130 teoremas: todos menos bind_da_ok
+  aparece en 133 de 134 teoremas: todos menos bind_da_ok
 
 AXIOMA Quot.sound
-  aparece en 129 de 130 teoremas: todos menos bind_da_ok
+  aparece en 133 de 134 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 75 de 130 teoremas
+  aparece en 75 de 134 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -1376,7 +1392,7 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 47 de 130 teoremas
+  aparece en 47 de 134 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -1414,7 +1430,7 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA core.hash.BuildHasher
-  aparece en 47 de 130 teoremas
+  aparece en 47 de 134 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1451,7 +1467,7 @@ AXIOMA core.hash.BuildHasher
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 47 de 130 teoremas
+  aparece en 47 de 134 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1492,7 +1508,7 @@ NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 61 de 130 teoremas
+  aparece en 61 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot`.
   teoremas donde aparece:
@@ -1538,7 +1554,7 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 44 de 130 teoremas
+  aparece en 44 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1576,7 +1592,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 44 de 130 teoremas
+  aparece en 44 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1614,7 +1630,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 40 de 130 teoremas
+  aparece en 40 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.set_justified`.
   teoremas donde aparece:
@@ -1650,7 +1666,7 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria
 
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 39 de 130 teoremas
+  aparece en 39 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -1686,7 +1702,7 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     CAN.serialize_canonica, SER.serialize_exacta
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 38 de 130 teoremas
+  aparece en 38 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -1722,7 +1738,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     SER.serialize_exacta
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 38 de 130 teoremas
+  aparece en 38 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -1758,7 +1774,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     SER.serialize_exacta
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 37 de 130 teoremas
+  aparece en 37 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot_loop.body`.
   teoremas donde aparece:
@@ -1789,7 +1805,7 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     RZ.state_transition_devuelve_desde_genesis
 
 AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 34 de 130 teoremas
+  aparece en 34 de 134 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -1821,7 +1837,7 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 52 de 130.
+Son 56 de 134.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
@@ -1847,7 +1863,9 @@ Son 52 de 130.
   PS.process_slots_exacta, PS.process_slots_es_el_lazo,
   PS.process_slots_no_es_el_lazo, SER.voto_exacta,
   VOT.cuenta_votos_exacta, VOT.marcar_votos_exacta, VOT.agregar_bit,
-  VOT.agregar_y_contar
+  VOT.agregar_y_contar, ATA.poner_es_agregar,
+  ATA.construir_mapa_directo_es_buscando,
+  ATA.construir_mapa_es_buscando, ATA.posiciones_de_es_posicion
 
 ========================================================================
 

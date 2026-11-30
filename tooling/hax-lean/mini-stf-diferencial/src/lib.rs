@@ -28,4 +28,6 @@ pub mod generador;
 pub mod puente;
 
 #[cfg(test)]
+mod costo;
+#[cfg(test)]
 mod pruebas;

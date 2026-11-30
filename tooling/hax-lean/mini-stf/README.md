@@ -2079,5 +2079,93 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: las exactas de `poner_si_falta`, `sin` y
    >   `process_block_header`; la composicion de todas las vueltas sobre
    >   `process_attestations` entera; y la meta de fondo de la revision.
+
+   > Nota del 29 nov 2026: **el costo de las reescrituras, medido y
+   > arreglado donde pesaba; teorema 36**. Era la objecion 2 de la revision,
+   > la unica que seguia igual en el codigo. Cuatro resultados; el paquete
+   > pasa de 130 a 134.
+   >
+   > - Primero se midio. `../mini-stf-diferencial/src/costo.rs` corre
+   >   `process_block` de ethlambda y el nuestro sobre estados armados a
+   >   mano, y exige el mismo resultado y el mismo estado final. Se corre
+   >   con `medir.sh`, compilado con optimizacion.
+   > - Lo que mostro: las cuatro busquedas sin corte y el conteo de datos
+   >   eran milisegundos. Lo grave era otra cosa: cualquier bloque, aun
+   >   vacio, sobre un estado con muchas raices pendientes. Con 65.536
+   >   raices, 8.065 ms contra 32 ms de ethlambda, y crecia con el cuadrado.
+   >   Eran dos busquedas por raiz: una al armar el mapa
+   >   (`construir_mapa_de_votos` con `poner`) y otra al volver a escribirlo
+   >   (`volcar_votos` con `posicion`).
+   > - Cambios en Rust. Las cuatro busquedas cortan al encontrar, con la
+   >   bandera en la condicion del `while`. `contar_datos_distintos` compara
+   >   contra la lista de datos ya vistos. `construir_mapa_de_votos` mira si
+   >   las raices vienen en orden estrictamente creciente
+   >   (`raices_en_orden`): si vienen asi agrega sin buscar
+   >   (`construir_mapa_directo`), y si no corre el codigo de antes, que
+   >   quedo como `construir_mapa_buscando`. `serialize_justifications`
+   >   averigua de una vez donde esta cada raiz (`posiciones_de`), con una
+   >   pista que avanza con cada acierto.
+   > - Despues: 65.536 raices en orden, 14,7 ms (ethlambda 32); 262.100,
+   >   64 ms (ethlambda 169). Las tablas estan en el README de
+   >   `mini-stf-diferencial` y en la propuesta.
+   > - Lo que NO se arreglo: con las raices del estado desordenadas sigue
+   >   siendo cuadratico (38 segundos con 65.536, mil veces ethlambda; casi
+   >   once minutos con 262.100). La
+   >   STF no escribe un estado asi, pero uno cargado de afuera puede serlo.
+   >   Y el bloque rechazado por 4096 datos distintos sigue comparando todos
+   >   contra todos, porque el error informa la cuenta.
+   > - OJO, regla nueva de Aeneas: con el corte en la condicion del `while`
+   >   (`while a && b`), ligar el `Some(c)` de un `.get()` adentro del loop
+   >   da "Internal error", aunque el loop no mute nada. Fallaron `posicion`
+   >   y `dato_visto`. Se arregla igual que la otra: la lectura va a una
+   >   funcion aparte que devuelve una copia o un `bool` (`clave_es`,
+   >   `dato_es`).
+   > - Aeneas simplifica los `while !bandera && ...`: la salida por la
+   >   bandera queda como `done true` o `done false`, no como la variable.
+   > - Cambio la traduccion, asi que `Funs.lean` ya no es byte a byte el de
+   >   la entrega. Los 130 enunciados siguieron compilando contra la
+   >   traduccion nueva; se rompieron unas cuarenta demostraciones, las que
+   >   despliegan el cuerpo de un lazo cambiado, y se rehicieron.
+   > - Como se rehicieron sin esperar diez minutos por intento: primero los
+   >   enunciados nuevos con `sorry` para tener un `.olean`, despues cada
+   >   prueba en un archivo suelto contra ese `.olean`, y al final todo
+   >   junto. El chequeo de axiomas no deja pasar un `sorry`.
+   > - Para no rehacer todo lo que usa `posicion`: `clave_es_eq` dice que
+   >   `clave_es` es una funcion de lo que hay en esa posicion, y de ahi
+   >   salen las tres formas que usan las pruebas viejas (total, "si dice
+   >   que si, esta", "si esta, dice que si").
+   > - `volcar_votos` recibe ahora la posicion, no la raiz. El teorema 27
+   >   (no depende del orden del mapa) sigue siendo una igualdad entre
+   >   programas: las posiciones se calculan antes del lazo, asi que el
+   >   estado del lazo es el mismo en los dos mapas y los cuerpos se
+   >   comparan con `funext`, como antes. Con la pista adentro del lazo no
+   >   habria salido.
+   > - Teorema 36, namespace `ATA`. `construir_mapa_es_buscando`:
+   >   `construir_mapa_de_votos` es siempre el mismo programa que
+   >   `construir_mapa_buscando`, sin hipotesis. `posiciones_de_es_posicion`:
+   >   con el mapa sin claves repetidas, `posiciones_de` devuelve lo que
+   >   devuelve `posicion`.
+   > - `loop_igual_bajo_invariante`: dos lazos son el mismo programa si sus
+   >   cuerpos coinciden bajo un invariante que se conserva y algo baja en
+   >   cada vuelta. Sale por induccion fuerte con `loop.eq_1`, que despliega
+   >   una vuelta. Sirve cada vez que una optimizacion cambia una llamada
+   >   adentro de un lazo.
+   > - `rango_next`: lo que devuelve el `next` de un rango de `usize`, como
+   >   ecuacion, sacado de `Hax.IteratorRange_next_spec_usize` con una
+   >   postcondicion elegida.
+   > - Axiomas: los cuatro resultados nuevos, solo los tres de Lean. La base
+   >   de confianza no cambio: los mismos 16, y ningun resultado anterior
+   >   cambio de que depende.
+   > - Controles, sobre el Rust: seis diferencias sembradas en el codigo
+   >   nuevo, una por vez, contra la comparacion con ethlambda. Las seis se
+   >   detectan: raices iguales seguidas dadas por ordenadas, el camino sin
+   >   busqueda tomado siempre, no buscar cuando la pista falla, mirar solo
+   >   el primer slot, comparar cada dato solo contra el ultimo visto, y no
+   >   cortar en el primer bit fuera de rango.
+   > - Los controles negativos de las demostraciones rehechas NO se
+   >   volvieron a correr. Los que figuran en las notas anteriores son de la
+   >   version anterior de cada prueba.
+   > - Lo que NO esta: nada demostrado sobre el costo; un ordenamiento que
+   >   no sea por insercion; `sin` y `filtrado` siguen copiando el mapa.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

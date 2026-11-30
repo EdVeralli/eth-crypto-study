@@ -60,7 +60,7 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento treinta,
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento treinta y cuatro,
 listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus hipótesis a
 la vista.
 
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (130 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `130` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (134 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `134` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento treinta demostraciones. Al final imprime de qué axiomas
+Lean aceptó las ciento treinta y cuatro demostraciones. Al final imprime de qué axiomas
 depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -373,17 +373,20 @@ compila: unos diez minutos y alrededor de 15 GB en esos cuatro volúmenes. Las
 siguientes tardan un minuto y medio. Qué compara está en **La comparación
 ejecutada contra su crate**.
 
+Las mediciones de costo se corren igual, con `medir.sh` en lugar de
+`correr.sh`. Están en **Qué les cuesta**.
+
 ## Qué contiene el crate
 
 Todo, con las líneas tal como se entrega.
 
 | Archivo | Líneas | Origen |
 |---|---|---|
-| `src/stf.rs` | 2067 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, diecinueve auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
+| `src/stf.rs` | 2131 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, veintitrés auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
 | `src/justified_slots_ops.rs` | 90 | **de ustedes** — sin cambios salvo las líneas de `use`. |
 | `src/tipos.rs` | 529 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto y `State::from_genesis`, copiada sin cambios. Las cinco implementaciones del sustituto llevan un `#[cfg(not(hash_real))]`, que es por donde la comparación enchufa el hash de ustedes. |
 | `src/ssz.rs` | 154 | nuestro — sustitutos de `SszList` y `SszBitlist`. |
-| `src/mapa.rs` | 262 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
+| `src/mapa.rs` | 310 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
 | `src/stubs.rs` | 49 | nuestro — `tracing` y métricas que no hacen nada. |
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
@@ -392,16 +395,16 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 14443 | nuestro — los teoremas. |
-| `axiomas.txt` | 1879 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 15482 | nuestro — los teoremas. |
+| `axiomas.txt` | 1897 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 170 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 177 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 181 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2083 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2171 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
-| `../mini-stf-diferencial/` | 1219 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes: siete archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
+| `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
 
 Los dos archivos marcados **imprescindible** no son extras opcionales; ver
 **Cómo correrlo**.
@@ -424,11 +427,11 @@ Contado sobre las doce funciones, sin comentarios ni líneas en blanco;
 | `current_proposer` | 3 | 3 | — | — |
 | `process_block_header` | 68 | 70 | 1 | 3 |
 | `try_finalize` | 43 | 48 | 15 | 20 |
-| `serialize_justifications` | 28 | 20 | 16 | 8 |
+| `serialize_justifications` | 28 | 21 | 16 | 9 |
 | `process_attestations` | 110 | 96 | 79 | 65 |
-| **total** | **352** | **337** | **111** | **96** |
+| **total** | **352** | **338** | **111** | **97** |
 
-Más diecinueve funciones auxiliares nuestras, 179 líneas en total.
+Más veintitrés funciones auxiliares nuestras, 213 líneas en total.
 
 Fuera de la STF hay una función más de ustedes: `State::from_genesis`, de
 `crates/common/types/src/state.rs`, copiada sin cambios. Es el estado del que
@@ -457,7 +460,10 @@ propia función sí. De ahí que haya tantas funciones auxiliares chicas.
 
 **Un loop que muta una colección no puede atar una referencia tomada de otra.**
 Cualquiera de las dos por separado está bien; juntas producen "Internal error".
-De ahí que cada lectura pase por una auxiliar que devuelve una copia.
+De ahí que cada lectura pase por una auxiliar que devuelve una copia. Lo mismo
+pasa, sin mutar nada, en un `while` con dos condiciones unidas por `&&`: atar
+adentro el `Some(c)` de un `.get()` da el mismo error. Por eso `posicion`
+compara a través de `clave_es`.
 
 **`HashMap` no se puede iterar.** `justifications` se lee con `.retain()`,
 `.keys()` e indexando, y un `HashMap` no tiene orden por el cual indexar, así
@@ -603,6 +609,11 @@ Son 16.008 transiciones: 9.578 aceptadas y 6.430 rechazadas. **En ninguna hubo
 diferencia.** Lo mismo en las llamadas directas. Los dieciocho tests de este
 crate pasan también con el hash real.
 
+Aparte están las mediciones de costo. Arman a mano estados de hasta 262.100
+raíces pendientes, que el generador no produce, y además de medir exigen el
+mismo resultado y el mismo estado final: veintidós bloques más, sin
+diferencia. Están en **Qué les cuesta**.
+
 Tres cosas sobre qué tan lejos llega:
 
 - De los catorce errores que puede devolver `state_transition` aparecen trece.
@@ -638,7 +649,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento treinta resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento treinta y cuatro resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -771,6 +782,10 @@ detalle, y lo que esta comparación no dice, está en
 | `VOT.agregar_y_contar` | después de sumar una attestation, el conteo es la cantidad de validadores que ya habían votado o que votan ahora |
 | `VOT.vuelta_sin_supermayoria` | **por debajo de la supermayoría, la vuelta del lazo no toca el estado** |
 | `VOT.vuelta_con_supermayoria` | **con la supermayoría, la vuelta justifica el target y prueba finalizar**, y el justificado que queda es el target salvo que su slot sea menor |
+| `ATA.poner_es_agregar` | una herramienta: si la raíz no está en el mapa, `poner` es el mismo programa que `agregar` |
+| `ATA.construir_mapa_directo_es_buscando` | con las raíces pendientes sin repetir, armar el mapa sin buscar es el mismo programa que armarlo buscando |
+| `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` es siempre el mismo programa que la versión que busca cada raíz**: el atajo de costo no cambia nada |
+| `ATA.posiciones_de_es_posicion` | con el mapa sin raíces repetidas, averiguar las posiciones de una vez da lo mismo que buscar cada raíz |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -1606,8 +1621,8 @@ devuelve. Son diez resultados:
 | `construir_mapa_de_votos` | que `raíces * validator_count` no desborde |
 | `construir_root_to_slot` | que `finalizado + 1` no desborde |
 
-Siete no piden nada. Las que cuentan llevan un contador que nunca pasa de lo
-recorrido, y por eso su `+ 1` no desborda. Las que leen lo hacen con `get`, que
+Siete no piden nada. Las que cuentan llevan un contador, o una lista, que nunca
+pasa de lo recorrido, y por eso su `+ 1` y su `push` no desbordan. Las que leen lo hacen con `get`, que
 devuelve `None` fuera de rango en vez de abortar.
 
 **El `HashMap`, entero y demostrado.** `try_finalize` sólo lo consulta.
@@ -2036,7 +2051,7 @@ en cualquier orden, dan el mismo estado.
 
 | Resultado | Qué dice |
 |---|---|
-| `CAN.volcar_votos_mismas` | volcar los votos de una raíz da lo mismo desde cualquiera de los dos mapas |
+| `CAN.volcar_votos_mismas` | volcar los votos de una raíz da lo mismo desde cualquiera de los dos mapas, cada uno con la posición donde la tiene |
 | `CAN.serialize_no_depende_del_orden` | `serialize_justifications` sobre los dos mapas es la misma cuenta |
 | `CAN.serialize_canonica` | el estado que queda es el mismo, entero |
 
@@ -2364,6 +2379,78 @@ exacta. No hay un enunciado que componga todas las vueltas sobre
 `process_block_header`. Y esto dice qué hace el código: que sea lo que pide la
 especificación sigue siendo por lectura.
 
+### Los atajos de costo no cambian lo que se calcula
+
+Dos reescrituras eran cuadráticas en la cantidad de raíces pendientes, y ahora
+tienen un atajo cada una. Las mediciones están en **Qué les cuesta**. Acá está
+lo que hace falta para confiar en el atajo: que da lo mismo que el camino
+largo.
+
+**Armar el mapa de votos.** `construir_mapa_de_votos` buscaba cada raíz del
+estado en el mapa antes de ponerla. Ahora mira primero si las raíces vienen en
+orden estrictamente creciente. Si vienen así las agrega sin buscar; si no,
+corre el código de antes, que quedó sin tocar con el nombre
+`construir_mapa_buscando`.
+
+```lean
+theorem ATA.construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc
+```
+
+No tiene hipótesis, y es una igualdad entre programas: sobre cualquier estado,
+la función nueva y la de antes son la misma cuenta. El atajo se toma sólo
+cuando las raíces están en orden, en orden no se repiten, y sin repetidas
+buscar antes de poner no cambia nada.
+
+**Volver a escribirlo.** `serialize_justifications` buscaba en el mapa cada
+raíz ordenada para volcar sus votos. Ahora `posiciones_de` averigua de una vez
+dónde está cada una: prueba primero una posición, que avanza con cada acierto,
+y sólo si falla busca de punta a punta. `ATA.posiciones_de_es_posicion` dice
+que, con el mapa sin raíces repetidas, devuelve para cada raíz lo mismo que
+`posicion`. Que el mapa de `process_attestations` no las repite está en **La
+cota de raíces sale de un invariante**.
+
+| Resultado | Qué dice |
+|---|---|
+| `ATA.poner_es_agregar` | si la raíz no está en el mapa, `poner` y `agregar` son el mismo programa |
+| `ATA.construir_mapa_directo_es_buscando` | con las raíces pendientes sin repetir, armar el mapa sin buscar es el mismo programa que armarlo buscando |
+| `ATA.construir_mapa_es_buscando` | `construir_mapa_de_votos` es siempre el mismo programa que `construir_mapa_buscando` |
+| `ATA.posiciones_de_es_posicion` | con el mapa sin raíces repetidas, `posiciones_de` devuelve para cada raíz lo que devuelve `posicion` |
+
+**Las búsquedas que ahora cortan no necesitaron enunciados nuevos.** Los que
+había sobre `posicion` y `hay_slot_justificable` —si encuentra una posición
+ahí está la raíz, si no encuentra es que no está, y responde `true` exactamente
+cuando hay un slot justificable en el rango— están vueltos a demostrar sobre
+el código que corta, sin cambiar una letra. Lo mismo los de
+`serialize_justifications`: qué bits escribe, y que no depende del orden del
+mapa.
+
+**Cómo, porque se puede reusar.** Los dos lazos que arman el mapa tienen el
+mismo estado y difieren en una llamada. Dos lazos son el mismo programa si sus
+cuerpos coinciden sobre los estados que cumplen un invariante, el invariante
+se conserva y algo baja en cada vuelta (`ATA.loop_igual_bajo_invariante`). El
+invariante es que las raíces del mapa son las ya recorridas.
+
+**De qué depende.** Que en orden creciente no hay repetidas sale del orden
+lexicográfico de los bytes: la misma afirmación de modelado que el
+ordenamiento.
+
+**Lo que no está.** Nada de esto habla de tiempo: que el atajo es más rápido
+está medido, no demostrado. `contar_datos_distintos`, `hay_raiz_cero` y
+`primer_bit_fuera_de_rango` también cambiaron, y de ellas sigue habiendo sólo
+que no entran en pánico: que cuentan y encuentran lo mismo que antes lo
+respaldan los tests y la comparación ejecutada. Y cuando las raíces del estado
+no vienen en orden no hay atajo: ahí el costo sigue siendo cuadrático.
+
+Controles, seis, sobre el Rust y no sobre las demostraciones. Sembramos seis
+diferencias en el código nuevo, una por vez, y corrimos la comparación contra
+su crate: detecta las seis. Entre ellas, aceptar raíces iguales seguidas como
+si estuvieran en orden, tomar siempre el camino sin búsqueda, y no buscar
+cuando la pista falla. Están en
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
+
+Los cuatro resultados dependen sólo de los tres axiomas de Lean.
+
 ### Qué es esto contra el catálogo, dicho exacto
 
 `ST-3` en
@@ -2496,6 +2583,7 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | la lectura de un voto; el conteo y la agregación de votos, los cuatro resultados | 3 | 3 | — | — |
 | qué escribe `serialize_justifications` | 7 | 3 | 3 | 1 |
 | la vuelta del lazo sin y con supermayoría | 11 | 3 | 4 | 4 |
+| los atajos de costo: `poner` es `agregar`, armar el mapa sin buscar y las posiciones de una vez, los cuatro resultados | 3 | 3 | — | — |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2584,7 +2672,7 @@ comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento treinta y
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento treinta y cuatro y
 no habría ningún `sorryAx`. Por eso `regenerar.sh` termina corriendo
 `chequear-axiomas.sh`, que arma tres listas a partir del build y las compara
 contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
@@ -2711,33 +2799,79 @@ Cuando saquen un `--opaque`, saquen también su axioma.
 
 ## Qué les cuesta
 
-**Una regresión de complejidad, y no es chica.** Las reescrituras cambian
-estructuras de costo esperado constante por recorridos, y en varios lugares el
-costo pasa a ser cuadrático:
+**Tiempo, y ahora está medido.** Las reescrituras cambian estructuras de costo
+esperado constante por recorridos. La primera versión que recibieron tenía
+varios recorridos cuadráticos y ninguna medición. Ahora hay mediciones contra
+su crate, y los dos peores casos tienen un atajo.
 
-| Dónde | En su código | Acá | Peor caso |
+Las mediciones corren `process_block` de las dos versiones sobre el mismo
+estado y el mismo bloque, armados a mano para que cada reescritura cueste lo
+más posible, y exigen además el mismo resultado y el mismo estado final. Los
+tiempos dependen de la máquina: lo que importa es la razón entre las columnas
+y cómo crece con el tamaño. "Antes" es este crate en esa primera versión.
+
+| Caso | Su código | Acá, antes | Acá, ahora |
 |---|---|---|---|
-| `contar_datos_distintos` | `HashSet`, lineal | cada dato se compara con todos los anteriores | con 4096 attestations, 8.386.560 comparaciones, y es lo primero que corre: antes de rechazar el bloque |
-| `construir_mapa_de_votos` | `collect()` a un `HashMap`, lineal | `poner` busca en la lista cada vez | con 262.144 raíces pendientes, 34.359.607.296 comparaciones |
-| `volcar_votos` | `get` del `HashMap` | `posicion`, una vez por raíz | cuadrático en las raíces pendientes |
-| `claves_ordenadas` | `sort()` | ordenamiento por inserción | cuadrático si las raíces llegan desordenadas; si el estado anterior las traía ordenadas, que es como las deja esta misma función, sólo hay que acomodar las nuevas del bloque |
-| `sin`, `filtrado` | `remove` y `retain`, en el lugar | arman un mapa nuevo copiando los votos | el doble de memoria en el pico |
-| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: cortan al encontrar | recorren hasta el final | lineal siempre, también cuando lo buscado está primero |
+| 1.024 raíces pendientes, bloque vacío | 0,3 ms | 1,7 ms | 0,2 ms |
+| 4.096 raíces pendientes, bloque vacío | 1,2 ms | 27,5 ms | 0,8 ms |
+| 16.384 raíces pendientes, bloque vacío | 5,7 ms | 516 ms | 3,3 ms |
+| 65.536 raíces pendientes, bloque vacío | 32 ms | 8.065 ms | 14,7 ms |
+| 262.100 raíces pendientes, bloque vacío | 169 ms | sin medir | 64 ms |
+| 65.536 raíces pendientes, ocho votos a raíces nuevas | 33 ms | 8.244 ms | 21,3 ms |
+| 16.384 raíces pendientes, ocho justificaciones | 5,5 ms | 515 ms | 10,2 ms |
+| 4.096 raíces pendientes y 1.024 validadores, ocho justificaciones | 9,4 ms | 45,4 ms | 17,3 ms |
+| historial de 262.100 slots, ocho justificaciones con la fuente lejos del objetivo | 32 ms | 81,5 ms | 36,6 ms |
+| 4096 attestations con ocho datos distintos (bloque válido) | 7,9 ms | 16,6 a 22,1 ms | 7,9 ms |
+| 4096 attestations con 4096 datos distintos (bloque rechazado) | 7,8 ms | 11,9 ms | 14,5 ms |
+| 65.536 raíces pendientes en orden decreciente, bloque vacío | 35 ms | 43.504 ms | 38.593 ms |
+| 262.100 raíces pendientes en orden decreciente, bloque vacío | 191 ms | sin medir | 648.823 ms |
 
-Las dos cifras son cuentas —`n·(n−1)/2` comparaciones—, no mediciones: no
-medimos tiempos.
+**Lo que se arregló.** El caso que importaba es el de las primeras filas.
+Cualquier bloque, aun vacío, arma el mapa de votos desde el estado y lo vuelve
+a escribir, y las dos cosas buscaban cada raíz en una lista. Con 65.536 raíces
+pendientes eran ocho segundos por bloque, 256 veces lo de ustedes, y crecía
+con el cuadrado. Ahora crece como el de ustedes:
 
-En la práctica el mapa guarda las raíces esperando finalización, que son pocas.
-Pero el tipo permite hasta `HISTORICAL_ROOTS_LIMIT`, y con la finalización
-estancada mucho tiempo esos números se alcanzan: en el tope, procesar un bloque
-no entra en un slot. Los teoremas dicen que la función devuelve, no cuánto
-tarda.
+| Dónde | En su código | Acá |
+|---|---|---|
+| `construir_mapa_de_votos` | `collect()` a un `HashMap` | si las raíces del estado vienen en orden creciente, las agrega sin buscar; si no, busca cada una como antes |
+| `serialize_justifications` | `get` del `HashMap`, una vez por raíz | `posiciones_de` averigua de una vez dónde está cada raíz, y busca de punta a punta sólo por las que agregó el bloque |
+| `contar_datos_distintos` | `HashSet` | cada dato se compara con los distintos que hubo antes, no con todos los anteriores: en un bloque válido son a lo sumo ocho |
+| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: cortan al encontrar | cortan al encontrar |
 
-Una parte es el precio del subconjunto traducible: no hay `HashSet` ni closures.
-Otra parte se puede mejorar sin salir de él. Cortar al encontrar se escribe con
-una bandera en la condición del loop, como ya hace `burbujear`, y no lo hicimos.
-Tal como están, estas cuatro funciones sirven para demostrar sobre ellas y no
-para producción: antes habría que medirlas con entradas adversarias.
+Que los dos atajos dan lo mismo que el camino largo está demostrado, en **Los
+atajos de costo no cambian lo que se calcula**.
+
+**Lo que sigue costando más que en su código.**
+
+- **Un estado con las raíces pendientes desordenadas.** Son las dos últimas
+  filas: mil veces más lento que su código con 65.536 raíces, y casi once
+  minutos por bloque cerca del tope de 262.144. Sin el orden no hay atajo al armar el mapa ni al
+  volver a escribirlo, y el ordenamiento por inserción también pasa a ser
+  cuadrático. La STF nunca escribe un estado así: `serialize_justifications`
+  deja las raíces en orden creciente, y está demostrado. Pero un nodo que
+  cargue un estado que no salió de su propia STF, como un ancla de
+  checkpoint-sync, lo puede traer, y su código lo procesa en milisegundos.
+- **Un bloque rechazado por traer demasiados datos distintos.** El error
+  informa cuántos son, así que hay que contarlos todos: con 4096 attestations
+  distintas son 8.386.560 comparaciones antes de rechazar. Son milisegundos.
+- **Justificar.** `sin` y `filtrado` arman un mapa nuevo copiando los votos,
+  donde ustedes usan `remove` y `retain` en el lugar. Es lineal, y en las
+  mediciones tarda el doble que su código.
+- **Una raíz nueva.** `poner_si_falta` recorre el mapa entero cuando la raíz no
+  está. Son a lo sumo ocho por bloque.
+
+Una parte es el precio del subconjunto traducible: no hay `HashSet` ni
+closures. El resto se puede seguir mejorando sin salir de él, con un
+ordenamiento que no sea por inserción y un mapa que se mantenga ordenado.
+
+**Lo que las mediciones no dicen.** Son tiempos de una función, sobre una
+máquina, con entradas elegidas por nosotros. No son una cota: los teoremas
+dicen que la función devuelve, no cuánto tarda, y sobre el costo no hay nada
+demostrado. Antes de llevar esto a producción habría que medirlo en su entorno
+y con sus propias entradas adversarias. El detalle de cada medición, y cómo
+correrlas, está en
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
 
 **Código menos idiomático.** Un `for` con índices donde había
 `.iter().filter().count()` es más feo y más fácil de leer mal. Eso es costo de
@@ -2793,9 +2927,10 @@ ninguna demostración use el valor del hash lo hace plausible, no demostrado.
 
 **La comparación con su crate es ejecutada, no demostrada.** Son 16.008
 transiciones sin diferencia, no todas las posibles. Es contra un commit,
-`35c074b`. Llega hasta estados de 9 validadores y unas decenas de slots, salvo
-un caso que llena el historial: no genera estados con miles de raíces
-pendientes, que es donde pesa el costo de las reescrituras. Compara con el
+`35c074b`. El generador llega hasta estados de 9 validadores y unas decenas de
+slots, salvo un caso que llena el historial. Los estados con miles de raíces
+pendientes, que es donde pesa el costo de las reescrituras, están sólo en las
+mediciones de costo: veintidós bloques armados a mano. Compara con el
 hash de ustedes en los dos lados, así que el hash sustituto no se ejercita
 ahí. De un pánico compara que ocurra, no su mensaje. Y el puente que convierte
 entre los dos juegos de tipos es código nuestro: cada comparación verifica

@@ -327,56 +327,81 @@ fn slot_de_raiz(m: &HashMap<H256, u64>, root: &H256) -> Option<u64> {
     }
 }
 
-fn raiz_de_lista(v: &Vec<H256>, i: usize) -> H256 {
+fn posicion_en(v: &Vec<Option<usize>>, i: usize) -> Option<usize> {
     match v.get(i) {
-        Some(x) => *x,
-        None => H256::ZERO,
+        Some(p) => *p,
+        None => None,
     }
 }
 
-/// `true` si el dato de la attestation `i` ya aparecio antes.
-///
-/// Reemplaza al `HashSet` del original. El loop vive aca y no en
-/// `contar_datos_distintos` para no anidar.
-fn dato_repetido_antes(attestations: &AggregatedAttestations, i: usize) -> bool {
-    let actual = match attestations.get(i) {
-        Some(a) => a.data,
-        None => return false,
-    };
-    let mut repetido = false;
-    for j in 0..i {
-        match attestations.get(j) {
-            Some(b) => {
-                if b.data == actual {
-                    repetido = true;
-                }
-            }
-            None => {}
-        }
+/// `true` si el dato de la posicion `j` de `vistos` es `dato`.
+fn dato_es(vistos: &Vec<AttestationData>, j: usize, dato: &AttestationData) -> bool {
+    match vistos.get(j) {
+        Some(b) => b == dato,
+        None => false,
     }
-    repetido
+}
+
+/// `true` si `dato` esta entre los `vistos`. Corta apenas lo encuentra.
+///
+/// El loop vive aca y no en `contar_datos_distintos` para no anidar.
+fn dato_visto(vistos: &Vec<AttestationData>, dato: &AttestationData) -> bool {
+    let mut esta = false;
+    let mut j = 0;
+    while !esta && j < vistos.len() {
+        if dato_es(vistos, j, dato) {
+            esta = true;
+        }
+        j += 1;
+    }
+    esta
 }
 
 /// Cuantos datos de attestation distintos trae el bloque.
+///
+/// Reemplaza al `HashSet` del original por la lista de los datos ya vistos.
+/// Cada attestation se compara contra los distintos que hubo antes, no contra
+/// todas las anteriores: en un bloque valido son a lo sumo
+/// MAX_ATTESTATIONS_DATA.
 fn contar_datos_distintos(attestations: &AggregatedAttestations) -> usize {
-    let mut n = 0;
+    let mut vistos: Vec<AttestationData> = Vec::new();
     for i in 0..attestations.len() {
-        if !dato_repetido_antes(attestations, i) {
-            n += 1;
+        let dato = dato_en(attestations, i);
+        if !dato_visto(&vistos, &dato) {
+            vistos.push(dato);
         }
     }
-    n
+    vistos.len()
 }
 
-/// Reemplaza a `.iter().any(|root| root == &H256::ZERO)`.
+/// Reemplaza a `.iter().any(|root| root == &H256::ZERO)`. Corta en la primera.
 fn hay_raiz_cero(roots: &JustificationRoots) -> bool {
     let mut hay = false;
-    for i in 0..roots.len() {
+    let mut i = 0;
+    while !hay && i < roots.len() {
         if raiz_justificacion_en(roots, i) == H256::ZERO {
             hay = true;
         }
+        i += 1;
     }
     hay
+}
+
+/// `true` si las raices pendientes vienen en orden estrictamente creciente,
+/// que es como las escribe `serialize_justifications`. En ese orden ninguna
+/// se repite.
+fn raices_en_orden(roots: &JustificationRoots) -> bool {
+    let mut en_orden = true;
+    let mut i = 1;
+    while en_orden && i < roots.len() {
+        let anterior = raiz_justificacion_en(roots, i - 1);
+        let actual = raiz_justificacion_en(roots, i);
+        if !(anterior < actual) {
+            en_orden = false;
+        }
+        i += 1;
+    }
+    en_orden
 }
 
 /// `n` votos en false. Reemplaza a `std::iter::repeat_n(false, n).collect()`.
@@ -397,19 +422,47 @@ fn votos_del_segmento(state: &State, i: usize, validator_count: usize) -> Vec<bo
     v
 }
 
-/// Desarma la lista plana del estado en el mapa de votos.
+/// Desarma la lista plana del estado en el mapa de votos, buscando cada raiz
+/// antes de ponerla.
 ///
 /// El original arma un `HashMap` con `.collect()`, asi que si
 /// `justifications_roots` trae una raiz repetida se queda con los votos de la
 /// ULTIMA aparicion. `poner` hace lo mismo que `HashMap::insert`, y por eso se
 /// usa aca en vez de `poner_si_falta`. Hay un test.
-fn construir_mapa_de_votos(state: &State, validator_count: usize) -> MapaVotos {
+///
+/// Cada `poner` recorre el mapa entero: con R raices son R*R/2 comparaciones.
+fn construir_mapa_buscando(state: &State, validator_count: usize) -> MapaVotos {
     let mut m = MapaVotos::nuevo();
     for i in 0..state.justifications_roots.len() {
         let r = raiz_justificacion_en(&state.justifications_roots, i);
         m.poner(r, votos_del_segmento(state, i, validator_count));
     }
     m
+}
+
+/// Lo mismo, sin buscar: agrega cada raiz al final. Solo sirve cuando las
+/// raices no se repiten.
+fn construir_mapa_directo(state: &State, validator_count: usize) -> MapaVotos {
+    let mut m = MapaVotos::nuevo();
+    for i in 0..state.justifications_roots.len() {
+        let r = raiz_justificacion_en(&state.justifications_roots, i);
+        m.agregar(r, votos_del_segmento(state, i, validator_count));
+    }
+    m
+}
+
+/// Desarma la lista plana del estado en el mapa de votos.
+///
+/// Si las raices vienen en orden estrictamente creciente no hay repetidas, y
+/// buscar antes de poner no cambia nada: se arma de una pasada. Es el caso de
+/// todo estado que escribio la STF. Si no, se arma buscando, que es
+/// cuadratico pero hace lo mismo que el original ante una raiz repetida.
+fn construir_mapa_de_votos(state: &State, validator_count: usize) -> MapaVotos {
+    if raices_en_orden(&state.justifications_roots) {
+        construir_mapa_directo(state, validator_count)
+    } else {
+        construir_mapa_buscando(state, validator_count)
+    }
 }
 
 /// Mapea cada raiz a su slot mas reciente.
@@ -441,7 +494,8 @@ fn construir_root_to_slot(state: &State) -> HashMap<H256, u64> {
     m
 }
 
-/// El primer bit en true a partir de `desde`. Reemplaza al `.find()`.
+/// El primer bit en true a partir de `desde`. Reemplaza al `.find()`, y corta
+/// apenas lo encuentra.
 fn primer_bit_fuera_de_rango(
     atts: &AggregatedAttestations,
     idx: usize,
@@ -449,10 +503,12 @@ fn primer_bit_fuera_de_rango(
 ) -> Option<usize> {
     let largo = bits_largo_en(atts, idx);
     let mut encontrado: Option<usize> = None;
-    for i in desde..largo {
-        if encontrado.is_none() && bit_en(atts, idx, i) {
+    let mut i = desde;
+    while encontrado.is_none() && i < largo {
+        if bit_en(atts, idx, i) {
             encontrado = Some(i);
         }
+        i += 1;
     }
     encontrado
 }
@@ -469,25 +525,29 @@ fn marcar_votos(mapa: &mut MapaVotos, p: usize, atts: &AggregatedAttestations, i
 }
 
 /// Reemplaza a `(desde..hasta).any(|slot| slot_is_justifiable_after(...))`.
+/// Corta en el primero, igual que `any`.
 fn hay_slot_justificable(desde: u64, hasta: u64, finalized: u64) -> bool {
     let mut hay = false;
-    for slot in desde..hasta {
+    let mut slot = desde;
+    while !hay && slot < hasta {
         if slot_is_justifiable_after(slot, finalized) {
             hay = true;
         }
+        slot += 1;
     }
     hay
 }
 
-/// Vuelca los votos de una raiz en la lista plana, a partir de `base`.
+/// Vuelca en la lista plana, a partir de `base`, los votos de la entrada del
+/// mapa que esta en la posicion `posicion`. Con `None` no escribe nada.
 /// Reemplaza al `flat_map().enumerate().filter().for_each()`.
 fn volcar_votos(
     destino: &mut JustificationValidators,
     origen: &MapaVotos,
-    root: H256,
+    posicion: Option<usize>,
     base: usize,
 ) {
-    match origen.posicion(&root) {
+    match posicion {
         Some(p) => {
             let n = origen.largo_votos(p);
             for k in 0..n {
@@ -513,7 +573,8 @@ fn process_attestations(
     // Cap the distinct attestation data a block may carry (leanSpec #536).
     //
     // CAMBIADO: el original usaba un `HashSet<&AttestationData>` construido con
-    // `.iter().map().collect()`. Mismo resultado, contado con dos loops.
+    // `.iter().map().collect()`. Mismo resultado, contado con la lista de los
+    // datos ya vistos.
     let distintos = contar_datos_distintos(attestations);
     if distintos > MAX_ATTESTATIONS_DATA {
         return Err(Error::TooManyAttestationData {
@@ -815,11 +876,14 @@ fn serialize_justifications(
             .expect("maximum validator justifications reached");
 
     // CAMBIADO: era `.iter().flat_map(...).enumerate().filter(...).for_each(...)`.
-    // El loop interno vive en `volcar_votos` para no anidar.
+    // El loop interno vive en `volcar_votos` para no anidar. Donde esta cada
+    // raiz en el mapa se averigua antes, de una vez, en `posiciones_de`:
+    // buscarlas una por una adentro del loop era cuadratico.
+    let posiciones = justifications.posiciones_de(&justification_roots);
     let mut base = 0usize;
     for i in 0..justification_roots.len() {
-        let root = raiz_de_lista(&justification_roots, i);
-        volcar_votos(&mut justifications_validators, &justifications, root, base);
+        let p = posicion_en(&posiciones, i);
+        volcar_votos(&mut justifications_validators, &justifications, p, base);
         base += validator_count;
     }
 

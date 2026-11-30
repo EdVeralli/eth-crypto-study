@@ -91,8 +91,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 27 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento treinta resultados demostrados encima. Veinte son sobre la
+Al 29 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y ciento treinta y cuatro resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -113,7 +113,9 @@ votos. Veintiocho, del 27 nov, son de otra clase: dicen qué devuelven
 deja, qué deja `process_slots`, que además coincide con el lazo de la
 especificación, qué bits escribe `serialize_justifications`, y qué hace una
 vuelta del lazo de attestations cuando el voto cuenta: cómo se suman y se
-cuentan los votos y qué pasa al alcanzar la supermayoría. Los demás cubren
+cuentan los votos y qué pasa al alcanzar la supermayoría. Cuatro, del 29 nov,
+dicen que los atajos que se agregaron para bajar el costo no cambian lo que se
+calcula. Los demás cubren
 las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
@@ -341,6 +343,19 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      por debajo de `3·c ≥ 2·vc` la vuelta del lazo no toca el estado, y al
      alcanzarlo justifica el target y corre `try_finalize`.
 
+   - el costo de las reescrituras, que era la objeción 2 de la revisión (29
+     nov, teorema 36, namespace `ATA`). Primero se midió contra su crate, con
+     `medir.sh` en `mini-stf-diferencial`: con 65.536 raíces pendientes un
+     bloque vacío tardaba 8 segundos contra 32 ms de ethlambda, y crecía con
+     el cuadrado. Ahora las cuatro búsquedas cortan al encontrar, los datos
+     distintos se cuentan contra los ya vistos, el mapa de votos se arma sin
+     buscar cuando las raíces vienen en orden, y la serialización averigua
+     las posiciones de una vez: el mismo caso tarda 15 ms. Los cuatro
+     resultados nuevos dicen que los dos atajos dan lo mismo que el camino
+     largo; el de `construir_mapa_de_votos` es una igualdad entre programas,
+     sin hipótesis. Los 130 enunciados anteriores quedaron iguales, con unas
+     cuarenta demostraciones rehechas, y la base de confianza no cambió.
+
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión. No están: las exactas de `poner_si_falta`, `sin` y
    `process_block_header`, un enunciado que componga todas las vueltas sobre
@@ -348,9 +363,12 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    según la especificación, se acepta y deja el estado especificado).
 
    Queda, en el orden que ellos recomiendan:
-   - cortar al encontrar en las búsquedas (`posicion` y las otras tres), que
-     toca Rust y las demostraciones de esos loops, y revisar el costo
-     cuadrático de `contar_datos_distintos` y `construir_mapa_de_votos`;
+   - del costo, lo que sigue siendo cuadrático: un estado con las raíces
+     pendientes desordenadas, que la STF no escribe pero un ancla de
+     checkpoint-sync puede traer (38 segundos con 65.536 raíces, casi once
+     minutos con 262.100); haría falta
+     un ordenamiento que no sea por inserción. Y `sin` y `filtrado` siguen
+     copiando el mapa;
    - abstraer hash, mapas y SSZ, y demostrar refinamiento hacia producción;
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de

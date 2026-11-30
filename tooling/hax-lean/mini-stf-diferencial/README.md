@@ -58,6 +58,9 @@ siguientes tardan un minuto y medio.
 
 `ARNES_CASOS=10` adelante de `bash` corre diez veces más casos al azar.
 
+Las mediciones de costo son otro comando, `medir.sh`, con los mismos
+volúmenes. Están más abajo, en "Cuánto tarda cada una".
+
 ## Qué corre
 
 Veintiséis tests. Dieciocho son los de `mini-stf`, que acá corren con el hash
@@ -151,6 +154,18 @@ La primera versión del generador dejaba pasar dos de las catorce. Por eso
 existe `la_poda_en_el_borde`, y por eso los votos pueden traer varios bits
 fuera de rango a la vez.
 
+Cuando se cambiaron las reescrituras para bajar el costo sembramos seis
+diferencias más, en el código nuevo. Las seis se detectan:
+
+| Diferencia sembrada | La detecta |
+|---|---|
+| dar por ordenadas dos raíces pendientes iguales seguidas | mal formados, y un test de `mini-stf` |
+| armar siempre el mapa sin buscar, sin mirar el orden | mal formados, y un test de `mini-stf` |
+| no buscar la posición de una raíz cuando la pista falla | al azar, mal formados, y un test de `mini-stf` |
+| mirar sólo el primer slot entre la fuente y el objetivo | al azar, mal formados |
+| comparar cada dato sólo contra el último visto | al azar, mal formados, y un test de `mini-stf` |
+| no cortar en el primer bit fuera de rango | al azar, mal formados |
+
 ## Qué no dice
 
 - **No es una demostración.** Son 16.008 transiciones, no todas. Lo que queda
@@ -163,12 +178,122 @@ fuera de rango a la vez.
   ethlambda. El sustituto sólo corre en los tests de `mini-stf` y en la
   traducción.
 - **El generador llega hasta donde llega.** Estados de hasta 9 validadores y
-  unas decenas de slots, salvo el test del límite del historial. No genera
-  estados con miles de raíces pendientes, que es donde está el costo
-  cuadrático de las reescrituras.
+  unas decenas de slots, salvo el test del límite del historial. Los estados
+  grandes, con miles de raíces pendientes, no salen del generador: están
+  armados a mano en las mediciones de costo, que también comparan el
+  resultado y el estado final.
 - **Las conversiones se creen.** `src/puente.rs` copia campo por campo entre
   los dos juegos de tipos. Cada comparación verifica que convertir de ida y
   vuelta no cambie nada, pero el puente es código nuestro.
+
+## Cuánto tarda cada una
+
+La comparación de arriba dice que las dos versiones hacen lo mismo. No dice
+cuánto tardan, y las reescrituras de `mini-stf` cambian estructuras de costo
+constante por recorridos. [`src/costo.rs`](src/costo.rs) lo mide: arma a mano
+estados y bloques elegidos para que cada reescritura cueste lo más posible,
+corre `process_block` de las dos versiones sobre lo mismo, y anota el menor
+tiempo de cada una.
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" \
+  -v dif-target:/target -e CARGO_TARGET_DIR=/target \
+  -v dif-cargo-registry:/root/.cargo/registry \
+  -v dif-cargo-git:/root/.cargo/git \
+  -v dif-rustup:/root/.rustup \
+  hax-lean bash /hax/mini-stf-diferencial/medir.sh
+```
+
+Compila con optimización, que es otra compilación entera del crate de
+ethlambda: la primera vez tarda unos ocho minutos. Después, un minuto.
+
+Son seis tests marcados `#[ignore]`: no corren con `correr.sh` y no cuentan
+entre los veintiséis. Cada medición exige además el mismo resultado y el mismo
+estado final en las dos versiones, así que son también la comparación sobre
+estados grandes que el generador no produce.
+
+Se mide `process_block` y no `state_transition` para dejar afuera el hash del
+estado, que es el mismo código en los dos lados. Lo que sí queda adentro es el
+hash del cuerpo del bloque, que `mini-stf` pide a ethlambda después de
+convertir el cuerpo a sus tipos: en los bloques de 4096 attestations esa
+conversión es parte de lo que se le cuenta a `mini-stf`.
+
+Los tiempos dependen de la máquina. Lo que importa es la razón entre las dos
+columnas y cómo crece con el tamaño.
+
+**Raíces pendientes, que es donde estaba el problema.** El estado tiene `R`
+raíces esperando justificación, en orden, con 4 validadores. Cualquier bloque,
+aun vacío, arma el mapa de votos desde el estado y lo vuelve a escribir.
+
+| Caso | ethlambda | mini-stf |
+|---|---|---|
+| 1.024 raíces, bloque vacío | 0,37 ms | 0,19 ms |
+| 4.096 raíces, bloque vacío | 1,2 ms | 0,78 ms |
+| 16.384 raíces, bloque vacío | 5,7 ms | 3,3 ms |
+| 65.536 raíces, bloque vacío | 32,3 ms | 14,7 ms |
+| 262.100 raíces, bloque vacío | 169 ms | 63,6 ms |
+| 1.024 raíces, ocho votos a raíces nuevas | 0,28 ms | 0,30 ms |
+| 4.096 raíces, ocho votos a raíces nuevas | 1,2 ms | 1,1 ms |
+| 16.384 raíces, ocho votos a raíces nuevas | 5,8 ms | 4,6 ms |
+| 65.536 raíces, ocho votos a raíces nuevas | 33,4 ms | 21,3 ms |
+| 262.100 raíces, ocho votos a raíces nuevas | 181 ms | 92,4 ms |
+| 4.096 raíces, ocho justificaciones | 1,2 ms | 2,4 ms |
+| 16.384 raíces, ocho justificaciones | 5,5 ms | 10,2 ms |
+| 4.096 raíces y 1.024 validadores, ocho justificaciones | 9,4 ms | 17,3 ms |
+
+Antes de sacar las búsquedas repetidas, con 65.536 raíces y el bloque vacío
+`mini-stf` tardaba 8.065 ms: 256 veces lo de ethlambda, y crecía con el
+cuadrado. Justificar sigue costando el doble porque `sin` y `filtrado` arman
+un mapa nuevo en vez de sacar una entrada.
+
+**Las búsquedas que ahora cortan.**
+
+| Caso | ethlambda | mini-stf |
+|---|---|---|
+| historial de 262.100 slots, una justificación con la fuente lejos del objetivo | 29,9 ms | 38,1 ms |
+| lo mismo, ocho justificaciones | 31,9 ms | 36,6 ms |
+| un bit fuera de rango en el lugar 1 de 4096 | 0,012 ms | 0,014 ms |
+| 262.100 raíces pendientes, la primera en cero | 0,85 ms | 0,60 ms |
+
+Con ocho justificaciones lejanas `mini-stf` tardaba 81,5 ms, porque recorría
+el rango entero ocho veces.
+
+**Contar los datos distintos de un bloque de 4096 attestations.**
+
+| Caso | ethlambda | mini-stf |
+|---|---|---|
+| ocho datos, alternados (bloque válido) | 7,9 ms | 7,9 ms |
+| ocho datos, el octavo recién desde la mitad (bloque válido) | 8,3 ms | 7,9 ms |
+| 4096 datos distintos (bloque rechazado) | 7,8 ms | 14,5 ms |
+
+Casi todo ese tiempo es el hash del cuerpo del bloque. En los bloques válidos
+`mini-stf` tardaba 16,6 y 22,1 ms. El bloque rechazado no mejoró: para decir
+cuántos datos distintos hay, que es un campo del error, compara cada uno
+contra todos los anteriores, 8.386.560 comparaciones.
+
+**Lo que sigue siendo cuadrático.** Las raíces pendientes del estado en orden
+decreciente:
+
+| Caso | ethlambda | mini-stf |
+|---|---|---|
+| 1.024 raíces al revés, bloque vacío | 0,26 ms | 8,1 ms |
+| 4.096 raíces al revés, bloque vacío | 1,3 ms | 139 ms |
+| 16.384 raíces al revés, bloque vacío | 5,5 ms | 2.345 ms |
+| 65.536 raíces al revés, bloque vacío | 34,5 ms | 38.593 ms |
+| 262.100 raíces al revés, bloque vacío | 191 ms | 648.823 ms |
+
+Un estado así no lo escribe la STF: `serialize_justifications` deja las raíces
+en orden creciente, y eso en `mini-stf` está demostrado. Pero si un nodo carga
+un estado que no salió de su propia STF y trae las raíces desordenadas,
+`mini-stf` lo procesa mil veces más lento que ethlambda, y cerca del tope de
+262.144 raíces son casi once minutos por bloque. Las tres cosas que se evitan con las raíces en
+orden (buscar al armar el mapa, buscar al volver a escribirlo, y ordenar por
+inserción) ahí vuelven a costar el cuadrado.
+
+Las filas de 262.100 raíces, que es el tamaño máximo con el historial lleno,
+salen sólo con `COSTO_MAXIMO=1` adelante de `bash`: la corrida entera pasa de
+un minuto a doce, casi todo en la fila de las raíces al revés.
 
 ## Archivos
 
@@ -178,10 +303,12 @@ fuera de rango a la vez.
 | `Cargo.lock` | versionado: parte del de ethlambda en ese commit, así las dependencias son las suyas |
 | `rust-toolchain.toml` | el compilador que fija ethlambda |
 | `build.rs` | prende `hash_real` |
-| `correr.sh` | el comando |
+| `correr.sh` | el comando de la comparación |
+| `medir.sh` | el comando de las mediciones de costo |
 | `src/lib.rs` | incluye los fuentes de `../mini-stf/src` |
 | `src/puente.rs` | conversión entre los dos juegos de tipos, y el hash real |
 | `src/comparar.rs` | la comparación de una transición |
 | `src/generador.rs` | bloques, attestations y estados mal formados |
 | `src/azar.rs` | números al azar con semilla |
 | `src/pruebas.rs` | los ocho tests |
+| `src/costo.rs` | las mediciones de costo |

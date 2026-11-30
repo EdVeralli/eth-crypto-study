@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and thirty here, listed under **What you get**. Each
+about it are. There are one hundred and thirty-four here, listed under **What you get**. Each
 says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (130 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `130` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (134 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `134` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and thirty proofs. At the end it prints which axioms each one depends
+one hundred and thirty-four proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -367,17 +367,20 @@ about ten minutes and around 15 GB in those four volumes. Later runs take a
 minute and a half. What it compares is under **The executed comparison against
 your crate**.
 
+The cost measurements run the same way, with `medir.sh` in place of
+`correr.sh`. They are under **What it costs you**.
+
 ## What the crate contains
 
 Everything, with line counts as shipped.
 
 | File | Lines | Origin |
 |---|---|---|
-| `src/stf.rs` | 2067 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, nineteen helpers of ours, and your 437-line test module with ten tests appended. |
+| `src/stf.rs` | 2131 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, twenty-three helpers of ours, and your 437-line test module with ten tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
 | `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root` and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
-| `src/mapa.rs` | 262 | ours — an association list replacing one `HashMap`. |
+| `src/mapa.rs` | 310 | ours — an association list replacing one `HashMap`. |
 | `src/stubs.rs` | 49 | ours — no-op `tracing` and metrics. |
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
@@ -386,16 +389,16 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 413 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 14443 | ours — the theorems. |
-| `axiomas.txt` | 1879 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 15482 | ours — the theorems. |
+| `axiomas.txt` | 1897 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 170 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 177 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 181 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2083 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2171 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
-| `../mini-stf-diferencial/` | 1219 | ours, and outside this crate — the executed comparison against your crate: seven Rust files, with its own `README.md`. It is not translated to Lean. |
+| `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 
@@ -416,11 +419,11 @@ Counted on the twelve functions with comments and blank lines removed;
 | `current_proposer` | 3 | 3 | — | — |
 | `process_block_header` | 68 | 70 | 1 | 3 |
 | `try_finalize` | 43 | 48 | 15 | 20 |
-| `serialize_justifications` | 28 | 20 | 16 | 8 |
+| `serialize_justifications` | 28 | 21 | 16 | 9 |
 | `process_attestations` | 110 | 96 | 79 | 65 |
-| **total** | **352** | **337** | **111** | **96** |
+| **total** | **352** | **338** | **111** | **97** |
 
-Plus nineteen helper functions of ours, 179 lines in all.
+Plus twenty-three helper functions of ours, 213 lines in all.
 
 Outside the STF there is one more function of yours: `State::from_genesis`,
 from `crates/common/types/src/state.rs`, copied unchanged. It is the state the
@@ -448,7 +451,10 @@ its own function does. That is why there are so many small helpers.
 
 **A loop that mutates one collection cannot bind a reference taken from
 another.** Either alone is fine; together they produce "Internal error". That is
-why every read goes through a helper that returns a copy.
+why every read goes through a helper that returns a copy. The same happens,
+with nothing mutated, in a `while` whose condition joins two tests with `&&`:
+binding the `Some(c)` of a `.get()` inside it gives the same error. That is why
+`posicion` compares through `clave_es`.
 
 **`HashMap` cannot be iterated.** `justifications` is read with `.retain()`,
 `.keys()` and indexing, and a `HashMap` has no order to index by, so it became
@@ -594,6 +600,11 @@ That is 16,008 transitions: 9,578 accepted and 6,430 rejected. **None showed a
 difference.** The same holds for the direct calls. The eighteen tests of this
 crate also pass with the real hash.
 
+Separately there are the cost measurements. They build by hand states of up to
+262,100 pending roots, which the generator does not produce, and besides
+timing they require the same result and the same final state: twenty-two more
+blocks, with no difference. They are under **What it costs you**.
+
 Three things about how far it reaches:
 
 - Of the fourteen errors `state_transition` can return, thirteen show up. The
@@ -629,7 +640,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and thirty named results:
+`teoremas/ProofObligations.lean` holds one hundred and thirty-four named results:
 
 | Result | What it is |
 |---|---|
@@ -762,6 +773,10 @@ under **Honest limits**.
 | `VOT.agregar_y_contar` | after adding an attestation, the count is the number of validators that had already voted or vote now |
 | `VOT.vuelta_sin_supermayoria` | **below the supermajority, the loop iteration does not touch the state** |
 | `VOT.vuelta_con_supermayoria` | **with the supermajority, the iteration justifies the target and tries to finalize**, and the justified checkpoint left is the target unless its slot is lower |
+| `ATA.poner_es_agregar` | a tool: if the root is not in the map, `poner` is the same program as `agregar` |
+| `ATA.construir_mapa_directo_es_buscando` | with no repeated pending roots, building the map without searching is the same program as building it by searching |
+| `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` is always the same program as the version that searches for each root**: the cost shortcut changes nothing |
+| `ATA.posiciones_de_es_posicion` | with no repeated roots in the map, finding the positions in one pass gives the same as searching for each root |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -1597,8 +1612,9 @@ results:
 | `construir_mapa_de_votos` | that `roots * validator_count` does not overflow |
 | `construir_root_to_slot` | that `finalized + 1` does not overflow |
 
-Seven ask for nothing. The ones that count carry a counter that never exceeds
-what has been traversed, which is why their `+ 1` does not overflow. The ones
+Seven ask for nothing. The ones that count carry a counter, or a list, that
+never exceeds what has been traversed, which is why their `+ 1` and their
+`push` do not overflow. The ones
 that read do so with `get`, which returns `None` out of range instead of
 aborting.
 
@@ -2034,7 +2050,7 @@ give the same state.
 
 | Result | What it says |
 |---|---|
-| `CAN.volcar_votos_mismas` | laying out the votes of a root gives the same from either map |
+| `CAN.volcar_votos_mismas` | laying out the votes of a root gives the same from either map, each with the position where it holds that root |
 | `CAN.serialize_no_depende_del_orden` | `serialize_justifications` on the two maps is the same computation |
 | `CAN.serialize_canonica` | the state left behind is the same, as a whole |
 
@@ -2362,6 +2378,78 @@ whole `process_attestations`, nor the exact specification of
 `process_block_header`. And this says what the code does: that it is what the
 spec asks for is still by reading.
 
+### The cost shortcuts do not change what is computed
+
+Two of the rewrites were quadratic in the number of pending roots, and each
+now has a shortcut. The measurements are under **What it costs you**. Here is what
+it takes to trust the shortcut: that it gives the same as the long way
+round.
+
+**Building the vote map.** `construir_mapa_de_votos` used to search the map
+for each root of the state before putting it in. It now checks first whether
+the roots come in strictly increasing order. If they do, it appends them
+without searching; if not, it runs the earlier code, left untouched under the
+name `construir_mapa_buscando`.
+
+```lean
+theorem ATA.construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc
+```
+
+It has no hypotheses, and it is an equality between programs: on any state,
+the new function and the earlier one are the same computation. The shortcut is
+taken only when the roots are in order, in order they do not repeat, and with
+no repeats searching before putting changes nothing.
+
+**Writing it back.** `serialize_justifications` used to search the map for
+each sorted root in order to lay out its votes. Now `posiciones_de` finds where
+each one is in a single pass: it first tries one position, which moves forward
+on every hit, and only on a miss does it search end to end.
+`ATA.posiciones_de_es_posicion` says that, with no repeated roots in the map,
+it returns for each root the same as `posicion`. That the map of
+`process_attestations` does not repeat them is under **The bound on roots comes from an invariant**.
+
+| Result | What it says |
+|---|---|
+| `ATA.poner_es_agregar` | if the root is not in the map, `poner` and `agregar` are the same program |
+| `ATA.construir_mapa_directo_es_buscando` | with no repeated pending roots, building the map without searching is the same program as building it by searching |
+| `ATA.construir_mapa_es_buscando` | `construir_mapa_de_votos` is always the same program as `construir_mapa_buscando` |
+| `ATA.posiciones_de_es_posicion` | with no repeated roots in the map, `posiciones_de` returns for each root what `posicion` returns |
+
+**The searches that now stop early needed no new statements.** The ones there
+were about `posicion` and `hay_slot_justificable` — if it finds a position the
+root is there, if it finds none the root is absent, and it answers `true`
+exactly when there is a justifiable slot in the range — are proved again over
+the code that stops early, word for word. The same goes for those of
+`serialize_justifications`: which bits it writes, and that it does not depend
+on the order of the map.
+
+**How, because it can be reused.** The two loops that build the map have the
+same state and differ in one call. Two loops are the same program if their
+bodies agree on the states that satisfy an invariant, the invariant is
+preserved, and something decreases on every iteration
+(`ATA.loop_igual_bajo_invariante`). The invariant is that the roots in the map
+are the ones already traversed.
+
+**What it depends on.** That increasing order means no repeats comes from the
+lexicographic order of the bytes: the same modelling claim as the sort.
+
+**What is not there.** None of this is about time: that the shortcut is faster
+is measured, not proved. `contar_datos_distintos`, `hay_raiz_cero` and
+`primer_bit_fuera_de_rango` changed too, and for them there is still only that
+they do not panic: that they count and find the same as before is backed by
+the tests and the executed comparison. And when the roots of the state do not
+come in order there is no shortcut: there the cost is still quadratic.
+
+Controls, six, on the Rust and not on the proofs. We seeded six differences
+in the new code, one at a time, and ran the comparison against your crate: it
+detects all six. Among them, accepting equal adjacent roots as if they were in
+order, always taking the path without the search, and not searching when the
+hint misses. They are in
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
+
+The four results depend only on Lean's three axioms.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -2494,6 +2582,7 @@ own properties makes the exercise circular.
 | reading a vote; counting and adding votes, the four results | 3 | 3 | — | — |
 | what `serialize_justifications` writes | 7 | 3 | 3 | 1 |
 | the loop iteration without and with supermajority | 11 | 3 | 4 | 4 |
+| the cost shortcuts: `poner` is `agregar`, building the map without searching and the positions in one pass, the four results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -2582,7 +2671,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and thirty and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and thirty-four and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -2705,33 +2794,81 @@ an `--opaque`, remove its axiom too.
 
 ## What it costs you
 
-**A complexity regression, and not a small one.** The rewrites trade
-structures with constant expected cost for scans, and in several places the
-cost becomes quadratic:
+**Time, and it is now measured.** The rewrites trade structures with constant
+expected cost for scans. The first version you received had several quadratic
+scans and no measurement at all. There are now measurements against your
+crate, and the two worst cases each have a shortcut.
 
-| Where | In your code | Here | Worst case |
+The measurements run `process_block` of both versions on the same state and
+the same block, built by hand so that each rewrite costs as much as possible,
+and they also require the same result and the same final state. Times depend
+on the machine: what matters is the ratio between the columns and how it grows
+with size. "Before" is this crate in that first version.
+
+| Case | Your code | Here, before | Here, now |
 |---|---|---|---|
-| `contar_datos_distintos` | `HashSet`, linear | each datum is compared with all the earlier ones | with 4096 attestations, 8,386,560 comparisons, and it is the first thing that runs: before the block is rejected |
-| `construir_mapa_de_votos` | `collect()` into a `HashMap`, linear | `poner` searches the list every time | with 262,144 pending roots, 34,359,607,296 comparisons |
-| `volcar_votos` | `get` on the `HashMap` | `posicion`, once per root | quadratic in the pending roots |
-| `claves_ordenadas` | `sort()` | insertion sort | quadratic if the roots arrive unsorted; if the previous state had them sorted, which is how this same function leaves them, only the block's new ones need placing |
-| `sin`, `filtrado` | `remove` and `retain`, in place | build a new map, copying the votes | twice the memory at the peak |
-| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | scan to the end | always linear, also when what is sought comes first |
+| 1,024 pending roots, empty block | 0.3 ms | 1.7 ms | 0.2 ms |
+| 4,096 pending roots, empty block | 1.2 ms | 27.5 ms | 0.8 ms |
+| 16,384 pending roots, empty block | 5.7 ms | 516 ms | 3.3 ms |
+| 65,536 pending roots, empty block | 32 ms | 8,065 ms | 14.7 ms |
+| 262,100 pending roots, empty block | 169 ms | not measured | 64 ms |
+| 65,536 pending roots, eight votes for new roots | 33 ms | 8,244 ms | 21.3 ms |
+| 16,384 pending roots, eight justifications | 5.5 ms | 515 ms | 10.2 ms |
+| 4,096 pending roots and 1,024 validators, eight justifications | 9.4 ms | 45.4 ms | 17.3 ms |
+| history of 262,100 slots, eight justifications with the source far from the target | 32 ms | 81.5 ms | 36.6 ms |
+| 4096 attestations with eight distinct data (valid block) | 7.9 ms | 16.6 to 22.1 ms | 7.9 ms |
+| 4096 attestations with 4096 distinct data (rejected block) | 7.8 ms | 11.9 ms | 14.5 ms |
+| 65,536 pending roots in decreasing order, empty block | 35 ms | 43,504 ms | 38,593 ms |
+| 262,100 pending roots in decreasing order, empty block | 191 ms | not measured | 648,823 ms |
 
-The two figures are counts — `n·(n−1)/2` comparisons — not measurements: we
-did not measure times.
+**What got fixed.** The case that mattered is the one in the first rows. Any
+block, even an empty one, builds the vote map from the state and writes it
+back, and both used to search a list for each root. With 65,536 pending roots
+that was eight seconds per block, 256 times yours, and it grew with the
+square. It now grows like yours:
 
-In practice the map holds the roots awaiting finalization, which is small. But
-the type allows up to `HISTORICAL_ROOTS_LIMIT`, and with finalization stalled
-for a long time those numbers are reached: at the cap, processing a block does
-not fit in a slot. The theorems say the function returns, not how long it
-takes.
+| Where | In your code | Here |
+|---|---|---|
+| `construir_mapa_de_votos` | `collect()` into a `HashMap` | if the roots of the state come in increasing order, it appends them without searching; if not, it searches for each one as before |
+| `serialize_justifications` | `get` on the `HashMap`, once per root | `posiciones_de` finds where each root is in a single pass, and searches end to end only for the ones the block added |
+| `contar_datos_distintos` | `HashSet` | each datum is compared with the distinct ones seen before, not with all the earlier ones: in a valid block there are at most eight |
+| `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | stop on a hit |
+
+That the two shortcuts give the same as the long way round is proved, under
+**The cost shortcuts do not change what is computed**.
+
+**What still costs more than in your code.**
+
+- **A state with its pending roots out of order.** It is the last two rows: a
+  thousand times slower than your code with 65,536 roots, and almost eleven
+  minutes per block near the cap of 262,144. Without the order there is no
+  shortcut when building the map or when writing it back, and the insertion
+  sort also becomes quadratic. The STF never writes such a state:
+  `serialize_justifications` leaves the roots in increasing order, and that is
+  proved. But a node that loads a state which did not come out of its own STF,
+  such as a checkpoint-sync anchor, can bring one in, and your code processes
+  it in milliseconds.
+- **A block rejected for carrying too many distinct data.** The error reports
+  how many there are, so all of them have to be counted: with 4096 distinct
+  attestations that is 8,386,560 comparisons before rejecting. It is
+  milliseconds.
+- **Justifying.** `sin` and `filtrado` build a new map, copying the votes,
+  where you use `remove` and `retain` in place. It is linear, and in the
+  measurements it takes twice as long as your code.
+- **A new root.** `poner_si_falta` scans the whole map when the root is not
+  there. There are at most eight per block.
 
 Part of this is the price of the translatable subset: no `HashSet`, no
-closures. Part can be improved without leaving it. Stopping on a hit is written
-with a flag in the loop condition, as `burbujear` already does, and we did not
-do it. As they stand, these four functions are for proving things about, not
-for production: they would first have to be measured on adversarial inputs.
+closures. The rest can still be improved without leaving it, with a sort that
+is not insertion sort and a map that is kept sorted.
+
+**What the measurements do not say.** They are times of one function, on one
+machine, with inputs chosen by us. They are not a bound: the theorems say the
+function returns, not how long it takes, and nothing is proved about the
+cost. Before taking this to production it would have to be measured in your
+environment and with your own adversarial inputs. The detail of each
+measurement, and how to run them, is in
+[`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
 
 **Less idiomatic code.** A `for` with indices where there was
 `.iter().filter().count()` is uglier and easier to misread. That is a
@@ -2787,9 +2924,10 @@ proved.
 
 **The comparison against your crate is executed, not proved.** It is 16,008
 transitions with no difference, not all possible ones. It is against one
-commit, `35c074b`. It reaches states of 9 validators and a few dozen slots,
-except for one case that fills the history: it does not generate states with
-thousands of pending roots, which is where the cost of the rewrites weighs. It
+commit, `35c074b`. The generator reaches states of 9 validators and a few
+dozen slots, except for one case that fills the history. States with thousands
+of pending roots, which is where the cost of the rewrites weighs, are only in
+the cost measurements: twenty-two hand-built blocks. It
 compares with your hash on both sides, so the stand-in hash is not exercised
 there. Of a panic it compares that it happens, not its message. And the bridge
 that converts between the two sets of types is our code: every comparison

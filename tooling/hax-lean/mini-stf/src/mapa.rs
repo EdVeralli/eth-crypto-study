@@ -8,11 +8,15 @@
 //! un `HashMap` necesita un iterador -- que es justo lo que Aeneas no traduce.
 //! Con indices no se puede: un `HashMap` no tiene orden.
 //!
-//! QUE CUESTA. La busqueda pasa de constante a lineal. En la practica este mapa
-//! tiene las raices esperando finalizacion, que son pocas; pero el tipo de
-//! `justifications_roots` permite hasta HISTORICAL_ROOTS_LIMIT entradas, asi
-//! que en el peor caso --finalizacion trabada mucho tiempo-- es una regresion
-//! de rendimiento real. Es un costo que la propuesta declara, no esconde.
+//! QUE CUESTA. La busqueda de una clave pasa de constante a lineal, y `sin` y
+//! `filtrado` reconstruyen el mapa en vez de sacar una entrada. Lo que NO es
+//! cuadratico, mientras las raices pendientes del estado vengan en orden (y la
+//! STF siempre las escribe en orden): armar el mapa desde el estado
+//! (`construir_mapa_de_votos`, en stf.rs, agrega sin buscar) y volver a
+//! escribirlo (`posiciones_de`). Con las raices del estado desordenadas, que
+//! es un estado que la STF no escribe, las dos cosas y el ordenamiento por
+//! insercion vuelven a ser cuadraticos. Las mediciones, contra el original,
+//! estan en PROPUESTA.md.
 //!
 //! QUE NO CAMBIA. `root_to_slot` sigue siendo un `HashMap`: se construye con
 //! hasta 262.144 entradas y solo se consulta con `get`, nunca se recorre. Ahi
@@ -69,24 +73,68 @@ impl MapaVotos {
         }
     }
 
-    /// Busqueda lineal. Este es el costo del cambio.
+    /// `true` si la clave de la posicion `p` es `k`.
+    pub fn clave_es(&self, p: usize, k: &H256) -> bool {
+        match self.claves.get(p) {
+            Some(c) => c == k,
+            None => false,
+        }
+    }
+
+    /// Busqueda lineal: la primera posicion donde esta la clave. Corta apenas
+    /// la encuentra. Cuando la clave no esta recorre todo, y ese es el costo
+    /// de haber dejado el `HashMap`.
+    ///
+    /// La comparacion va en `clave_es` y no aca adentro: con el corte en la
+    /// condicion del `while`, ligar el `Some(c)` de un `.get()` adentro del
+    /// loop hace fallar a Aeneas con "Internal error".
     pub fn posicion(&self, k: &H256) -> Option<usize> {
         let mut i = 0;
         let mut encontrado: Option<usize> = None;
-        while i < self.claves.len() {
-            if encontrado.is_none() {
-                match self.claves.get(i) {
-                    Some(c) => {
-                        if c == k {
-                            encontrado = Some(i);
-                        }
-                    }
-                    None => {}
-                }
+        while encontrado.is_none() && i < self.claves.len() {
+            if self.clave_es(i, k) {
+                encontrado = Some(i);
             }
             i += 1;
         }
         encontrado
+    }
+
+    /// La posicion de cada una de las claves `buscadas`, en el orden en que
+    /// vienen: lo mismo que llamar a `posicion` con cada una.
+    ///
+    /// Existe por el costo. Buscar una por una es una pasada entera del mapa
+    /// por clave. Aca se prueba primero una posicion, la `pista`, que avanza
+    /// cada vez que acierta; solo si falla se busca de punta a punta. El mapa
+    /// tiene las raices que venian del estado en el orden del estado, que es
+    /// creciente, y al final las que agrego este bloque. Cuando `buscadas`
+    /// son las claves ordenadas, la pista acierta con todas las que venian del
+    /// estado, y se busca de punta a punta solo por las nuevas.
+    ///
+    /// Si el mapa no repite claves da lo mismo que `posicion`, con cualquier
+    /// orden. Y no las repite: `poner` y `poner_si_falta` buscan antes de
+    /// agregar, y `agregar` se usa solo con claves en orden creciente.
+    pub fn posiciones_de(&self, buscadas: &Vec<H256>) -> Vec<Option<usize>> {
+        let mut salida: Vec<Option<usize>> = Vec::new();
+        let mut pista = 0usize;
+        for i in 0..buscadas.len() {
+            let k = raiz_de(buscadas, i);
+            if self.clave_es(pista, &k) {
+                salida.push(Some(pista));
+                pista += 1;
+            } else {
+                salida.push(self.posicion(&k));
+            }
+        }
+        salida
+    }
+
+    /// Agrega la clave con esos votos al final, SIN buscar si ya estaba. El
+    /// que llama tiene que saber que no esta: `construir_mapa_directo` lo sabe
+    /// porque las claves le llegan en orden estrictamente creciente.
+    pub fn agregar(&mut self, k: H256, v: Vec<bool>) {
+        self.claves.push(k);
+        self.valores.push(v);
     }
 
     /// Agrega la clave con esos votos si no estaba. Si estaba, no la toca.

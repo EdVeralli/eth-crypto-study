@@ -82,10 +82,11 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 130 resultados (los veintiocho
-últimos, del 27 nov, son especificaciones exactas: qué devuelve o qué deja
+comentario del código de ethlambda verificado. Son 134 resultados (veintiocho,
+del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
-attestations). Se entregó
+attestations; los cuatro últimos, del 29 nov, dicen que los atajos de costo no
+cambian lo que se calcula). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
 9 y 10 del `README.md`. Desde la entrega, lo que llega a `master` lo lee
@@ -95,7 +96,9 @@ Al lado está `tooling/hax-lean/mini-stf-diferencial/` (27 nov 2026): corre los
 fuentes de `mini-stf` contra el crate real de ethlambda en `35c074b` y compara
 resultado y estado final. No se traduce a Lean ni forma parte de
 `regenerar.sh`. Incluye los archivos de `mini-stf/src` con `#[path]`, así que
-un cambio en esos fuentes hay que correrlo también ahí. Los cinco
+un cambio en esos fuentes hay que correrlo también ahí. Tiene además las
+mediciones de costo contra ethlambda (`medir.sh`, 29 nov 2026): si un cambio
+toca un loop de `mini-stf`, hay que volver a medir. Los cinco
 `#[cfg(not(hash_real))]` de `src/tipos.rs` son por donde enchufa el hash de
 ethlambda: van en un renglón que estaba en blanco para no correr ninguna línea
 del Lean generado, y no hay que moverlos.

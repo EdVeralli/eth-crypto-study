@@ -105,6 +105,13 @@ theorem bind_da_ok {α β : Type} {x : RustM α} {k : α → RustM β} {y : β}
   | fail e => simp at h
   | div => simp at h
 
+/-- Al reves: si el primer paso devolvio `a`, la secuencia es lo que sigue
+    con `a`. -/
+theorem bind_de_ok {α β : Type} {x : RustM α} {a : α} (h : x = ok a)
+    (k : α → RustM β) : (x >>= k) = k a := by
+  subst h
+  rfl
+
 /- ===========================================================================
    Teorema 2: la mitad de ST-3 que vive en `try_finalize`
 
@@ -569,6 +576,7 @@ theorem serialize_no_toca_justified
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   simp only [RustM.ok.injEq] at h
   subst h
   rfl
@@ -755,6 +763,7 @@ theorem serialize_no_toca_finalized
     (h : stf.serialize_justifications state j vc = ok state') :
     state'.latest_finalized = state.latest_finalized := by
   unfold stf.serialize_justifications at h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -1338,6 +1347,7 @@ theorem serialize_no_toca_historial
     (h : stf.serialize_justifications state j vc = ok state') :
     state'.historical_block_hashes = state.historical_block_hashes := by
   unfold stf.serialize_justifications at h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -2153,6 +2163,7 @@ theorem serialize_no_toca_header
     (h : stf.serialize_justifications state j vc = ok state') :
     state'.latest_block_header = state.latest_block_header := by
   unfold stf.serialize_justifications at h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -4255,6 +4266,7 @@ theorem serialize_no_toca_ventana
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   simp only [RustM.ok.injEq] at h
   subst h
   rfl
@@ -5941,10 +5953,37 @@ theorem raiz_de_total (v : alloc.vec.Vec tipos.H256) (i : Std.Usize) :
   unfold mapa.raiz_de
   hax_mvcgen
 
-theorem raiz_de_lista_total (v : alloc.vec.Vec tipos.H256) (i : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.raiz_de_lista v i ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.raiz_de_lista
+theorem posicion_en_total (v : alloc.vec.Vec (core.option.Option Std.Usize))
+    (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.posicion_en v i ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.posicion_en
   hax_mvcgen
+
+/-- Lo que hay en el lugar `i` de una lista de posiciones; nada si el lugar
+    no existe. -/
+def posDe (ps : alloc.vec.Vec (core.option.Option Std.Usize)) (i : Std.Usize) :
+    core.option.Option Std.Usize :=
+  match ps.val[i.val]? with
+  | none => none
+  | some p => p
+
+/-- `posicion_en`, como funcion. -/
+theorem posicion_en_eq (v : alloc.vec.Vec (core.option.Option Std.Usize))
+    (i : Std.Usize) : stf.posicion_en v i = ok (posDe v i) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq v
+  unfold stf.posicion_en posDe
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s i), hv]
+  cases v.val[i.val]? <;> rfl
+
+/-- De una especificacion total y de lo que devolvio la funcion, lo que
+    dice la especificacion de ese valor. -/
+theorem de_total {α : Type} {x : RustM α} {P : α → Prop}
+    (h : ⦃ ⌜ True ⌝ ⦄ x ⦃ ⇓ r => ⌜ P r ⌝ ⦄) {a : α} (ha : x = ok a) : P a := by
+  obtain ⟨r, hr, hp⟩ := of_triple_total h
+  rw [hr] at ha
+  simp only [RustM.ok.injEq] at ha
+  subst ha
+  exact hp
 
 theorem voto_total (m : mapa.MapaVotos) (p i : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.voto m p i ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
@@ -6079,9 +6118,26 @@ theorem is_none_total {T : Type} (o : core.option.Option T) :
   triple_total_of (by
     cases o <;> simp [core.option.Option.is_none, core.option.Option.is_some])
 
+/-- `clave_es`, como funcion de lo que hay en la posicion. -/
+theorem clave_es_eq (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    mapa.MapaVotos.clave_es m p k =
+      (match m.claves.val[p.val]? with
+       | none => ok false
+       | some c => tipos.H256.Insts.CoreCmpPartialEqH256.eq c k) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq m.claves
+  unfold mapa.MapaVotos.clave_es
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s p), hv]
+  cases m.claves.val[p.val]? <;> rfl
+
+theorem clave_es_total (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.clave_es m p k ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  rw [clave_es_eq]
+  cases m.claves.val[p.val]? with
+  | none => exact triple_total_of ⟨false, rfl, trivial⟩
+  | some c => exact h256_eq_total c k
+
 section
-attribute [local spec] vec_len_total is_none_total vec_deref_total
-  slice_get_total h256_eq_total
+attribute [local spec] vec_len_total is_none_total clave_es_total
 
 /-- La busqueda lineal termina y no entra en panico. -/
 theorem posicion_loop_total (m : mapa.MapaVotos) (k : tipos.H256)
@@ -6098,9 +6154,8 @@ theorem posicion_loop_total (m : mapa.MapaVotos) (k : tipos.H256)
     obtain ⟨i, enc⟩ := x
     unfold mapa.MapaVotos.posicion_loop.body
     hax_mvcgen
-    -- `i + 1` no desborda porque `i` es menor que el largo, y la distancia
-    -- al final baja en cada vuelta.
     all_goals first
+      | trivial
       | (exfalso; scalar_tac)
       | (refine ⟨trivial, Or.inl ?_⟩; scalar_tac)
 end
@@ -6120,7 +6175,7 @@ theorem volcar_loop_total (n : Std.Usize) (d0 : ssz.SszBitlist 1073741824#usize)
     (m : mapa.MapaVotos) (base p : Std.Usize)
     (hbase : base.val + n.val ≤ d0.bits.val.length) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.volcar_votos_loop { start := 0#usize, «end» := n } d0 m base p
+    stf.volcar_votos_loop { start := 0#usize, «end» := n } d0 m p base
     ⦃ ⇓ r => ⌜ r.bits.val.length = d0.bits.val.length ⌝ ⦄ := by
   unfold stf.volcar_votos_loop
   apply Aeneas.Std.loop_spec
@@ -6156,19 +6211,19 @@ theorem volcar_loop_total (n : Std.Usize) (d0 : ssz.SszBitlist 1073741824#usize)
 end
 
 section
-attribute [local spec] posicion_loop_total largo_votos_total volcar_loop_total
+attribute [local spec] largo_votos_total volcar_loop_total
 
 /-- `volcar_votos` no entra en panico si cada lista de votos, puesta a partir
     de `base`, entra en el destino. No cambia el largo del destino. -/
 theorem volcar_votos_total (d : ssz.SszBitlist 1073741824#usize)
-    (m : mapa.MapaVotos) (root : tipos.H256) (base : Std.Usize)
+    (m : mapa.MapaVotos) (o : core.option.Option Std.Usize) (base : Std.Usize)
     (h0 : base.val ≤ d.bits.val.length)
     (hv : ∀ v ∈ m.valores.val, base.val + v.val.length ≤ d.bits.val.length) :
-    ⦃ ⌜ True ⌝ ⦄ stf.volcar_votos d m root base
+    ⦃ ⌜ True ⌝ ⦄ stf.volcar_votos d m o base
     ⦃ ⇓ r => ⌜ r.bits.val.length = d.bits.val.length ⌝ ⦄ := by
   unfold stf.volcar_votos
   hax_mvcgen
-  rename_i o idx ho n hn
+  rename_i n hn
   rcases hn with h | ⟨v, hmem, h⟩
   · omega
   · have := hv v hmem
@@ -6176,17 +6231,18 @@ theorem volcar_votos_total (d : ssz.SszBitlist 1073741824#usize)
 end
 
 section
-attribute [local spec] raiz_de_lista_total volcar_votos_total
+attribute [local spec] posicion_en_total volcar_votos_total
 
 /-- El loop de `serialize_justifications`: una vuelta por raiz, y cada vuelta
     vuelca en su propio tramo de `validator_count` bits. -/
 theorem serialize_loop_total (n vc : Std.Usize) (m : mapa.MapaVotos)
-    (roots : alloc.vec.Vec tipos.H256) (jv0 : ssz.SszBitlist 1073741824#usize)
+    (ps : alloc.vec.Vec (core.option.Option Std.Usize))
+    (jv0 : ssz.SszBitlist 1073741824#usize)
     (hv : ∀ v ∈ m.valores.val, v.val.length ≤ vc.val)
     (hlen : jv0.bits.val.length = n.val * vc.val) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc roots
-      jv0 0#usize
+    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc jv0 ps
+      0#usize
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.serialize_justifications_loop
   apply Aeneas.Std.loop_spec
@@ -6206,7 +6262,6 @@ theorem serialize_loop_total (n vc : Std.Usize) (m : mapa.MapaVotos)
     simp only at hend hle hl hb
     subst hend
     have hprop := jv.bits.property
-    -- El tramo siguiente entra: `(i + 1) * vc ≤ n * vc` cuando `i < n`.
     have tramo : ∀ a b c : Nat, a < b → a * c + c ≤ b * c := by
       intro a b c h
       have := Nat.mul_le_mul_right c (Nat.succ_le_of_lt h)
@@ -6214,20 +6269,16 @@ theorem serialize_loop_total (n vc : Std.Usize) (m : mapa.MapaVotos)
       exact this
     unfold stf.serialize_justifications_loop.body
     hax_mvcgen
-    -- 1. `base` cae adentro del destino.
     · rename_i hlt s hs r
       have := tramo _ _ vc.val hlt
       omega
-    -- 2. Cada lista de votos, puesta a partir de `base`, entra.
     · rename_i hlt s hs r v hmem
       have := tramo _ _ vc.val hlt
       have := hv v hmem
       omega
-    -- 3. Se avanza un tramo, y el contador baja.
     · rename_i hlt s hs r jv' hjv b hbb
       refine ⟨⟨trivial, by omega, by omega, ?_⟩, Or.inl (by omega)⟩
       rw [hbb, hb, hs, Nat.add_mul, Nat.one_mul]
-    -- 4. `base + validator_count` no desborda.
     · rename_i hlt s hs r jv' hjv hov
       have := tramo _ _ vc.val hlt
       exfalso
@@ -6243,8 +6294,57 @@ theorem with_length_cabe_total (N l : Std.Usize) (h : l.val ≤ N.val) :
   exact triple_total_of ⟨r, hr, b, hb, by rw [hbits]; simp⟩
 
 section
+attribute [local spec] raiz_de_total clave_es_total posicion_loop_total push_total
+  vec_new_total vec_len_total
+
+theorem posiciones_de_loop_total (n : Std.Usize) (m : mapa.MapaVotos)
+    (bs : alloc.vec.Vec tipos.H256)
+    (s0 : alloc.vec.Vec (core.option.Option Std.Usize)) (hs0 : s0.val.length = 0) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.posiciones_de_loop { start := 0#usize, «end» := n } m bs s0 0#usize
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold mapa.MapaVotos.posiciones_de_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) ×
+              (alloc.vec.Vec (core.option.Option Std.Usize)) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.1.val.length = x.1.start.val ∧ x.2.2.val ≤ x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, ?_, ?_, ?_⟩ <;> simp [hs0]
+  · intro x hinv
+    obtain ⟨iter, sal, pista⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl, hp⟩ := hinv
+    simp only at hend hle hl hp
+    subst hend
+    unfold mapa.MapaVotos.posiciones_de_loop.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (exfalso; scalar_tac)
+      | (refine ⟨⟨trivial, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (refine ⟨⟨trivial, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> omega)
+      | (show sal.val.length = hasta.val; scalar_tac)
+
+/-- Averiguar donde esta cada raiz no entra en panico, y devuelve una
+    posicion por raiz buscada. -/
+theorem posiciones_de_total (m : mapa.MapaVotos) (bs : alloc.vec.Vec tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.posiciones_de m bs
+    ⦃ ⇓ r => ⌜ r.val.length = bs.val.length ⌝ ⦄ := by
+  unfold mapa.MapaVotos.posiciones_de
+  hax_mvcgen [posiciones_de_loop_total]
+  all_goals first
+    | omega
+    | scalar_tac
+    | simp_all
+end
+
+section
 attribute [local spec] claves_ordenadas_total vec_len_total with_length_cabe_total
-  expect_total serialize_loop_total try_from_total
+  expect_total serialize_loop_total try_from_total posiciones_de_total
 
 theorem serialize_justifications_total_spec (state : tipos.State)
     (m : mapa.MapaVotos) (vc : Std.Usize)
@@ -6256,26 +6356,25 @@ theorem serialize_justifications_total_spec (state : tipos.State)
     intro a ha
     have := Nat.mul_le_mul ha hvc
     omega
+  have hprod : ∀ a : Nat, a ≤ 262144 → a * vc.val ≤ 1073741824 := by
+    intro a ha
+    have := Nat.mul_le_mul ha hvc
+    omega
   unfold stf.serialize_justifications
   hax_mvcgen
-  -- 1. El largo pedido a `with_length` entra en la capacidad.
   · rename_i roots hr n hn i hi
     have := hprod n.val (by omega)
     scalar_tac
-  -- 2. El `expect` de `with_length`.
   · rename_i roots hr n hn i hi r hex
     obtain ⟨b, hb, -⟩ := hex
     exact ⟨b, hb⟩
-  -- 3. El destino mide `raices * validator_count`.
-  · rename_i roots hr n hn i hi r hex b hb
+  · rename_i roots hr n hn i hi r hex b hb ps hps
     obtain ⟨b', hb', hlen⟩ := hex
     rw [hb'] at hb
     cases hb
     omega
-  -- 4. Las raices entran en `justifications_roots`.
-  · rename_i roots hr n hn i hi r hex b hb jv
+  · rename_i roots hr n hn i hi r hex b hb ps hps jv
     scalar_tac
-  -- 5. `raices * validator_count` no desborda.
   · rename_i roots hr n hn hov
     have := hprod n.val (by omega)
     exfalso
@@ -6980,7 +7079,7 @@ section
 attribute [local spec] raiz_just_trivial_spec votos_del_segmento_largo_spec
   poner_acotados_spec
 
-theorem construir_mapa_loop_spec (it : core.ops.range.Range Std.Usize)
+theorem construir_mapa_buscando_loop_spec (it : core.ops.range.Range Std.Usize)
     (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
     (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
     (sb : ssz.SszBitlist 262144#usize)
@@ -6989,10 +7088,10 @@ theorem construir_mapa_loop_spec (it : core.ops.range.Range Std.Usize)
     (sb1 : ssz.SszBitlist 1073741824#usize) (vc : Std.Usize)
     (m0 : mapa.MapaVotos) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.construir_mapa_de_votos_loop it sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    stf.construir_mapa_buscando_loop it sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ VotosAcotados vc.val m0 → VotosAcotados vc.val r ⌝) ⦄ := by
-  unfold stf.construir_mapa_de_votos_loop
+  unfold stf.construir_mapa_buscando_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
        VotosAcotados vc.val m0 → VotosAcotados vc.val x.2)
@@ -7004,7 +7103,7 @@ theorem construir_mapa_loop_spec (it : core.ops.range.Range Std.Usize)
     obtain ⟨iter, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     simp only at hinv
-    unfold stf.construir_mapa_de_votos_loop.body
+    unfold stf.construir_mapa_buscando_loop.body
     hax_mvcgen
     all_goals try (refine ⟨?_, Or.inr ?_⟩)
     all_goals try first
@@ -7018,18 +7117,112 @@ theorem construir_mapa_loop_spec (it : core.ops.range.Range Std.Usize)
 end
 
 section
-attribute [local spec] nuevo_spec ssz_len_spec construir_mapa_loop_spec
+attribute [local spec] nuevo_spec ssz_len_spec construir_mapa_buscando_loop_spec
 
-/-- El mapa que arma `construir_mapa_de_votos` tiene todas sus listas de
+/-- El mapa que arma `construir_mapa_buscando` tiene todas sus listas de
     votos del largo `validator_count`, o menos. -/
-theorem construir_mapa_acotados_spec (st : tipos.State) (vc : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+theorem construir_mapa_buscando_acotados_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_buscando st vc
     ⦃ PostCond.mayThrow (fun r => ⌜ VotosAcotados vc.val r ⌝) ⦄ := by
-  unfold stf.construir_mapa_de_votos
+  unfold stf.construir_mapa_buscando
   hax_mvcgen
   rename_i n hn i r hr
   exact hr (acotados_vacio _ n hn)
 end
+
+/-- `agregar` pone la clave y la lista al final, y nada mas. -/
+theorem agregar_eq (m : mapa.MapaVotos) (k : tipos.H256) (v : alloc.vec.Vec Bool)
+    (r : mapa.MapaVotos) (h : mapa.MapaVotos.agregar m k v = ok r) :
+    r.claves.val = m.claves.val ++ [k] ∧ r.valores.val = m.valores.val ++ [v] := by
+  unfold mapa.MapaVotos.agregar at h
+  obtain ⟨v1, h1, h⟩ := bind_da_ok h
+  obtain ⟨v2, h2, h⟩ := bind_da_ok h
+  simp only [RustM.ok.injEq] at h
+  subst h
+  exact ⟨of_triple_mayThrow (MV.push_largo_spec _ _) h1,
+         of_triple_mayThrow (MV.push_largo_spec _ _) h2⟩
+
+/-- `agregar` suma al mapa la lista que le pasan, y ninguna otra. -/
+theorem agregar_acotados_spec (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.agregar m k v
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ ∀ c, VotosAcotados c m → v.val.length ≤ c → VotosAcotados c r ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr c hc hv y hy => by
+    rw [(agregar_eq m k v r hr).2] at hy
+    rcases List.mem_append.mp hy with h | h
+    · exact hc y h
+    · simp at h
+      rw [h]
+      exact hv)
+
+section
+attribute [local spec] raiz_just_trivial_spec votos_del_segmento_largo_spec
+  agregar_acotados_spec
+
+theorem construir_mapa_directo_loop_spec (it : core.ops.range.Range Std.Usize)
+    (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
+    (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
+    (sb : ssz.SszBitlist 262144#usize)
+    (sl1 : ssz.SszList tipos.Validator 4096#usize)
+    (sl2 : ssz.SszList tipos.H256 262144#usize)
+    (sb1 : ssz.SszBitlist 1073741824#usize) (vc : Std.Usize)
+    (m0 : mapa.MapaVotos) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_directo_loop it sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ VotosAcotados vc.val m0 → VotosAcotados vc.val r ⌝) ⦄ := by
+  unfold stf.construir_mapa_directo_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       VotosAcotados vc.val m0 → VotosAcotados vc.val x.2)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · intro h
+    exact h
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    simp only at hinv
+    unfold stf.construir_mapa_directo_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | assumption
+      | simp [PostCond.mayThrow]
+    rename_i hlt s hs r v hv p hp
+    intro h0
+    exact hp vc.val (hinv h0) (by omega)
+end
+
+section
+attribute [local spec] nuevo_spec ssz_len_spec construir_mapa_directo_loop_spec
+
+theorem construir_mapa_directo_acotados_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_directo st vc
+    ⦃ PostCond.mayThrow (fun r => ⌜ VotosAcotados vc.val r ⌝) ⦄ := by
+  unfold stf.construir_mapa_directo
+  hax_mvcgen
+  rename_i n hn i r hr
+  exact hr (acotados_vacio _ n hn)
+end
+
+/-- El mapa que arma `construir_mapa_de_votos` tiene todas sus listas de
+    votos del largo `validator_count`, o menos. Por cualquiera de los dos
+    caminos. -/
+theorem construir_mapa_acotados_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+    ⦃ PostCond.mayThrow (fun r => ⌜ VotosAcotados vc.val r ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold stf.construir_mapa_de_votos at hr
+    obtain ⟨b, hb, hr⟩ := bind_da_ok hr
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte] at hr
+      exact of_triple_mayThrow (MV.construir_mapa_buscando_acotados_spec st vc) hr
+    · simp only [↓reduceIte] at hr
+      exact of_triple_mayThrow (construir_mapa_directo_acotados_spec st vc) hr)
 
 section
 attribute [local spec] is_none_spec dato_en_spec bits_en_uno_en_spec
@@ -7151,8 +7344,9 @@ end MV
      iterador de slice; la medida de terminacion es lo que le queda al
      iterador.
    - el avance de un rango de `u64`. La biblioteca de hax trae ese lema para
-     `usize` y para `i32`, no para `u64`, y `hay_slot_justificable` recorre
-     slots. El de `u64` tiene un paso mas: convierte el `1` de `usize`.
+     `usize` y para `i32`, no para `u64`. Lo usaba `hay_slot_justificable`
+     hasta que paso a cortar al encontrar; lo sigue usando
+     `construir_root_to_slot`. Tiene un paso mas: convierte el `1` de `usize`.
 
    Controles negativos, en la bitacora: sin "source anterior al target" queda
    abierto el desborde de `source.slot + 1`; sin la capacidad de la ventana
@@ -7412,7 +7606,7 @@ theorem tf_loop_total (n : Std.Usize) (fs : Std.U64) (j : mapa.MapaVotos)
 end
 
 /- El rango de `u64`. La biblioteca de hax trae este lema para `usize` y
-   para `i32`; para `u64` no, y `hay_slot_justificable` recorre slots. -/
+   para `i32`; para `u64` no, y `construir_root_to_slot` recorre slots. -/
 
 theorem u64_max_en_usize : (UScalar.cast UScalarTy.Usize core.num.U64.MAX).val ≠ 0 := by
   rw [UScalar.cast_val_eq]
@@ -7464,26 +7658,28 @@ theorem IteratorRange_next_spec_u64 (i e : Std.U64) {Q}
 
 
 section
-attribute [local spec] slot_is_justifiable_total_spec IteratorRange_next_spec_u64
+attribute [local spec] slot_is_justifiable_total_spec
 
 /-- El loop que busca un slot justificable en el medio. -/
-theorem hay_slot_loop_total (a b f : Std.U64) (h0 : Bool) :
+theorem hay_slot_loop_total (hasta f : Std.U64) (h0 : Bool) (s0 : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.hay_slot_justificable_loop { start := a, «end» := b } f h0
+    stf.hay_slot_justificable_loop hasta f h0 s0
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.hay_slot_justificable_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun _ : (core.ops.range.Range Std.U64) × Bool => True)
+    (inv := fun _ : Bool × Std.U64 => True)
     (γ := Nat) (rel := (· < ·))
-    (termination := fun x => x.1.«end».val - x.1.start.val)
+    (termination := fun x => hasta.val - x.2.val)
   · exact Nat.lt_wfRel.wf
   · trivial
   · intro x _
-    obtain ⟨iter, hay⟩ := x
-    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hay, slot⟩ := x
     unfold stf.hay_slot_justificable_loop.body
     hax_mvcgen
-    all_goals (refine ⟨trivial, Or.inl ?_⟩; omega)
+    all_goals first
+      | trivial
+      | (exfalso; scalar_tac)
+      | (refine ⟨trivial, Or.inl ?_⟩; scalar_tac)
 end
 
 theorem inc_fin_total (s : Str) :
@@ -7733,53 +7929,60 @@ theorem bits_en_uno_total
 end
 
 section
-attribute [local spec] ssz_get_total attdata_eq_total
+attribute [local spec] vec_deref_total slice_get_total attdata_eq_total
 
-theorem dato_repetido_loop_total (a b : Std.Usize)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
-    (actual : tipos.AttestationData) (r0 : Bool) :
-    ⦃ ⌜ True ⌝ ⦄
-    stf.dato_repetido_antes_loop { start := a, «end» := b } atts actual r0
-    ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.dato_repetido_antes_loop
-  apply Aeneas.Std.loop_spec
-    (inv := fun _ : (core.ops.range.Range Std.Usize) × Bool => True)
-    (γ := Nat) (rel := (· < ·))
-    (termination := fun x => x.1.«end».val - x.1.start.val)
-  · exact Nat.lt_wfRel.wf
-  · trivial
-  · intro x _
-    obtain ⟨iter, rep⟩ := x
-    obtain ⟨desde, hasta⟩ := iter
-    unfold stf.dato_repetido_antes_loop.body
-    hax_mvcgen
-    all_goals (refine ⟨trivial, Or.inl ?_⟩; omega)
-
-theorem dato_repetido_total
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (i : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.dato_repetido_antes atts i ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.dato_repetido_antes
-  hax_mvcgen [dato_repetido_loop_total]
+theorem dato_es_total (v : alloc.vec.Vec tipos.AttestationData) (j : Std.Usize)
+    (d : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_es v j d ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.dato_es
+  hax_mvcgen
 end
 
 section
-attribute [local spec] dato_repetido_total ssz_len_total
+attribute [local spec] vec_len_total dato_es_total
+
+/-- Buscar un dato entre los ya vistos termina y no entra en panico. -/
+theorem dato_visto_loop_total (v : alloc.vec.Vec tipos.AttestationData)
+    (d : tipos.AttestationData) (e0 : Bool) (j0 : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_visto_loop v d e0 j0 ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.dato_visto_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun _ : Bool × Std.Usize => True)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => v.val.length - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · trivial
+  · intro x _
+    obtain ⟨esta, j⟩ := x
+    unfold stf.dato_visto_loop.body
+    hax_mvcgen
+    all_goals first
+      | trivial
+      | (exfalso; scalar_tac)
+      | (refine ⟨trivial, Or.inl ?_⟩; scalar_tac)
+end
+
+section
+attribute [local spec] dato_en_total dato_visto_loop_total push_total ssz_len_total
+  vec_new_total vec_len_total
 
 theorem contar_loop_total (n : Std.Usize)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (v0 : alloc.vec.Vec tipos.AttestationData) (hv0 : v0.val.length = 0) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.contar_datos_distintos_loop { start := 0#usize, «end» := n } atts 0#usize
+    stf.contar_datos_distintos_loop { start := 0#usize, «end» := n } atts v0
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.contar_datos_distintos_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × Std.Usize =>
-       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val ≤ x.1.start.val)
+    (inv := fun x : (core.ops.range.Range Std.Usize) ×
+              (alloc.vec.Vec tipos.AttestationData) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.length ≤ x.1.start.val)
     (γ := Nat) (rel := (· < ·))
     (termination := fun x => x.1.«end».val - x.1.start.val)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨rfl, by simp, by simp⟩
+  · exact ⟨rfl, by simp, by simp [hv0]⟩
   · intro x hinv
-    obtain ⟨iter, c⟩ := x
+    obtain ⟨iter, vistos⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     obtain ⟨hend, hle, hc⟩ := hinv
     simp only at hend hle hc
@@ -7787,7 +7990,9 @@ theorem contar_loop_total (n : Std.Usize)
     unfold stf.contar_datos_distintos_loop.body
     hax_mvcgen
     all_goals first
+      | trivial
       | omega
+      | scalar_tac
       | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
       | (exfalso; scalar_tac)
 
@@ -7797,59 +8002,93 @@ theorem contar_datos_total
     ⦃ ⌜ True ⌝ ⦄ stf.contar_datos_distintos atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.contar_datos_distintos
   hax_mvcgen [contar_loop_total]
+  all_goals first
+    | trivial
+    | assumption
+    | simp_all
 end
 
 section
 attribute [local spec] raiz_justificacion_total h256_eq_total ssz_len_total
 
-theorem hay_raiz_cero_loop_total (a b : Std.Usize)
-    (roots : ssz.SszList tipos.H256 262144#usize) (h0 : Bool) :
-    ⦃ ⌜ True ⌝ ⦄ stf.hay_raiz_cero_loop { start := a, «end» := b } roots h0
-    ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+theorem hay_raiz_cero_loop_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (h0 : Bool) (i0 : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.hay_raiz_cero_loop roots h0 i0 ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.hay_raiz_cero_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun _ : (core.ops.range.Range Std.Usize) × Bool => True)
+    (inv := fun _ : Bool × Std.Usize => True)
     (γ := Nat) (rel := (· < ·))
-    (termination := fun x => x.1.«end».val - x.1.start.val)
+    (termination := fun x => roots.items.val.length - x.2.val)
   · exact Nat.lt_wfRel.wf
   · trivial
   · intro x _
-    obtain ⟨iter, hay⟩ := x
-    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hay, i⟩ := x
     unfold stf.hay_raiz_cero_loop.body
     hax_mvcgen
-    all_goals (refine ⟨trivial, Or.inl ?_⟩; omega)
+    all_goals first
+      | trivial
+      | (exfalso; scalar_tac)
+      | (refine ⟨trivial, Or.inl ?_⟩; scalar_tac)
+end
 
 /-- Buscar la raiz cero no entra en panico. -/
 theorem hay_raiz_cero_total (roots : ssz.SszList tipos.H256 262144#usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.hay_raiz_cero roots ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.hay_raiz_cero
-  hax_mvcgen [hay_raiz_cero_loop_total]
+    ⦃ ⌜ True ⌝ ⦄ stf.hay_raiz_cero roots ⦃ ⇓ _ => ⌜ True ⌝ ⦄ :=
+  hay_raiz_cero_loop_total roots false 0#usize
+
+section
+attribute [local spec] raiz_justificacion_total lt_default_total ssz_len_total
+
+theorem raices_en_orden_loop_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (e0 : Bool) (i0 : Std.Usize) (hi : 1 ≤ i0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden_loop roots e0 i0 ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.raices_en_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize => 1 ≤ x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => roots.items.val.length - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact hi
+  · intro x hinv
+    obtain ⟨eo, i⟩ := x
+    simp only at hinv
+    unfold stf.raices_en_orden_loop.body
+    hax_mvcgen
+    all_goals first
+      | trivial
+      | (exfalso; scalar_tac)
+      | (refine ⟨?_, Or.inl ?_⟩ <;> scalar_tac)
 end
+
+/-- Mirar si las raices vienen en orden no entra en panico. -/
+theorem raices_en_orden_total (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden roots ⦃ ⇓ _ => ⌜ True ⌝ ⦄ :=
+  raices_en_orden_loop_total roots true 1#usize (by decide)
 
 section
 attribute [local spec] is_none_total bit_en_total bits_largo_total
 
-theorem primer_bit_loop_total (a b : Std.Usize)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (idx : Std.Usize)
-    (e0 : core.option.Option Std.Usize) :
+theorem primer_bit_loop_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (idx largo : Std.Usize) (e0 : core.option.Option Std.Usize) (i0 : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.primer_bit_fuera_de_rango_loop { start := a, «end» := b } atts idx e0
+    stf.primer_bit_fuera_de_rango_loop atts idx largo e0 i0
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.primer_bit_fuera_de_rango_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun _ : (core.ops.range.Range Std.Usize) ×
-              (core.option.Option Std.Usize) => True)
+    (inv := fun _ : (core.option.Option Std.Usize) × Std.Usize => True)
     (γ := Nat) (rel := (· < ·))
-    (termination := fun x => x.1.«end».val - x.1.start.val)
+    (termination := fun x => largo.val - x.2.val)
   · exact Nat.lt_wfRel.wf
   · trivial
   · intro x _
-    obtain ⟨iter, enc⟩ := x
-    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨enc, i⟩ := x
     unfold stf.primer_bit_fuera_de_rango_loop.body
     hax_mvcgen
-    all_goals (refine ⟨trivial, Or.inl ?_⟩; omega)
+    all_goals first
+      | trivial
+      | (exfalso; scalar_tac)
+      | (refine ⟨trivial, Or.inl ?_⟩; scalar_tac)
 
 /-- Buscar el primer bit fuera de rango no entra en panico. -/
 theorem primer_bit_total
@@ -8147,7 +8386,7 @@ section
 attribute [local spec] raiz_justificacion_total votos_del_segmento_total
   poner_total nuevo_total ssz_len_total
 
-theorem construir_mapa_loop_total (n : Std.Usize)
+theorem construir_mapa_buscando_loop_total (n : Std.Usize)
     (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
     (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
     (sb : ssz.SszBitlist 262144#usize)
@@ -8159,14 +8398,14 @@ theorem construir_mapa_loop_total (n : Std.Usize)
     (hc : m0.claves.val.length + n.val ≤ Usize.max)
     (hv : m0.valores.val.length + n.val ≤ Usize.max) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.construir_mapa_de_votos_loop { start := 0#usize, «end» := n }
+    stf.construir_mapa_buscando_loop { start := 0#usize, «end» := n }
       sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
     ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m0.claves.val.length + n.val ∧
                 r.valores.val.length ≤ m0.valores.val.length + n.val ⌝ ⦄ := by
   have tramo : ∀ a b k : Nat, a < b → (a + 1) * k ≤ b * k := by
     intro a b k h
     exact Nat.mul_le_mul_right k (Nat.succ_le_of_lt h)
-  unfold stf.construir_mapa_de_votos_loop
+  unfold stf.construir_mapa_buscando_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
@@ -8182,7 +8421,7 @@ theorem construir_mapa_loop_total (n : Std.Usize)
     obtain ⟨hend, hle, h1, h2⟩ := hinv
     simp only at hend hle h1 h2
     subst hend
-    unfold stf.construir_mapa_de_votos_loop.body
+    unfold stf.construir_mapa_buscando_loop.body
     hax_mvcgen
     all_goals first
       | omega
@@ -8192,19 +8431,118 @@ theorem construir_mapa_loop_total (n : Std.Usize)
 
 /-- Armar el mapa de votos desde el estado no entra en panico, si
     `raices * validator_count` no desborda. -/
-theorem construir_mapa_total (st : tipos.State) (vc : Std.Usize)
+theorem construir_mapa_buscando_total (st : tipos.State) (vc : Std.Usize)
     (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max) :
-    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_buscando st vc
     ⦃ ⇓ r => ⌜ r.claves.val.length ≤ st.justifications_roots.items.val.length ∧
                 r.valores.val.length ≤ st.justifications_roots.items.val.length ⌝ ⦄ := by
-  unfold stf.construir_mapa_de_votos
-  hax_mvcgen [construir_mapa_loop_total]
+  unfold stf.construir_mapa_buscando
+  hax_mvcgen [construir_mapa_buscando_loop_total]
   all_goals first
     | (rename_i n hn i hi; rw [hi]; exact hprod)
     | (rename_i n hn i hi; obtain ⟨ha, hb⟩ := hn; scalar_tac)
     | (rename_i n hn i hi r hr; obtain ⟨ha, hb⟩ := hn; obtain ⟨hr1, hr2⟩ := hr;
        refine ⟨?_, ?_⟩ <;> omega)
 end
+
+section
+attribute [local spec] push_total
+
+/-- `agregar` no entra en panico si hay lugar para una entrada mas, y agrega
+    exactamente una. -/
+theorem agregar_total (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool)
+    (hc : m.claves.val.length < Usize.max)
+    (hv : m.valores.val.length < Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.agregar m k v
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m.claves.val.length + 1 ∧
+                r.valores.val.length ≤ m.valores.val.length + 1 ⌝ ⦄ := by
+  unfold mapa.MapaVotos.agregar
+  hax_mvcgen
+  all_goals first
+    | omega
+    | scalar_tac
+    | (refine ⟨?_, ?_⟩ <;> simp_all <;> omega)
+end
+
+section
+attribute [local spec] raiz_justificacion_total votos_del_segmento_total
+  agregar_total nuevo_total ssz_len_total
+
+theorem construir_mapa_directo_loop_total (n : Std.Usize)
+    (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
+    (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
+    (sb : ssz.SszBitlist 262144#usize)
+    (sl1 : ssz.SszList tipos.Validator 4096#usize)
+    (sl2 : ssz.SszList tipos.H256 262144#usize)
+    (sb1 : ssz.SszBitlist 1073741824#usize) (vc : Std.Usize)
+    (m0 : mapa.MapaVotos)
+    (hprod : n.val * vc.val ≤ Usize.max)
+    (hc : m0.claves.val.length + n.val ≤ Usize.max)
+    (hv : m0.valores.val.length + n.val ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_directo_loop { start := 0#usize, «end» := n }
+      sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m0.claves.val.length + n.val ∧
+                r.valores.val.length ≤ m0.valores.val.length + n.val ⌝ ⦄ := by
+  have tramo : ∀ a b k : Nat, a < b → (a + 1) * k ≤ b * k := by
+    intro a b k h
+    exact Nat.mul_le_mul_right k (Nat.succ_le_of_lt h)
+  unfold stf.construir_mapa_directo_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
+       x.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, h1, h2⟩ := hinv
+    simp only at hend hle h1 h2
+    subst hend
+    unfold stf.construir_mapa_directo_loop.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | (refine ⟨⟨trivial, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> omega)
+      | (refine ⟨?_, ?_⟩ <;> omega)
+      | (rename_i hlt s hs r; have := tramo _ _ vc.val hlt; omega)
+
+theorem construir_mapa_directo_total (st : tipos.State) (vc : Std.Usize)
+    (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_directo st vc
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ st.justifications_roots.items.val.length ∧
+                r.valores.val.length ≤ st.justifications_roots.items.val.length ⌝ ⦄ := by
+  unfold stf.construir_mapa_directo
+  hax_mvcgen [construir_mapa_directo_loop_total]
+  all_goals first
+    | (rename_i n hn i hi; rw [hi]; exact hprod)
+    | (rename_i n hn i hi; obtain ⟨ha, hb⟩ := hn; scalar_tac)
+    | (rename_i n hn i hi r hr; obtain ⟨ha, hb⟩ := hn; obtain ⟨hr1, hr2⟩ := hr;
+       refine ⟨?_, ?_⟩ <;> omega)
+end
+
+/-- Armar el mapa de votos desde el estado no entra en panico, si
+    `raices * validator_count` no desborda. Por cualquiera de los dos
+    caminos. -/
+theorem construir_mapa_total (st : tipos.State) (vc : Std.Usize)
+    (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ st.justifications_roots.items.val.length ∧
+                r.valores.val.length ≤ st.justifications_roots.items.val.length ⌝ ⦄ := by
+  obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total st.justifications_roots)
+  apply triple_total_of
+  unfold stf.construir_mapa_de_votos
+  rw [bind_de_ok hb]
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    exact of_triple_total (NP6.construir_mapa_buscando_total st vc hprod)
+  · simp only [↓reduceIte]
+    exact of_triple_total (NP6.construir_mapa_directo_total st vc hprod)
 
 /- El `HashMap` de raices a slots. Que `new`, `get` e `insert` devuelven
    era una hipotesis hasta el 19 nov 2026; ahora es `hashmap_devuelve`. -/
@@ -9000,6 +9338,7 @@ theorem serialize_no_toca_validadores
     (h : stf.serialize_justifications state j vc = ok state') :
     state'.validators = state.validators := by
   unfold stf.serialize_justifications at h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -10365,6 +10704,7 @@ theorem serialize_escribe_ordenado (state state' : tipos.State)
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨_, _, h⟩ := bind_da_ok h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
   obtain ⟨r1, hr1, h⟩ := bind_da_ok h
   obtain ⟨sl, hsl, h⟩ := bind_da_ok h
   simp only [RustM.ok.injEq] at h
@@ -10552,9 +10892,38 @@ theorem h256_eq_refl_spec (a b : tipos.H256) :
   unfold tipos.H256.Insts.CoreCmpPartialEqH256.eq
   exact array_eq_loop_refl_spec a b
 
+/-- Si `clave_es` dice que si, la clave de esa posicion es la buscada. -/
+theorem clave_es_esta (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256)
+    (h : mapa.MapaVotos.clave_es m p k = ok true) :
+    m.claves.val[p.val]? = some k := by
+  rw [NP4.clave_es_eq] at h
+  cases hc : m.claves.val[p.val]? with
+  | none =>
+    rw [hc] at h
+    have h' : (ok false : RustM Bool) = ok true := h
+    simp at h'
+  | some c =>
+    rw [hc] at h
+    have h' : tipos.H256.Insts.CoreCmpPartialEqH256.eq c k = ok true := h
+    rw [ST7.h256_eq_true c k h']
+
+/-- Y si la clave de esa posicion es la buscada, `clave_es` dice que si. -/
+theorem clave_es_refl (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256)
+    (r : Bool) (hk : m.claves.val[p.val]? = some k)
+    (h : mapa.MapaVotos.clave_es m p k = ok r) : r = true := by
+  rw [NP4.clave_es_eq, hk] at h
+  have h' : tipos.H256.Insts.CoreCmpPartialEqH256.eq k k = ok r := h
+  exact of_triple_mayThrow (RZ.h256_eq_refl_spec k k) h' rfl
+
+/-- `clave_es`, exacta. -/
+theorem clave_es_exacta_spec (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.clave_es m p k
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ m.claves.val[p.val]? = some k ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr =>
+    ⟨fun h => clave_es_esta m p k (h ▸ hr), fun hk => clave_es_refl m p k r hk hr⟩)
+
 section
-attribute [local spec] vec_len_total is_none_spec vec_deref_total
-  slice_get_total h256_eq_refl_spec
+attribute [local spec] vec_len_total is_none_spec clave_es_exacta_spec
 
 /-- Si la busqueda lineal no encuentra la clave, es que no esta. -/
 theorem posicion_falta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
@@ -10579,32 +10948,18 @@ theorem posicion_falta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
       | rfl
       | trivial
       | simp [PostCond.mayThrow]
-    -- 1. No hay nada en la posicion `i` (no pasa, pero no hace falta saberlo).
-    · rename_i n hlt hn b hb hbt s hs o ho hget i2 hi2
+    -- 1. La clave de la posicion `i` no es la buscada.
+    · rename_i b hbt hb n hlt hn b1 hb1 hbf i2 hi2
       intro he p c hp hc
       by_cases hpi : p < i.val
       · exact hinv he p c hpi hc
       · have e : p = i.val := by scalar_tac
         subst e
-        rw [← hs, ← hget] at hc
-        cases hc
-    -- 2. La clave de la posicion `i` no es la buscada.
-    · rename_i n hlt hn b hb hbt s hs o c0 ho hget b1 hb1 hrefl i2 hi2
-      intro he p c hp hc
-      by_cases hpi : p < i.val
-      · exact hinv he p c hpi hc
-      · have e : p = i.val := by scalar_tac
-        subst e
-        rw [← hs, ← hget] at hc
-        cases hc
         intro hck
-        exact hb1 (hrefl hck)
-    -- 3. Ya se habia encontrado: no hay nada que probar.
-    · rename_i n hlt hn b hb hbf i2 hi2
-      intro he
-      exact absurd (hb.mpr he) hbf
-    -- 4. Se recorrio todo sin encontrarla.
-    · rename_i n hge hn
+        subst hck
+        exact hbf (hb1.mpr hc)
+    -- 2. Se recorrio todo sin encontrarla.
+    · rename_i b hbt hb n hge hn
       show enc = none → k ∉ m.claves.val
       intro he hmem
       obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
@@ -10613,6 +10968,11 @@ theorem posicion_falta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
         rw [List.getElem?_eq_none (by omega)] at hp
         cases hp
       exact hinv he p k (by scalar_tac) hp rfl
+    -- 3. Corto porque ya la habia encontrado: no hay nada que probar.
+    · rename_i b hbf hb
+      show enc = none → k ∉ m.claves.val
+      intro he
+      exact absurd (hb.mpr he) hbf
 end
 
 section
@@ -10931,7 +11291,7 @@ section
 attribute [local spec] raiz_just_contenido MV.votos_del_segmento_largo_spec
   poner_buenas_spec
 
-theorem construir_mapa_loop_buenas_spec (it : core.ops.range.Range Std.Usize)
+theorem construir_mapa_buscando_loop_buenas_spec (it : core.ops.range.Range Std.Usize)
     (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
     (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
     (sb : ssz.SszBitlist 262144#usize)
@@ -10941,10 +11301,10 @@ theorem construir_mapa_loop_buenas_spec (it : core.ops.range.Range Std.Usize)
     (m0 : mapa.MapaVotos)
     (hb : it.«end».val ≤ sl2.items.val.length) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.construir_mapa_de_votos_loop it sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    stf.construir_mapa_buscando_loop it sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ ∀ h, (∀ x ∈ sl2.items.val, x ∈ h) → Buenas h m0 → Buenas h r ⌝) ⦄ := by
-  unfold stf.construir_mapa_de_votos_loop
+  unfold stf.construir_mapa_buscando_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
        x.1.«end» = it.«end» ∧
@@ -10958,7 +11318,7 @@ theorem construir_mapa_loop_buenas_spec (it : core.ops.range.Range Std.Usize)
     obtain ⟨hend, hinv⟩ := hinv
     simp only at hend hinv
     subst hend
-    unfold stf.construir_mapa_de_votos_loop.body
+    unfold stf.construir_mapa_buscando_loop.body
     hax_mvcgen
     all_goals try (refine ⟨?_, Or.inr ?_⟩)
     all_goals try first
@@ -10974,20 +11334,233 @@ end
 
 section
 attribute [local spec] nuevo_claves_spec ssz_len_total
-  construir_mapa_loop_buenas_spec
+  construir_mapa_buscando_loop_buenas_spec
 
-/-- El mapa que arma `construir_mapa_de_votos` no repite claves, y todas
+/-- El mapa que arma `construir_mapa_buscando` no repite claves, y todas
     son raices pendientes del estado. -/
-theorem construir_mapa_buenas_spec (st : tipos.State) (vc : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+theorem construir_mapa_buscando_buenas_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_buscando st vc
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ ∀ h, (∀ x ∈ st.justifications_roots.items.val, x ∈ h) → Buenas h r ⌝) ⦄ := by
-  unfold stf.construir_mapa_de_votos
+  unfold stf.construir_mapa_buscando
   hax_mvcgen
   · exact (by assumption : ∀ h, _ → Buenas h _ → Buenas h _) _ (by assumption)
       (buenas_vacio _ _ (by assumption))
   · omega
 end
+
+/-- El orden de las raices es transitivo. -/
+theorem menor_trans {a b c : tipos.H256} (h1 : ORD.Menor a b) (h2 : ORD.Menor b c) :
+    ORD.Menor a c := by
+  unfold ORD.Menor at *
+  exact List.lt_trans h1 h2
+
+/-- Y ninguna raiz es menor que si misma. -/
+theorem menor_irrefl (a : tipos.H256) : ¬ ORD.Menor a a := by
+  unfold ORD.Menor
+  exact List.lt_irrefl _
+
+/-- Si cada raiz de una lista es menor que la que le sigue, cada una es
+    menor que todas las que vienen despues. -/
+theorem pairwise_de_cadena : ∀ (l : List tipos.H256),
+    (∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b) →
+    l.Pairwise ORD.Menor
+  | [] => fun _ => List.Pairwise.nil
+  | [_] => fun _ => List.pairwise_singleton _ _
+  | a :: b :: t => fun h => by
+    have hab : ORD.Menor a b := h 0 a b rfl rfl
+    have ht := pairwise_de_cadena (b :: t) (fun j x y hx hy => h (j + 1) x y hx hy)
+    refine List.Pairwise.cons ?_ ht
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact hab
+    · exact menor_trans hab ((List.pairwise_cons.mp ht).1 c hc)
+
+/-- Y entonces ninguna se repite. -/
+theorem nodup_de_cadena (l : List tipos.H256)
+    (h : ∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b) : l.Nodup :=
+  List.Pairwise.imp (fun hab heq => by subst heq; exact menor_irrefl _ hab)
+    (pairwise_de_cadena l h)
+
+section
+attribute [local spec] raiz_just_contenido ORD.lt_default_orden ssz_len_total
+
+/-- Si el lazo de `raices_en_orden` termina diciendo que si, cada raiz es
+    menor que la que le sigue. -/
+theorem raices_en_orden_loop_spec (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden_loop roots true 1#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true →
+        ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+          ORD.Menor a b ⌝) ⦄ := by
+  unfold stf.raices_en_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize => 1 ≤ x.2.val ∧
+       (x.1 = true → ∀ j a b, j + 1 < x.2.val → roots.items.val[j]? = some a →
+          roots.items.val[j + 1]? = some b → ORD.Menor a b))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨by simp, ?_⟩
+    intro _ j a b hj
+    simp at hj
+  · intro x hinv
+    obtain ⟨eo, i⟩ := x
+    obtain ⟨h1, hinv⟩ := hinv
+    simp only at h1 hinv
+    unfold stf.raices_en_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. La raiz `i - 1` es menor que la `i`: un par mas en orden.
+    · rename_i heo n hlt hn i2 hi2 h1' ra hra rb hrb bb hb hbt i3 hi3
+      refine ⟨by scalar_tac, ?_⟩
+      intro j a b hj ha hbj
+      by_cases hji : j + 1 < i.val
+      · exact hinv heo j a b hji ha hbj
+      · have e : j + 1 = i.val := by scalar_tac
+        have e2 : i2.val = j := by scalar_tac
+        rw [e2] at hra
+        rw [← e] at hrb
+        rw [hra a ha, hrb b hbj] at hb
+        exact hb.mp hbt
+    -- 2. No lo es: la bandera se apaga y no hay nada que sostener.
+    · scalar_tac
+    -- 3. Se recorrieron todas con la bandera prendida.
+    · rename_i heo n hge hn
+      show true = true → ∀ (j : ℕ) (a b : tipos.H256),
+        roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b → ORD.Menor a b
+      intro _ j a b ha hb
+      have hjl := (List.getElem?_eq_some_iff.mp hb).1
+      exact hinv heo j a b (by scalar_tac) ha hb
+    -- 4. Corto con la bandera apagada.
+    · show false = true → ∀ (j : ℕ) (a b : tipos.H256),
+        roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b → ORD.Menor a b
+      intro h
+      cases h
+end
+
+/-- Lo mismo, dicho de `raices_en_orden`. -/
+theorem raices_en_orden_cadena_spec (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden roots
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true →
+        ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+          ORD.Menor a b ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold stf.raices_en_orden at hr
+    exact of_triple_mayThrow (raices_en_orden_loop_spec roots) hr)
+
+/-- Si `raices_en_orden` dice que si, las raices no se repiten: cada una es
+    menor que la que sigue, en el orden lexicografico de los bytes. -/
+theorem raices_en_orden_nodup_spec (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden roots
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true → roots.items.val.Nodup ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr h =>
+    nodup_de_cadena _ (of_triple_mayThrow (raices_en_orden_cadena_spec roots) hr h))
+
+/-- `agregar` pone la clave al final. -/
+theorem agregar_claves_spec (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.agregar m k v
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.claves.val = m.claves.val ++ [k] ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => (MV.agregar_eq m k v r hr).1)
+
+section
+attribute [local spec] raiz_just_contenido MV.votos_del_segmento_largo_spec
+  agregar_claves_spec
+
+/-- El lazo de `construir_mapa_directo` deja en el mapa las raices que
+    recorrio, en el mismo orden. -/
+theorem construir_mapa_directo_loop_claves_spec (n : Std.Usize)
+    (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
+    (c c1 : tipos.Checkpoint) (sl : ssz.SszList tipos.H256 262144#usize)
+    (sb : ssz.SszBitlist 262144#usize)
+    (sl1 : ssz.SszList tipos.Validator 4096#usize)
+    (sl2 : ssz.SszList tipos.H256 262144#usize)
+    (sb1 : ssz.SszBitlist 1073741824#usize) (vc : Std.Usize)
+    (m0 : mapa.MapaVotos)
+    (hn : n.val = sl2.items.val.length) (h0 : m0.claves.val = []) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_directo_loop { start := 0#usize, «end» := n }
+      sc i bh c c1 sl sb sl1 sl2 sb1 vc m0
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.claves.val = sl2.items.val ⌝) ⦄ := by
+  unfold stf.construir_mapa_directo_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val = sl2.items.val.take x.1.start.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [h0]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hcl⟩ := hinv
+    simp only at hend hle hcl
+    subst hend
+    unfold stf.construir_mapa_directo_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. Una raiz mas, al final.
+    · rename_i hlt s hs r hr v hv m1 hm1
+      refine ⟨by omega, ?_⟩
+      have hroot : sl2.items.val[desde.val]? = some r :=
+        ORD.leido sl2.items.val desde.val r (by omega) hr
+      rw [hm1, hcl, hs]
+      simp [List.take_add_one, hroot]
+    -- 2. Se recorrieron todas.
+    · rename_i hge
+      show m.claves.val = sl2.items.val
+      rw [hcl]
+      exact List.take_of_length_le (by omega)
+end
+
+/-- El mapa que arma `construir_mapa_directo` tiene por claves las raices
+    pendientes del estado, en el orden del estado. -/
+theorem construir_mapa_directo_claves_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_directo st vc
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.claves.val = st.justifications_roots.items.val ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold stf.construir_mapa_directo at hr
+    obtain ⟨m0, hm0, hr⟩ := bind_da_ok hr
+    obtain ⟨n, hn, hr⟩ := bind_da_ok hr
+    have e0 : m0.claves.val = [] := of_triple_mayThrow nuevo_claves_spec hm0
+    have en : n.val = st.justifications_roots.items.val.length :=
+      NP4.de_total (ssz_len_total st.justifications_roots) hn
+    exact of_triple_mayThrow
+      (construir_mapa_directo_loop_claves_spec n _ _ _ _ _ _ _ _ _ _ vc m0 en e0) hr)
+
+/-- El mapa que arma `construir_mapa_de_votos` no repite claves, y todas
+    son raices pendientes del estado. Vale por los dos caminos: buscando,
+    porque `poner` busca antes de agregar; y directo, porque ese camino se
+    toma solo con las raices en orden estrictamente creciente. -/
+theorem construir_mapa_buenas_spec (st : tipos.State) (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ ∀ h, (∀ x ∈ st.justifications_roots.items.val, x ∈ h) → Buenas h r ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold stf.construir_mapa_de_votos at hr
+    obtain ⟨b, hb, hr⟩ := bind_da_ok hr
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte] at hr
+      exact of_triple_mayThrow (construir_mapa_buscando_buenas_spec st vc) hr
+    · simp only [↓reduceIte] at hr
+      have hnd := of_triple_mayThrow
+        (raices_en_orden_nodup_spec st.justifications_roots) hb rfl
+      have hcl := of_triple_mayThrow (construir_mapa_directo_claves_spec st vc) hr
+      intro h hall
+      refine ⟨?_, ?_⟩
+      · rw [hcl]
+        exact hnd
+      · intro x hx
+        rw [hcl] at hx
+        exact hall x hx)
 
 section
 attribute [local spec] is_none_spec dato_en_spec bits_en_uno_en_spec
@@ -11575,7 +12148,7 @@ theorem volcar_loop_eq (m1 m2 : mapa.MapaVotos) (p1 p2 : Std.Usize)
     (h : m1.valores.val[p1.val]? = m2.valores.val[p2.val]?)
     (it : core.ops.range.Range Std.Usize)
     (d : ssz.SszBitlist 1073741824#usize) (b : Std.Usize) :
-    stf.volcar_votos_loop it d m1 b p1 = stf.volcar_votos_loop it d m2 b p2 := by
+    stf.volcar_votos_loop it d m1 p1 b = stf.volcar_votos_loop it d m2 p2 b := by
   unfold stf.volcar_votos_loop
   congr 1
   funext x
@@ -11587,8 +12160,7 @@ theorem volcar_loop_eq (m1 m2 : mapa.MapaVotos) (p1 p2 : Std.Usize)
    ==================================================================== -/
 
 section
-attribute [local spec] vec_len_total is_none_spec vec_deref_total
-  slice_get_total ST7.h256_eq_spec
+attribute [local spec] vec_len_total is_none_spec RZ.clave_es_exacta_spec
 
 theorem posicion_esta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
     ⦃ ⌜ True ⌝ ⦄
@@ -11616,8 +12188,8 @@ theorem posicion_esta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
       | simp
     -- La unica vuelta que cambia `encontrado`: la clave de la posicion `i`
     -- es la buscada.
-    rename_i n hlt hn b hb hbt s hs o c ho hget b1 hb1 heq i2 hi2
-    rw [← hs, ← hget, heq hb1]
+    rename_i b hbt hb n hlt hn b1 hb1 hbt1 i2 hi2
+    exact hb1.mp hbt1
 end
 
 /- ====================================================================
@@ -11671,21 +12243,19 @@ theorem mismasEntradas_claves {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m
     m1.claves.val.Perm m2.claves.val :=
   mismas_claves _ _ _ _ he.2.2.1 he.2.2.2.1 he.2.2.2.2
 
-/-- Buscar la misma raiz en los dos mapas: o no esta en ninguno, o esta en
-    los dos y con la misma lista de votos. -/
-theorem busqueda_mismas {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
+/-- Dos resultados de buscar la misma raiz, uno en cada mapa: o no esta en
+    ninguno, o esta en los dos y con la misma lista de votos. -/
+theorem mismas_posiciones {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
     (root : tipos.H256) (o1 o2 : core.option.Option Std.Usize)
-    (h1 : mapa.MapaVotos.posicion_loop m1 root 0#usize core.option.Option.None = ok o1)
-    (h2 : mapa.MapaVotos.posicion_loop m2 root 0#usize core.option.Option.None = ok o2) :
+    (a1 : ∀ p, o1 = some p → m1.claves.val[p.val]? = some root)
+    (b1 : o1 = none → root ∉ m1.claves.val)
+    (a2 : ∀ p, o2 = some p → m2.claves.val[p.val]? = some root)
+    (b2 : o2 = none → root ∉ m2.claves.val) :
     (o1 = none ∧ o2 = none) ∨
     (∃ p1 p2, o1 = some p1 ∧ o2 = some p2 ∧
       m1.valores.val[p1.val]? = m2.valores.val[p2.val]?) := by
   have hperm := mismasEntradas_claves he
   obtain ⟨hn1, hn2, hl1, hl2, hp⟩ := he
-  have a1 := of_triple_mayThrow (posicion_esta_spec m1 root) h1
-  have a2 := of_triple_mayThrow (posicion_esta_spec m2 root) h2
-  have b1 := of_triple_mayThrow (RZ.posicion_falta_spec m1 root) h1
-  have b2 := of_triple_mayThrow (RZ.posicion_falta_spec m2 root) h2
   cases o1 with
   | none =>
     cases o2 with
@@ -11702,37 +12272,197 @@ theorem busqueda_mismas {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
       exact Or.inr ⟨p1, p2, rfl, rfl,
         mismos_votos _ _ _ _ hn2 hl1 hp p1.val p2.val root (a1 p1 rfl) (a2 p2 rfl)⟩
 
-/-- Volcar los votos de una raiz da lo mismo desde cualquiera de los dos. -/
-theorem volcar_votos_mismas {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
-    (d : ssz.SszBitlist 1073741824#usize) (root : tipos.H256) (b : Std.Usize) :
-    stf.volcar_votos d m1 root b = stf.volcar_votos d m2 root b := by
-  obtain ⟨o1, h1, -⟩ := of_triple_total
-    (posicion_loop_total m1 root 0#usize core.option.Option.None)
-  obtain ⟨o2, h2, -⟩ := of_triple_total
-    (posicion_loop_total m2 root 0#usize core.option.Option.None)
-  unfold stf.volcar_votos
-  show (mapa.MapaVotos.posicion_loop m1 root 0#usize core.option.Option.None >>= _) =
-       (mapa.MapaVotos.posicion_loop m2 root 0#usize core.option.Option.None >>= _)
-  rw [bind_ok_eq h1, bind_ok_eq h2]
-  rcases busqueda_mismas he root o1 o2 h1 h2 with ⟨rfl, rfl⟩ | ⟨p1, p2, rfl, rfl, hv⟩
+/-- Buscar la misma raiz en los dos mapas: o no esta en ninguno, o esta en
+    los dos y con la misma lista de votos. -/
+theorem busqueda_mismas {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
+    (root : tipos.H256) (o1 o2 : core.option.Option Std.Usize)
+    (h1 : mapa.MapaVotos.posicion_loop m1 root 0#usize core.option.Option.None = ok o1)
+    (h2 : mapa.MapaVotos.posicion_loop m2 root 0#usize core.option.Option.None = ok o2) :
+    (o1 = none ∧ o2 = none) ∨
+    (∃ p1 p2, o1 = some p1 ∧ o2 = some p2 ∧
+      m1.valores.val[p1.val]? = m2.valores.val[p2.val]?) :=
+  mismas_posiciones he root o1 o2
+    (of_triple_mayThrow (posicion_esta_spec m1 root) h1)
+    (of_triple_mayThrow (RZ.posicion_falta_spec m1 root) h1)
+    (of_triple_mayThrow (posicion_esta_spec m2 root) h2)
+    (of_triple_mayThrow (RZ.posicion_falta_spec m2 root) h2)
+
+/-- Lo que devuelve `posiciones_de`, bien: una posicion por clave buscada, y
+    cada una es lo que devolveria buscar esa clave. Si dice una posicion, ahi
+    esta la clave; si no dice ninguna, la clave no esta. -/
+def PosicionesBien (m : mapa.MapaVotos) (bs : List tipos.H256)
+    (ps : List (core.option.Option Std.Usize)) : Prop :=
+  ps.length = bs.length ∧
+  ∀ (i : ℕ) (k : tipos.H256) (o : core.option.Option Std.Usize),
+    bs[i]? = some k → ps[i]? = some o →
+    (∀ p : Std.Usize, o = some p → m.claves.val[p.val]? = some k) ∧
+    (o = none → k ∉ m.claves.val)
+
+/-- La busqueda, con las dos mitades juntas. -/
+theorem posicion_exacta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.posicion m k
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ (∀ p, r = some p → m.claves.val[p.val]? = some k) ∧
+          (r = none → k ∉ m.claves.val) ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold mapa.MapaVotos.posicion at hr
+    exact ⟨of_triple_mayThrow (posicion_esta_spec m k) hr,
+           of_triple_mayThrow (RZ.posicion_falta_spec m k) hr⟩)
+
+/-- Agregar una posicion mas a una lista de posiciones que estaba bien. -/
+theorem bien_push (m : mapa.MapaVotos) (bs : List tipos.H256)
+    (sal : List (core.option.Option Std.Usize)) (o' : core.option.Option Std.Usize)
+    (kk : tipos.H256)
+    (hkk : ∀ x, bs[sal.length]? = some x → kk = x)
+    (hbien : ∀ (i : ℕ) (k : tipos.H256) (o : core.option.Option Std.Usize),
+      bs[i]? = some k → sal[i]? = some o →
+      (∀ p : Std.Usize, o = some p → m.claves.val[p.val]? = some k) ∧
+      (o = none → k ∉ m.claves.val))
+    (ho' : (∀ p : Std.Usize, o' = some p → m.claves.val[p.val]? = some kk) ∧
+           (o' = none → kk ∉ m.claves.val)) :
+    ∀ (i : ℕ) (k : tipos.H256) (o : core.option.Option Std.Usize),
+      bs[i]? = some k → (sal ++ [o'])[i]? = some o →
+      (∀ p : Std.Usize, o = some p → m.claves.val[p.val]? = some k) ∧
+      (o = none → k ∉ m.claves.val) := by
+  intro i k o hk ho
+  by_cases hi : i < sal.length
+  · rw [List.getElem?_append_left hi] at ho
+    exact hbien i k o hk ho
+  · by_cases hi2 : i = sal.length
+    · subst hi2
+      simp at ho
+      subst ho
+      have e := hkk k hk
+      subst e
+      exact ho'
+    · rw [List.getElem?_eq_none (by simp; omega)] at ho
+      cases ho
+
+section
+attribute [local spec] ORD.raiz_de_contenido RZ.clave_es_exacta_spec
+  posicion_exacta_spec MV.push_largo_spec
+
+theorem posiciones_de_loop_bien_spec (n : Std.Usize) (m : mapa.MapaVotos)
+    (bs : alloc.vec.Vec tipos.H256)
+    (s0 : alloc.vec.Vec (core.option.Option Std.Usize)) (hs0 : s0.val = [])
+    (hn : n.val = bs.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.posiciones_de_loop { start := 0#usize, «end» := n } m bs s0 0#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ PosicionesBien m bs.val r.val ⌝) ⦄ := by
+  unfold mapa.MapaVotos.posiciones_de_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) ×
+              (alloc.vec.Vec (core.option.Option Std.Usize)) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.1.val.length = x.1.start.val ∧
+       ∀ (i : ℕ) (k : tipos.H256) (o : core.option.Option Std.Usize),
+         bs.val[i]? = some k → x.2.1.val[i]? = some o →
+         (∀ p : Std.Usize, o = some p → m.claves.val[p.val]? = some k) ∧
+         (o = none → k ∉ m.claves.val))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, by simp [hs0], ?_⟩
+    intro i k o _ ho
+    simp [hs0] at ho
+  · intro x hinv
+    obtain ⟨iter, sal, pista⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl, hbien⟩ := hinv
+    simp only at hend hle hl hbien
+    subst hend
+    unfold mapa.MapaVotos.posiciones_de_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. La pista acierta: esa es la posicion.
+    · rename_i hlt s hs kk hkk b hbt hb sal1 hsal1 pista1 hp1
+      refine ⟨by omega, by simp [hsal1]; omega, ?_⟩
+      rw [hsal1]
+      refine bien_push m bs.val sal.val _ kk (by rw [hl]; exact hkk) hbien ⟨?_, ?_⟩
+      · intro p hp
+        cases hp
+        exact hb.mp hbt
+      · intro h
+        cases h
+    -- 2. La pista falla: la posicion es la que da la busqueda.
+    · rename_i hlt s hs kk hkk b hbf hb o1 ho1 sal1 hsal1
+      refine ⟨by omega, by simp [hsal1]; omega, ?_⟩
+      rw [hsal1]
+      exact bien_push m bs.val sal.val o1 kk (by rw [hl]; exact hkk) hbien ho1
+    -- 3. Se recorrieron todas las claves buscadas.
+    · rename_i hge
+      show PosicionesBien m bs.val sal.val
+      exact ⟨by omega, hbien⟩
+end
+
+/-- `posiciones_de` devuelve eso. -/
+theorem posiciones_de_bien_spec (m : mapa.MapaVotos) (bs : alloc.vec.Vec tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.posiciones_de m bs
+    ⦃ PostCond.mayThrow (fun r => ⌜ PosicionesBien m bs.val r.val ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    unfold mapa.MapaVotos.posiciones_de at hr
+    obtain ⟨s0, hs0, hr⟩ := bind_da_ok hr
+    obtain ⟨n, hn, hr⟩ := bind_da_ok hr
+    have e0 : s0.val = [] :=
+      List.eq_nil_of_length_eq_zero (NP4.de_total (vec_new_total _) hs0)
+    have en : n.val = bs.val.length := NP4.de_total (vec_len_total bs) hn
+    exact of_triple_mayThrow (posiciones_de_loop_bien_spec n m bs s0 e0 en) hr)
+
+/-- Volcar los votos de una raiz da lo mismo desde cualquiera de los dos,
+    cada uno con la posicion donde la tiene. -/
+theorem volcar_votos_mismas (m1 m2 : mapa.MapaVotos)
+    (o1 o2 : core.option.Option Std.Usize)
+    (h : (o1 = none ∧ o2 = none) ∨
+         (∃ p1 p2, o1 = some p1 ∧ o2 = some p2 ∧
+           m1.valores.val[p1.val]? = m2.valores.val[p2.val]?))
+    (d : ssz.SszBitlist 1073741824#usize) (b : Std.Usize) :
+    stf.volcar_votos d m1 o1 b = stf.volcar_votos d m2 o2 b := by
+  rcases h with ⟨rfl, rfl⟩ | ⟨p1, p2, rfl, rfl, hv⟩
   · rfl
-  · simp only [largo_eq, hv]
+  · unfold stf.volcar_votos
+    simp only [largo_eq, hv]
     congr 1
     funext n
     exact volcar_loop_eq m1 m2 p1 p2 hv _ d b
 
-/-- El lazo de `serialize_justifications` tambien. -/
+theorem ok_bind_eq {α β : Type} (a : α) (k : α → RustM β) :
+    ((ok a : RustM α) >>= k) = k a := rfl
+
+/-- El lazo de `serialize_justifications` tambien, cada uno con sus
+    posiciones. -/
 theorem serialize_loop_mismas {m1 m2 : mapa.MapaVotos} (he : MismasEntradas m1 m2)
+    (bs : List tipos.H256)
+    (ps1 ps2 : alloc.vec.Vec (core.option.Option Std.Usize))
+    (h1 : PosicionesBien m1 bs ps1.val) (h2 : PosicionesBien m2 bs ps2.val)
     (it : core.ops.range.Range Std.Usize) (vc : Std.Usize)
-    (roots : alloc.vec.Vec tipos.H256)
     (jv : ssz.SszBitlist 1073741824#usize) (b : Std.Usize) :
-    stf.serialize_justifications_loop it m1 vc roots jv b =
-    stf.serialize_justifications_loop it m2 vc roots jv b := by
+    stf.serialize_justifications_loop it m1 vc jv ps1 b =
+    stf.serialize_justifications_loop it m2 vc jv ps2 b := by
+  have hG : ∀ (i : Std.Usize) (d : ssz.SszBitlist 1073741824#usize) (bb : Std.Usize),
+      stf.volcar_votos d m1 (NP4.posDe ps1 i) bb = stf.volcar_votos d m2 (NP4.posDe ps2 i) bb := by
+    intro i d bb
+    apply volcar_votos_mismas
+    unfold NP4.posDe
+    by_cases hi : i.val < bs.length
+    · have hk : bs[i.val]? = some bs[i.val] := List.getElem?_eq_getElem hi
+      have hi1 : i.val < ps1.val.length := by rw [h1.1]; exact hi
+      have hi2 : i.val < ps2.val.length := by rw [h2.1]; exact hi
+      have ho1 : ps1.val[i.val]? = some ps1.val[i.val] := List.getElem?_eq_getElem hi1
+      have ho2 : ps2.val[i.val]? = some ps2.val[i.val] := List.getElem?_eq_getElem hi2
+      rw [ho1, ho2]
+      obtain ⟨a1, b1⟩ := h1.2 i.val _ _ hk ho1
+      obtain ⟨a2, b2⟩ := h2.2 i.val _ _ hk ho2
+      exact mismas_posiciones he _ _ _ a1 b1 a2 b2
+    · rw [List.getElem?_eq_none (by rw [h1.1]; omega),
+        List.getElem?_eq_none (by rw [h2.1]; omega)]
+      exact Or.inl ⟨rfl, rfl⟩
   unfold stf.serialize_justifications_loop
   congr 1
   funext x
   obtain ⟨it1, jv1, b1⟩ := x
-  simp only [stf.serialize_justifications_loop.body, volcar_votos_mismas he]
+  simp only [stf.serialize_justifications_loop.body, NP4.posicion_en_eq, ok_bind_eq, hG]
 
 /- ====================================================================
    Los enunciados.
@@ -11748,9 +12478,13 @@ theorem serialize_no_depende_del_orden {m1 m2 : mapa.MapaVotos}
   have e : r1 = r2 :=
     ORD.claves_ordenadas_canonica m1 m2 r1 r2 (mismasEntradas_claves he) h1 h2
   subst e
+  obtain ⟨ps1, hp1, -⟩ := of_triple_total (NP4.posiciones_de_total m1 r1)
+  obtain ⟨ps2, hp2, -⟩ := of_triple_total (NP4.posiciones_de_total m2 r1)
+  have b1 := of_triple_mayThrow (posiciones_de_bien_spec m1 r1) hp1
+  have b2 := of_triple_mayThrow (posiciones_de_bien_spec m2 r1) hp2
   unfold stf.serialize_justifications
   rw [bind_ok_eq h1, bind_ok_eq h2]
-  simp only [serialize_loop_mismas he]
+  simp only [hp1, hp2, ok_bind_eq, serialize_loop_mismas he r1.val ps1 ps2 b1 b2]
 
 /-- Dicho sobre lo que devuelve: dos nodos que parten del mismo estado y
     llegan al mismo mapa de votos, armado en distinto orden, escriben el
@@ -12506,62 +13240,83 @@ theorem hay_extiende (a f d : ℕ) (had : a ≤ d) :
     · exact ⟨d, had, by omega, h3, h4⟩
 
 section
-attribute [local spec] EX.slot_is_justifiable_exacta_spec NP5.IteratorRange_next_spec_u64
+attribute [local spec] EX.slot_is_justifiable_exacta_spec
 
 theorem hay_slot_loop_exacta (a b f : Std.U64) (h0 : Bool) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.hay_slot_justificable_loop { start := a, «end» := b } f h0
+    stf.hay_slot_justificable_loop b f h0 a
     ⦃ ⇓ r => ⌜ r = true ↔ h0 = true ∨ HayJustificable a.val b.val f.val ⌝ ⦄ := by
   unfold stf.hay_slot_justificable_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.U64) × Bool =>
-       x.1.«end» = b ∧ a.val ≤ x.1.start.val ∧
-       (x.2 = true ↔ h0 = true ∨
-          HayJustificable a.val (min x.1.start.val b.val) f.val))
+    (inv := fun x : Bool × Std.U64 =>
+       a.val ≤ x.2.val ∧
+       (x.1 = true ↔ h0 = true ∨
+          FIN.HayJustificable a.val (min x.2.val b.val) f.val))
     (γ := Nat) (rel := (· < ·))
-    (termination := fun x => x.1.«end».val - x.1.start.val)
+    (termination := fun x => b.val - x.2.val)
   · exact Nat.lt_wfRel.wf
-  · refine ⟨rfl, Nat.le_refl _, ?_⟩
+  · refine ⟨Nat.le_refl _, ?_⟩
     constructor
     · intro h; exact Or.inl h
     · rintro (h | ⟨slot, h1, h2, -⟩)
       · exact h
       · exfalso; simp at h2; omega
   · intro x hinv
-    obtain ⟨iter, hay⟩ := x
-    obtain ⟨desde, hasta⟩ := iter
-    obtain ⟨hend, hle, hiff⟩ := hinv
-    simp only at hend hle hiff
-    subst hend
+    obtain ⟨hay, slot⟩ := x
+    obtain ⟨hle, hiff⟩ := hinv
+    simp only at hle hiff
     unfold stf.hay_slot_justificable_loop.body
     hax_mvcgen
-    -- 1. el slot es justificable: la bandera queda prendida
-    · rename_i hlt s hs r hrt hr
-      have hm : min s.val hasta.val = desde.val + 1 := by omega
-      refine ⟨⟨trivial, by omega, ?_⟩, Or.inl (by omega)⟩
-      rw [hm, hay_extiende _ _ _ hle]
-      exact ⟨fun _ => Or.inr (Or.inr (hr.mp hrt)), fun _ => trivial⟩
-    -- 2. no lo es: la bandera queda como estaba
-    · rename_i hlt s hs r hrf hr
-      have hm : min s.val hasta.val = desde.val + 1 := by omega
-      have hm0 : min desde.val hasta.val = desde.val := by omega
-      rw [hm0] at hiff
-      have hno : ¬ (f.val ≤ desde.val ∧ Regla (desde.val - f.val)) := fun h => hrf (hr.mpr h)
-      refine ⟨⟨trivial, by omega, ?_⟩, Or.inl (by omega)⟩
-      rw [hm, hay_extiende _ _ _ hle, hiff]
+    -- 1. Ya habia uno: corta, y lo que habia sigue estando en el rango entero.
+    · rename_i hh
+      show (true = true ↔ h0 = true ∨ FIN.HayJustificable a.val b.val f.val)
       constructor
-      · rintro (h | h)
+      · intro _
+        rcases hiff.mp hh with h | ⟨s, h1, h2, h3, h4⟩
         · exact Or.inl h
-        · exact Or.inr (Or.inl h)
+        · exact Or.inr ⟨s, h1, by omega, h3, h4⟩
+      · intro _
+        rfl
+    -- 2. El slot es justificable: la bandera queda prendida.
+    · rename_i hhf hlt r hr hrt s hs
+      have hlt' : slot.val < b.val := by scalar_tac
+      have hs' : s.val = slot.val + 1 := by scalar_tac
+      have hm : min s.val b.val = slot.val + 1 := by omega
+      refine ⟨⟨by omega, ?_⟩, Or.inl (by omega)⟩
+      rw [hm, FIN.hay_extiende _ _ _ hle]
+      exact ⟨fun _ => Or.inr (Or.inr (hr.mp hrt)), fun _ => trivial⟩
+    -- 3. `slot + 1` no desborda: `slot` es menor que `hasta`.
+    · exfalso; scalar_tac
+    -- 4. No lo es: la bandera sigue apagada.
+    · rename_i hhf hlt r hr hrf s hs
+      have hlt' : slot.val < b.val := by scalar_tac
+      have hs' : s.val = slot.val + 1 := by scalar_tac
+      have hm : min s.val b.val = slot.val + 1 := by omega
+      have hm0 : min slot.val b.val = slot.val := by omega
+      rw [hm0] at hiff
+      have hno : ¬ (f.val ≤ slot.val ∧ EX.Regla (slot.val - f.val)) := fun h => hrf (hr.mpr h)
+      refine ⟨⟨by omega, ?_⟩, Or.inl (by omega)⟩
+      rw [hm, FIN.hay_extiende _ _ _ hle]
+      constructor
+      · intro h
+        cases h
       · rintro (h | h | h)
-        · exact Or.inl h
-        · exact Or.inr h
+        · exact absurd (hiff.mpr (Or.inl h)) hhf
+        · exact absurd (hiff.mpr (Or.inr h)) hhf
         · exact absurd h hno
-    -- 3. se termino el rango
-    · rename_i hge
-      have hm : min desde.val hasta.val = hasta.val := by omega
+    -- 5. Idem 3.
+    · exfalso; scalar_tac
+    -- 6. Se termino el rango sin encontrar ninguno.
+    · rename_i hhf hge
+      show (false = true ↔ h0 = true ∨ FIN.HayJustificable a.val b.val f.val)
+      have hge' : b.val ≤ slot.val := by scalar_tac
+      have hm : min slot.val b.val = b.val := by omega
       rw [hm] at hiff
-      exact hiff
+      constructor
+      · intro h
+        cases h
+      · intro h
+        exact absurd (hiff.mpr h) hhf
 end
 
 /-- `hay_slot_justificable`, exacta: devuelve siempre, y responde `true`
@@ -13445,7 +14200,7 @@ attribute [local spec] voto_exacta_spec set_exacta_spec ST7.expect_modelo_spec
 theorem volcar_loop_exacta (n : Std.Usize) (d0 : ssz.SszBitlist 1073741824#usize)
     (m : mapa.MapaVotos) (base p : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.volcar_votos_loop { start := 0#usize, «end» := n } d0 m base p
+    stf.volcar_votos_loop { start := 0#usize, «end» := n } d0 m p base
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ r.bits.val = escribir d0.bits.val base.val (votosDe m p.val) n.val ⌝) ⦄ := by
   unfold stf.volcar_votos_loop
@@ -13490,56 +14245,47 @@ theorem volcar_loop_exacta (n : Std.Usize) (d0 : ssz.SszBitlist 1073741824#usize
       exact hb
 end
 
-theorem posicion_exacta_spec (m : mapa.MapaVotos) (k : tipos.H256) :
-    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.posicion m k
-    ⦃ PostCond.mayThrow (fun r =>
-        ⌜ (∀ p, r = some p → m.claves.val[p.val]? = some k) ∧
-          (r = none → k ∉ m.claves.val) ⌝) ⦄ :=
-  triple_mayThrow_of (fun r hr => by
-    unfold mapa.MapaVotos.posicion at hr
-    exact ⟨of_triple_mayThrow (CAN.posicion_esta_spec m k) hr,
-           of_triple_mayThrow (RZ.posicion_falta_spec m k) hr⟩)
-
 theorem largo_exacta_spec (m : mapa.MapaVotos) (p : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.largo_votos m p
     ⦃ ⇓ n => ⌜ n.val = (votosDe m p.val).length ⌝ ⦄ :=
   triple_total_of (largo_exacta m p)
 
 section
-attribute [local spec] posicion_exacta_spec largo_exacta_spec volcar_loop_exacta
+attribute [local spec] largo_exacta_spec volcar_loop_exacta
 
-/-- `volcar_votos`, exacto. Si la raiz no esta en el mapa no escribe nada. Si
-    esta, y esta una sola vez, escribe sus votos a partir de `base`. -/
+/-- `volcar_votos`, exacto. Sin posicion no escribe nada. Con la posicion `p`
+    escribe los votos de esa entrada del mapa a partir de `base`. -/
 theorem volcar_votos_exacta_spec (d : ssz.SszBitlist 1073741824#usize)
-    (m : mapa.MapaVotos) (root : tipos.H256) (base : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.volcar_votos d m root base
+    (m : mapa.MapaVotos) (o : core.option.Option Std.Usize) (base : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.volcar_votos d m o base
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ (root ∉ m.claves.val → r = d) ∧
-          ∀ p : ℕ, m.claves.val[p]? = some root →
-            (∀ q : ℕ, m.claves.val[q]? = some root → q = p) →
-            r.bits.val = escribir d.bits.val base.val (votosDe m p)
-              (votosDe m p).length ⌝) ⦄ := by
+        ⌜ (o = none → r = d) ∧
+          ∀ p : Std.Usize, o = some p →
+            r.bits.val = escribir d.bits.val base.val (votosDe m p.val)
+              (votosDe m p.val).length ⌝) ⦄ := by
   unfold stf.volcar_votos
   hax_mvcgen
-  · rename_i o ho h
-    exact ⟨fun _ => trivial, fun p hp _ => absurd (List.mem_of_getElem? hp) h.2⟩
-  · rename_i o p0 ho h n hn r hr
-    have hp0 : m.claves.val[p0.val]? = some root := h.1 p0 rfl
-    refine ⟨fun hno => absurd (List.mem_of_getElem? hp0) hno, fun p hp huniq => ?_⟩
-    have he : p0.val = p := huniq p0.val hp0
-    rw [hr, hn, he]
+  · exact ⟨trivial, fun p hp => by cases hp⟩
+  · rename_i p ho n hn r hr
+    refine ⟨fun h => ?_, fun q hq => ?_⟩
+    · cases h
+    · cases hq
+      rw [hr, hn]
 end
 
-section
-attribute [local spec] vec_deref_total slice_get_exacta_spec
-
-theorem raiz_de_lista_contenido (v : alloc.vec.Vec tipos.H256) (i : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.raiz_de_lista v i
-    ⦃ ⇓ r => ⌜ ∀ x, v.val[i.val]? = some x → r = x ⌝ ⦄ := by
-  unfold stf.raiz_de_lista
-  hax_mvcgen
-  all_goals simp_all
-end
+theorem posicion_en_contenido (v : alloc.vec.Vec (core.option.Option Std.Usize))
+    (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.posicion_en v i
+    ⦃ ⇓ r => ⌜ (∀ x, v.val[i.val]? = some x → r = x) ∧
+               (v.val[i.val]? = none → r = none) ⌝ ⦄ := by
+  apply triple_total_of
+  refine ⟨_, NP4.posicion_en_eq v i, ?_, ?_⟩
+  · intro x hx
+    unfold NP4.posDe
+    rw [hx]
+  · intro hx
+    unfold NP4.posDe
+    rw [hx]
 
 /-- En una lista sin repetidos, un elemento esta en una sola posicion. -/
 theorem unico_de_nodup {α : Type} (l : List α) (hn : l.Nodup) (a : α) (p q : ℕ)
@@ -13555,20 +14301,22 @@ def TramoBien (bits : List Bool) (m : mapa.MapaVotos) (vc i : ℕ) (root : tipos
     bits[i * vc + k]? = some (decide ((votosDe m p)[k]? = some true))
 
 section
-attribute [local spec] raiz_de_lista_contenido volcar_votos_exacta_spec
+attribute [local spec] posicion_en_contenido volcar_votos_exacta_spec
 
 theorem serialize_loop_exacta (n vc : Std.Usize) (m : mapa.MapaVotos)
-    (roots : alloc.vec.Vec tipos.H256) (jv0 : ssz.SszBitlist 1073741824#usize)
-    (hn : n.val ≤ roots.val.length)
+    (roots : List tipos.H256) (ps : alloc.vec.Vec (core.option.Option Std.Usize))
+    (jv0 : ssz.SszBitlist 1073741824#usize)
+    (hn : n.val ≤ roots.length)
+    (hps : CAN.PosicionesBien m roots ps.val)
     (hnodup : m.claves.val.Nodup)
     (hvc : ∀ q, (votosDe m q).length ≤ vc.val)
     (h0 : jv0.bits.val = List.replicate (n.val * vc.val) false) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc roots
-      jv0 0#usize
+    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc jv0 ps
+      0#usize
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ r.bits.val.length = n.val * vc.val ∧
-          ∀ i root, i < n.val → roots.val[i]? = some root →
+          ∀ i root, i < n.val → roots[i]? = some root →
             TramoBien r.bits.val m vc.val i root ⌝) ⦄ := by
   unfold stf.serialize_justifications_loop
   apply Aeneas.Std.loop_spec
@@ -13577,7 +14325,7 @@ theorem serialize_loop_exacta (n vc : Std.Usize) (m : mapa.MapaVotos)
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
        x.2.2.val = x.1.start.val * vc.val ∧
        x.2.1.bits.val.length = n.val * vc.val ∧
-       (∀ i root, i < x.1.start.val → roots.val[i]? = some root →
+       (∀ i root, i < x.1.start.val → roots[i]? = some root →
           TramoBien x.2.1.bits.val m vc.val i root) ∧
        (∀ j, x.1.start.val * vc.val ≤ j → j < n.val * vc.val →
           x.2.1.bits.val[j]? = some false))
@@ -13603,9 +14351,15 @@ theorem serialize_loop_exacta (n vc : Std.Usize) (m : mapa.MapaVotos)
       | trivial
       | simp [PostCond.mayThrow]
     -- 1. una raiz mas: se vuelcan sus votos en su tramo
-    · rename_i hlt s hs raiz hraiz bits' hvol b' hb'
-      have hroot : roots.val[desde.val]? = some raiz :=
-        ORD.leido roots.val desde.val raiz (by omega) hraiz
+    · rename_i hlt s hs o ho bits' hvol b' hb'
+      have hroot : roots[desde.val]? = some roots[desde.val] :=
+        List.getElem?_eq_getElem (by omega)
+      generalize roots[desde.val] = raiz at hroot
+      have hpl : desde.val < ps.val.length := by rw [hps.1]; omega
+      have ho' : ps.val[desde.val]? = some ps.val[desde.val] := List.getElem?_eq_getElem hpl
+      have eo := ho.1 _ ho'
+      rw [← eo] at ho'
+      obtain ⟨hesta, hfalta⟩ := hps.2 desde.val raiz o hroot ho'
       have e1 : (desde.val + 1) * vc.val = desde.val * vc.val + vc.val := Nat.succ_mul _ _
       have e2 : (desde.val + 1) * vc.val ≤ hasta.val * vc.val :=
         Nat.mul_le_mul_right _ (by omega)
@@ -13616,62 +14370,88 @@ theorem serialize_loop_exacta (n vc : Std.Usize) (m : mapa.MapaVotos)
         exact this
       rw [hs]
       by_cases hmem : raiz ∈ m.claves.val
-      · obtain ⟨p0, hp0⟩ := List.getElem?_of_mem hmem
-        have hbits := hvol.2 p0 hp0
-          (fun q hq => unico_de_nodup _ hnodup raiz p0 q hp0 hq)
-        have hlen0 := hvc p0
-        refine ⟨by omega, by rw [hb', hbase, e1],
-          by rw [hbits, escribir_length]; exact hlen, ?_, ?_⟩
-        · intro i root hi' hri p k hp hk
-          rw [hbits, escribir_get]
-          by_cases hc : i < desde.val
-          · have hpi := hprev i hc
-            rw [if_neg (fun h => by have h1 := h.1; rw [hbase] at h1; omega)]
-            exact hseg i root hc hri p k hp hk
-          · have hie : i = desde.val := by omega
-            subst hie
-            have hrr : root = raiz := by
-              rw [hroot] at hri
-              exact (Option.some.inj hri).symm
-            subst hrr
-            have hpp : p = p0 := unico_de_nodup _ hnodup root p0 p hp0 hp
-            subst hpp
-            have ej : desde.val * vc.val + k - base.val = k := by rw [hbase]; omega
-            by_cases hvk : (votosDe m p)[k]? = some true
-            · have hkl : k < (votosDe m p).length := (List.getElem?_eq_some_iff.mp hvk).1
-              rw [if_pos ⟨by rw [hbase]; omega, by rw [ej]; exact hkl,
-                by rw [ej]; exact hvk, by rw [hlen]; omega⟩]
-              simp [hvk]
-            · rw [if_neg (fun h => hvk (by have h3 := h.2.2.1; rw [ej] at h3; exact h3))]
-              rw [hresto _ (by omega) (by omega)]
-              simp [hvk]
-        · intro j hj1 hj2
-          rw [hbits, escribir_get,
-            if_neg (fun h => by have h2 := h.2.1; rw [hbase] at h2; omega)]
-          exact hresto j (by omega) hj2
-      · have hb := hvol.1 hmem
-        subst hb
-        refine ⟨by omega, by rw [hb', hbase, e1], hlen, ?_, ?_⟩
-        · intro i root hi' hri
-          by_cases hc : i < desde.val
-          · exact hseg i root hc hri
-          · have hie : i = desde.val := by omega
-            subst hie
-            have hrr : root = raiz := by
-              rw [hroot] at hri
-              exact (Option.some.inj hri).symm
-            subst hrr
-            intro p k hp _
-            exact absurd (List.mem_of_getElem? hp) hmem
-        · intro j hj1 hj2
-          exact hresto j (by omega) hj2
+      · cases o with
+        | none => exact absurd hmem (hfalta rfl)
+        | some p0u =>
+          have hp0 : m.claves.val[p0u.val]? = some raiz := hesta p0u rfl
+          have hbits := hvol.2 p0u rfl
+          generalize p0u.val = p0 at hp0 hbits
+          have hlen0 := hvc p0
+          refine ⟨by omega, by rw [hb', hbase, e1],
+            by rw [hbits, escribir_length]; exact hlen, ?_, ?_⟩
+          · intro i root hi' hri p k hp hk
+            rw [hbits, escribir_get]
+            by_cases hc : i < desde.val
+            · have hpi := hprev i hc
+              rw [if_neg (fun h => by have h1 := h.1; rw [hbase] at h1; omega)]
+              exact hseg i root hc hri p k hp hk
+            · have hie : i = desde.val := by omega
+              subst hie
+              have hrr : root = raiz := by
+                rw [hroot] at hri
+                exact (Option.some.inj hri).symm
+              subst hrr
+              have hpp : p = p0 := unico_de_nodup _ hnodup root p0 p hp0 hp
+              subst hpp
+              have ej : desde.val * vc.val + k - base.val = k := by rw [hbase]; omega
+              by_cases hvk : (votosDe m p)[k]? = some true
+              · have hkl : k < (votosDe m p).length := (List.getElem?_eq_some_iff.mp hvk).1
+                rw [if_pos ⟨by rw [hbase]; omega, by rw [ej]; exact hkl,
+                  by rw [ej]; exact hvk, by rw [hlen]; omega⟩]
+                simp [hvk]
+              · rw [if_neg (fun h => hvk (by have h3 := h.2.2.1; rw [ej] at h3; exact h3))]
+                rw [hresto _ (by omega) (by omega)]
+                simp [hvk]
+          · intro j hj1 hj2
+            rw [hbits, escribir_get,
+              if_neg (fun h => by have h2 := h.2.1; rw [hbase] at h2; omega)]
+            exact hresto j (by omega) hj2
+      · cases o with
+        | some p => exact absurd (List.mem_of_getElem? (hesta p rfl)) hmem
+        | none =>
+          have hb := hvol.1 rfl
+          subst hb
+          refine ⟨by omega, by rw [hb', hbase, e1], hlen, ?_, ?_⟩
+          · intro i root hi' hri
+            by_cases hc : i < desde.val
+            · exact hseg i root hc hri
+            · have hie : i = desde.val := by omega
+              subst hie
+              have hrr : root = raiz := by
+                rw [hroot] at hri
+                exact (Option.some.inj hri).symm
+              subst hrr
+              intro p k hp _
+              exact absurd (List.mem_of_getElem? hp) hmem
+          · intro j hj1 hj2
+            exact hresto j (by omega) hj2
     -- 2. se terminaron las raices
     · rename_i hge
       show bits.bits.val.length = hasta.val * vc.val ∧
-        ∀ i root, i < hasta.val → roots.val[i]? = some root →
+        ∀ i root, i < hasta.val → roots[i]? = some root →
           TramoBien bits.bits.val m vc.val i root
       exact ⟨hlen, fun i root hi hr => hseg i root (by omega) hr⟩
 end
+
+/-- Lo mismo, con la lista de raices cuantificada adentro: el lazo no la
+    recibe, recibe las posiciones. -/
+theorem serialize_loop_exacta_todas (n vc : Std.Usize) (m : mapa.MapaVotos)
+    (ps : alloc.vec.Vec (core.option.Option Std.Usize))
+    (jv0 : ssz.SszBitlist 1073741824#usize)
+    (hnodup : m.claves.val.Nodup)
+    (hvc : ∀ q, (votosDe m q).length ≤ vc.val)
+    (h0 : jv0.bits.val = List.replicate (n.val * vc.val) false) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.serialize_justifications_loop { start := 0#usize, «end» := n } m vc jv0 ps
+      0#usize
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ ∀ roots : List tipos.H256, n.val ≤ roots.length →
+            CAN.PosicionesBien m roots ps.val →
+            r.bits.val.length = n.val * vc.val ∧
+            ∀ i root, i < n.val → roots[i]? = some root →
+              TramoBien r.bits.val m vc.val i root ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr roots hn hps =>
+    of_triple_mayThrow (serialize_loop_exacta n vc m roots ps jv0 hn hps hnodup hvc h0) hr)
 
 theorem claves_ordenadas_refleja (m : mapa.MapaVotos) :
     ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.claves_ordenadas m
@@ -13680,7 +14460,8 @@ theorem claves_ordenadas_refleja (m : mapa.MapaVotos) :
 
 section
 attribute [local spec] claves_ordenadas_refleja vec_len_total bl_with_length_spec
-  ST7.expect_modelo_spec serialize_loop_exacta ST7.try_from_modelo_spec
+  ST7.expect_modelo_spec serialize_loop_exacta_todas ST7.try_from_modelo_spec
+  CAN.posiciones_de_bien_spec
 
 theorem serialize_exacta_spec (state : tipos.State) (m : mapa.MapaVotos)
     (vc : Std.Usize) (hnodup : m.claves.val.Nodup)
@@ -13696,15 +14477,15 @@ theorem serialize_exacta_spec (state : tipos.State) (m : mapa.MapaVotos)
           TramoBien st'.justifications_validators.bits.val m vc.val i root ⌝) ⦄ := by
   unfold stf.serialize_justifications
   hax_mvcgen
-  · omega
-  · rename_i roots hro n hn i1 hi1 rb hrb b hb
+  · rename_i roots hro n hn i1 hi1 rb hrb b hb ps hps
     rw [hrb b hb, hi1]
-  · rename_i roots hro n hn i1 hi1 rb hrb b hb bits hbits rl hrl sl hsl
+  · rename_i roots hro n hn i1 hi1 rb hrb b hb ps hps bits hbits rl hrl sl hsl
     have hit : sl.items = roots := hrl sl hsl
-    refine ⟨trivial, by rw [hit]; exact hro, by rw [hit, ← hn]; exact hbits.1,
+    obtain ⟨hb1, hb2⟩ := hbits roots.val (by omega) hps
+    refine ⟨trivial, by rw [hit]; exact hro, by rw [hit, ← hn]; exact hb1,
       fun i root hr => ?_⟩
     rw [hit] at hr
-    exact hbits.2 i root (by have := (List.getElem?_eq_some_iff.mp hr).1; omega) hr
+    exact hb2 i root (by have := (List.getElem?_eq_some_iff.mp hr).1; omega) hr
 end
 
 /-- Si ninguna lista de votos del mapa pasa de `c`, tampoco `votosDe`. -/
@@ -14313,6 +15094,260 @@ theorem vuelta_con_supermayoria
 
 end VOT
 
+/- ===========================================================================
+   Teorema 36 — Los atajos de costo no cambian lo que se calcula
+
+   Dos reescrituras eran cuadraticas en la cantidad de raices pendientes.
+   `construir_mapa_de_votos` buscaba cada raiz en el mapa antes de ponerla, y
+   `serialize_justifications` buscaba cada raiz ordenada para volcar sus
+   votos. Las dos tienen ahora un atajo:
+
+   - `construir_mapa_de_votos` mira primero si las raices del estado vienen
+     en orden estrictamente creciente (`raices_en_orden`). Si vienen asi, las
+     agrega sin buscar (`construir_mapa_directo`). Si no, hace lo de antes
+     (`construir_mapa_buscando`, que es el codigo anterior sin tocar).
+   - `serialize_justifications` averigua de una vez donde esta cada raiz
+     (`posiciones_de`), probando primero una posicion que avanza con cada
+     acierto, y solo si falla busca de punta a punta.
+
+   Los teoremas que habia sobre estas funciones estan vueltos a demostrar
+   sobre el codigo nuevo, con los mismos enunciados. Aca esta lo que faltaba:
+   que el atajo da lo mismo que el camino largo.
+
+   Que se prueba:
+
+   - `poner_es_agregar`: si la clave no esta en el mapa, `poner` y `agregar`
+     son el mismo programa.
+   - `construir_mapa_directo_es_buscando`: con las raices pendientes sin
+     repetir, armar el mapa agregando es EL MISMO PROGRAMA que armarlo
+     buscando. Igualdad entre programas: si uno aborta, el otro tambien.
+   - `construir_mapa_es_buscando`: `construir_mapa_de_votos` es siempre el
+     mismo programa que `construir_mapa_buscando`. Sin hipotesis: el atajo
+     se toma solo cuando las raices estan en orden, y en orden no se repiten.
+   - `posiciones_de_es_posicion`: con el mapa sin claves repetidas, lo que
+     `posiciones_de` devuelve para cada clave es lo que devuelve `posicion`.
+
+   Como. Los dos lazos de `construir_mapa` tienen el mismo estado y difieren
+   en una llamada. `loop_igual_bajo_invariante` dice que dos lazos son el
+   mismo programa si sus cuerpos coinciden sobre los estados que cumplen un
+   invariante, el invariante se conserva y algo baja en cada vuelta. El
+   invariante es que las claves del mapa son las raices ya recorridas; con
+   las raices sin repetir, la que sigue no esta entre esas, y ahi `poner` es
+   `agregar`. Que en orden estrictamente creciente no hay repetidas sale del
+   orden lexicografico de los bytes (teorema 26, `raices_en_orden_nodup_spec`),
+   y por lo tanto de la misma afirmacion de modelado que el ordenamiento.
+
+   Lo que NO esta: nada sobre el costo. Que el camino corto es mas rapido
+   esta medido, en `../mini-stf-diferencial`, no demostrado. Y la hipotesis
+   de `posiciones_de_es_posicion`, que el mapa no repite claves, esta
+   demostrada para el mapa de `process_attestations` (teorema 26) pero no
+   esta compuesta aca con `serialize_justifications`: lo que escribe la
+   serializacion esta en el teorema 33, que ya la pide.
+   =========================================================================== -/
+
+namespace ATA
+open mini_stf
+open Std.Tactic
+open ST3 JS NP NP2 NP3 NP4 NP5 NP6 VC VI HC MV
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- Dos secuencias con el mismo primer paso son iguales si lo que sigue
+    coincide en lo que ese paso devuelve. -/
+theorem bind_congr_ok {α β : Type} {x : RustM α} {k1 k2 : α → RustM β}
+    (h : ∀ a, x = ok a → k1 a = k2 a) : (x >>= k1) = (x >>= k2) := by
+  cases x with
+  | ok a => exact h a rfl
+  | fail e => rfl
+  | div => rfl
+
+/-- Dos lazos son el mismo programa si sus cuerpos coinciden en los estados
+    que cumplen un invariante, el invariante se conserva, y algo baja en
+    cada vuelta. -/
+theorem loop_igual_bajo_invariante {α β : Type} (f g : α → RustM (ControlFlow α β))
+    (I : α → Prop) (μ : α → ℕ)
+    (hfg : ∀ x, I x → f x = g x)
+    (hpaso : ∀ x y, I x → g x = ok (ControlFlow.cont y) → I y ∧ μ y < μ x) :
+    ∀ x, I x → loop f x = loop g x := by
+  intro x
+  induction hm : μ x using Nat.strong_induction_on generalizing x with
+  | _ n ih =>
+    intro hI
+    rw [loop.eq_1 f, loop.eq_1 g, hfg x hI]
+    cases hb : g x with
+    | ok cf =>
+      cases cf with
+      | cont y =>
+        obtain ⟨hIy, hlt⟩ := hpaso x y hI hb
+        exact ih (μ y) (by omega) y rfl hIy
+      | done r => rfl
+    | fail e => rfl
+    | div => rfl
+
+/-- Lo que devuelve el `next` de un rango de `usize`. -/
+theorem rango_next (i e : Std.Usize) (o : core.option.Option Std.Usize)
+    (it1 : core.ops.range.Range Std.Usize)
+    (h : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+           core.Usize.Insts.CoreIterRangeStep { start := i, «end» := e } = ok (o, it1)) :
+    (o = none ∧ e.val ≤ i.val) ∨
+    (o = some i ∧ i.val < e.val ∧ it1.«end» = e ∧ it1.start.val = i.val + 1) := by
+  have hs : ⦃ ⌜ True ⌝ ⦄
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+        core.Usize.Insts.CoreIterRangeStep { start := i, «end» := e }
+      ⦃ ⇓ r => ⌜ (r.1 = none ∧ e.val ≤ i.val) ∨
+          (r.1 = some i ∧ i.val < e.val ∧ r.2.«end» = e ∧ r.2.start.val = i.val + 1) ⌝ ⦄ :=
+    Hax.IteratorRange_next_spec_usize i e
+      (fun hlt s hs => Or.inr ⟨rfl, hlt, rfl, hs⟩) (fun hge => Or.inl ⟨rfl, hge⟩)
+  exact NP4.de_total hs h
+
+/-- Si la clave no esta, `poner` es `agregar`: la busqueda no encuentra nada
+    y se agrega al final. -/
+theorem poner_es_agregar (m : mapa.MapaVotos) (k : tipos.H256) (v : alloc.vec.Vec Bool)
+    (h : k ∉ m.claves.val) :
+    mapa.MapaVotos.poner m k v = mapa.MapaVotos.agregar m k v := by
+  obtain ⟨o, ho, -⟩ := of_triple_total
+    (NP4.posicion_loop_total m k 0#usize core.option.Option.None)
+  have hesta := of_triple_mayThrow (CAN.posicion_esta_spec m k) ho
+  have hnone : o = none := by
+    cases o with
+    | none => rfl
+    | some p => exact absurd (List.mem_of_getElem? (hesta p rfl)) h
+  subst hnone
+  unfold mapa.MapaVotos.poner mapa.MapaVotos.agregar
+  show (mapa.MapaVotos.posicion_loop m k 0#usize core.option.Option.None >>= _) = _
+  rw [bind_de_ok ho]
+
+/-- En una lista sin repetidos, el elemento del lugar `d` no esta entre los
+    `d` primeros. -/
+theorem no_esta_antes (l : List tipos.H256) (hnd : l.Nodup) (d : ℕ) (r : tipos.H256)
+    (hr : l[d]? = some r) : r ∉ l.take d := by
+  intro hmem
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
+  have hjl : j < d := by
+    have := (List.getElem?_eq_some_iff.mp hj).1
+    simp at this
+    omega
+  rw [List.getElem?_take] at hj
+  simp [hjl] at hj
+  have := SER.unico_de_nodup l hnd r d j hr hj
+  omega
+
+/-- Con las raices pendientes sin repetir, armar el mapa agregando sin
+    buscar es EL MISMO PROGRAMA que armarlo buscando. -/
+theorem construir_mapa_directo_es_buscando (st : tipos.State) (vc : Std.Usize)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    stf.construir_mapa_directo st vc = stf.construir_mapa_buscando st vc := by
+  unfold stf.construir_mapa_directo stf.construir_mapa_buscando
+  apply bind_congr_ok
+  intro m0 hm0
+  apply bind_congr_ok
+  intro n hn
+  have e0 : m0.claves.val = [] := of_triple_mayThrow RZ.nuevo_claves_spec hm0
+  have en : n.val = st.justifications_roots.items.val.length :=
+    NP4.de_total (ssz_len_total st.justifications_roots) hn
+  unfold stf.construir_mapa_directo_loop stf.construir_mapa_buscando_loop
+  refine loop_igual_bajo_invariante _ _
+    (fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+      x.1.«end».val ≤ st.justifications_roots.items.val.length ∧
+      x.2.claves.val = st.justifications_roots.items.val.take x.1.start.val)
+    (fun x => x.1.«end».val - x.1.start.val) ?_ ?_ _ ⟨by simp [en], by simp [e0]⟩
+  · rintro ⟨⟨desde, hasta⟩, m⟩ ⟨hfin, hcl⟩
+    simp only at hfin hcl
+    dsimp only
+    unfold stf.construir_mapa_directo_loop.body stf.construir_mapa_buscando_loop.body
+    apply bind_congr_ok
+    rintro ⟨o, it1⟩ hnext
+    rcases rango_next desde hasta o it1 hnext with ⟨rfl, -⟩ | ⟨rfl, hlt, -, -⟩
+    · rfl
+    · try dsimp only
+      apply bind_congr_ok
+      intro r hr
+      apply bind_congr_ok
+      intro v hv
+      have hroot : st.justifications_roots.items.val[desde.val]? = some r :=
+        ORD.leido _ desde.val r (by omega)
+          (NP4.de_total (RZ.raiz_just_contenido st.justifications_roots desde) hr)
+      have hno : r ∉ m.claves.val := by
+        rw [hcl]
+        exact no_esta_antes _ hnd desde.val r hroot
+      rw [poner_es_agregar m r v hno]
+  · rintro ⟨⟨desde, hasta⟩, m⟩ ⟨it2, m2⟩ ⟨hfin, hcl⟩ hb
+    simp only at hfin hcl
+    dsimp only at hb
+    unfold stf.construir_mapa_buscando_loop.body at hb
+    obtain ⟨⟨o, it1⟩, hnext, hb⟩ := bind_da_ok hb
+    rcases rango_next desde hasta o it1 hnext with ⟨rfl, -⟩ | ⟨rfl, hlt, hend, hst⟩
+    · simp at hb
+    · try dsimp only at hb
+      obtain ⟨r, hr, hb⟩ := bind_da_ok hb
+      obtain ⟨v, hv, hb⟩ := bind_da_ok hb
+      obtain ⟨m1, hm1, hb⟩ := bind_da_ok hb
+      simp only [RustM.ok.injEq, ControlFlow.cont.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hroot : st.justifications_roots.items.val[desde.val]? = some r :=
+        ORD.leido _ desde.val r (by omega)
+          (NP4.de_total (RZ.raiz_just_contenido st.justifications_roots desde) hr)
+      have hno : r ∉ m.claves.val := by
+        rw [hcl]
+        exact no_esta_antes _ hnd desde.val r hroot
+      rw [poner_es_agregar m r v hno] at hm1
+      have hcl2 := (MV.agregar_eq m r v m1 hm1).1
+      refine ⟨⟨by rw [hend]; exact hfin, ?_⟩, by simp only; rw [hend, hst]; omega⟩
+      simp only
+      rw [hcl2, hcl, hst]
+      simp [List.take_add_one, hroot]
+
+/-- `construir_mapa_de_votos` es siempre el mismo programa que
+    `construir_mapa_buscando`, que es el codigo que habia antes de agregar el
+    atajo: el camino sin busqueda se toma solo cuando da lo mismo. -/
+theorem construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc := by
+  obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total st.justifications_roots)
+  unfold stf.construir_mapa_de_votos
+  rw [bind_de_ok hb]
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+  · simp only [↓reduceIte]
+    exact construir_mapa_directo_es_buscando st vc
+      (of_triple_mayThrow (RZ.raices_en_orden_nodup_spec st.justifications_roots) hb rfl)
+
+/-- Con el mapa sin claves repetidas, `posiciones_de` devuelve, para cada
+    clave buscada, exactamente lo que devuelve `posicion`. -/
+theorem posiciones_de_es_posicion (m : mapa.MapaVotos) (bs : alloc.vec.Vec tipos.H256)
+    (ps : alloc.vec.Vec (core.option.Option Std.Usize))
+    (h : mapa.MapaVotos.posiciones_de m bs = ok ps) (hnd : m.claves.val.Nodup) :
+    ps.val.length = bs.val.length ∧
+    ∀ (i : ℕ) (k : tipos.H256), bs.val[i]? = some k →
+      ∃ o, mapa.MapaVotos.posicion m k = ok o ∧ ps.val[i]? = some o := by
+  obtain ⟨hlen, hbien⟩ := of_triple_mayThrow (CAN.posiciones_de_bien_spec m bs) h
+  refine ⟨hlen, fun i k hk => ?_⟩
+  obtain ⟨o', ho', -⟩ := of_triple_total
+    (NP4.posicion_loop_total m k 0#usize core.option.Option.None)
+  have hil : i < ps.val.length := by
+    rw [hlen]
+    exact (List.getElem?_eq_some_iff.mp hk).1
+  have hpo : ps.val[i]? = some ps.val[i] := List.getElem?_eq_getElem hil
+  obtain ⟨a1, b1⟩ := hbien i k _ hk hpo
+  obtain ⟨a2, b2⟩ := of_triple_mayThrow (CAN.posicion_exacta_spec m k) ho'
+  refine ⟨o', ho', ?_⟩
+  rw [hpo]
+  congr 1
+  generalize ps.val[i] = o at a1 b1
+  cases o with
+  | none =>
+    cases o' with
+    | none => rfl
+    | some p' => exact absurd (List.mem_of_getElem? (a2 p' rfl)) (b1 rfl)
+  | some p =>
+    cases o' with
+    | none => exact absurd (List.mem_of_getElem? (a1 p rfl)) (b2 rfl)
+    | some p' =>
+      have e := SER.unico_de_nodup _ hnd k p.val p'.val (a1 p rfl) (a2 p' rfl)
+      rw [UScalar.eq_of_val_eq e]
+
+end ATA
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -14441,3 +15476,7 @@ end VOT
 #print axioms VOT.agregar_y_contar
 #print axioms VOT.vuelta_sin_supermayoria
 #print axioms VOT.vuelta_con_supermayoria
+#print axioms ATA.poner_es_agregar
+#print axioms ATA.construir_mapa_directo_es_buscando
+#print axioms ATA.construir_mapa_es_buscando
+#print axioms ATA.posiciones_de_es_posicion
