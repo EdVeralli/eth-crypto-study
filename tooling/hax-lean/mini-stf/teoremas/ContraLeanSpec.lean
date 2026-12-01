@@ -2721,6 +2721,119 @@ theorem process_attestations_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 
 
 end MOD
 
+/- ===========================================================================
+   Teorema 57 — lo que el modelo acepta, el crate lo acepta
+
+   Decimo tramo del puente. Junta el teorema 56 con el de ausencia de panico
+   (teoremas 20 y 26: `process_attestations` siempre devuelve, bajo los
+   invariantes del estado).
+
+   Que se prueba:
+
+   - `modelo_acepta_crate_acepta`: si el modelo de la especificacion acepta
+     las attestations de un bloque, el crate las acepta, y deja un estado
+     que corresponde al que deja el modelo. Es la forma del enunciado que
+     pide la revision de ethlambda, para esta funcion: "si el bloque cumple
+     las condiciones de validez de la especificacion, la transicion lo
+     acepta y produce exactamente el estado especificado". El teorema 56
+     pedia ademas que el crate devolviera; aca sale solo.
+   - `acepta_sii_modelo`: el crate acepta exactamente lo que acepta el
+     modelo.
+   - `modelo_acepta_crate_acepta_alcanzable`, `acepta_sii_modelo_alcanzable`:
+     lo mismo sobre un estado alcanzable desde el genesis. De las
+     hipotesis sobre el estado no queda ninguna.
+
+   Hipotesis que quedan en la version alcanzable: `usize` de 64 bits; el
+   bloque no trae mas de 4096 attestations; y los targets tienen slot menor
+   que `2^62`.
+
+   Lo que NO esta:
+
+   - "Corresponde" es sobre los siete campos que mira la funcion, no una
+     igualdad de estados enteros.
+   - El resto de la transicion: `process_block_header` y `process_slots`
+     contra el modelo. Dentro de `state_transition`, `process_attestations`
+     recibe el estado que deja el header, que no es `GEN.Alcanzable`.
+   - El modelo es el de `formal-leanSpec`. Que ese modelo sea fiel al
+     leanSpec en Python no es algo que se pruebe aca.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/-- **Lo que el modelo acepta, el crate lo acepta.** Si el modelo de la
+    especificacion acepta las attestations del bloque, el crate las acepta,
+    y deja un estado que corresponde al que deja el modelo. Ya no se pide
+    que el crate devuelva: sale del teorema de ausencia de panico. -/
+theorem modelo_acepta_crate_acepta (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (hco : Corresponde st s)
+    (hval : st.validators.items.val.length ≤ 4096)
+    (hatts : atts.items.val.length ≤ 4096)
+    (hv : VI.VentanaNoPasa st) (hh : HC.HistorialAcotado st)
+    (hrb : RZ.RaicesBuenas st) (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (hm : LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') :
+    ∃ st', stf.process_attestations st atts = ok (.Ok (), st') ∧ Corresponde st' s' := by
+  obtain ⟨⟨res, st'⟩, hr⟩ :=
+    RZ.process_attestations_devuelve_con_invariante st atts hval hatts hv hh hrb
+  obtain ⟨hres, hc⟩ := modelo_acepta h64 st st' s s' atts res hco hrb.1 hj hcota hm hr
+  rw [hres] at hr
+  exact ⟨st', hr, hc⟩
+
+/-- **El crate acepta exactamente lo que acepta el modelo.** -/
+theorem acepta_sii_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (hco : Corresponde st s)
+    (hval : st.validators.items.val.length ≤ 4096)
+    (hatts : atts.items.val.length ≤ 4096)
+    (hv : VI.VentanaNoPasa st) (hh : HC.HistorialAcotado st)
+    (hrb : RZ.RaicesBuenas st) (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62) :
+    (∃ st', stf.process_attestations st atts = ok (.Ok (), st')) ↔
+    (∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') := by
+  constructor
+  · rintro ⟨st', h⟩
+    obtain ⟨s', hs, -⟩ := acepta_modelo h64 st st' s atts hco hrb.1 hj hcota h
+    exact ⟨s', hs⟩
+  · rintro ⟨s', hm⟩
+    obtain ⟨st', h, -⟩ :=
+      modelo_acepta_crate_acepta h64 st s s' atts hco hval hatts hv hh hrb hj hcota hm
+    exact ⟨st', h⟩
+
+/-- Lo mismo sobre un estado alcanzable desde el genesis: de las hipotesis
+    sobre el estado no queda ninguna. -/
+theorem modelo_acepta_crate_acepta_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (halc : GEN.Alcanzable st)
+    (hco : Corresponde st s)
+    (hatts : atts.items.val.length ≤ 4096)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (hm : LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') :
+    ∃ st', stf.process_attestations st atts = ok (.Ok (), st') ∧ Corresponde st' s' := by
+  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st h64 halc
+  exact modelo_acepta_crate_acepta h64 st s s' atts hco hval hatts hv hh
+    (RZ.alcanzable_raices st halc) (JB.alcanzable_just h64 st halc) hcota hm
+
+theorem acepta_sii_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (halc : GEN.Alcanzable st)
+    (hco : Corresponde st s)
+    (hatts : atts.items.val.length ≤ 4096)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62) :
+    (∃ st', stf.process_attestations st atts = ok (.Ok (), st')) ↔
+    (∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') := by
+  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st h64 halc
+  exact acepta_sii_modelo h64 st s atts hco hval hatts hv hh
+    (RZ.alcanzable_raices st halc) (JB.alcanzable_just h64 st halc) hcota
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -2772,3 +2885,7 @@ end MOD
 #print axioms MOD.rechaza_modelo
 #print axioms MOD.modelo_acepta
 #print axioms MOD.process_attestations_modelo_alcanzable
+#print axioms MOD.modelo_acepta_crate_acepta
+#print axioms MOD.acepta_sii_modelo
+#print axioms MOD.modelo_acepta_crate_acepta_alcanzable
+#print axioms MOD.acepta_sii_modelo_alcanzable

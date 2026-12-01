@@ -2987,5 +2987,32 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   que no es `Alcanzable`. Hay que llevar `Nodup` de las raices y
    >   `JB.JustBien` a traves del header (`JB.justBien_de_campos` sirve: el
    >   header no toca ni los slots ni la ventana... verificarlo).
+   > Undecima nota del 1 dic 2026: **teorema 57: lo que el modelo acepta,
+   > el crate lo acepta**. Cuatro resultados; el paquete pasa de 247 a 251.
+   > La base de confianza no cambia.
+   >
+   > - `modelo_acepta_crate_acepta`: tres renglones.
+   >   `RZ.process_attestations_devuelve_con_invariante` (teorema 26) da
+   >   que el crate devuelve algun `(res, st')`; `modelo_acepta` (teorema
+   >   56) dice que `res` es `Ok` y que `st'` corresponde.
+   > - Por que el teorema 26 y no el 20: el 20 pide una cota sobre raices
+   >   pendientes + attestations como hipotesis del bloque; el 26 la saca de
+   >   `RaicesBuenas`, que ademas trae el `Nodup` que pide el puente.
+   > - Hipotesis de la version general: `Corresponde`, validadores <= 4096,
+   >   attestations <= 4096, `VI.VentanaNoPasa`, `HC.HistorialAcotado`,
+   >   `RZ.RaicesBuenas`, `JB.JustBien`, la cota de `2^62` y `h64`.
+   > - La version alcanzable saca todas las del estado:
+   >   `GEN.alcanzable_cumple`, `RZ.alcanzable_raices`,
+   >   `JB.alcanzable_just`.
+   > - `acepta_sii_modelo`: ida con `acepta_modelo`, vuelta con este.
+   > - OJO: `atts.items.val.length <= 4096` NO sale del tipo `SszList ...
+   >   4096`. La capacidad es un parametro, no un invariante del valor.
+   > - Controles negativos, seis: sin `hatts`, sin `hv`, sin `hm`, sin
+   >   `hcota`; `Corresponde st' s` en vez de `s'`; y la equivalencia con
+   >   el modelo mirando `[]`.
+   > - Axiomas: catorce los dos generales, dieciseis los dos alcanzables.
+   > - Lo que NO esta: lo mismo para `state_transition` entera. Y que el
+   >   modelo de `formal-leanSpec` sea fiel al leanSpec en Python: eso es de
+   >   ellos.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
