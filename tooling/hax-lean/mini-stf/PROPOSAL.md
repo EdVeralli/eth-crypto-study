@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and four here, listed under **What
+about it are. There are two hundred and eleven here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (204 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `204` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (211 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `211` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and four proofs. At the end it prints which axioms each one depends
+two hundred and eleven proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -396,13 +396,13 @@ Everything, with line counts as shipped.
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 19997 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 502 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 2662 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ContraLeanSpec.lean` | 835 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 2693 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 258 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 265 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2678 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2709 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -648,7 +648,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and four named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and eleven named results:
 
 | Result | What it is |
 |---|---|
@@ -855,6 +855,13 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MOD.voto_cuenta_modelo` | **with a vote that counts, the model passes the five guards** |
 | `MOD.voto_descartado_modelo` | **if the crate discards the vote, the model leaves the accumulator as it was** |
 | `MOD.voto_invalida_modelo` | **if the vote invalidates the block for the crate, the model rejects it too** |
+| `MOD.sumar_modelo` | adding the participants, in the model, is `agregar` |
+| `MOD.contar_modelo` | the model's vote count is the number of votes set to `true` |
+| `MOD.rep_buscar` | querying the model's vote dictionary is querying ours |
+| `MOD.rep_insertar` | putting an entry in the model's is changing that root in ours |
+| `MOD.paso_sin_participantes_modelo` | in the `sin_participantes` case of `PasoD`, the model rejects the block |
+| `MOD.paso_bit_fuera_modelo` | in the `bit_fuera` case, the model rejects the block |
+| `MOD.paso_suma_modelo` | **in the `suma` case, the model does the same**: it stores the added votes and nothing else |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3175,11 +3182,45 @@ concluded that the model discards it.
 These six depend only on Lean's axioms: `regla_modelo` on two, the others on
 the three.
 
-**What is not there.** Most of it. `cola` is the end of the model's
-definition; what it does is not yet compared with the crate. The vote
-dictionary, justification, finalization and the two ends are missing, and
-only after them the statement about the whole of `process_attestations`. And
-there is another difference the bridge will have to deal with, the one under **The checkpoint replacement**: on a slot tie the
+**The third stretch: from the vote that counts to two thirds.** What the model
+does with a vote that has passed the guards, up to deciding whether two
+thirds are reached, against three of the eight cases of `PasoD`.
+
+```lean
+def Rep (D : Dic) (js : List (LeanSpec.Root × Array Bool)) : Prop :=
+  (js.map (·.1)).Nodup ∧
+  (∀ p ∈ js, ∃ r v, p = (aRaiz r, List.toArray v) ∧ D r = some v) ∧
+  (∀ r v, D r = some v → (aRaiz r, List.toArray v) ∈ js)
+```
+
+`Rep D js` says the model's list of pairs represents our dictionary: it does
+not repeat roots, each pair is an entry, and each entry is there.
+
+| Result | What it says |
+|---|---|
+| `MOD.paso_suma_modelo` | in the `suma` case, the model accepts the vote, touches nothing but its dictionary, and that dictionary goes on to represent ours after the vote |
+| `MOD.paso_sin_participantes_modelo` | in the `sin_participantes` case, the model rejects the block |
+| `MOD.paso_bit_fuera_modelo` | in the `bit_fuera` case, the model rejects the block |
+| `MOD.rep_buscar` | querying the model's dictionary is querying ours |
+| `MOD.rep_insertar` | putting an entry in the model's is changing that root in ours |
+| `MOD.sumar_modelo` | adding the participants, in the model, is `agregar` |
+| `MOD.contar_modelo` | the model's vote count is the number of votes set to `true` |
+
+Negative controls, four more. Claiming that adding leaves the votes as they
+were, or that inserting does not change the dictionary, they do not close.
+With the two-thirds threshold reversed, the `suma` case does not close. And
+with the error of the `sin_participantes` case put in the `bit_fuera` one,
+neither.
+
+These seven depend only on Lean's axioms: `contar_modelo` on two, the others
+on the three.
+
+**What is not there.** The two cases of `PasoD` that justify, `justifica` and
+`finaliza`, and the two ends; only after them comes the statement about the
+whole of `process_attestations`. The error the model rejects with is not
+compared with the crate's: they are different types, and the model's does not
+carry the index. And there is another difference the bridge will have to deal
+with, the one under **The checkpoint replacement**: on a slot tie the
 model keeps the old justified checkpoint and your code takes the target. The
 unconditional refinement is false; it will carry a hypothesis, or an invariant
 discharging it on reachable states.
@@ -3347,6 +3388,8 @@ own properties makes the exercise circular.
 | the bridge: the three answers of the query and the translation of roots, five results | 3 | 3 | — | — |
 | the bridge: the justifiability rule, in the model | 2 | 2 | — | — |
 | the bridge: the zero root, the match with the history and the five guards together, five results | 3 | 3 | — | — |
+| the bridge: the vote count, in the model | 2 | 2 | — | — |
+| the bridge: the sum, the dictionary and three cases of `PasoD`, six results | 3 | 3 | — | — |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
@@ -3440,7 +3483,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and four and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and eleven and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

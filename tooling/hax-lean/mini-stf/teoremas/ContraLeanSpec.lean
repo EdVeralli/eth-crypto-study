@@ -487,6 +487,332 @@ theorem voto_descartado_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 49 — del voto que cuenta a la decision de los dos tercios
+
+   El teorema 48 llevo el voto hasta pasar las guardas del modelo. Aca esta
+   lo que el modelo hace despues, hasta decidir si se llega a los dos
+   tercios, contra tres de los ocho casos de `PasoD`.
+
+   Que se prueba:
+
+   - `sumar_modelo`: sumar los participantes, en el modelo, es `agregar`. Y
+     `contar_modelo`: su conteo es la cantidad de votos en `true`.
+   - `Rep D js`: la lista de pares `js` del modelo representa al diccionario
+     `D`. `rep_buscar`: consultar una es consultar el otro. `rep_insertar`:
+     poner una entrada en una es cambiar esa raiz en el otro.
+   - `paso_sin_participantes_modelo` y `paso_bit_fuera_modelo`: en esos dos
+     casos de `PasoD` el modelo rechaza el bloque.
+   - `paso_suma_modelo`: en el caso `suma`, el modelo acepta el voto, no
+     toca nada mas que su diccionario, y ese diccionario pasa a representar
+     al nuestro despues del voto.
+
+   Como. Los indices que el modelo saca de los bits de participacion son los
+   lugares con el bit prendido (`indices_mem`). Prenderlos uno por uno deja
+   prendido lo que estaba y lo que esta en la lista (`foldl_prender`), que
+   es lo que dice `agregar_bit` del teorema 34.
+
+   Lo que NO esta: los dos casos que justifican (`justifica` y `finaliza`),
+   donde aparece el empate de slots, y las dos puntas. El error con que el
+   modelo rechaza y el del crate no se comparan: son tipos distintos, y el
+   del modelo no lleva el indice.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   Los bits de participacion, la suma y el conteo.
+   ==================================================================== -/
+
+/-- Los indices que el modelo saca de los bits de participacion son los
+    lugares con el bit prendido. -/
+theorem indices_mem (bits : List Bool) (i : ℕ) :
+    i ∈ LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray ↔
+      bits[i]? = some true := by
+  unfold LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
+  simp only [List.mem_filter, List.mem_range, List.size_toArray]
+  by_cases hi : i < bits.length
+  · simp [hi]
+  · simp [hi]
+
+theorem indices_vacio (bits : List Bool) :
+    (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).isEmpty = true ↔
+      true ∉ bits := by
+  rw [List.isEmpty_iff]
+  constructor
+  · intro h hmem
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hmem
+    have := (indices_mem bits i).mpr hi
+    rw [h] at this
+    cases this
+  · intro h
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro i hi
+    exact h (List.mem_of_getElem? ((indices_mem bits i).mp hi))
+
+theorem indices_fuera (bits : List Bool) (vc : ℕ) :
+    (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
+        (fun i => decide (vc ≤ i)) = true ↔
+      ∃ k, vc ≤ k ∧ bits[k]? = some true := by
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨i, hi, hd⟩
+    exact ⟨i, of_decide_eq_true hd, (indices_mem bits i).mp hi⟩
+  · rintro ⟨k, h1, h2⟩
+    exact ⟨k, (indices_mem bits k).mpr h2, decide_eq_true h1⟩
+
+/-- Prender los lugares de una lista de indices: queda prendido lo que
+    estaba y lo que esta en la lista. -/
+theorem foldl_prender (l : List ℕ) (v : List Bool) (k : ℕ) :
+    (l.foldl (fun (w : Array Bool) i => w.setIfInBounds i true) v.toArray).toList[k]? =
+      if k ∈ l ∧ k < v.length then some true else v[k]? := by
+  induction l generalizing v with
+  | nil => simp
+  | cons i rest ih =>
+    rw [List.foldl_cons]
+    have e : v.toArray.setIfInBounds i true = (v.set i true).toArray := by
+      apply Array.ext'
+      simp
+    rw [e, ih]
+    simp only [List.length_set, List.mem_cons, List.getElem?_set]
+    by_cases hki : k = i
+    · subst hki
+      by_cases hk : k < v.length
+      · simp [hk]
+      · simp [hk]
+    · have hik : ¬ i = k := fun h => hki h.symm
+      simp [hki, hik]
+
+/-- La suma de los participantes, en el modelo, es `agregar`. -/
+theorem sumar_modelo (v0 bits : List Bool) :
+    ((LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).foldl
+        (fun (w : Array Bool) i => w.setIfInBounds i true) v0.toArray) =
+      (agregar v0 bits).toArray := by
+  apply Array.ext'
+  apply List.ext_getElem?
+  intro k
+  rw [foldl_prender, agregar_bit]
+  simp only [indices_mem]
+
+theorem foldl_contar (l : List Bool) (c : ℕ) :
+    l.foldl (fun n b => if b = true then n + 1 else n) c = c + l.count true := by
+  induction l generalizing c with
+  | nil => simp
+  | cons b rest ih =>
+    rw [List.foldl_cons, ih]
+    cases b
+    · simp
+    · simp only [↓reduceIte, List.count_cons_self]
+      omega
+
+/-- El conteo de votos del modelo es la cantidad de `true`. -/
+theorem contar_modelo (v : List Bool) :
+    LeanSpec.Forks.Lstar.State.countTrue v.toArray = v.count true := by
+  unfold LeanSpec.Forks.Lstar.State.countTrue
+  rw [List.foldl_toArray, foldl_contar]
+  simp
+
+/- ====================================================================
+   El diccionario de votos del modelo y el nuestro.
+   ==================================================================== -/
+
+/-- La lista de pares del modelo `js` representa al diccionario `D`: no
+    repite raices, cada par es una entrada de `D`, y cada entrada de `D`
+    esta. -/
+def Rep (D : Dic) (js : List (LeanSpec.Root × Array Bool)) : Prop :=
+  (js.map (·.1)).Nodup ∧
+  (∀ p ∈ js, ∃ r v, p = (aRaiz r, List.toArray v) ∧ D r = some v) ∧
+  (∀ r v, D r = some v → (aRaiz r, List.toArray v) ∈ js)
+
+/-- La consulta al diccionario del modelo es la consulta al nuestro. -/
+theorem rep_buscar {D : Dic} {js : List (LeanSpec.Root × Array Bool)}
+    (h : Rep D js) (r : tipos.H256) :
+    LeanSpec.Forks.Lstar.State.lookupVotes js (aRaiz r) = (D r).map List.toArray := by
+  obtain ⟨hnd, hin, hout⟩ := h
+  unfold LeanSpec.Forks.Lstar.State.lookupVotes
+  cases hf : js.find? (fun p => p.1 == aRaiz r) with
+  | none =>
+    cases hD : D r with
+    | none => rfl
+    | some v =>
+      have hmem := hout r v hD
+      have := List.find?_eq_none.mp hf _ hmem
+      simp at this
+  | some p =>
+    have hp := List.mem_of_find?_eq_some hf
+    have hk := List.find?_some hf
+    obtain ⟨r', v', rfl, hD'⟩ := hin p hp
+    have e : r' = r := (aRaiz_beq r' r).mp hk
+    subst e
+    rw [hD']
+    rfl
+
+open Classical in
+/-- Poner una entrada en el diccionario del modelo: representa al nuestro
+    con esa raiz cambiada. -/
+theorem rep_insertar {D D' : Dic} {js : List (LeanSpec.Root × Array Bool)}
+    (h : Rep D js) (k : tipos.H256) (w : List Bool)
+    (hD' : ∀ r, D' r = if r = k then some w else D r) :
+    Rep D' (LeanSpec.Forks.Lstar.State.insertVotes js (aRaiz k) w.toArray) := by
+  obtain ⟨hnd, hin, hout⟩ := h
+  unfold LeanSpec.Forks.Lstar.State.insertVotes
+  refine ⟨?_, ?_, ?_⟩
+  · rw [List.map_cons, List.nodup_cons]
+    refine ⟨?_, ?_⟩
+    · intro hmem
+      obtain ⟨p, hp, hpk⟩ := List.mem_map.mp hmem
+      have hfil := (List.mem_filter.mp hp).2
+      simp [hpk] at hfil
+    · exact (hnd.sublist ((List.filter_sublist).map _))
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨k, w, rfl, by rw [hD', if_pos rfl]⟩
+    · obtain ⟨hpj, hfil⟩ := List.mem_filter.mp hp
+      obtain ⟨r, v, rfl, hDr⟩ := hin p hpj
+      have hrk : r ≠ k := by
+        intro e
+        subst e
+        simp at hfil
+      exact ⟨r, v, rfl, by rw [hD', if_neg hrk]; exact hDr⟩
+  · intro r v hDr
+    rw [hD'] at hDr
+    by_cases hrk : r = k
+    · rw [if_pos hrk] at hDr
+      cases hDr
+      rw [hrk]
+      exact List.mem_cons_self
+    · rw [if_neg hrk] at hDr
+      refine List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hout r v hDr, ?_⟩)
+      have hne : ¬ (aRaiz r == aRaiz k) = true := fun h => hrk ((aRaiz_beq r k).mp h)
+      simpa using hne
+
+/- ====================================================================
+   Lo que el modelo hace con un voto que ya paso las guardas, hasta la
+   decision de los dos tercios.
+   ==================================================================== -/
+
+/-- Sin participantes, el modelo rechaza. -/
+theorem cola_sin_participantes (vc : ℕ) (rootSlot : LeanSpec.Root → Option ℕ)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation) (bits : List Bool)
+    (hb : att.aggregationBits = bits.toArray) (hno : true ∉ bits) :
+    cola vc rootSlot acc att = .error .emptyAggregationBits := by
+  unfold cola
+  simp [hb, (indices_vacio bits).mpr hno]
+
+/-- Con un participante que no es validador, el modelo rechaza. -/
+theorem cola_bit_fuera (vc : ℕ) (rootSlot : LeanSpec.Root → Option ℕ)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation) (bits : List Bool)
+    (hb : att.aggregationBits = bits.toArray) (hsi : true ∈ bits)
+    (ix : ℕ) (h1 : vc ≤ ix) (h2 : bits[ix]? = some true) :
+    cola vc rootSlot acc att = .error .validatorIndexOutOfRange := by
+  have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
+      bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
+  have hfu := (indices_fuera bits vc).mpr ⟨ix, h1, h2⟩
+  unfold cola
+  simp only [hb]
+  rw [if_neg hne, if_pos hfu]
+
+open Classical in
+/-- Sin llegar a los dos tercios, el modelo guarda los votos sumados: su
+    diccionario pasa a representar al nuestro despues del voto. -/
+theorem cola_suma (vc : Std.Usize) (rootSlot : LeanSpec.Root → Option ℕ)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation) (bits : List Bool)
+    (d : tipos.AttestationData) (D D' : Dic)
+    (hb : att.aggregationBits = bits.toArray) (hd : att.data = aDatos d)
+    (hsi : true ∈ bits) (hdentro : ∀ k, vc.val ≤ k → bits[k]? ≠ some true)
+    (hrep : Rep D acc.justifications)
+    (hD' : ∀ r, D' r = if r = d.target.root then some (votosNuevos D vc d bits) else D r)
+    (hmenos : 3 * (votosNuevos D vc d bits).count true < 2 * vc.val) :
+    ∃ js', cola vc.val rootSlot acc att = .ok { acc with justifications := js' } ∧
+      Rep D' js' := by
+  have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
+      bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
+  have hnf : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
+      (fun i => decide (vc.val ≤ i)) = true := fun h => by
+    obtain ⟨k, k1, k2⟩ := (indices_fuera bits vc.val).mp h
+    exact hdentro k k1 k2
+  have hlk := rep_buscar hrep d.target.root
+  have hv0 : (LeanSpec.Forks.Lstar.State.lookupVotes acc.justifications
+      (aRaiz d.target.root)).getD (Array.replicate vc.val false) =
+      ((D d.target.root).getD (List.replicate vc.val false)).toArray := by
+    rw [hlk]
+    cases D d.target.root <;> simp
+  refine ⟨LeanSpec.Forks.Lstar.State.insertVotes acc.justifications (aRaiz d.target.root)
+    (votosNuevos D vc d bits).toArray, ?_, rep_insertar hrep _ _ hD'⟩
+  unfold cola
+  simp only [hb, hd, aDatos, aCheckpoint]
+  rw [if_neg hne, if_neg hnf, hv0, sumar_modelo, contar_modelo]
+  have hm : 3 * (agregar ((D d.target.root).getD (List.replicate vc.val false)) bits).count
+      true < 2 * vc.val := hmenos
+  rw [if_pos hm]
+  rfl
+
+/- ====================================================================
+   Tres casos de `PasoD`, en el modelo.
+   ==================================================================== -/
+
+/-- El caso `sin_participantes`: el modelo rechaza el bloque. -/
+theorem paso_sin_participantes_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (vc : ℕ) (rootSlot : LeanSpec.Root → Option ℕ) (bits : List Bool)
+    (hl : Enlazado st d acc hist att)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hc : VotoCuenta st d)
+    (hb : att.aggregationBits = bits.toArray) (hno : true ∉ bits) :
+    LeanSpec.Forks.Lstar.State.processAttestation vc hist rootSlot acc att =
+      .error .emptyAggregationBits := by
+  rw [voto_cuenta_modelo h64 st d acc hist att vc rootSlot hl hcota hc]
+  exact cola_sin_participantes vc rootSlot acc att bits hb hno
+
+/-- El caso `bit_fuera`: el modelo rechaza el bloque. -/
+theorem paso_bit_fuera_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (vc : ℕ) (rootSlot : LeanSpec.Root → Option ℕ) (bits : List Bool)
+    (hl : Enlazado st d acc hist att)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hc : VotoCuenta st d)
+    (hb : att.aggregationBits = bits.toArray) (hsi : true ∈ bits)
+    (ix : ℕ) (h1 : vc ≤ ix) (h2 : bits[ix]? = some true) :
+    LeanSpec.Forks.Lstar.State.processAttestation vc hist rootSlot acc att =
+      .error .validatorIndexOutOfRange := by
+  rw [voto_cuenta_modelo h64 st d acc hist att vc rootSlot hl hcota hc]
+  exact cola_bit_fuera vc rootSlot acc att bits hb hsi ix h1 h2
+
+open Classical in
+/-- El caso `suma`: el modelo acepta el voto, no toca nada mas que su
+    diccionario, y ese diccionario pasa a representar al nuestro despues
+    del voto. -/
+theorem paso_suma_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (vc : Std.Usize) (rootSlot : LeanSpec.Root → Option ℕ) (bits : List Bool)
+    (D D' : Dic)
+    (hl : Enlazado st d acc hist att)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hc : VotoCuenta st d)
+    (hb : att.aggregationBits = bits.toArray) (hsi : true ∈ bits)
+    (hdentro : ∀ k, vc.val ≤ k → bits[k]? ≠ some true)
+    (hrep : Rep D acc.justifications)
+    (hD' : ∀ r, D' r = if r = d.target.root then some (votosNuevos D vc d bits) else D r)
+    (hmenos : 3 * (votosNuevos D vc d bits).count true < 2 * vc.val) :
+    ∃ js', LeanSpec.Forks.Lstar.State.processAttestation vc.val hist rootSlot acc att =
+        .ok { acc with justifications := js' } ∧
+      Rep D' js' := by
+  rw [voto_cuenta_modelo h64 st d acc hist att vc.val rootSlot hl hcota hc]
+  exact cola_suma vc rootSlot acc att bits d D D' hb hl.2.2.2 hsi hdentro hrep hD' hmenos
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -500,3 +826,10 @@ end MOD
 #print axioms MOD.voto_cuenta_modelo
 #print axioms MOD.voto_descartado_modelo
 #print axioms MOD.voto_invalida_modelo
+#print axioms MOD.sumar_modelo
+#print axioms MOD.contar_modelo
+#print axioms MOD.rep_buscar
+#print axioms MOD.rep_insertar
+#print axioms MOD.paso_sin_participantes_modelo
+#print axioms MOD.paso_bit_fuera_modelo
+#print axioms MOD.paso_suma_modelo

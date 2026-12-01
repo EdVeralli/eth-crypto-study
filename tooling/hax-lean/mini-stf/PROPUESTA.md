@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-cuatro, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+once, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (204 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `204` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (211 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `211` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas cuatro demostraciones. Al final imprime de
+Lean aceptó las doscientas once demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -403,13 +403,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 19997 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 502 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 2662 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ContraLeanSpec.lean` | 835 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2693 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 258 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 265 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2678 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2709 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -658,7 +658,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos cuatro resultados con nombre:
+doscientos once resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -865,6 +865,13 @@ doscientos cuatro resultados con nombre:
 | `MOD.voto_cuenta_modelo` | **con un voto que cuenta, el modelo pasa las cinco guardas** |
 | `MOD.voto_descartado_modelo` | **si el crate descarta el voto, el modelo deja el acumulador como estaba** |
 | `MOD.voto_invalida_modelo` | **si el voto invalida el bloque para el crate, el modelo también lo rechaza** |
+| `MOD.sumar_modelo` | sumar los participantes, en el modelo, es `agregar` |
+| `MOD.contar_modelo` | el conteo de votos del modelo es la cantidad de votos en `true` |
+| `MOD.rep_buscar` | consultar el diccionario de votos del modelo es consultar el nuestro |
+| `MOD.rep_insertar` | poner una entrada en el del modelo es cambiar esa raíz en el nuestro |
+| `MOD.paso_sin_participantes_modelo` | en el caso `sin_participantes` de `PasoD`, el modelo rechaza el bloque |
+| `MOD.paso_bit_fuera_modelo` | en el caso `bit_fuera`, el modelo rechaza el bloque |
+| `MOD.paso_suma_modelo` | **en el caso `suma`, el modelo hace lo mismo**: guarda los votos sumados y nada más |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3177,11 +3184,43 @@ modelo lo descarta.
 Estos seis dependen sólo de axiomas de Lean: `regla_modelo` de dos, los otros
 de los tres.
 
-**Lo que no está.** La mayor parte. `cola` es el final de la definición del
-modelo; lo que hace todavía no está comparado con el crate. Faltan el
-diccionario de votos, la justificación, la finalización y las dos puntas, y
-recién después el enunciado sobre `process_attestations` entera. Y hay otra
-diferencia que el puente va a tener que tratar, la misma de
+**El tercer tramo: del voto que cuenta a los dos tercios.** Lo que el modelo
+hace con un voto que ya pasó las guardas, hasta decidir si se llega a los dos
+tercios, contra tres de los ocho casos de `PasoD`.
+
+```lean
+def Rep (D : Dic) (js : List (LeanSpec.Root × Array Bool)) : Prop :=
+  (js.map (·.1)).Nodup ∧
+  (∀ p ∈ js, ∃ r v, p = (aRaiz r, List.toArray v) ∧ D r = some v) ∧
+  (∀ r v, D r = some v → (aRaiz r, List.toArray v) ∈ js)
+```
+
+`Rep D js` dice que la lista de pares del modelo representa a nuestro
+diccionario: no repite raíces, cada par es una entrada, y cada entrada está.
+
+| Resultado | Qué dice |
+|---|---|
+| `MOD.paso_suma_modelo` | en el caso `suma`, el modelo acepta el voto, no toca más que su diccionario, y ese diccionario pasa a representar al nuestro después del voto |
+| `MOD.paso_sin_participantes_modelo` | en el caso `sin_participantes`, el modelo rechaza el bloque |
+| `MOD.paso_bit_fuera_modelo` | en el caso `bit_fuera`, el modelo rechaza el bloque |
+| `MOD.rep_buscar` | consultar el diccionario del modelo es consultar el nuestro |
+| `MOD.rep_insertar` | poner una entrada en el del modelo es cambiar esa raíz en el nuestro |
+| `MOD.sumar_modelo` | sumar los participantes, en el modelo, es `agregar` |
+| `MOD.contar_modelo` | el conteo de votos del modelo es la cantidad de votos en `true` |
+
+Controles negativos, cuatro más. Afirmando que sumar deja los votos como
+estaban, o que insertar no cambia el diccionario, no cierran. Con el umbral de
+los dos tercios al revés, el caso `suma` no cierra. Y con el error del caso
+`sin_participantes` puesto en el de `bit_fuera`, tampoco.
+
+Estos siete dependen sólo de axiomas de Lean: `contar_modelo` de dos, los
+otros de los tres.
+
+**Lo que no está.** Los dos casos de `PasoD` que justifican, `justifica` y
+`finaliza`, y las dos puntas; recién después viene el enunciado sobre
+`process_attestations` entera. El error con que el modelo rechaza no se
+compara con el del crate: son tipos distintos, y el del modelo no lleva el
+índice. Y hay otra diferencia que el puente va a tener que tratar, la misma de
 **El reemplazo de checkpoint**: ante un empate de slots el modelo conserva el
 justificado viejo y el código de ustedes toma el target. El refinamiento sin
 condiciones es falso; va a llevar una hipótesis, o un invariante que la
@@ -3350,6 +3389,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | el puente: las tres respuestas de la consulta y la traducción de raíces, cinco resultados | 3 | 3 | — | — |
 | el puente: la regla de justificabilidad, en el modelo | 2 | 2 | — | — |
 | el puente: la raíz cero, la coincidencia con el historial y las cinco guardas juntas, cinco resultados | 3 | 3 | — | — |
+| el puente: el conteo de votos, en el modelo | 2 | 2 | — | — |
+| el puente: la suma, el diccionario y tres casos de `PasoD`, seis resultados | 3 | 3 | — | — |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3444,7 +3485,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-cuatro y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+once y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

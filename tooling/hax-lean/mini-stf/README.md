@@ -2674,5 +2674,36 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: lo que hace `cola` (el diccionario de votos, la suma,
    >   la justificacion con el empate de slots, la finalizacion) y las dos
    >   puntas.
+   > Tercera nota del 1 dic 2026: **teorema 49: del voto que cuenta a la
+   > decision de los dos tercios, contra el modelo**. Siete resultados; el
+   > paquete pasa de 204 a 211. La base de confianza no cambia.
+   >
+   > - `indices_mem`: `toValidatorIndices` del modelo da los lugares con el
+   >   bit prendido. De ahi `indices_vacio` e `indices_fuera`, que son las
+   >   dos condiciones de rechazo.
+   > - `foldl_prender`: prender una lista de indices sobre un `Array Bool`
+   >   deja prendido lo que estaba y lo que esta en la lista. Induccion
+   >   sobre la lista, pasando `setIfInBounds` a `List.set` con `Array.ext'`.
+   > - `sumar_modelo`: con eso y `agregar_bit` (teorema 34), la suma del
+   >   modelo es `agregar`. `contar_modelo`: `countTrue` es `count true`.
+   > - `Rep D js`: la lista de pares del modelo representa al diccionario
+   >   `D` del teorema 45. Tres partes: claves sin repetir, cada par es una
+   >   entrada, cada entrada esta. La primera hace falta para que la
+   >   consulta (el PRIMER par con esa clave) sea la entrada.
+   > - `rep_buscar` y `rep_insertar`. La segunda usa que `insertVotes` filtra
+   >   la clave vieja antes de poner la nueva, y que `aRaiz` es inyectiva.
+   > - `cola_sin_participantes`, `cola_bit_fuera`, `cola_suma`: los tres
+   >   casos sobre `cola`. Y `paso_*_modelo`: los mismos sobre
+   >   `processAttestation`, pasando por `voto_cuenta_modelo` (teorema 48).
+   > - OJO: un archivo de Lean sin el `end` del namespace compila igual. Un
+   >   reemplazo mio se comio el `end MOD` y no hubo error; lo detecto un
+   >   `assert` del script siguiente.
+   > - Controles negativos, cuatro: la suma que no cambia nada; insertar que
+   >   no cambia el diccionario; el umbral al reves; y el error cruzado
+   >   entre los dos rechazos.
+   > - Axiomas: solo de Lean (dos `contar_modelo`, tres los demas).
+   > - Lo que NO esta: `justifica` y `finaliza` (ahi aparece el empate de
+   >   slots) y las dos puntas. Los errores no se comparan: el del modelo
+   >   para un bit fuera de rango no lleva el indice.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
