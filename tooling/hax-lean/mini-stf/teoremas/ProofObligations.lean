@@ -17545,6 +17545,9 @@ end IDA
      prendido desde una posicion, o nada si no hay).
    - `bit_del_target`: con un voto que cuenta, `set_justified` prende
      exactamente el bit del target.
+   - `poner_si_falta_primera`: cuando la raiz ya estaba, la posicion que
+     devuelve `poner_si_falta` es la PRIMERA donde esta. El teorema 37 decia
+     "una donde esta", que con una raiz repetida admite dos respuestas.
    - `Paso` es lo que hace UNA attestation sobre lo que lleva el lazo (el
      estado, el mapa de votos, el error anotado). Ocho casos, cada uno con
      sus condiciones escritas sobre listas y numeros, sin `RustM`: ya habia
@@ -17569,12 +17572,12 @@ end IDA
    lazo, por induccion fuerte sobre lo que queda del rango, como en el
    teorema 39.
 
-   Lo que NO esta: `Paso` es una relacion, no una funcion. No esta
-   demostrado que determine un unico resultado, aunque cada caso fija las
-   dos listas del mapa. `Queda`, que decide que raices sobreviven a una
-   finalizacion, sigue dicho con el `HashMap` `root_to_slot`. El mapa sigue
-   siendo la lista de pares del crate, no un diccionario abstracto. Y que
-   `Paso` sea lo que pide leanSpec es, todavia, por lectura.
+   Lo que NO esta: `Paso` es una relacion, no una funcion; que determina
+   un unico resultado esta en el teorema 44. `Queda`, que decide que raices
+   sobreviven a una finalizacion, sigue dicho con el `HashMap`
+   `root_to_slot`. El mapa sigue siendo la lista de pares del crate, no un
+   diccionario abstracto. Y que `Paso` sea lo que pide leanSpec es, todavia,
+   por lectura.
    =========================================================================== -/
 
 namespace ESP
@@ -17828,6 +17831,76 @@ theorem primer_bit_exacta
     simp
 
 /- ====================================================================
+   La busqueda del mapa devuelve la PRIMERA posicion.
+   ==================================================================== -/
+
+section
+attribute [local spec] vec_len_total ST3.is_none_spec RZ.clave_es_exacta_spec
+
+theorem posicion_primera_loop (m : mapa.MapaVotos) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄
+    mapa.MapaVotos.posicion_loop m k 0#usize core.option.Option.None
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ ∀ p : Std.Usize, r = some p →
+            ∀ q, q < p.val → m.claves.val[q]? ≠ some k ⌝) ⦄ := by
+  unfold mapa.MapaVotos.posicion_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Std.Usize × (core.option.Option Std.Usize) =>
+       (x.2 = none → ∀ q, q < x.1.val → m.claves.val[q]? ≠ some k) ∧
+       (∀ p : Std.Usize, x.2 = some p →
+          ∀ q, q < p.val → m.claves.val[q]? ≠ some k))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨?_, ?_⟩
+    · intro _ q hq
+      have hq0 : q < 0 := hq
+      omega
+    · intro p hp
+      cases hp
+  · intro x hinv
+    obtain ⟨i, enc⟩ := x
+    obtain ⟨h1, h2⟩ := hinv
+    simp only at h1 h2
+    unfold mapa.MapaVotos.posicion_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | assumption
+      | simp
+    -- 1. la clave del lugar `i` es la buscada: es la primera
+    · rename_i b hbt hb n hlt hn b1 hb1 hb1t r hr
+      exact h1 (hb.mp hbt)
+    -- 2. no lo es: se sigue
+    · rename_i b hbt hb n hlt hn b1 hb1 hb1f r hr
+      refine ⟨fun hen q hq => ?_, h2⟩
+      by_cases hqi : q < i.val
+      · exact h1 hen q hqi
+      · have e : q = i.val := by scalar_tac
+        subst e
+        exact fun hx => hb1f (hb1.mpr hx)
+end
+
+/-- Cuando la raiz ya estaba, la posicion que devuelve `poner_si_falta` es
+    la primera donde esta. -/
+theorem poner_si_falta_primera (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) (p : Std.Usize) (m' : mapa.MapaVotos)
+    (h : mapa.MapaVotos.poner_si_falta m k v = ok (p, m')) :
+    k ∈ m.claves.val → ∀ q, q < p.val → m.claves.val[q]? ≠ some k := by
+  intro hk
+  unfold mapa.MapaVotos.poner_si_falta at h
+  obtain ⟨o, ho, h⟩ := bind_da_ok h
+  obtain ⟨-, hfalta⟩ := of_triple_mayThrow (CAN.posicion_exacta_spec m k) ho
+  cases o with
+  | none => exact absurd hk (hfalta rfl)
+  | some p0 =>
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    unfold mapa.MapaVotos.posicion at ho
+    exact of_triple_mayThrow (posicion_primera_loop m k) ho p0 rfl
+
+/- ====================================================================
    Una attestation, en terminos puros.
    ==================================================================== -/
 
@@ -17836,10 +17909,11 @@ theorem primer_bit_exacta
 abbrev Est := tipos.State × mapa.MapaVotos × core.option.Option stf.Error
 
 /-- Buscar o crear la entrada de la raiz `k`: si estaba, el mapa no cambia y
-    `p` es un lugar donde esta; si no, va al final con `vc` votos en
+    `p` es el PRIMER lugar donde esta; si no, va al final con `vc` votos en
     `false`. -/
 def Entrada (m : mapa.MapaVotos) (k : tipos.H256) (vc p : ℕ) (m' : mapa.MapaVotos) : Prop :=
-  (k ∈ m.claves.val → m' = m ∧ m.claves.val[p]? = some k) ∧
+  (k ∈ m.claves.val → m' = m ∧ m.claves.val[p]? = some k ∧
+     ∀ q, q < p → m.claves.val[q]? ≠ some k) ∧
   (k ∉ m.claves.val → m'.claves.val = m.claves.val ++ [k] ∧
      m'.valores.val.map (·.val) =
        m.valores.val.map (·.val) ++ [List.replicate vc false] ∧
@@ -18056,7 +18130,8 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
           have ec := cuenta_votos_exacta j2 p c hcta
           have hent : Entrada j d.target.root vc.val p.val j1 := by
             obtain ⟨g1, g2⟩ := MVX.poner_si_falta_exacta j d.target.root v p j1 hpon
-            refine ⟨g1, fun hno => ?_⟩
+            have gp := poner_si_falta_primera j d.target.root v p j1 hpon
+            refine ⟨fun hin => ⟨(g1 hin).1, (g1 hin).2, gp hin⟩, fun hno => ?_⟩
             obtain ⟨k1, k2, k3⟩ := g2 hno
             refine ⟨k1, ?_, k3⟩
             have ev := votos_vacios_exacta vc v hv
@@ -18220,6 +18295,343 @@ theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 6
       exact ⟨vc, j0, rts, r.1, r.2.2.1, hvc, hj0, hrts, hcorre, hser⟩
 
 end ESP
+
+/- ===========================================================================
+   Teorema 44 — lo que deja una attestation esta determinado
+
+   El teorema 43 describe el lazo con una relacion, `Paso`. Una relacion
+   puede admitir varios resultados para la misma entrada, y entonces "el
+   estado especificado" no seria un estado. Aca se prueba que admite uno
+   solo.
+
+   Que se prueba:
+
+   - `paso_unico`: dos `Paso` desde lo mismo, con la misma attestation,
+     llegan a lo mismo.
+   - `corre_unico`: lo mismo para el lazo entero.
+   - `Deja state atts st'` junta los tres tramos de un bloque aceptado
+     (armar el mapa, correr las attestations, serializar) en una sola
+     descripcion. `deja_unico`: a lo sumo un estado la cumple.
+   - `acepta_deja`: si `process_attestations` acepta el bloque, el estado
+     que deja cumple `Deja`, y es el unico que la cumple.
+
+   Como. Cada pieza de un `Paso` determina lo que deja (`entrada_unica`,
+   `sumados_unico`, `sacada_unica`, `finalizado_unico`, `error_unico`), y
+   dos casos distintos no pueden darse a la vez: las condiciones de uno
+   niegan las del otro. Para `Entrada` hizo falta reforzar el teorema 43:
+   la posicion que devuelve `poner_si_falta` tenia que ser la primera donde
+   esta la raiz, y no una cualquiera.
+
+   Lo que NO esta: `Deja` sigue nombrando tres llamadas. De
+   `construir_mapa_de_votos` y de `serialize_justifications` hay descripcion
+   exacta (teoremas 41 y 33); de `construir_root_to_slot` no. No dice que el
+   bloque se acepte: dice que estado deja si se acepta. Y el mapa sigue
+   siendo la lista de pares del crate.
+   =========================================================================== -/
+
+namespace UNI
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP
+
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   Cada pieza de un `Paso` determina lo que deja.
+   ==================================================================== -/
+
+/-- Dos mapas con las mismas raices y las mismas listas de votos son el
+    mismo mapa. -/
+theorem mapa_ext (m m' : mapa.MapaVotos) (hc : m.claves.val = m'.claves.val)
+    (hv : m.valores.val.map (·.val) = m'.valores.val.map (·.val)) : m = m' := by
+  cases m with
+  | mk c v =>
+    cases m' with
+    | mk c' v' =>
+      simp only at hc hv
+      have e1 : c = c' := Subtype.ext hc
+      have e2 : v = v' :=
+        Subtype.ext (List.map_injective_iff.mpr Subtype.val_injective hv)
+      rw [e1, e2]
+
+theorem entrada_unica {m m1 m1' : mapa.MapaVotos} {k : tipos.H256} {vc p p' : ℕ}
+    (h : Entrada m k vc p m1) (h' : Entrada m k vc p' m1') : p = p' ∧ m1 = m1' := by
+  by_cases hk : k ∈ m.claves.val
+  · obtain ⟨e, hp, hmin⟩ := h.1 hk
+    obtain ⟨e', hp', hmin'⟩ := h'.1 hk
+    refine ⟨?_, by rw [e, e']⟩
+    rcases Nat.lt_trichotomy p p' with hlt | heq | hgt
+    · exact absurd hp (hmin' p hlt)
+    · exact heq
+    · exact absurd hp' (hmin p' hgt)
+  · obtain ⟨c, v, e⟩ := h.2 hk
+    obtain ⟨c', v', e'⟩ := h'.2 hk
+    exact ⟨by rw [e, e'], mapa_ext _ _ (by rw [c, c']) (by rw [v, v'])⟩
+
+/-- Dos mapas con la misma cantidad de entradas y los mismos votos en cada
+    posicion tienen las mismas listas de votos. -/
+theorem votos_de_valores (m m' : mapa.MapaVotos)
+    (hl : m.valores.val.length = m'.valores.val.length)
+    (hv : ∀ q, votosDe m q = votosDe m' q) :
+    m.valores.val.map (·.val) = m'.valores.val.map (·.val) := by
+  apply List.ext_getElem
+  · simp [hl]
+  · intro q h1 h2
+    simp only [List.length_map] at h1 h2
+    have hq := hv q
+    unfold votosDe at hq
+    rw [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at hq
+    simpa using hq
+
+theorem sumados_unico {m m2 m2' : mapa.MapaVotos} {p : ℕ} {bits : List Bool}
+    (h : Sumados m p bits m2) (h' : Sumados m p bits m2') : m2 = m2' :=
+  mapa_ext _ _ (by rw [h.1, h'.1])
+    (votos_de_valores _ _ (by rw [h.2.1, h'.2.1]) (fun q => by rw [h.2.2 q, h'.2.2 q]))
+
+theorem sacada_unica {m m3 m3' : mapa.MapaVotos} {k : tipos.H256}
+    (h : Sacada m k m3) (h' : Sacada m k m3') : m3 = m3' :=
+  mapa_ext _ _ (by rw [h.1, h'.1]) (by rw [h.2.1, h'.2.1])
+
+theorem finalizado_unico {st st4 st4' : tipos.State} {source : tipos.Checkpoint}
+    {j j4 j4' : mapa.MapaVotos}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    (h : Finalizado st source j rts st4 j4) (h' : Finalizado st source j rts st4' j4') :
+    st4 = st4' ∧ j4 = j4' := by
+  obtain ⟨a1, a2, a3, a4⟩ := h
+  obtain ⟨b1, b2, b3, b4⟩ := h'
+  have eb : st4.justified_slots = st4'.justified_slots :=
+    IDA.bitlist_ext _ _ (by rw [a2, b2])
+  exact ⟨by rw [a1, b1, eb], mapa_ext _ _ (by rw [a3, b3]) (by rw [a4, b4])⟩
+
+theorem fuera_no_justificado {st : tipos.State} {slot : ℕ}
+    (h : FueraDeLaVentana st slot) : ¬ Justificado st slot := by
+  intro hj
+  obtain ⟨f1, f2⟩ := h
+  rcases hj with h1 | h1
+  · omega
+  · rw [List.getElem?_eq_none f2] at h1
+    cases h1
+
+theorem fuera_no_sin_justificar {st : tipos.State} {slot : ℕ}
+    (h : FueraDeLaVentana st slot) : ¬ SinJustificar st slot := by
+  intro hs
+  obtain ⟨-, f2⟩ := h
+  obtain ⟨-, h1⟩ := hs
+  rw [List.getElem?_eq_none f2] at h1
+  cases h1
+
+theorem error_unico {st : tipos.State} {d : tipos.AttestationData} {e e' : stf.Error}
+    (h : ErrorDeVoto st d e) (h' : ErrorDeVoto st d e') : e = e' := by
+  obtain ⟨n, hn, hc⟩ := h
+  obtain ⟨n', hn', hc'⟩ := h'
+  have en : n = n' := UScalar.eq_of_val_eq (by rw [hn, hn'])
+  subst en
+  rcases hc with ⟨f1, rfl⟩ | ⟨j1, f1, rfl⟩ <;> rcases hc' with ⟨f2, rfl⟩ | ⟨j2, f2, rfl⟩
+  · rfl
+  · exact absurd j2 (fuera_no_justificado f1)
+  · exact absurd j1 (fuera_no_justificado f2)
+  · rfl
+
+theorem error_invalida {st : tipos.State} {d : tipos.AttestationData} {e : stf.Error}
+    (h : ErrorDeVoto st d e) : VotoInvalidaElBloque st d := by
+  obtain ⟨n, -, hc⟩ := h
+  rcases hc with ⟨f, -⟩ | ⟨j, f, -⟩
+  · exact Or.inl f
+  · exact Or.inr ⟨j, f⟩
+
+theorem error_no_cuenta {st : tipos.State} {d : tipos.AttestationData} {e : stf.Error}
+    (h : ErrorDeVoto st d e) : ¬ VotoCuenta st d := by
+  intro hc
+  obtain ⟨n, -, hx⟩ := h
+  rcases hx with ⟨f, -⟩ | ⟨-, f, -⟩
+  · exact fuera_no_justificado f hc.1
+  · exact fuera_no_sin_justificar f hc.2.1
+
+theorem cuenta_comun {j j1 j1' j2 j2' : mapa.MapaVotos} {k : tipos.H256}
+    {vc p p' : ℕ} {bits : List Bool}
+    (he : Entrada j k vc p j1) (hs : Sumados j1 p bits j2)
+    (he' : Entrada j k vc p' j1') (hs' : Sumados j1' p' bits j2') :
+    p = p' ∧ j2 = j2' := by
+  obtain ⟨rfl, rfl⟩ := entrada_unica he he'
+  exact ⟨rfl, sumados_unico hs hs'⟩
+
+/- ====================================================================
+   Un `Paso` determina lo que deja, y `Corre` tambien.
+   ==================================================================== -/
+
+/-- Lo que deja una attestation esta determinado: dos `Paso` desde lo mismo
+    llegan a lo mismo. -/
+theorem paso_unico
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool} {s s1 s2 : Est}
+    (h1 : Paso rts vc d bits s s1) (h2 : Paso rts vc d bits s s2) : s1 = s2 := by
+  cases h1 with
+  | ya_fallo st j e =>
+    cases h2
+    rfl
+  | descartado st j hnc hni =>
+    cases h2 with
+    | descartado => rfl
+    | _ => first
+      | exact absurd ‹VotoCuenta _ _› hnc
+      | exact absurd (error_invalida ‹ErrorDeVoto _ _ _›) hni
+  | invalida st j e he =>
+    cases h2 with
+    | invalida _ _ e' he' => rw [error_unico he he']
+    | _ => first
+      | exact absurd (error_invalida he) ‹¬ VotoInvalidaElBloque _ _›
+      | exact absurd ‹VotoCuenta _ _› (error_no_cuenta he)
+  | sin_participantes st j hc hno =>
+    cases h2 with
+    | sin_participantes => rfl
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd ‹true ∈ bits› hno
+  | bit_fuera st j ix hc hsi g1 g2 g3 =>
+    cases h2 with
+    | bit_fuera _ _ ix' _ _ k1 k2 k3 =>
+      have e : ix = ix' := UScalar.eq_of_val_eq (by
+        rcases Nat.lt_trichotomy ix.val ix'.val with hlt | heq | hgt
+        · exact absurd g2 (k3 ix.val g1 hlt)
+        · exact heq
+        · exact absurd k2 (g3 ix'.val k1 hgt))
+      rw [e]
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd g2 (‹∀ k, vc.val ≤ k → bits[k]? ≠ some true› ix.val g1)
+  | suma st j j1 j2 p hc hsi hd he hs hm =>
+    cases h2 with
+    | suma _ _ j1' j2' p' _ _ _ he' hs' hm' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      rfl
+    | justifica _ _ j1' j2' j3' p' sb' _ _ _ he' hs' hm' _ _ _ =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      omega
+    | finaliza _ st4' _ j1' j2' j3' j4' p' sb' _ _ _ he' hs' hm' _ _ _ _ =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      omega
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+  | justifica st j j1 j2 j3 p sb hc hsi hd he hs hm hb hsac hnf =>
+    cases h2 with
+    | suma _ _ j1' j2' p' _ _ _ he' hs' hm' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      omega
+    | justifica _ _ j1' j2' j3' p' sb' _ _ _ he' hs' hm' hb' hsac' hnf' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      rw [sacada_unica hsac hsac']
+    | finaliza _ st4' _ j1' j2' j3' j4' p' sb' _ _ _ he' hs' hm' hb' hsac' hf' hfin' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      exact absurd hf' hnf
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+  | finaliza st st4 j j1 j2 j3 j4 p sb hc hsi hd he hs hm hb hsac hf hfin =>
+    cases h2 with
+    | suma _ _ j1' j2' p' _ _ _ he' hs' hm' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      omega
+    | justifica _ _ j1' j2' j3' p' sb' _ _ _ he' hs' hm' hb' hsac' hnf' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      exact absurd hf hnf'
+    | finaliza _ st4' _ j1' j2' j3' j4' p' sb' _ _ _ he' hs' hm' hb' hsac' hf' hfin' =>
+      obtain ⟨rfl, rfl⟩ := cuenta_comun he hs he' hs'
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      have ej := sacada_unica hsac hsac'
+      subst ej
+      obtain ⟨rfl, rfl⟩ := finalizado_unico hfin hfin'
+      rfl
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+
+/-- Y lo que deja correr las attestations una por una tambien. -/
+theorem corre_unico
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 : Est} {n : ℕ} {s1 s2 : Est}
+    (h1 : Corre atts vc rts s0 n s1) (h2 : Corre atts vc rts s0 n s2) : s1 = s2 := by
+  induction h1 generalizing s2 with
+  | cero =>
+    cases h2
+    rfl
+  | mas i d s s' hc hd hp ih =>
+    cases h2 with
+    | mas _ d' t _ hc' hd' hp' =>
+      have es := ih hc'
+      subst es
+      rw [hd] at hd'
+      cases hd'
+      exact paso_unico hp hp'
+
+/- ====================================================================
+   El estado que deja un bloque aceptado, como especificacion.
+   ==================================================================== -/
+
+/-- `Deja state atts st'`: `st'` es el estado de armar el mapa de votos
+    desde `state`, correr las attestations una por una sin que ninguna
+    anote un error, y serializar. -/
+def Deja (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (st' : tipos.State) : Prop :=
+  ∃ (vc : Std.Usize) (j0 : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (stL : tipos.State) (jL : mapa.MapaVotos),
+    vc.val = state.validators.items.val.length ∧
+    stf.construir_mapa_de_votos state vc = ok j0 ∧
+    stf.construir_root_to_slot state = ok rts ∧
+    Corre atts vc rts (state, j0, none) atts.items.val.length (stL, jL, none) ∧
+    stf.serialize_justifications stL jL vc = ok st'
+
+/-- La descripcion determina el estado: a lo sumo uno la cumple. -/
+theorem deja_unico (state st1 st2 : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h1 : Deja state atts st1) (h2 : Deja state atts st2) : st1 = st2 := by
+  obtain ⟨vc, j0, rts, stL, jL, a1, a2, a3, a4, a5⟩ := h1
+  obtain ⟨vc', j0', rts', stL', jL', b1, b2, b3, b4, b5⟩ := h2
+  have evc : vc = vc' := UScalar.eq_of_val_eq (by rw [a1, b1])
+  subst evc
+  rw [a2] at b2
+  cases b2
+  rw [a3] at b3
+  cases b3
+  have e := corre_unico a4 b4
+  cases e
+  rw [a5] at b5
+  cases b5
+  rfl
+
+/-- Si `process_attestations` acepta el bloque, el estado que deja es EL
+    que dice la descripcion. -/
+theorem acepta_deja (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    Deja state atts st' ∧ ∀ st'', Deja state atts st'' → st'' = st' := by
+  have hd : Deja state atts st' :=
+    process_attestations_acepta_es_correr h64 state st' atts h
+  exact ⟨hd, fun st'' h2 => deja_unico state st'' st' atts h2 hd⟩
+
+end UNI
 
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
@@ -18390,3 +18802,8 @@ end ESP
 #print axioms ESP.vuelta_es_paso
 #print axioms ESP.lazo_corre
 #print axioms ESP.process_attestations_acepta_es_correr
+#print axioms ESP.poner_si_falta_primera
+#print axioms UNI.paso_unico
+#print axioms UNI.corre_unico
+#print axioms UNI.deja_unico
+#print axioms UNI.acepta_deja

@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and seventy-one here, listed under **What
+about it are. There are one hundred and seventy-six here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (171 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `171` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (176 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `176` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and seventy-one proofs. At the end it prints which axioms each one depends
+one hundred and seventy-six proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 18392 | ours — the theorems. |
-| `axiomas.txt` | 2375 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 18809 | ours — the theorems. |
+| `axiomas.txt` | 2432 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 225 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 230 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2469 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2514 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and seventy-one named results:
+`teoremas/ProofObligations.lean` holds one hundred and seventy-six named results:
 
 | Result | What it is |
 |---|---|
@@ -816,6 +816,11 @@ under **Honest limits**.
 | `ESP.vuelta_es_paso` | **every iteration of the attestation loop is a `Paso`**: one of eight cases, with its conditions written without `RustM` |
 | `ESP.lazo_corre` | **what the loop returns is what running the attestations one by one leaves** |
 | `ESP.process_attestations_acepta_es_correr` | **what state a block that `process_attestations` accepts leaves**: build the map, run the attestations, serialize |
+| `ESP.poner_si_falta_primera` | when the root was already there, the position `poner_si_falta` returns is the first one where it is |
+| `UNI.paso_unico` | **what one attestation leaves is determined**: two `Paso` from the same place reach the same place |
+| `UNI.corre_unico` | and so is what the whole loop leaves |
+| `UNI.deja_unico` | the description of the state an accepted block leaves is satisfied by at most one state |
+| `UNI.acepta_deja` | **if `process_attestations` accepts the block, the state it leaves is the only one satisfying the description** |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2856,16 +2861,68 @@ and the one about the accepted block, on the fourteen of
 `process_attestations`.
 
 **What is not there.** This says what state an accepted block leaves, on this
-crate's model. It is not yet the refinement you ask for. What is missing, in
-order:
+crate's model. It is not yet the refinement you ask for. That `Paso`
+determines a single result is in the section that follows. What is missing, in order:
 
-- `Paso` is a relation, not a function. Each case fixes the map's two lists,
-  but it is not proved that the result is unique.
 - The map is still this crate's list of pairs, not a dictionary. And which
   roots survive a finalization is still stated with the `root_to_slot`
   `HashMap`.
 - That `Paso` is what leanSpec asks for is by reading.
 - The other half: that a block valid according to the spec is accepted.
+
+### What one attestation leaves is determined
+
+The previous section describes the loop with a relation, `Paso`. A relation
+may admit several results for the same input, and then "the specified state"
+would not be a state. Here it is proved that it admits only one.
+
+```lean
+theorem acepta_deja (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    Deja state atts st' ∧ ∀ st'', Deja state atts st'' → st'' = st'
+```
+
+`Deja state atts st'` puts the three stretches of an accepted block —
+building the map, running the attestations, serializing — into one
+description.
+
+| Result | What it says |
+|---|---|
+| `UNI.paso_unico` | two `Paso` from the same place, with the same attestation, reach the same place |
+| `UNI.corre_unico` | the same for the whole loop |
+| `UNI.deja_unico` | at most one state satisfies `Deja` |
+| `UNI.acepta_deja` | if `process_attestations` accepts the block, the state it leaves satisfies `Deja`, and is the only one that does |
+| `ESP.poner_si_falta_primera` | when the root was already there, the position `poner_si_falta` returns is the first one where it is |
+
+How. Each piece of a `Paso` determines what it leaves, and two different cases
+cannot both hold: the conditions of one negate those of the other.
+
+**The previous section had to be corrected.** `Paso` said the target's entry
+sits at "a position where the root is", which is what **`poner_si_falta` and
+`sin`, exact** proved. With a repeated root in the map that admits two
+answers, and the relation did not determine the result. The map does not
+repeat roots, but a statement that depends on that without saying so is
+badly written. Now `Paso` asks for the first position, and
+`poner_si_falta_primera` proves it is the one the code returns.
+
+Negative controls, five. With "a position where it is" instead of the first,
+the entry does not come out unique. Without asking that two maps have the
+same number of entries, it is not enough that the votes at each position
+agree. Starting from two different states, `Deja` does not give the same
+result. Asking that the returned position not hold the root either, the
+search does not close. And if adding and justifying overlap at the edge of two
+thirds, `paso_unico` does not close.
+
+`poner_si_falta_primera` depends only on Lean's three axioms; `paso_unico`
+and `corre_unico`, on six; `deja_unico`, on ten; and `acepta_deja`, on the
+fourteen of `process_attestations`.
+
+**What is not there.** `Deja` still names three calls. For
+`construir_mapa_de_votos` and `serialize_justifications` there is an exact
+description; for `construir_root_to_slot`, there is not. It does not say the
+block is accepted: it says what state it leaves if it is. And the map is
+still the list of pairs.
 
 ### What this is against the catalog, stated exactly
 
@@ -3014,6 +3071,10 @@ own properties makes the exercise circular.
 | `set_justified` sets the target's bit | 5 | 3 | 1 | 1 |
 | one iteration of the loop is a `Paso`, and the whole loop | 11 | 3 | 4 | 4 |
 | what state a block accepted by `process_attestations` leaves | 14 | 3 | 7 | 4 |
+| the map's search returns the first position | 3 | 3 | — | — |
+| one `Paso` and the whole loop determine what they leave | 6 | 3 | — | 3 |
+| the description of the state an accepted block leaves is satisfied by at most one | 10 | 3 | 3 | 4 |
+| an accepted block leaves the only state satisfying the description | 14 | 3 | 7 | 4 |
 
 Three categories, with three different weights.
 
@@ -3106,7 +3167,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and seventy-one and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and seventy-six and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

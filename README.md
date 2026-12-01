@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento setenta y un resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento setenta y seis resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -401,13 +401,19 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      en ocho casos con condiciones escritas sin `RustM`; el lazo es un
      `Paso` por attestation; y un bloque que `process_attestations` acepta
      deja el estado de armar el mapa, correr las attestations y serializar.
-     Es el primer paso de la meta de fondo.
+     Es el primer paso de la meta de fondo;
+   - que esa descripción determina un único estado (30 nov, teorema 44,
+     namespace `UNI`, cinco resultados): dos `Paso` desde lo mismo llegan a
+     lo mismo, y un bloque aceptado deja el único estado que cumple la
+     descripción. Hizo falta corregir el teorema 43: la entrada del target
+     tenía que estar en la primera posición donde está la raíz, no en una
+     cualquiera.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
-   attestations que no nombra ninguna llamada. De la meta de fondo falta: que
-   esa descripción determine un único estado final; decirla sobre un
-   diccionario y no sobre la lista de pares; que sea lo que pide leanSpec,
+   attestations que no nombra ninguna llamada y que determina un único estado
+   final. De la meta de fondo falta: decirla sobre un diccionario y no sobre
+   la lista de pares; que sea lo que pide leanSpec,
    que hoy es por lectura; y el teorema de que si el bloque es válido según
    la especificación, se acepta.
 

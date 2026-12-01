@@ -2465,5 +2465,50 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   (2) el mapa como diccionario y `Queda` sin el `HashMap`; (3) que `Paso`
    >   sea lo que pide leanSpec, que es por lectura; (4) la otra mitad del
    >   refinamiento: bloque valido segun la especificacion implica aceptado.
+   > Cuarta nota del 30 nov 2026: **teorema 44: lo que deja una attestation
+   > esta determinado**, y una correccion al teorema 43. Cinco resultados; el
+   > paquete pasa de 171 a 176. La base de confianza no cambia.
+   >
+   > - Namespace `UNI`. `paso_unico`: dos `Paso` desde lo mismo llegan a lo
+   >   mismo. `corre_unico`: idem el lazo. `Deja` junta armar el mapa +
+   >   `Corre` + serializar; `deja_unico` y `acepta_deja`.
+   > - CORRECCION al teorema 43. `Entrada` decia "`p` es un lugar donde esta
+   >   la raiz", que es lo que daba `MVX.poner_si_falta_exacta`. Con una raiz
+   >   repetida hay dos lugares y `Paso` no era funcional. Ahora `Entrada`
+   >   pide el PRIMER lugar.
+   > - `ESP.poner_si_falta_primera` lo prueba. El lazo de `posicion` corta al
+   >   encontrar; invariante de dos mitades: sin encontrar, la raiz no esta
+   >   antes de `i`; encontrada en `p`, no esta antes de `p`.
+   > - Por que no alcanzaba con pedir que el mapa no repita raices: se podia
+   >   (es un invariante), pero la relacion quedaba funcional solo bajo una
+   >   hipotesis. Reforzar el enunciado es mas simple y no pide nada.
+   > - Las piezas: `mapa_ext` (dos mapas con las mismas claves y las mismas
+   >   listas de votos son el mismo: `Subtype.ext` y
+   >   `List.map_injective_iff`), `entrada_unica`, `sumados_unico` (via
+   >   `votos_de_valores`), `sacada_unica`, `finalizado_unico`,
+   >   `error_unico`.
+   > - Los casos cruzados se excluyen con tres hechos: `error_invalida`,
+   >   `error_no_cuenta` y `fuera_no_justificado` (un slot fuera de la
+   >   ventana no esta justificado: el indice pasa del largo).
+   > - Como se escribio `paso_unico` sin 49 casos a mano: `cases h1 with`
+   >   nombrando las hipotesis, y adentro `cases h2 with` con los casos que
+   >   hay que razonar y un `| _ => first | ...` para el resto. En el
+   >   comodin las hipotesis de `h2` no tienen nombre: se toman por tipo con
+   >   las comillas angulares de `assumption` (`VotoCuenta _ _` entre
+   >   comillas angulares). Sirve porque en cada caso hay una sola hipotesis
+   >   de ese tipo sin nombre.
+   > - OJO: abrir a la vez dos namespaces que definen el mismo nombre da
+   >   "Ambiguous term". El namespace ACTUAL si gana sobre uno abierto; por
+   >   eso los controles de bloque funcionan.
+   > - Controles negativos, cinco: `Entrada` floja (la de antes); mapas sin
+   >   pedir el mismo largo; `Deja` desde dos estados distintos; la busqueda
+   >   con `q <= p`; y de bloque, `suma` con `<=` (se pisa con `justifica`
+   >   en el borde y `omega` no cierra).
+   > - Axiomas: `poner_si_falta_primera`, tres; `paso_unico` y
+   >   `corre_unico`, seis (los tres de Lean y los tres del `HashMap`, por
+   >   `Queda`); `deja_unico`, diez; `acepta_deja`, catorce.
+   > - Lo que NO esta: `Deja` nombra tres llamadas, y de
+   >   `construir_root_to_slot` no hay descripcion exacta. Sigue faltando: el
+   >   mapa como diccionario, leanSpec, y que bloque valido implica aceptado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
