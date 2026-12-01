@@ -51,7 +51,7 @@ supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.has
 supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (191) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (198) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -243,3 +243,10 @@ RTS.construir_rts_exacta: Classical.choice, Quot.sound, core.Array.Insts.CoreHas
 RTS.queda_pura: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, propext, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 RTS.acepta_deja_puro: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.justified_slots_ops.set_justified._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 RTS.acepta_deja_puro_alcanzable: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3, mini_stf.justified_slots_ops.set_justified._native.decide.ax_1, mini_stf.stf.process_block_header._native.decide.ax_3, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+MOD.indice_modelo: Quot.sound, propext
+MOD.consulta_modelo: Quot.sound, propext
+MOD.justificado_modelo: Classical.choice, Quot.sound, propext
+MOD.sin_justificar_modelo: Classical.choice, Quot.sound, propext
+MOD.fuera_modelo: Classical.choice, Quot.sound, propext
+MOD.aRaiz_inj: Classical.choice, Quot.sound, propext
+MOD.aRaiz_beq: Classical.choice, Quot.sound, propext

@@ -2593,5 +2593,52 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   del `HashMap` como lista de pares es un supuesto escrito a mano.
    >   Con esto termina lo que se podia cerrar adentro del paquete. Falta
    >   leanSpec y que bloque valido implica aceptado.
+   > Nota del 1 dic 2026: **teorema 47: el primer tramo del puente contra el
+   > modelo en Lean de la especificacion**, y el modelo sumado al build.
+   > Siete resultados; el paquete pasa de 191 a 198. La base de confianza no
+   > cambia.
+   >
+   > - El modelo es `NyxFoundation/formal-leanSpec`, commit `ba72845` (el que
+   >   cita la revision de ethlambda). Se eligio comparar contra el y no
+   >   contra el Python ejecutado: da un teorema, no un test.
+   > - Es viable porque ese proyecto NO tiene dependencias. Declara Lean
+   >   4.29.1 y compila sin tocarlo con el 4.31.0 de aca (15 modulos hasta
+   >   `StateTransition`). Se verifico primero en una carpeta aparte.
+   > - NO tiene licencia. Por eso no hay codigo suyo en el repo: entra como
+   >   `[[require]]` de lake con `git` y `rev`, y lo baja `regenerar.sh`.
+   > - OJO con lake: si el proyecto ya tiene `lake-manifest.json`,
+   >   `lake build` NO le agrega una dependencia nueva del lakefile ("missing
+   >   manifest; use lake update"). Hay que correr `lake update LeanSpec`,
+   >   que agrega solo esa. Con `MATHLIB_NO_CACHE_ON_UPDATE=1`, o el gancho de
+   >   Mathlib baja su cache de nuevo. Comprobado: el manifest solo gana esa
+   >   entrada y `lean-toolchain` no cambia.
+   > - Sobre un checkout limpio no hay manifest y `lake build` lo arma
+   >   entero, como siempre. Ese camino no se volvio a correr.
+   > - hax no reescribe `lakefile.toml` en cada extraccion, pero el script
+   >   igual vuelve a agregar el `require` si falta.
+   > - El puente va en `teoremas/ContraLeanSpec.lean`, que importa
+   >   `ProofObligations` y el modelo. El modulo raiz que genera hax no lo
+   >   importa: se compila pidiendolo por nombre
+   >   (`lake build MiniStf MiniStf.Verification.ContraLeanSpec`).
+   > - `chequear-axiomas.sh` ahora cuenta los `#print axioms` de los dos
+   >   archivos, y prohibe declarar algo que empiece con `LeanSpec`, igual
+   >   que con los modulos del crate.
+   > - Build: 1758 jobs = 1742 + 15 del modelo + 1 del puente.
+   > - Namespace `MOD`. `aSlot` (`UInt64.ofNat`) y `aRaiz` (los 32 bytes como
+   >   `ByteArray`). `UInt64.toNat_ofNat'` y `UInt8.toNat_ofNat'` son los
+   >   lemas del modulo; `scalar_tac` cierra las cotas.
+   > - `consulta_modelo`: `isSlotJustified` del modelo sobre
+   >   `bits.toArray`. De ahi `justificado_modelo`, `sin_justificar_modelo`
+   >   y `fuera_modelo`: las tres respuestas son las tres condiciones del
+   >   teorema 30.
+   > - Controles negativos, tres: el indice corrido uno; `false` donde va
+   >   `true`; y una `aRaiz` que pierde bits (no sale la inyectividad).
+   > - Los scripts auxiliares de la sesion (el que compila un archivo suelto
+   >   y los generadores de controles) vivian en la carpeta temporal y se
+   >   perdieron con un reinicio. Se rehicieron; no estan en el repo.
+   > - Lo que NO esta: casi todo el puente. Y la diferencia conocida: ante un
+   >   empate de slots el modelo conserva el justificado viejo (`<`) y el
+   >   codigo toma el target (`>=`). El refinamiento sin condiciones es
+   >   falso.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

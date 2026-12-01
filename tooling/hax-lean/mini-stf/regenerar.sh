@@ -34,12 +34,44 @@ echo "=== 2. restaurar lo escrito a mano ==="
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp supuestos/RevisarAxiomas.lean proofs/lean/
-cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
+cp teoremas/ProofObligations.lean teoremas/ContraLeanSpec.lean \
+   proofs/lean/MiniStf/Verification/
+
+echo "=== 2b. el modelo de la especificacion ==="
+# teoremas/ContraLeanSpec.lean compara lo traducido con el modelo en Lean de
+# leanSpec (NyxFoundation/formal-leanSpec). hax no sabe de el: se agrega aca
+# al proyecto Lean, fijado a un commit. Ese proyecto no tiene dependencias y
+# compila sin tocarlo con el Lean de este paquete.
+LEANSPEC_REV=ba7284513031eac5c66bfb8221d27b6154cf240b
+if ! grep -q '^name = "LeanSpec"' proofs/lean/lakefile.toml; then
+  cat >> proofs/lean/lakefile.toml <<FIN
+
+[[require]]
+name = "LeanSpec"
+git = "https://github.com/NyxFoundation/formal-leanSpec"
+rev = "$LEANSPEC_REV"
+FIN
+fi
+# Sobre un checkout limpio no hay manifest y `lake build` lo arma entero.
+# Si ya habia uno, `lake build` no le agrega dependencias: hay que pedirlo, y
+# se pide solo esa. La variable evita que Mathlib baje su cache de nuevo.
+if [ -f proofs/lean/lake-manifest.json ] \
+   && ! grep -q '"name": "LeanSpec"' proofs/lean/lake-manifest.json; then
+  (cd proofs/lean && MATHLIB_NO_CACHE_ON_UPDATE=1 lake update LeanSpec)
+fi
 
 echo "=== 3. compilar ==="
 # El log se guarda porque de ahi sale el chequeo del paso 4. Con `pipefail`,
 # si `lake build` falla el script corta aca.
-(cd proofs/lean && lake build 2>&1 | tee build.log)
+# `ContraLeanSpec` se pide por nombre: el modulo raiz que genera hax no lo
+# importa, asi que `lake build` a secas no lo compilaria.
+(cd proofs/lean && lake build MiniStf MiniStf.Verification.ContraLeanSpec 2>&1 \
+   | tee build.log)
+# El modelo tiene que ser el del commit fijado, no otro.
+grep -q "\"rev\": \"$LEANSPEC_REV\"" proofs/lean/lake-manifest.json || {
+  echo "el manifest no fija formal-leanSpec en $LEANSPEC_REV" >&2
+  exit 1
+}
 
 echo "=== 4. chequear la base de confianza ==="
 # Falla si aparece un axioma que no estaba, si un resultado cambia de que

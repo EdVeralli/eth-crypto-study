@@ -6,7 +6,7 @@ Uso, desde esta carpeta y FUERA del contenedor (adentro no hay python):
     python3 axiomas.py /ruta/al/build.log
 
 `build.log` es la salida de `bash regenerar.sh`, que al final imprime un
-`#print axioms` por cada teorema de teoremas/ProofObligations.lean.
+`#print axioms` por cada teorema de teoremas/ProofObligations.lean y teoremas/ContraLeanSpec.lean.
 
 El archivo que sale tiene dos partes, y las dos se generan del mismo log:
 
@@ -163,7 +163,7 @@ def main():
 
     cab = f"""BASE DE AXIOMAS DE CADA TEOREMA
 
-Salida de los `#print axioms` de teoremas/ProofObligations.lean. La arma
+Salida de los `#print axioms` de teoremas/ProofObligations.lean y teoremas/ContraLeanSpec.lean. La arma
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 

@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay ciento noventa y
-una, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+ocho, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,13 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (191 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `191` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (198 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `198` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
-`teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
-proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento noventa y una demostraciones. Al final imprime de
+`teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
+copia esos archivos adentro del proyecto Lean y `lake build` los chequea
+enteros. Si el build termina en verde,
+Lean aceptó las ciento noventa y ocho demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -295,12 +296,15 @@ Desde la raíz del crate:
 bash regenerar.sh
 ```
 
-Hace cuatro cosas en orden, y **la segunda no es opcional**:
+Hace cinco cosas en orden, y **la segunda no es opcional**:
 
 1. extraer — `cargo hax into lean`, con los dos flags de abajo;
 2. restaurar el Lean escrito a mano;
-3. `lake build`, guardando la salida en `proofs/lean/build.log`;
-4. `chequear-axiomas.sh` sobre esa salida — ver **La base de confianza**.
+3. agregar al proyecto Lean el modelo de la especificación, `formal-leanSpec`,
+   fijado a un commit — ver **El puente contra el modelo en Lean de la
+   especificación**. La primera vez lo baja de GitHub;
+4. `lake build`, guardando la salida en `proofs/lean/build.log`;
+5. `chequear-axiomas.sh` sobre esa salida — ver **La base de confianza**.
 
 El paso 2 existe porque `proofs/` es salida generada y no está en control de
 versiones, mientras el Lean que escribimos a mano sí. En un checkout limpio hax
@@ -343,8 +347,9 @@ biblioteca de tácticas de hax, lo que tarda un rato; los siguientes no.
 
 Una corrida exitosa termina en `Build completed successfully`, sin `sorry` y
 con las doce funciones presentes como `def` en
-`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1742; el primer
-build sobre un checkout limpio da 1743, uno más que todos los que le siguen.
+`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1758: los 1742 de este paquete, quince del modelo de la
+especificación y uno del puente. El primer build sobre un checkout limpio da
+uno más que todos los que le siguen.
 
 Los tests — sus seis más doce nuestros:
 
@@ -393,17 +398,18 @@ Todo, con las líneas tal como se entrega.
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
-| `regenerar.sh` | 49 | nuestro — extraer, restaurar, compilar, chequear la base de confianza. |
+| `regenerar.sh` | 81 | nuestro — extraer, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 19997 | nuestro — los teoremas. |
-| `axiomas.txt` | 2606 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ContraLeanSpec.lean` | 195 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2636 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
-| `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 245 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
+| `axiomas-esperados.txt` | 252 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2597 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2644 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +657,8 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento noventa y un resultados con nombre:
+Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
+ciento noventa y ocho resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -845,6 +852,13 @@ detalle, y lo que esta comparación no dice, está en
 | `RTS.queda_pura` | **qué raíces sobreviven a una finalización, dicho sobre el historial** y no con una consulta al `HashMap` |
 | `RTS.acepta_deja_puro` | un bloque aceptado por `process_attestations`, sin nombrar ninguna llamada |
 | `RTS.acepta_deja_puro_alcanzable` | lo mismo en todo estado alcanzable |
+| `MOD.indice_modelo` | el índice de un slot en la ventana de slots justificados es, en el modelo de la especificación, el mismo número que usa el crate |
+| `MOD.consulta_modelo` | **la consulta a esa ventana, en el modelo, sobre la misma lista de bits del crate** |
+| `MOD.justificado_modelo` | la consulta del modelo responde `true` exactamente cuando el slot está `Justificado` |
+| `MOD.sin_justificar_modelo` | responde `false` exactamente cuando está `SinJustificar` |
+| `MOD.fuera_modelo` | y da error exactamente cuando está `FueraDeLaVentana` |
+| `MOD.aRaiz_inj` | raíces distintas del crate son distintas en el modelo |
+| `MOD.aRaiz_beq` | la igualdad de raíces del modelo es la del crate |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3063,6 +3077,66 @@ sobre el modelo del `HashMap` como lista de pares, que es un supuesto escrito
 a mano: que el `HashMap` de Rust se comporta así no está demostrado. Pide
 `usize` de 64 bits.
 
+### El puente contra el modelo en Lean de la especificación
+
+Todo lo anterior dice qué hace el código. Que eso sea lo que pide leanSpec era
+por lectura. Acá empieza la comparación contra un objeto formal: el modelo en
+Lean de leanSpec que mantiene NyxFoundation,
+[`formal-leanSpec`](https://github.com/NyxFoundation/formal-leanSpec), el
+mismo del catálogo de proposiciones.
+
+**Cómo entra.** Como dependencia del proyecto Lean, fijada al commit
+`ba72845`, que es el que cita la revisión de ustedes. Se importa tal cual: no
+se copia ni se toca. Ese proyecto no tiene dependencias, y aunque declara
+Lean 4.29.1 compila sin cambios con el 4.31.0 de este paquete. No tiene
+licencia, y por eso no hay código suyo en este repositorio: `regenerar.sh` lo
+baja. Los teoremas del puente van en un archivo aparte,
+`teoremas/ContraLeanSpec.lean`.
+
+**El primer tramo.** `aSlot` y `aRaiz` llevan un slot y una raíz de este crate
+a los del modelo.
+
+```lean
+theorem consulta_modelo (bits : List Bool) (f t : Std.U64) :
+    LeanSpec.Forks.Lstar.JustifiedSlots.isSlotJustified bits.toArray (aSlot f) (aSlot t) =
+      if t.val ≤ f.val then .ok true
+      else match bits[t.val - f.val - 1]? with
+        | some b => .ok b
+        | none => .error (.justifiedSlotOutOfRange (aSlot f) (aSlot t))
+```
+
+| Resultado | Qué dice |
+|---|---|
+| `MOD.consulta_modelo` | la consulta a la ventana de slots justificados del modelo, sobre la misma lista de bits que tiene el crate |
+| `MOD.indice_modelo` | el índice de un slot en esa ventana es, en el modelo, el mismo número que usa el crate |
+| `MOD.justificado_modelo` | la consulta del modelo responde `true` exactamente cuando el slot está `Justificado` |
+| `MOD.sin_justificar_modelo` | responde `false` exactamente cuando está `SinJustificar` |
+| `MOD.fuera_modelo` | y da error exactamente cuando está `FueraDeLaVentana` |
+| `MOD.aRaiz_inj` | raíces distintas del crate son distintas en el modelo |
+| `MOD.aRaiz_beq` | la igualdad de raíces del modelo es la del crate |
+
+`Justificado`, `SinJustificar` y `FueraDeLaVentana` son las condiciones de
+**Qué devuelven tres funciones, exacto**: deciden las dos primeras guardas de
+`is_valid_vote`. Con esto, esas dos guardas del código y las del modelo
+responden lo mismo sobre el mismo estado.
+
+Controles negativos, tres. Con el índice corrido un lugar, la consulta no
+cierra. Afirmando que responde `false` cuando el slot está justificado,
+tampoco. Y con una traducción de raíces que pierde bits, no se puede demostrar
+que raíces distintas siguen distintas.
+
+Los siete dependen sólo de axiomas de Lean: `indice_modelo` y
+`consulta_modelo` de dos, los otros cinco de los tres.
+
+**Lo que no está.** Casi todo: es el primer tramo. Falta el resto de las
+guardas del voto, el diccionario de votos, la justificación, la finalización y
+las dos puntas, y recién después el enunciado sobre `process_attestations`
+entera. Y hay una diferencia que el puente va a tener que tratar, la misma de
+**El reemplazo de checkpoint**: ante un empate de slots el modelo conserva el
+justificado viejo y el código de ustedes toma el target. El refinamiento sin
+condiciones es falso; va a llevar una hipótesis, o un invariante que la
+descargue en los estados alcanzables.
+
 ### Qué es esto contra el catálogo, dicho exacto
 
 `ST-3` en
@@ -3222,6 +3296,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | qué tiene el mapa de raíces a slots, y qué raíces sobreviven a una finalización | 6 | 3 | — | 3 |
 | un bloque aceptado, sin nombrar ninguna llamada | 14 | 3 | 7 | 4 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
+| el puente: el índice y la consulta a la ventana, en el modelo | 2 | 2 | — | — |
+| el puente: las tres respuestas de la consulta y la traducción de raíces, cinco resultados | 3 | 3 | — | — |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3316,7 +3392,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
-noventa y uno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+noventa y ocho y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

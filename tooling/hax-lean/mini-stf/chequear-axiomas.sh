@@ -38,7 +38,7 @@ LOG="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 
 cd "$(dirname "$0")"
 ESPERADO=axiomas-esperados.txt
-TEOREMAS=teoremas/ProofObligations.lean
+TEOREMAS="teoremas/ProofObligations.lean teoremas/ContraLeanSpec.lean"
 
 falla() {
   echo "" >&2
@@ -100,9 +100,9 @@ awk -v q="'" '
 ' "$LOG" > "$T/teoremas"
 
 n_log=$(wc -l < "$T/teoremas" | tr -d ' ')
-n_archivo=$(grep -c "^#print axioms " "$TEOREMAS" || true)
+n_archivo=$(cat $TEOREMAS | grep -c "^#print axioms " || true)
 if [ "$n_log" -ne "$n_archivo" ]; then
-  falla "el archivo de teoremas tiene $n_archivo \`#print axioms\` y el log trae $n_log resultados"
+  falla "los archivos de teoremas tienen $n_archivo \`#print axioms\` y el log trae $n_log resultados"
 fi
 
 repetidos=$(cut -d: -f1 "$T/teoremas" | sort | uniq -d)
@@ -117,12 +117,13 @@ fi
 # de esa declaracion y no de la funcion traducida, y `#print axioms` no lo
 # notaria. Aca se prohibe: ninguna declaracion ni namespace del archivo
 # puede empezar con el nombre de un modulo del crate.
-modulos="mini_stf"
+# Lo mismo con el modelo de la especificacion: nada puede llamarse `LeanSpec`.
+modulos="mini_stf|LeanSpec"
 for f in src/*.rs; do
   m=$(basename "$f" .rs)
   [ "$m" = "lib" ] || modulos="$modulos|$m"
 done
-tapados=$(grep -n -E "^[[:space:]]*((private|protected|noncomputable|partial|unsafe|local|scoped)[[:space:]]+|@\[[^]]*\][[:space:]]*)*(def|abbrev|theorem|lemma|instance|structure|inductive|class|axiom|opaque|namespace|notation|macro|syntax)[[:space:]]+(_root_\.)?($modulos)(\.|[[:space:]]|\$)" "$TEOREMAS" || true)
+tapados=$(grep -n -E "^[[:space:]]*((private|protected|noncomputable|partial|unsafe|local|scoped)[[:space:]]+|@\[[^]]*\][[:space:]]*)*(def|abbrev|theorem|lemma|instance|structure|inductive|class|axiom|opaque|namespace|notation|macro|syntax)[[:space:]]+(_root_\.)?($modulos)(\.|[[:space:]]|\$)" $TEOREMAS || true)
 if [ -n "$tapados" ]; then
   echo "$tapados" >&2
   falla "el archivo de teoremas declara nombres de un modulo extraido"

@@ -91,8 +91,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento noventa y un resultados demostrados encima. Veinte son sobre la
+Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y ciento noventa y ocho resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -417,15 +417,26 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      teorema 46, namespace `RTS`, seis resultados): el mapa de raíces a
      slots tiene, para cada raíz, el último slot posterior al finalizado
      donde aparece en el historial. Con eso el bloque aceptado queda
-     descrito sin nombrar ninguna llamada.
+     descrito sin nombrar ninguna llamada;
+   - el primer tramo del puente contra el modelo en Lean de la
+     especificación (1 dic, teorema 47, namespace `MOD`, siete resultados,
+     en `teoremas/ContraLeanSpec.lean`). El modelo es `formal-leanSpec`, de
+     NyxFoundation, sumado al build como dependencia fijada a un commit: no
+     tiene licencia, así que no se copia, y `regenerar.sh` lo baja. Lo
+     demostrado hasta acá: la consulta a la ventana de slots justificados
+     del modelo responde lo mismo que las dos primeras guardas de
+     `is_valid_vote`.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
-   diccionario y sin nombrar ninguna llamada. De la meta de fondo falta lo
-   que no se cierra adentro de este paquete: que esa descripción sea lo que
-   pide leanSpec, que hoy es por lectura; y el teorema de que si el bloque
-   es válido según la especificación, se acepta.
+   diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
+   resto del puente contra el modelo de la especificación —las demás guardas
+   del voto, el diccionario, la justificación, la finalización y las dos
+   puntas—, y con él el teorema de que si el bloque es válido según la
+   especificación, se acepta. Hay una diferencia conocida que el puente tiene
+   que tratar: ante un empate de slots el modelo conserva el justificado
+   viejo y el código de ethlambda toma el target.
 
    Queda, en el orden que ellos recomiendan:
    - del costo, lo que sigue siendo cuadrático: un estado con las raíces

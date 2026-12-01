@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and ninety-one here, listed under **What
+about it are. There are one hundred and ninety-eight here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (191 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `191` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (198 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `198` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
-`teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
-and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and ninety-one proofs. At the end it prints which axioms each one depends
+`teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
+copies those files into the Lean project and `lake build` checks all of
+them. If the build ends green, Lean accepted the
+one hundred and ninety-eight proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -289,12 +290,15 @@ From the crate root:
 bash regenerar.sh
 ```
 
-It does four things in order, and **the second one is not optional**:
+It does five things in order, and **the second one is not optional**:
 
 1. extract — `cargo hax into lean`, with the two flags below;
 2. restore the hand-written Lean;
-3. `lake build`, saving the output to `proofs/lean/build.log`;
-4. `chequear-axiomas.sh` over that output — see **The trust base**.
+3. add the model of the spec, `formal-leanSpec`, to the Lean project, pinned
+   to a commit — see **The bridge against the Lean model of the spec**. The
+   first time it fetches it from GitHub;
+4. `lake build`, saving the output to `proofs/lean/build.log`;
+5. `chequear-axiomas.sh` over that output — see **The trust base**.
 
 Step 2 exists because `proofs/` is generated output and is not in version
 control, while the Lean we wrote by hand is. On a fresh checkout hax seeds
@@ -336,9 +340,9 @@ and the hax tactic library, which takes a while; later ones do not.
 
 A successful run ends in `Build completed successfully`, with no `sorry` and
 the twelve functions present as `def`s in
-`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1742; the very
-first build on a clean checkout reports 1743, one more than every build after
-it.
+`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1758: this package's 1742, fifteen for the model of the spec
+and one for the bridge. The very first build on a clean checkout reports one
+more than every build after it.
 
 The tests — your six plus twelve of ours:
 
@@ -387,17 +391,18 @@ Everything, with line counts as shipped.
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
-| `regenerar.sh` | 49 | ours — extract, restore, build, check the trust base. |
+| `regenerar.sh` | 81 | ours — extract, restore, add the model of the spec, build, check the trust base. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 19997 | ours — the theorems. |
-| `axiomas.txt` | 2606 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ContraLeanSpec.lean` | 195 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 2636 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
-| `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 245 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
+| `axiomas-esperados.txt` | 252 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2597 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2644 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +647,8 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and ninety-one named results:
+Between them, `teoremas/ProofObligations.lean` and
+`teoremas/ContraLeanSpec.lean` hold one hundred and ninety-eight named results:
 
 | Result | What it is |
 |---|---|
@@ -836,6 +842,13 @@ under **Honest limits**.
 | `RTS.queda_pura` | **which roots survive a finalization, stated over the history** and not with a query to the `HashMap` |
 | `RTS.acepta_deja_puro` | a block accepted by `process_attestations`, naming no call |
 | `RTS.acepta_deja_puro_alcanzable` | the same in every reachable state |
+| `MOD.indice_modelo` | the index of a slot in the window of justified slots is, in the model of the spec, the same number the crate uses |
+| `MOD.consulta_modelo` | **the query to that window, in the model, over the crate's same list of bits** |
+| `MOD.justificado_modelo` | the model's query answers `true` exactly when the slot is `Justificado` |
+| `MOD.sin_justificar_modelo` | it answers `false` exactly when it is `SinJustificar` |
+| `MOD.fuera_modelo` | and it errors exactly when it is `FueraDeLaVentana` |
+| `MOD.aRaiz_inj` | distinct roots of the crate are distinct in the model |
+| `MOD.aRaiz_beq` | the model's equality of roots is the crate's |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3063,6 +3076,65 @@ this is over the model of the `HashMap` as a list of pairs, which is a
 hand-written assumption: that Rust's `HashMap` behaves that way is not
 proved. It asks for a 64-bit `usize`.
 
+### The bridge against the Lean model of the spec
+
+Everything above says what the code does. That this is what leanSpec asks for
+was by reading. Here the comparison against a formal object begins: the Lean
+model of leanSpec maintained by NyxFoundation,
+[`formal-leanSpec`](https://github.com/NyxFoundation/formal-leanSpec), the
+same one as the catalog of propositions.
+
+**How it comes in.** As a dependency of the Lean project, pinned to commit
+`ba72845`, the one your review cites. It is imported as is: neither copied
+nor touched. That project has no dependencies, and although it declares Lean
+4.29.1 it builds unchanged with this package's 4.31.0. It has no license, and
+that is why none of its code is in this repository: `regenerar.sh` fetches it.
+The bridge theorems live in a separate file, `teoremas/ContraLeanSpec.lean`.
+
+**The first stretch.** `aSlot` and `aRaiz` take a slot and a root of this
+crate to the model's.
+
+```lean
+theorem consulta_modelo (bits : List Bool) (f t : Std.U64) :
+    LeanSpec.Forks.Lstar.JustifiedSlots.isSlotJustified bits.toArray (aSlot f) (aSlot t) =
+      if t.val ≤ f.val then .ok true
+      else match bits[t.val - f.val - 1]? with
+        | some b => .ok b
+        | none => .error (.justifiedSlotOutOfRange (aSlot f) (aSlot t))
+```
+
+| Result | What it says |
+|---|---|
+| `MOD.consulta_modelo` | the model's query to the window of justified slots, over the same list of bits the crate holds |
+| `MOD.indice_modelo` | the index of a slot in that window is, in the model, the same number the crate uses |
+| `MOD.justificado_modelo` | the model's query answers `true` exactly when the slot is `Justificado` |
+| `MOD.sin_justificar_modelo` | it answers `false` exactly when it is `SinJustificar` |
+| `MOD.fuera_modelo` | and it errors exactly when it is `FueraDeLaVentana` |
+| `MOD.aRaiz_inj` | distinct roots of the crate are distinct in the model |
+| `MOD.aRaiz_beq` | the model's equality of roots is the crate's |
+
+`Justificado`, `SinJustificar` and `FueraDeLaVentana` are the conditions of
+**What three functions return, exactly**: they decide the first two guards of
+`is_valid_vote`. With this, those two guards of the code and the model's
+answer the same over the same state.
+
+Negative controls, three. With the index shifted by one place, the query does
+not close. Claiming it answers `false` when the slot is justified, neither.
+And with a translation of roots that drops bits, it cannot be proved that
+distinct roots stay distinct.
+
+All seven depend only on Lean's axioms: `indice_modelo` and `consulta_modelo`
+on two, the other five on the three.
+
+**What is not there.** Almost everything: it is the first stretch. The rest of
+the vote's guards, the vote dictionary, justification, finalization and the
+two ends are missing, and only after them the statement about the whole of
+`process_attestations`. And there is a difference the bridge will have to
+deal with, the one under **The checkpoint replacement**: on a slot tie the
+model keeps the old justified checkpoint and your code takes the target. The
+unconditional refinement is false; it will carry a hypothesis, or an invariant
+discharging it on reachable states.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -3222,6 +3294,8 @@ own properties makes the exercise circular.
 | what the root-to-slot map holds, and which roots survive a finalization | 6 | 3 | — | 3 |
 | an accepted block, naming no call | 14 | 3 | 7 | 4 |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
+| the bridge: the index and the query to the window, in the model | 2 | 2 | — | — |
+| the bridge: the three answers of the query and the translation of roots, five results | 3 | 3 | — | — |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
@@ -3315,7 +3389,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and ninety-one and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and ninety-eight and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
