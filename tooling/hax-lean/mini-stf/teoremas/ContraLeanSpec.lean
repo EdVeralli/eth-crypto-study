@@ -1968,6 +1968,507 @@ theorem arranque_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 55 — la segunda punta: el estado que se escribe al final
+
+   Octavo tramo del puente. Lo que el modelo hace DESPUES del lazo (`cierre`,
+   teorema 54): ordenar las raices del diccionario y empaquetar los votos en
+   la lista plana. Del lado del crate eso es `serialize_justifications`, que
+   el teorema 45 dejo dicho con el diccionario (`DIC.EscribeD`).
+
+   Que se prueba:
+
+   - `lexLe_modelo`: el orden con que el modelo ordena las raices
+     (`Root.lexLe`, comparacion de bytes), sobre raices traducidas, es el
+     orden con que las ordena el crate (`ORD.MenorIgual`, teorema 25).
+   - `ordenadas_modelo`: el `mergeSort` del modelo sobre las raices de su
+     diccionario da la lista que escribe el crate. No se compara un
+     algoritmo con el otro: los dos resultados estan ordenados, no repiten y
+     tienen las mismas raices, y una lista asi es unica. Para eso hubo que
+     probar que `lexLe` es transitivo, total y antisimetrico sobre TODA
+     raiz del modelo, no solo sobre las traducidas.
+   - `exacto_inicial`, `corre_exacto`: en el crate, cada lista de votos
+     tiene EXACTAMENTE tantos votos como validadores, al arrancar y despues
+     de cada attestation. El teorema 45 solo tenia la cota (`Acotado`), que
+     alcanzaba para serializar. Para comparar con el modelo no alcanza: el
+     modelo pega las listas como vienen, sin rellenar.
+   - `corre_validadores`: el lazo no toca los validadores.
+   - `empaquetar_modelo`: pegar los votos de cada raiz en ese orden da la
+     lista plana que escribe el crate.
+   - `cierre_modelo`: la segunda punta. Si el acumulador del modelo
+     corresponde al estado y al diccionario con que el crate sale del lazo,
+     el estado que escribe el modelo corresponde (`Corresponde`) al que
+     escribe el crate.
+
+   Lo que NO esta: juntar las tres partes (arranque, lazo, cierre) en el
+   enunciado sobre `process_attestations` entera.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   El orden del modelo es un orden total, y es el del crate.
+   ==================================================================== -/
+
+theorem byteListLe_trans : ∀ (a b c : List UInt8),
+    LeanSpec.Forks.Lstar.byteListLe a b = true →
+    LeanSpec.Forks.Lstar.byteListLe b c = true →
+    LeanSpec.Forks.Lstar.byteListLe a c = true
+  | [], _, _, _, _ => by simp [LeanSpec.Forks.Lstar.byteListLe]
+  | _ :: _, [], _, h, _ => by simp [LeanSpec.Forks.Lstar.byteListLe] at h
+  | _ :: _, _ :: _, [], _, h => by simp [LeanSpec.Forks.Lstar.byteListLe] at h
+  | x :: xs, y :: ys, z :: zs, h1, h2 => by
+    simp only [LeanSpec.Forks.Lstar.byteListLe, Bool.or_eq_true, decide_eq_true_eq,
+      Bool.and_eq_true, beq_iff_eq] at h1 h2 ⊢
+    rcases h1 with h1 | ⟨rfl, h1⟩
+    · rcases h2 with h2 | ⟨rfl, h2⟩
+      · exact Or.inl (UInt8.lt_trans h1 h2)
+      · exact Or.inl h1
+    · rcases h2 with h2 | ⟨rfl, h2⟩
+      · exact Or.inl h2
+      · exact Or.inr ⟨rfl, byteListLe_trans xs ys zs h1 h2⟩
+
+theorem byteListLe_total : ∀ (a b : List UInt8),
+    LeanSpec.Forks.Lstar.byteListLe a b = true ∨
+    LeanSpec.Forks.Lstar.byteListLe b a = true
+  | [], _ => Or.inl (by simp [LeanSpec.Forks.Lstar.byteListLe])
+  | _ :: _, [] => Or.inr (by simp [LeanSpec.Forks.Lstar.byteListLe])
+  | x :: xs, y :: ys => by
+    simp only [LeanSpec.Forks.Lstar.byteListLe, Bool.or_eq_true, decide_eq_true_eq,
+      Bool.and_eq_true, beq_iff_eq]
+    rcases Nat.lt_trichotomy x.toNat y.toNat with h | h | h
+    · exact Or.inl (Or.inl (UInt8.lt_iff_toNat_lt.mpr h))
+    · have e : x = y := UInt8.toNat_inj.mp h
+      subst e
+      rcases byteListLe_total xs ys with h | h
+      · exact Or.inl (Or.inr ⟨rfl, h⟩)
+      · exact Or.inr (Or.inr ⟨rfl, h⟩)
+    · exact Or.inr (Or.inl (UInt8.lt_iff_toNat_lt.mpr h))
+
+theorem byteListLe_antisimetrica : ∀ (a b : List UInt8),
+    LeanSpec.Forks.Lstar.byteListLe a b = true →
+    LeanSpec.Forks.Lstar.byteListLe b a = true → a = b
+  | [], [], _, _ => rfl
+  | [], _ :: _, _, h => by simp [LeanSpec.Forks.Lstar.byteListLe] at h
+  | _ :: _, [], h, _ => by simp [LeanSpec.Forks.Lstar.byteListLe] at h
+  | x :: xs, y :: ys, h1, h2 => by
+    simp only [LeanSpec.Forks.Lstar.byteListLe, Bool.or_eq_true, decide_eq_true_eq,
+      Bool.and_eq_true, beq_iff_eq] at h1 h2
+    rcases h1 with h1 | ⟨rfl, h1⟩
+    · exfalso
+      rcases h2 with h2 | ⟨e, h2⟩
+      · rw [UInt8.lt_iff_toNat_lt] at h1 h2
+        omega
+      · subst e
+        rw [UInt8.lt_iff_toNat_lt] at h1
+        omega
+    · rcases h2 with h2 | ⟨-, h2⟩
+      · exfalso
+        rw [UInt8.lt_iff_toNat_lt] at h2
+        omega
+      · rw [byteListLe_antisimetrica xs ys h1 h2]
+
+theorem lexLe_trans (a b c : LeanSpec.Root)
+    (h1 : LeanSpec.Forks.Lstar.Root.lexLe a b = true)
+    (h2 : LeanSpec.Forks.Lstar.Root.lexLe b c = true) :
+    LeanSpec.Forks.Lstar.Root.lexLe a c = true :=
+  byteListLe_trans _ _ _ h1 h2
+
+theorem lexLe_total (a b : LeanSpec.Root) :
+    (LeanSpec.Forks.Lstar.Root.lexLe a b || LeanSpec.Forks.Lstar.Root.lexLe b a) = true := by
+  rw [Bool.or_eq_true]
+  exact byteListLe_total _ _
+
+theorem lexLe_antisimetrica (a b : LeanSpec.Root)
+    (h1 : LeanSpec.Forks.Lstar.Root.lexLe a b = true)
+    (h2 : LeanSpec.Forks.Lstar.Root.lexLe b a = true) : a = b := by
+  have h := byteListLe_antisimetrica _ _ h1 h2
+  apply Subtype.ext
+  apply ByteArray.ext
+  exact Array.ext' h
+
+theorem byteListLe_traducida : ∀ (a b : List Std.U8),
+    LeanSpec.Forks.Lstar.byteListLe (a.map (fun x => UInt8.ofNat x.val))
+      (b.map (fun x => UInt8.ofNat x.val)) = true ↔
+      ¬ (b.map (·.val) < a.map (·.val))
+  | [], b => by simp [LeanSpec.Forks.Lstar.byteListLe]
+  | x :: xs, [] => by simp [LeanSpec.Forks.Lstar.byteListLe]
+  | x :: xs, y :: ys => by
+    have ih := byteListLe_traducida xs ys
+    have hx : x.val < 256 := by scalar_tac
+    have hy : y.val < 256 := by scalar_tac
+    have e1 : (UInt8.ofNat x.val < UInt8.ofNat y.val) ↔ x.val < y.val := by
+      rw [UInt8.lt_iff_toNat_lt]
+      simp only [UInt8.toNat_ofNat']
+      omega
+    have e2 : (UInt8.ofNat x.val = UInt8.ofNat y.val) ↔ x.val = y.val := by
+      constructor
+      · intro h
+        have h' := congrArg UInt8.toNat h
+        simp only [UInt8.toNat_ofNat'] at h'
+        omega
+      · intro h
+        rw [h]
+    simp only [List.map_cons, LeanSpec.Forks.Lstar.byteListLe, Bool.or_eq_true,
+      decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq, List.cons_lt_cons_iff, ih, e1, e2]
+    constructor
+    · rintro (h | ⟨h, hn⟩)
+      · rintro (h' | ⟨h', -⟩) <;> omega
+      · rintro (h' | ⟨-, h'⟩)
+        · omega
+        · exact hn h'
+    · intro h
+      rcases Nat.lt_trichotomy x.val y.val with g | g | g
+      · exact Or.inl g
+      · exact Or.inr ⟨g, fun hp => h (Or.inr ⟨g.symm, hp⟩)⟩
+      · exact absurd (Or.inl g) h
+
+/-- El orden con que el modelo ordena las raices, sobre raices traducidas,
+    es el orden con que las ordena el crate. -/
+theorem lexLe_modelo (a b : tipos.H256) :
+    LeanSpec.Forks.Lstar.Root.lexLe (aRaiz a) (aRaiz b) = true ↔ ORD.MenorIgual a b := by
+  unfold LeanSpec.Forks.Lstar.Root.lexLe ORD.MenorIgual ORD.Menor ORD.bytes
+  exact byteListLe_traducida a.val b.val
+
+/-- Las raices del diccionario del modelo, ordenadas por el modelo, son las
+    que escribe el crate: una lista ordenada sin repetidos es unica. -/
+theorem ordenadas_modelo (D : Dic) (js : List (LeanSpec.Root × Array Bool))
+    (l : List tipos.H256) (hrep : Rep D js)
+    (hord : l.Pairwise ORD.MenorIgual) (hnd : l.Nodup)
+    (hmem : ∀ r, r ∈ l ↔ D r ≠ none) :
+    (js.map (·.1)).mergeSort LeanSpec.Forks.Lstar.Root.lexLe = l.map aRaiz := by
+  have hperm : ((js.map (·.1)).mergeSort LeanSpec.Forks.Lstar.Root.lexLe).Perm
+      (l.map aRaiz) := by
+    refine (List.mergeSort_perm _ _).trans ?_
+    apply (List.perm_ext_iff_of_nodup hrep.1
+      (hnd.map (fun a b h => aRaiz_inj a b h))).mpr
+    intro x
+    constructor
+    · intro hx
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨r, v, rfl, hD⟩ := hrep.2.1 p hp
+      exact List.mem_map.mpr ⟨r, (hmem r).mpr (by rw [hD]; simp), rfl⟩
+    · intro hx
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+      have hne := (hmem r).mp hr
+      cases hD : D r with
+      | none => exact absurd hD hne
+      | some v => exact List.mem_map.mpr ⟨_, hrep.2.2 r v hD, rfl⟩
+  have hs1 : ((js.map (·.1)).mergeSort LeanSpec.Forks.Lstar.Root.lexLe).Pairwise
+      (fun a b => LeanSpec.Forks.Lstar.Root.lexLe a b = true) :=
+    List.pairwise_mergeSort (fun a b c => lexLe_trans a b c) (fun a b => lexLe_total a b) _
+  have hs2 : (l.map aRaiz).Pairwise
+      (fun a b => LeanSpec.Forks.Lstar.Root.lexLe a b = true) := by
+    rw [List.pairwise_map]
+    exact hord.imp (fun h => (lexLe_modelo _ _).mpr h)
+  exact hperm.eq_of_pairwise (fun a b _ _ h1 h2 => lexLe_antisimetrica a b h1 h2) hs1 hs2
+
+/- ====================================================================
+   Cada lista de votos tiene exactamente `vc` votos.
+   ==================================================================== -/
+
+/-- Hay una lista de votos por raiz, y cada una tiene exactamente `vc`
+    votos. -/
+def Exacto (vc : ℕ) (m : mapa.MapaVotos) : Prop :=
+  m.claves.val.length = m.valores.val.length ∧
+  ∀ q, q < m.valores.val.length → (votosDe m q).length = vc
+
+theorem exacto_filtrado {m m' : mapa.MapaVotos} {idxs : List ℕ} {vc : ℕ}
+    (hf : Filtrado m idxs m') (hr : ∀ i ∈ idxs, i < m.claves.val.length)
+    (he : Exacto vc m) : Exacto vc m' := by
+  have hc : m'.claves.val.length = idxs.length := by
+    rw [hf.1, filterMap_es_map _ _ hr, List.length_map]
+  have hv : m'.valores.val.length = idxs.length := by
+    have h := congrArg List.length hf.2
+    simpa using h
+  refine ⟨by rw [hc, hv], fun q hq => ?_⟩
+  rw [hv] at hq
+  rw [(filtrado_posicion hf hr q idxs[q] (List.getElem?_eq_getElem hq)).2]
+  apply he.2
+  rw [← he.1]
+  exact hr _ (List.getElem_mem hq)
+
+theorem exacto_entrada {j j1 : mapa.MapaVotos} {k : tipos.H256} {vc p : ℕ}
+    (hen : Entrada j k vc p j1) (he : Exacto vc j) : Exacto vc j1 := by
+  by_cases hk : k ∈ j.claves.val
+  · obtain ⟨e, -, -⟩ := hen.1 hk
+    rw [e]
+    exact he
+  · obtain ⟨hc, hv, -⟩ := hen.2 hk
+    have hl : j1.valores.val.length = j.valores.val.length + 1 := by
+      have h := congrArg List.length hv
+      simpa using h
+    refine ⟨by rw [hc, hl, List.length_append, he.1]; rfl, fun q hq => ?_⟩
+    by_cases hlt : q < j.valores.val.length
+    · have hlt' : q < (j.valores.val.map (·.val)).length := by simpa using hlt
+      have e : votosDe j1 q = votosDe j q := by
+        have h1 : (j1.valores.val.map (·.val))[q]? = (j.valores.val.map (·.val))[q]? := by
+          rw [hv, List.getElem?_append_left hlt']
+        cases hx : (j.valores.val.map (·.val))[q]? with
+        | none => rw [votosDe_fuera j q hx, votosDe_fuera j1 q (by rw [h1, hx])]
+        | some v => rw [votosDe_en j q v hx, votosDe_en j1 q v (by rw [h1, hx])]
+      rw [e]
+      exact he.2 q hlt
+    · have heq : q = (j.valores.val.map (·.val)).length := by
+        simp only [List.length_map]
+        omega
+      rw [votosDe_en j1 q (List.replicate vc false) (by rw [hv, heq]; simp)]
+      simp
+
+theorem exacto_sumados {j1 j2 : mapa.MapaVotos} {p vc : ℕ} {bits : List Bool}
+    (hs : Sumados j1 p bits j2) (he : Exacto vc j1) : Exacto vc j2 := by
+  refine ⟨by rw [hs.1, hs.2.1]; exact he.1, fun q hq => ?_⟩
+  rw [hs.2.1] at hq
+  rw [hs.2.2 q]
+  by_cases hqp : q = p
+  · rw [if_pos hqp, agregar_length]
+    exact he.2 p (hqp ▸ hq)
+  · rw [if_neg hqp]
+    exact he.2 q hq
+
+/-- Un `Paso` conserva que cada lista tenga `vc` votos. -/
+theorem paso_exacto
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) (he : Exacto vc.val j) :
+    Exacto vc.val j' := by
+  cases h with
+  | ya_fallo _ _ e => exact he
+  | descartado _ _ h1 h2 => exact he
+  | invalida _ _ e he' => exact he
+  | sin_participantes _ _ hc hno => exact he
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => exact he
+  | suma _ _ j1 _ p hc hsi hd hen hs hm =>
+    exact exacto_sumados hs (exacto_entrada hen he)
+  | justifica _ _ j1 j2 _ p sb hc hsi hd hen hs hm hbit hsac hnf =>
+    have h2 := exacto_sumados hs (exacto_entrada hen he)
+    exact exacto_filtrado (m := j2) ⟨hsac.1, hsac.2.1⟩
+      (fun i hi => ((mem_distintos _ _ _ _).mp hi).1) h2
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd hen hs hm hbit hsac hf hfin =>
+    have h2 := exacto_sumados hs (exacto_entrada hen he)
+    have h3 : Exacto vc.val j3 := exacto_filtrado (m := j2) ⟨hsac.1, hsac.2.1⟩
+      (fun i hi => ((mem_distintos _ _ _ _).mp hi).1) h2
+    exact exacto_filtrado (m := j3) ⟨hfin.2.2.1, hfin.2.2.2⟩
+      (fun i hi => by
+        obtain ⟨r, hcl, -⟩ := (mem_quedan _ _ _ _).mp hi
+        exact (List.getElem?_eq_some_iff.mp hcl).1) h3
+
+/-- El lazo entero conserva que cada lista tenga `vc` votos. -/
+theorem corre_exacto
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) (he : Exacto vc.val s0.2.1) :
+    Exacto vc.val s.2.1 := by
+  induction h with
+  | cero => exact he
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    exact paso_exacto hp ih
+
+/-- El mapa que el crate arma desde el estado tiene `vc` votos por raiz. -/
+theorem exacto_inicial (st : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup) : Exacto vc.val m := by
+  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m h hnd
+  have hl : m.valores.val.length = st.justifications_roots.items.val.length := by
+    have h' := congrArg List.length hv
+    simpa using h'
+  refine ⟨by rw [hk, hl], fun q hq => ?_⟩
+  rw [hl] at hq
+  rw [votosDe_en m q
+    (SEG.segmento st.justifications_validators.bits.val q vc.val)
+    (by rw [hv]; simp [hq])]
+  simp [SEG.segmento]
+
+/-- Con el diccionario: cada entrada tiene `vc` votos. -/
+theorem exacto_dic {m : mapa.MapaVotos} {vc : ℕ} (he : Exacto vc m)
+    (hnd : m.claves.val.Nodup) (r : tipos.H256) (v : List Bool)
+    (hD : dic m r = some v) : v.length = vc := by
+  have hb : Bien m := ⟨hnd, he.1⟩
+  have hmem : r ∈ m.claves.val := (dic_esta_iff m hb r).mpr (by rw [hD]; simp)
+  obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
+  rw [dic_de_posicion m r p hnd hp] at hD
+  cases hD
+  apply he.2
+  rw [← he.1]
+  exact (List.getElem?_eq_some_iff.mp hp).1
+
+/- ====================================================================
+   El lazo no toca los validadores.
+   ==================================================================== -/
+
+theorem paso_validadores
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) :
+    st'.validators = st.validators := by
+  cases h with
+  | ya_fallo _ _ e => rfl
+  | descartado _ _ h1 h2 => rfl
+  | invalida _ _ e he => rfl
+  | sin_participantes _ _ hc hno => rfl
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => rfl
+  | suma _ _ j1 _ p hc hsi hd he hs hm => rfl
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf => rfl
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    rw [hfin.1]
+    rfl
+
+/-- El lazo entero deja los validadores como estaban. -/
+theorem corre_validadores
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) : s.1.validators = s0.1.validators := by
+  induction h with
+  | cero => rfl
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    exact (paso_validadores hp).trans ih
+
+/- ====================================================================
+   El empaquetado de los votos.
+   ==================================================================== -/
+
+theorem aplanar_tramos (vc : ℕ) : ∀ (vs : List (List Bool)) (bits : List Bool),
+    (∀ v ∈ vs, v.length = vc) → bits.length = vs.length * vc →
+    (∀ i v, vs[i]? = some v → ∀ k, k < vc → bits[i * vc + k]? = v[k]?) →
+    vs.flatten = bits
+  | [], bits, _, hl, _ => by
+    simp only [List.length_nil, Nat.zero_mul] at hl
+    rw [List.length_eq_zero_iff.mp hl]
+    rfl
+  | v :: vs, bits, hv, hl, hb => by
+    have hvl : v.length = vc := hv v (by simp)
+    have h1 : bits.take vc = v := by
+      apply List.ext_getElem?
+      intro k
+      by_cases hk : k < vc
+      · rw [List.getElem?_take_of_lt hk]
+        have h := hb 0 v rfl k hk
+        simpa using h
+      · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by omega)]
+    have h2 : vs.flatten = bits.drop vc := by
+      apply aplanar_tramos vc vs (bits.drop vc)
+        (fun w hw => hv w (List.mem_cons_of_mem _ hw))
+      · rw [List.length_drop, hl, List.length_cons, Nat.add_mul]
+        omega
+      · intro i w hi k hk
+        rw [List.getElem?_drop]
+        have h := hb (i + 1) w (by simpa using hi) k hk
+        rw [← h]
+        congr 1
+        rw [Nat.add_mul]
+        omega
+    rw [List.flatten_cons, h2, ← h1, List.take_append_drop]
+
+/-- Lo que el modelo arma al empaquetar: los votos de cada raiz, uno atras
+    del otro. -/
+theorem foldl_votos (D : Dic) (js : List (LeanSpec.Root × Array Bool)) (hrep : Rep D js) :
+    ∀ (l : List tipos.H256) (a : Array Bool),
+      (l.map aRaiz).foldl
+        (fun a r => a ++ ((LeanSpec.Forks.Lstar.State.lookupVotes js r).getD #[])) a =
+      a ++ ((l.map (fun r => (D r).getD [])).flatten).toArray
+  | [], a => by simp
+  | r :: l, a => by
+    rw [List.map_cons, List.foldl_cons, rep_buscar hrep r, foldl_votos D js hrep l]
+    apply Array.ext'
+    cases hD : D r <;> simp [hD]
+
+/-- El empaquetado de los votos del modelo es la lista plana que escribe el
+    crate. -/
+theorem empaquetar_modelo (D : Dic) (js : List (LeanSpec.Root × Array Bool))
+    (l : List tipos.H256) (bits : List Bool) (vc : ℕ) (hrep : Rep D js)
+    (hmem : ∀ r, r ∈ l ↔ D r ≠ none)
+    (hex : ∀ r v, D r = some v → v.length = vc)
+    (hlen : bits.length = l.length * vc)
+    (hbits : ∀ i r v, l[i]? = some r → D r = some v → ∀ k, k < vc →
+      bits[i * vc + k]? = some (decide (v[k]? = some true))) :
+    (l.map aRaiz).foldl
+      (fun a r => a ++ ((LeanSpec.Forks.Lstar.State.lookupVotes js r).getD #[])) #[] =
+    bits.toArray := by
+  rw [foldl_votos D js hrep l #[]]
+  have e : (l.map (fun r => (D r).getD [])).flatten = bits := by
+    apply aplanar_tramos vc
+    · intro v hv
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hv
+      have hne := (hmem r).mp hr
+      cases hD : D r with
+      | none => exact absurd hD hne
+      | some w => exact hex r w hD
+    · rw [List.length_map, hlen]
+    · intro i v hi k hk
+      rw [List.getElem?_map] at hi
+      obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp hi
+      have hne := (hmem r).mp (List.mem_of_getElem? hr)
+      cases hD : D r with
+      | none => exact absurd hD hne
+      | some w =>
+        rw [hbits i r w hr hD k hk]
+        have hw : k < w.length := by rw [hex r w hD]; exact hk
+        simp [List.getElem?_eq_getElem hw]
+  rw [e]
+  simp
+
+/- ====================================================================
+   La segunda punta.
+   ==================================================================== -/
+
+/-- **La segunda punta.** El estado que el modelo escribe al final
+    corresponde al que escribe el crate. -/
+theorem cierre_modelo (stL st' : tipos.State) (D : Dic) (vc : ℕ)
+    (s : LeanSpec.Forks.Lstar.State) (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (hval : s.validators.size = stL.validators.items.val.length)
+    (hhist : s.historicalBlockHashes = aHist stL.historical_block_hashes.items.val)
+    (hacc : Acum stL D acc) (hesc : EscribeD stL D vc st')
+    (hex : ∀ r v, D r = some v → v.length = vc) :
+    Corresponde st' (cierre s acc) := by
+  obtain ⟨a1, a2, a3, hrep⟩ := hacc
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := hesc
+  have g1 : st'.validators = stL.validators := by rw [e1]
+  have g2 : st'.historical_block_hashes = stL.historical_block_hashes := by rw [e1]
+  have g3 : st'.justified_slots = stL.justified_slots := by rw [e1]
+  have g4 : st'.latest_justified = stL.latest_justified := by rw [e1]
+  have g5 : st'.latest_finalized = stL.latest_finalized := by rw [e1]
+  clear e1
+  have hsort := ordenadas_modelo D acc.justifications
+    st'.justifications_roots.items.val hrep e2 e3 e4
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [g1]
+    exact hval
+  · rw [g2]
+    exact hhist
+  · rw [g3]
+    exact a1
+  · rw [g4]
+    exact a3
+  · rw [g5]
+    exact a2
+  · show ((acc.justifications.map (·.1)).mergeSort
+      LeanSpec.Forks.Lstar.Root.lexLe).toArray = _
+    rw [hsort]
+    rfl
+  · show ((acc.justifications.map (·.1)).mergeSort LeanSpec.Forks.Lstar.Root.lexLe).foldl
+      (fun a r => a ++ ((LeanSpec.Forks.Lstar.State.lookupVotes acc.justifications r).getD
+        #[])) #[] = _
+    rw [hsort]
+    exact empaquetar_modelo D acc.justifications _ _ vc hrep e4 hex e5 e6
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -2007,3 +2508,10 @@ end MOD
 #print axioms MOD.tramo_modelo
 #print axioms MOD.rep_inicial
 #print axioms MOD.arranque_modelo
+#print axioms MOD.lexLe_modelo
+#print axioms MOD.ordenadas_modelo
+#print axioms MOD.exacto_inicial
+#print axioms MOD.corre_exacto
+#print axioms MOD.corre_validadores
+#print axioms MOD.empaquetar_modelo
+#print axioms MOD.cierre_modelo

@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos treinta y cinco resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos cuarenta y dos resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -463,16 +463,22 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      pasa sus cuatro guardas previas al lazo, el modelo pasa las suyas, y
      arranca de un acumulador que corresponde al estado. Hubo que demostrar
      que la cuenta de datos distintos del modelo, que usa `eraseDups` sobre
-     una igualdad booleana derivada, es la del crate.
+     una igualdad booleana derivada, es la del crate;
+   - la segunda punta (1 dic, teorema 55, siete resultados): el estado que
+     el modelo escribe al final corresponde al que escribe el crate. El
+     modelo ordena las raíces con `mergeSort`; no se comparan los dos
+     algoritmos, sino que una lista ordenada y sin repetidos es única.
+     Hubo que demostrar un hecho nuevo sobre el crate: cada lista de votos
+     tiene exactamente tantos votos como validadores.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
    diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   resto del puente contra el modelo de la especificación —la segunda punta:
-   el estado que se escribe al final, con las raíces ordenadas—, y con
-   él el teorema de que si el bloque es válido según la
-   especificación, se acepta. Hay una diferencia conocida que el puente tiene
+   resto del puente contra el modelo de la especificación —juntar el
+   arranque, el lazo y el cierre en un enunciado sobre la función entera—, y
+   con él el teorema de que si el bloque es válido según la especificación,
+   se acepta. Hay una diferencia conocida que el puente tiene
    que tratar: ante un empate de slots el modelo conserva el justificado
    viejo y el código de ethlambda toma el target.
 

@@ -2896,5 +2896,51 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   `ORD.claves_ordenadas_ordena` (ordenado y permutacion) con
    >   `ORD.MenorIgual`. Hay que probar que `lexLe` es `MenorIgual` y que
    >   una lista ordenada es unica.
+   > Novena nota del 1 dic 2026: **teorema 55: la segunda punta del puente,
+   > el estado que se escribe al final**. Siete resultados; el paquete pasa
+   > de 235 a 242. La base de confianza no cambia.
+   >
+   > - `byteListLe` del modelo: se probo transitivo, total y antisimetrico
+   >   por recursion estructural sobre las dos (o tres) listas, con
+   >   `UInt8.lt_trans`, `UInt8.lt_iff_toNat_lt` y `UInt8.toNat_inj`. Hace
+   >   falta sobre TODA lista de bytes: `List.pairwise_mergeSort` pide
+   >   `trans` y `total` para todo el tipo, no para los elementos.
+   > - `lexLe_antisimetrica`: de listas iguales a raices iguales con
+   >   `Subtype.ext`, `ByteArray.ext` y `Array.ext'`.
+   > - `byteListLe_traducida`: sobre bytes traducidos, `byteListLe` es
+   >   `not (b < a)` de las listas de naturales, que es como esta definido
+   >   `ORD.MenorIgual`. Vale para cualquier largo. `List.cons_lt_cons_iff`.
+   > - `lexLe_modelo`: despues de desplegar, `exact` directo. La proyeccion
+   >   `.val.data.toList` de `aRaiz a` reduce sola a la lista.
+   > - `ordenadas_modelo`: NO se compara `mergeSort` con la insercion del
+   >   crate. `List.mergeSort_perm` + `List.perm_ext_iff_of_nodup` dan la
+   >   permutacion; `List.pairwise_mergeSort` y `List.pairwise_map` dan los
+   >   dos ordenados; `List.Perm.eq_of_pairwise` cierra. OJO con el nombre:
+   >   `Perm.eq_of_sorted` esta deprecado desde oct 2025.
+   > - `Exacto vc m`: largo de claves = largo de valores, y cada lista de
+   >   votos presente mide `vc`. Lleva la igualdad de largos ADENTRO para
+   >   no depender de `Bien` en los pasos intermedios (`j1`, `j2`, `j3`).
+   >   Los lemas son copia de los de `Acotado` (teorema 45) con `=`.
+   > - `exacto_inicial` NO pide que la lista plana alcance: `SEG.segmento`
+   >   siempre devuelve `vc` bits, con `false` donde no hay.
+   > - Por que hizo falta: `EscribeD` dice `decide (v[k]? = some true)`, o
+   >   sea que rellena con `false` una lista corta. El modelo no rellena.
+   >   Con `Acotado` solo, el empaquetado es falso.
+   > - `aplanar_tramos`: una lista plana cuyos tramos de `vc` son las listas
+   >   de `vs` es `vs.flatten`. Recursion con `take`/`drop`.
+   > - `foldl_votos`: el `foldl` del modelo es `a ++ flatten`. Usa
+   >   `rep_buscar` (teorema 49). Cierra con `cases hD : D r <;> simp [hD]`;
+   >   sin el `[hD]` no cierra.
+   > - `cierre_modelo`: de `EscribeD` se sacan primero las cinco igualdades
+   >   de campos (`by rw [e1]`) y despues `clear e1`, que es
+   >   autorreferente (ver la nota del teorema 52).
+   > - Controles negativos, seis: el orden al reves; sin `Nodup`; un voto de
+   >   mas; `paso_validadores` dicho sobre la ventana; y la cota en lugar
+   >   del largo exacto, en el empaquetado y en el cierre.
+   > - Axiomas: `corre_exacto` y `corre_validadores`, seis (pasan por
+   >   `Paso`, que nombra el `HashMap`); los otros cinco, tres.
+   > - Lo que NO esta: juntar arranque, lazo y cierre. Hay que sacar de
+   >   `process_attestations` aceptando las cuatro guardas que
+   >   `arranque_modelo` tiene como hipotesis.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

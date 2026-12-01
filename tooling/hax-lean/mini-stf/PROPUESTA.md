@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-treinta y cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+cuarenta y dos, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (235 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `235` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (242 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `242` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas treinta y cinco demostraciones. Al final imprime de
+Lean aceptó las doscientas cuarenta y dos demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -403,13 +403,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 20341 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 2009 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 2903 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ContraLeanSpec.lean` | 2517 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2943 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 289 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 296 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2900 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2946 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -658,7 +658,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos treinta y cinco resultados con nombre:
+doscientos cuarenta y dos resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -896,6 +896,13 @@ doscientos treinta y cinco resultados con nombre:
 | `MOD.tramo_modelo` | el tramo de votos que el modelo saca de la lista plana para cada raíz es el del crate |
 | `MOD.rep_inicial` | el diccionario con que arranca el modelo representa al que arma el crate desde el estado |
 | `MOD.arranque_modelo` | **la primera punta: si el crate pasa sus cuatro guardas previas al lazo, el modelo pasa las suyas, y arranca de un acumulador que corresponde al estado** |
+| `MOD.lexLe_modelo` | el orden con que el modelo ordena las raíces, sobre raíces traducidas, es el orden con que las ordena el crate |
+| `MOD.ordenadas_modelo` | el `mergeSort` del modelo sobre las raíces de su diccionario da la lista de raíces que escribe el crate |
+| `MOD.exacto_inicial` | el mapa que el crate arma desde el estado tiene, por raíz, exactamente tantos votos como validadores |
+| `MOD.corre_exacto` | el lazo entero conserva que cada lista tenga exactamente tantos votos como validadores |
+| `MOD.corre_validadores` | el lazo no toca los validadores |
+| `MOD.empaquetar_modelo` | pegar los votos de cada raíz en ese orden da la lista plana que escribe el crate |
+| `MOD.cierre_modelo` | **la segunda punta: el estado que escribe el modelo al final corresponde al que escribe el crate** |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3410,12 +3417,57 @@ modelo no pasa sus guardas.
 `arranque_modelo` depende de seis axiomas; los otros cuatro, sólo de los tres
 de Lean.
 
-**Lo que no está.** La segunda punta: el estado que el modelo escribe al final,
-contra el que escribe el crate. El modelo ordena las raíces con `mergeSort` y
-el crate con una inserción escrita a mano. Recién con eso viene el enunciado
-sobre `process_attestations` entera. El error con que el modelo rechaza no se
-compara con el del crate: son tipos distintos, y el del modelo no lleva el
-índice.
+**El octavo tramo: la segunda punta.** Lo que el modelo hace después del lazo:
+ordenar las raíces de su diccionario y empaquetar los votos en la lista plana.
+
+```lean
+theorem cierre_modelo (stL st' : tipos.State) (D : Dic) (vc : ℕ)
+    (s : LeanSpec.Forks.Lstar.State) (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (hval : s.validators.size = stL.validators.items.val.length)
+    (hhist : s.historicalBlockHashes = aHist stL.historical_block_hashes.items.val)
+    (hacc : Acum stL D acc) (hesc : EscribeD stL D vc st')
+    (hex : ∀ r v, D r = some v → v.length = vc) :
+    Corresponde st' (cierre s acc)
+```
+
+`stL` y `D` son el estado y el diccionario con que el crate sale del lazo;
+`st'` es lo que escribe `serialize_justifications`.
+
+| Resultado | Qué dice |
+|---|---|
+| `MOD.cierre_modelo` | **si el acumulador del modelo corresponde al estado y al diccionario con que el crate sale del lazo, el estado que escribe el modelo corresponde al que escribe el crate** |
+| `MOD.lexLe_modelo` | el orden con que el modelo ordena las raíces, sobre raíces traducidas, es el orden con que las ordena el crate |
+| `MOD.ordenadas_modelo` | el `mergeSort` del modelo sobre las raíces de su diccionario da la lista de raíces que escribe el crate |
+| `MOD.empaquetar_modelo` | pegar los votos de cada raíz en ese orden da la lista plana que escribe el crate |
+| `MOD.exacto_inicial` | el mapa que el crate arma desde el estado tiene, por raíz, exactamente tantos votos como validadores |
+| `MOD.corre_exacto` | el lazo entero conserva eso |
+| `MOD.corre_validadores` | el lazo no toca los validadores |
+
+No se compara un algoritmo de ordenamiento con el otro. Los dos resultados
+están ordenados, no repiten y tienen las mismas raíces, y una lista así es
+única. Para eso hubo que demostrar que el orden del modelo es transitivo,
+total y antisimétrico sobre toda raíz del modelo, no sólo sobre las
+traducidas.
+
+El largo exacto de las listas de votos es un hecho nuevo sobre el crate. Hasta
+acá estaba sólo la cota, que alcanzaba para serializar. El modelo pega las
+listas como vienen, sin rellenar, y con la cota sola el empaquetado no
+coincide.
+
+Controles negativos, seis más. Con el orden al revés, `lexLe_modelo` no sale.
+Sin pedir que las raíces escritas no se repitan, el ordenamiento no coincide.
+Con un voto de más por lista, el largo inicial no sale. Decir que el lazo no
+toca la ventana de justificados, en vez de los validadores, falla en el caso
+que justifica. Y con la cota en lugar del largo exacto no salen ni el
+empaquetado ni el cierre.
+
+`corre_exacto` y `corre_validadores` dependen de seis axiomas; los otros
+cinco, sólo de los tres de Lean.
+
+**Lo que no está.** Juntar las tres partes —el arranque, el lazo y el cierre—
+en el enunciado sobre `process_attestations` entera. El error con que el
+modelo rechaza no se compara con el del crate: son tipos distintos, y el del
+modelo no lleva el índice.
 
 ### En un estado alcanzable no hay empate de slots
 
@@ -3643,6 +3695,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | el puente: el historial no cambia en el lazo, y el lazo entero | 6 | 3 | — | 3 |
 | el puente: la igualdad de datos, la cuenta de distintos y el diccionario inicial, cuatro resultados | 3 | 3 | — | — |
 | el puente: el arranque del modelo | 6 | 3 | — | 3 |
+| el puente: el orden de las raíces, el largo inicial, el empaquetado y el cierre, cinco resultados | 3 | 3 | — | — |
+| el puente: el largo exacto y los validadores a lo largo del lazo, dos resultados | 6 | 3 | — | 3 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3737,7 +3791,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-treinta y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+cuarenta y dos y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
