@@ -18670,7 +18670,8 @@ end UNI
    de votos por lista (`Acotado`), que la serializacion necesita, se lleva
    aparte a lo largo de `Paso`.
 
-   Lo que NO esta: `Queda` sigue dicho con el `HashMap` `root_to_slot`.
+   Lo que NO esta: `Queda` sigue dicho aca con el `HashMap` `root_to_slot`;
+   sin el, esta en el teorema 46.
    `PasoD` no esta demostrado funcional por separado: lo es `Paso` (teorema
    44) y `PasoD` se obtiene de el. Y que `PasoD` sea lo que pide leanSpec
    sigue siendo por lectura; ahora se leen dos cosas que hablan de lo mismo.
@@ -19396,6 +19397,415 @@ theorem acepta_deja_dic_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
 
 end DIC
 
+/- ===========================================================================
+   Teorema 46 — que raices sobreviven a una finalizacion, sin el `HashMap`
+
+   En los teoremas 31, 43 y 45, que raices quedan en el mapa de votos
+   despues de finalizar estaba dicho con `Queda`: una consulta al `HashMap`
+   `root_to_slot`. Era lo unico de la descripcion del lazo que nombraba una
+   llamada. Aca se dice sobre el historial del estado.
+
+   Que se prueba:
+
+   - `hm_buscar_exacta` y `hm_poner_exacta`: `get` e `insert` del `HashMap`,
+     exactos, sobre la lista de pares con que esta modelado. `busca l q` es
+     el valor del primer par con clave `q`.
+   - `construir_rts_exacta`: el mapa que arma `construir_root_to_slot` tiene,
+     para cada raiz, el ULTIMO slot posterior al finalizado donde aparece en
+     el historial, y nada si no aparece.
+   - `queda_pura`: `Queda rts fs root` equivale a `QuedaPura`: la raiz
+     aparece en el historial en un slot posterior al finalizado del estado y
+     posterior a `fs`.
+   - `acepta_deja_puro`: el bloque aceptado del teorema 45, sin nombrar
+     ninguna llamada. Y `acepta_deja_puro_alcanzable`.
+
+   Como. El lazo recorre los slots en orden creciente. El invariante,
+   `Visto`, dice para cada raiz lo que el mapa tiene despues de los slots
+   recorridos. Como los slots crecen, el que ya estaba es siempre menor que
+   el nuevo: la rama "me quedo con el viejo" del codigo no se toma nunca, y
+   se cierra por contradiccion.
+
+   Lo que NO esta: el `HashMap` sigue apareciendo como testigo en el
+   enunciado (`rts`); lo que se sabe de el es la unica propiedad que se usa.
+   Y todo esto es sobre el modelo del `HashMap` como lista de pares, que es
+   un supuesto escrito a mano: que el `HashMap` de Rust se comporta asi no
+   esta demostrado. Pide `usize` de 64 bits.
+   =========================================================================== -/
+
+namespace RTS
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP DIC
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   El `HashMap`, exacto: buscar e insertar sobre la lista de pares.
+   ==================================================================== -/
+
+open Classical in
+/-- Lo que hay para la clave `q` en una lista de pares: el valor del primer
+    par con esa clave. -/
+noncomputable def busca {V : Type} (l : List (tipos.H256 × V)) (q : tipos.H256) : Option V :=
+  (l.find? (fun p => decide (p.1 = q))).map (·.2)
+
+open Classical in
+theorem busca_cons {V : Type} (k : tipos.H256) (v : V) (l : List (tipos.H256 × V))
+    (q : tipos.H256) : busca ((k, v) :: l) q = if k = q then some v else busca l q := by
+  unfold busca
+  by_cases h : k = q <;> simp [h]
+
+open Classical in
+/-- `get` del `HashMap`, exacto. -/
+theorem hm_buscar_exacta {V : Type} (l : List (tipos.H256 × V)) (q : tipos.H256) :
+    std.collections.hash.map.HashMap.buscar
+      (core.borrow.Borrow.Blanket tipos.H256) tipos.H256.Insts.CoreCmpEq l q
+      = ok (busca l q) := by
+  induction l with
+  | nil => rfl
+  | cons p resto ih =>
+    obtain ⟨k, v⟩ := p
+    obtain ⟨b, hb⟩ := h256_eq_devuelve k q
+    have hiff := RZ.h256_eq_iff k q b hb
+    simp only [std.collections.hash.map.HashMap.buscar, core.borrow.Borrow.Blanket]
+    simp [hb]
+    cases b
+    · have hne : ¬ k = q := fun e => by
+        have ht := hiff.mpr e
+        cases ht
+      simp [busca_cons, hne]
+      simpa [core.borrow.Borrow.Blanket] using ih
+    · have he : k = q := hiff.mp rfl
+      simp [busca_cons, he]
+
+open Classical in
+/-- `insert` sobre la lista de pares, exacto: la clave queda con el valor
+    nuevo y las demas con lo que tenian. -/
+theorem hm_poner_exacta {V : Type} (l : List (tipos.H256 × V)) (k : tipos.H256) (v : V) :
+    ∃ viejo l', std.collections.hash.map.HashMap.poner tipos.H256.Insts.CoreCmpEq l k v
+        = ok (viejo, l') ∧
+      busca l' k = some v ∧ ∀ r, r ≠ k → busca l' r = busca l r := by
+  induction l with
+  | nil =>
+    refine ⟨none, [(k, v)], rfl, ?_, ?_⟩
+    · rw [busca_cons, if_pos rfl]
+    · intro r hr
+      rw [busca_cons, if_neg (Ne.symm hr)]
+  | cons p resto ih =>
+    obtain ⟨k', v'⟩ := p
+    obtain ⟨viejo, l', hr, h1, h2⟩ := ih
+    obtain ⟨b, hb⟩ := h256_eq_devuelve k' k
+    have hiff := RZ.h256_eq_iff k' k b hb
+    simp only [std.collections.hash.map.HashMap.poner]
+    simp [hb]
+    cases b
+    · have hne : ¬ k' = k := fun e => by
+        have ht := hiff.mpr e
+        cases ht
+      simp [hr]
+      refine ⟨?_, ?_⟩
+      · rw [busca_cons, if_neg hne]
+        exact h1
+      · intro r hrk
+        rw [busca_cons, busca_cons, h2 r hrk]
+    · have he : k' = k := hiff.mp rfl
+      simp
+      refine ⟨?_, ?_⟩
+      · rw [busca_cons, if_pos he]
+      · intro r hrk
+        have hne : ¬ k' = r := fun e => hrk (e ▸ he.symm ▸ rfl)
+        rw [busca_cons, busca_cons, if_neg hne, if_neg hne]
+
+/-- La consulta al mapa de raices a slots, exacta. -/
+theorem slot_de_raiz_exacta (rts : MapaSlots) (root : tipos.H256) :
+    stf.slot_de_raiz rts root = ok (busca rts.entradas root) := by
+  have hb := hm_buscar_exacta rts.entradas root
+  cases h : busca rts.entradas root <;>
+    simp [stf.slot_de_raiz, std.collections.hash.map.HashMap.get, hb, h]
+
+theorem slot_de_raiz_exacta_spec (m : MapaSlots) (root : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ stf.slot_de_raiz m root
+    ⦃ ⇓ r => ⌜ r = busca m.entradas root ⌝ ⦄ :=
+  triple_total_of ⟨_, slot_de_raiz_exacta m root, rfl⟩
+
+theorem hm_insert_exacta_spec (m : MapaSlots) (k : tipos.H256) (v : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄
+    std.collections.hash.map.HashMap.insert tipos.H256.Insts.CoreCmpEq
+      tipos.H256.Insts.CoreHashHash
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher m k v
+    ⦃ ⇓ r => ⌜ busca r.2.entradas k = some v ∧
+               ∀ q, q ≠ k → busca r.2.entradas q = busca m.entradas q ⌝ ⦄ :=
+  triple_total_of (by
+    obtain ⟨viejo, l', hr, h1, h2⟩ := hm_poner_exacta m.entradas k v
+    exact ⟨(viejo, { entradas := l' }),
+      by simp [std.collections.hash.map.HashMap.insert, hr], h1, h2⟩)
+
+section
+attribute [local spec] ssz_get_total
+
+theorem hash_historico_exacta_spec (st : tipos.State) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.hash_historico_en st i
+    ⦃ ⇓ r => ⌜ r = st.historical_block_hashes.items.val[i.val]? ⌝ ⦄ := by
+  unfold stf.hash_historico_en
+  hax_mvcgen
+end
+
+/- ====================================================================
+   El lazo: a cada raiz, el ultimo slot donde aparece.
+   ==================================================================== -/
+
+/-- Lo que el mapa tiene para la raiz `r` despues de recorrer los slots de
+    `a` a `i`: nada si no aparecio, o el ultimo slot donde aparecio. -/
+def Visto (hist : List tipos.H256) (a i : ℕ) (r : tipos.H256) (o : Option Std.U64) : Prop :=
+  match o with
+  | none => ∀ s, a ≤ s → s < i → hist[s]? ≠ some r
+  | some v => a ≤ v.val ∧ v.val < i ∧ hist[v.val]? = some r ∧
+      ∀ s, a ≤ s → s < i → hist[s]? = some r → s ≤ v.val
+
+theorem visto_sin {hist : List tipos.H256} {a i : ℕ} {r : tipos.H256}
+    {o : Option Std.U64} (h : Visto hist a i r o) (hno : hist[i]? ≠ some r) :
+    Visto hist a (i + 1) r o := by
+  cases o with
+  | none =>
+    intro s h1 h2
+    by_cases hs : s < i
+    · exact h s h1 hs
+    · have e : s = i := by omega
+      rw [e]
+      exact hno
+  | some v =>
+    obtain ⟨g1, g2, g3, g4⟩ := h
+    refine ⟨g1, by omega, g3, fun s h1 h2 hs => ?_⟩
+    by_cases hsi : s < i
+    · exact g4 s h1 hsi hs
+    · have e : s = i := by omega
+      rw [e] at hs
+      exact absurd hs hno
+
+theorem visto_con {hist : List tipos.H256} {a i : ℕ} {r : tipos.H256} {v : Std.U64}
+    (hai : a ≤ i) (hr : hist[i]? = some r) (hv : v.val = i) :
+    Visto hist a (i + 1) r (some v) := by
+  refine ⟨by omega, by omega, by rw [hv]; exact hr, fun s _ h2 _ => by omega⟩
+
+section
+attribute [local spec] hash_historico_exacta_spec slot_de_raiz_exacta_spec
+  hm_insert_exacta_spec IteratorRange_next_spec_u64
+
+theorem construir_rts_loop_exacta (h64 : UScalarTy.Usize.numBits = 64) (a b : Std.U64)
+    (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
+    (c : tipos.Checkpoint) (h : tipos.H256) (i1 : Std.U64)
+    (sl : ssz.SszList tipos.H256 262144#usize) (sb : ssz.SszBitlist 262144#usize)
+    (sl1 : ssz.SszList tipos.Validator 4096#usize)
+    (sl2 : ssz.SszList tipos.H256 262144#usize)
+    (sb1 : ssz.SszBitlist 1073741824#usize) (m0 : MapaSlots)
+    (h0 : ∀ r, busca m0.entradas r = none) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_root_to_slot_loop { start := a, «end» := b }
+      sc i bh c h i1 sl sb sl1 sl2 sb1 m0
+    ⦃ PostCond.mayThrow (fun res =>
+        ⌜ ∃ n, b.val ≤ n ∧
+            ∀ r, Visto sl.items.val a.val n r (busca res.entradas r) ⌝) ⦄ := by
+  unfold stf.construir_root_to_slot_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.U64) × MapaSlots =>
+       x.1.«end» = b ∧ a.val ≤ x.1.start.val ∧
+       ∀ r, Visto sl.items.val a.val x.1.start.val r (busca x.2.entradas r))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, Nat.le_refl _, fun r => ?_⟩
+    rw [h0 r]
+    intro s h1 h2
+    have h3 : s < a.val := h2
+    omega
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hv⟩ := hinv
+    simp only at hend hle hv
+    subst hend
+    unfold stf.construir_root_to_slot_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el slot no tiene raiz en el historial: no se toca el mapa
+    · rename_i hlt s hs o hon hget
+      rw [VI.cast_usize_64 h64] at hget
+      refine ⟨by omega, fun r => ?_⟩
+      rw [hs]
+      exact visto_sin (hv r) (by rw [← hget]; simp)
+    -- 2. la raiz no estaba: entra con este slot
+    · rename_i hlt s hs o root hos hget o2 ho2 ho2n r hr
+      rw [VI.cast_usize_64 h64] at hget
+      refine ⟨by omega, fun q => ?_⟩
+      rw [hs]
+      by_cases hq : q = root
+      · rw [hq, hr.1]
+        exact visto_con hle hget.symm rfl
+      · rw [hr.2 q hq]
+        exact visto_sin (hv q) (by
+          rw [← hget]
+          intro e
+          exact hq (Option.some.inj e).symm)
+    -- 3. la raiz estaba con un slot mayor: no puede ser, los slots crecen
+    · rename_i hlt s hs o root hos hget o2 ho2 delta ho2s hgt r hr
+      exfalso
+      have hvr := hv root
+      rw [← ho2, ho2s] at hvr
+      have hd := hvr.2.1
+      scalar_tac
+    -- 4. la raiz estaba con un slot menor: se reemplaza por este
+    · rename_i hlt s hs o root hos hget o2 ho2 delta ho2s hngt r hr
+      rw [VI.cast_usize_64 h64] at hget
+      refine ⟨by omega, fun q => ?_⟩
+      rw [hs]
+      by_cases hq : q = root
+      · rw [hq, hr.1]
+        exact visto_con hle hget.symm rfl
+      · rw [hr.2 q hq]
+        exact visto_sin (hv q) (by
+          rw [← hget]
+          intro e
+          exact hq (Option.some.inj e).symm)
+    -- 5. se recorrieron todos los slots
+    · rename_i hge
+      show ∃ n, hasta.val ≤ n ∧
+        ∀ r, Visto sl.items.val a.val n r (busca m.entradas r)
+      exact ⟨desde.val, hge, hv⟩
+end
+
+theorem add_valor_u64 (x y z : Std.U64) (h : x + y = ok z) : z.val = x.val + y.val := by
+  have t : ⦃ ⌜ True ⌝ ⦄ (x + y : RustM Std.U64)
+      ⦃ PostCond.mayThrow (fun r => ⌜ r.val = x.val + y.val ⌝) ⦄ := by
+    hax_mvcgen
+  exact of_triple_mayThrow t h
+
+/-- `construir_root_to_slot`, exacta: el mapa tiene, para cada raiz, el
+    ULTIMO slot posterior al finalizado donde aparece en el historial; y
+    nada si no aparece. -/
+theorem construir_rts_exacta (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts) :
+    ∃ n, st.historical_block_hashes.items.val.length ≤ n ∧
+      ∀ r, Visto st.historical_block_hashes.items.val
+             (st.latest_finalized.slot.val + 1) n r (busca rts.entradas r) := by
+  unfold stf.construir_root_to_slot at h
+  obtain ⟨m0, hm0, h⟩ := bind_da_ok h
+  obtain ⟨a, ha, h⟩ := bind_da_ok h
+  obtain ⟨i1, hi1, h⟩ := bind_da_ok h
+  obtain ⟨b, hb, h⟩ := bind_da_ok h
+  have em : m0.entradas = [] := by
+    simp [std.collections.hash.map.HashMapKVRandomStateGlobal.new] at hm0
+    rw [← hm0]
+  have ea : a.val = st.latest_finalized.slot.val + 1 := by
+    have := add_valor_u64 _ _ _ ha
+    simpa using this
+  have ei : i1.val = st.historical_block_hashes.items.val.length :=
+    NP4.de_total (ssz_len_total st.historical_block_hashes) hi1
+  have eb : b = UScalar.cast .U64 i1 := by
+    have hb' : (ok (UScalar.cast .U64 i1) : RustM Std.U64) = ok b := hb
+    simp only [RustM.ok.injEq] at hb'
+    exact hb'.symm
+  have ebv : b.val = st.historical_block_hashes.items.val.length := by
+    rw [eb, HDR.cast_u64_de_usize h64, ei]
+  obtain ⟨n, hn, hvis⟩ := of_triple_mayThrow
+    (construir_rts_loop_exacta h64 a b _ _ _ _ _ _ _ _ _ _ _ m0
+      (fun r => by rw [em]; rfl)) h
+  refine ⟨n, by omega, ?_⟩
+  rw [← ea]
+  exact hvis
+
+/- ====================================================================
+   Que raices sobreviven a una finalizacion, sin el `HashMap`.
+   ==================================================================== -/
+
+/-- La raiz aparece en el historial en un slot posterior al finalizado del
+    estado y posterior a `fs`. -/
+def QuedaPura (st : tipos.State) (fs : ℕ) (root : tipos.H256) : Prop :=
+  ∃ s, st.latest_finalized.slot.val < s ∧ fs < s ∧
+    st.historical_block_hashes.items.val[s]? = some root
+
+/-- `Queda`, que estaba dicho con una consulta al `HashMap`, dicho sobre el
+    historial del estado del que el `HashMap` se armo. -/
+theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
+    (fs : Std.U64) (root : tipos.H256) :
+    Queda rts fs root ↔ QuedaPura st fs.val root := by
+  obtain ⟨n, hn, hvis⟩ := construir_rts_exacta h64 st rts h
+  have hv := hvis root
+  unfold Queda QuedaPura
+  rw [slot_de_raiz_exacta]
+  constructor
+  · rintro ⟨slot, hs, hfs⟩
+    simp only [RustM.ok.injEq] at hs
+    rw [hs] at hv
+    obtain ⟨g1, -, g3, -⟩ := hv
+    exact ⟨slot.val, by omega, hfs, g3⟩
+  · rintro ⟨s, h1, h2, h3⟩
+    have hsl := (List.getElem?_eq_some_iff.mp h3).1
+    cases hb : busca rts.entradas root with
+    | none =>
+      rw [hb] at hv
+      exact absurd h3 (hv s (by omega) (by omega))
+    | some v =>
+      rw [hb] at hv
+      obtain ⟨-, -, -, g4⟩ := hv
+      have hsv := g4 s (by omega) (by omega) h3
+      exact ⟨v, rfl, by omega⟩
+
+theorem quedaB_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
+    (fs : Std.U64) (root : tipos.H256) :
+    quedaB rts fs root = true ↔ QuedaPura st fs.val root :=
+  (quedaB_iff rts fs root).trans (queda_pura h64 st rts h fs root)
+
+/-- Un bloque que `process_attestations` acepta, sin nombrar ninguna
+    llamada. Del `HashMap` queda solo un testigo, `rts`, del que se usa una
+    unica propiedad: que raices deja una finalizacion. -/
+theorem acepta_deja_puro (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    ∃ (vc : Std.Usize)
+      (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+      (D0 DL : Dic) (stL : tipos.State),
+      vc.val = state.validators.items.val.length ∧
+      (∀ fs root, quedaB rts fs root = true ↔ QuedaPura state fs.val root) ∧
+      (∀ i r, state.justifications_roots.items.val[i]? = some r →
+         D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+      (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+      CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+      EscribeD stL DL vc.val st' := by
+  obtain ⟨vc, rts, D0, DL, stL, h1, h2, h3, h4, h5, h6⟩ :=
+    acepta_deja_dic h64 state st' atts h hnd
+  exact ⟨vc, rts, D0, DL, stL, h1, fun fs root => quedaB_pura h64 state rts h2 fs root,
+    h3, h4, h5, h6⟩
+
+/-- Lo mismo en todo estado alcanzable desde el genesis. -/
+theorem acepta_deja_puro_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (halc : GEN.Alcanzable state)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    ∃ (vc : Std.Usize)
+      (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+      (D0 DL : Dic) (stL : tipos.State),
+      vc.val = state.validators.items.val.length ∧
+      (∀ fs root, quedaB rts fs root = true ↔ QuedaPura state fs.val root) ∧
+      (∀ i r, state.justifications_roots.items.val[i]? = some r →
+         D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+      (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+      CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+      EscribeD stL DL vc.val st' :=
+  acepta_deja_puro h64 state st' atts h (RZ.alcanzable_raices state halc).1
+
+end RTS
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -19579,3 +19989,9 @@ end DIC
 #print axioms DIC.serializa_dic
 #print axioms DIC.acepta_deja_dic
 #print axioms DIC.acepta_deja_dic_alcanzable
+#print axioms RTS.hm_buscar_exacta
+#print axioms RTS.hm_poner_exacta
+#print axioms RTS.construir_rts_exacta
+#print axioms RTS.queda_pura
+#print axioms RTS.acepta_deja_puro
+#print axioms RTS.acepta_deja_puro_alcanzable

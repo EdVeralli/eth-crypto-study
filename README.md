@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento ochenta y cinco resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento noventa y un resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -412,16 +412,20 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      nueve resultados): cada operación dicha como "los votos de tal raíz",
      el lazo entero (`PasoD`), de dónde parte y qué se escribe. Un bloque
      aceptado queda descrito de punta a punta sin las dos listas paralelas
-     del crate.
+     del crate;
+   - qué raíces sobreviven a una finalización, sin el `HashMap` (30 nov,
+     teorema 46, namespace `RTS`, seis resultados): el mapa de raíces a
+     slots tiene, para cada raíz, el último slot posterior al finalizado
+     donde aparece en el historial. Con eso el bloque aceptado queda
+     descrito sin nombrar ninguna llamada.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
-   attestations que no nombra ninguna llamada y que determina un único estado
-   final, también dicha sobre un diccionario. De la meta de fondo falta: sacar
-   el `HashMap` `root_to_slot` de la condición de qué raíces sobreviven a una
-   finalización; que sea lo que pide leanSpec,
-   que hoy es por lectura; y el teorema de que si el bloque es válido según
-   la especificación, se acepta.
+   attestations que determina un único estado final, dicha sobre un
+   diccionario y sin nombrar ninguna llamada. De la meta de fondo falta lo
+   que no se cierra adentro de este paquete: que esa descripción sea lo que
+   pide leanSpec, que hoy es por lectura; y el teorema de que si el bloque
+   es válido según la especificación, se acepta.
 
    Queda, en el orden que ellos recomiendan:
    - del costo, lo que sigue siendo cuadrático: un estado con las raíces

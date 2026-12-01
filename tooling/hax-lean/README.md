@@ -4,7 +4,7 @@ Traducir Rust a Lean con **hax + Charon + Aeneas**, desde una Mac.
 
 Al lado de este README hay cuatro crates: [`ejemplo-jsops/`](ejemplo-jsops/) (el primer
 archivo de ethlambda que tradujo), [`mini-stf/`](mini-stf/) (el paquete de la STF
-completa, con ciento ochenta y cinco resultados demostrados encima; se entra por su
+completa, con ciento noventa y un resultados demostrados encima; se entra por su
 [`PROPUESTA.md`](mini-stf/PROPUESTA.md)),
 [`mini-stf-diferencial/`](mini-stf-diferencial/) (la comparación ejecutada entre
 `mini-stf` y el crate real de ethlambda, y las mediciones de costo; no se traduce a Lean) y

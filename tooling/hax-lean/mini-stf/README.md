@@ -2553,5 +2553,45 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: `Queda` sin el `HashMap` (falta una descripcion exacta
    >   de `construir_root_to_slot`); que `PasoD` sea funcional por separado;
    >   leanSpec; y que bloque valido implica aceptado.
+   > Sexta nota del 30 nov 2026: **teorema 46: que raices sobreviven a una
+   > finalizacion, sin el `HashMap`**. Seis resultados; el paquete pasa de
+   > 185 a 191. La base de confianza no cambia.
+   >
+   > - Namespace `RTS`. El `HashMap` de `root_to_slot` esta modelado como una
+   >   lista de pares, con `new`, `get` e `insert` DEFINIDOS (no axiomas)
+   >   desde el 19 nov. Por eso su comportamiento exacto se puede demostrar.
+   > - `busca l q`: el valor del primer par con clave `q` (`List.find?`).
+   >   `hm_buscar_exacta`: `get` devuelve eso. `hm_poner_exacta`: tras
+   >   `insert`, la clave tiene el valor nuevo y las demas lo que tenian.
+   >   Las dos por induccion sobre la lista, con `RZ.h256_eq_iff` para pasar
+   >   de la igualdad traducida a la igualdad.
+   > - `Visto hist a i r o`: lo que el mapa tiene para la raiz `r` tras los
+   >   slots de `a` a `i`. `none`: no aparecio. `some v`: `v` es el ULTIMO
+   >   slot donde aparecio. Dos lemas puros: `visto_sin` y `visto_con`.
+   > - El lazo, con `mvcgen` y lemas exactos para `hash_historico_en`,
+   >   `slot_de_raiz` e `insert`. Cinco metas. La rama `x > slot` (quedarse
+   >   con el slot viejo) es IMPOSIBLE: el invariante dice que el viejo es
+   >   menor que el actual. Se cierra con `exfalso`. Es codigo muerto del
+   >   original (`and_modify` con maximo), heredado.
+   > - `construir_rts_exacta`: `a = finalizado + 1`, `b = largo del
+   >   historial` (el cast de `usize` a `u64` pide `h64`).
+   > - `QuedaPura st fs root`: la raiz aparece en el historial en un slot
+   >   posterior al finalizado de `st` y a `fs`. `queda_pura`: equivale a
+   >   `Queda rts fs root`.
+   > - `acepta_deja_puro`: el `acepta_deja_dic` del teorema 45 cambiando
+   >   "`construir_root_to_slot state = ok rts`" por "para todo `fs` y
+   >   `root`, `quedaB rts fs root` equivale a `QuedaPura state fs root`".
+   >   El enunciado ya no nombra ninguna llamada.
+   > - Controles negativos, cuatro: `insert` dejando igual tambien la clave
+   >   insertada; la consulta con la lista al reves; `QuedaPura` sin la cota
+   >   del finalizado (falla la vuelta); y de bloque, `Visto` con el primer
+   >   slot en vez del ultimo.
+   > - Axiomas: los dos del `HashMap`, tres; `construir_rts_exacta` y
+   >   `queda_pura`, seis; `acepta_deja_puro`, catorce; `_alcanzable`,
+   >   dieciseis.
+   > - Lo que NO esta: `rts` sigue como testigo en el enunciado. Y el modelo
+   >   del `HashMap` como lista de pares es un supuesto escrito a mano.
+   >   Con esto termina lo que se podia cerrar adentro del paquete. Falta
+   >   leanSpec y que bloque valido implica aceptado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

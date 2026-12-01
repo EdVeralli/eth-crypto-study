@@ -60,8 +60,8 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento ochenta y
-cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento noventa y
+una, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (185 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `185` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (191 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `191` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento ochenta y cinco demostraciones. Al final imprime de
+Lean aceptó las ciento noventa y una demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 19581 | nuestro — los teoremas. |
-| `axiomas.txt` | 2531 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 19997 | nuestro — los teoremas. |
+| `axiomas.txt` | 2606 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 239 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 245 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2557 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2597 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento ochenta y cinco resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento noventa y un resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -839,6 +839,12 @@ detalle, y lo que esta comparación no dice, está en
 | `DIC.serializa_dic` | lo que se escribe, dicho con el diccionario |
 | `DIC.acepta_deja_dic` | **un bloque aceptado, con el mapa de votos como diccionario de punta a punta** |
 | `DIC.acepta_deja_dic_alcanzable` | lo mismo en todo estado alcanzable, sin hipótesis sobre las raíces |
+| `RTS.hm_buscar_exacta` | `get` del `HashMap`, exacto, sobre la lista de pares con que está modelado |
+| `RTS.hm_poner_exacta` | `insert` del `HashMap`, exacto |
+| `RTS.construir_rts_exacta` | **qué tiene el mapa de raíces a slots**: para cada raíz, el último slot posterior al finalizado donde aparece en el historial |
+| `RTS.queda_pura` | **qué raíces sobreviven a una finalización, dicho sobre el historial** y no con una consulta al `HashMap` |
+| `RTS.acepta_deja_puro` | un bloque aceptado por `process_attestations`, sin nombrar ninguna llamada |
+| `RTS.acepta_deja_puro_alcanzable` | lo mismo en todo estado alcanzable |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2873,9 +2879,9 @@ cuerpo del lazo; y el del bloque aceptado, de los catorce de
 modelo de este crate. No es todavía el refinamiento que piden. Que `Paso`
 determina un único resultado está en la sección que sigue. Falta, en orden:
 
-- Qué raíces sobreviven a una finalización sigue dicho con el `HashMap`
-  `root_to_slot`. El mapa como diccionario está en **El mapa de votos, como
-  diccionario**.
+- El mapa como diccionario está en **El mapa de votos, como diccionario**, y
+  qué raíces sobreviven a una finalización sin el `HashMap`, en **Qué raíces
+  sobreviven a una finalización, sin el `HashMap`**.
 - Que `Paso` sea lo que pide leanSpec es por lectura.
 - La otra mitad: que un bloque válido según la especificación se acepta.
 
@@ -2999,10 +3005,63 @@ Lean; `dic_finalizado`, `paso_a_dic` y `corre_a_dic`, de seis;
 `serializa_dic`, de siete; `acepta_deja_dic`, de los catorce de
 `process_attestations`; y el de los estados alcanzables, de los dieciséis.
 
-**Lo que no está.** `Queda` sigue dicho con el `HashMap` `root_to_slot`.
-`PasoD` no está demostrado funcional por separado: lo es `Paso`, y `PasoD` se
+**Lo que no está.** `Queda` sigue dicho acá con el `HashMap` `root_to_slot`;
+sin él, está en la sección que sigue. `PasoD` no está demostrado funcional por separado: lo es `Paso`, y `PasoD` se
 obtiene de él. Y que `PasoD` sea lo que pide leanSpec sigue siendo por
 lectura; lo que cambia es que ahora se leen dos cosas que hablan de lo mismo.
+
+### Qué raíces sobreviven a una finalización, sin el `HashMap`
+
+Qué raíces quedan en el mapa de votos después de finalizar estaba dicho con
+`Queda`: una consulta al `HashMap` `root_to_slot`. Era lo único de la
+descripción del lazo que nombraba una llamada. Acá se dice sobre el historial
+del estado.
+
+```lean
+def QuedaPura (st : tipos.State) (fs : ℕ) (root : tipos.H256) : Prop :=
+  ∃ s, st.latest_finalized.slot.val < s ∧ fs < s ∧
+    st.historical_block_hashes.items.val[s]? = some root
+
+theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
+    (fs : Std.U64) (root : tipos.H256) :
+    Queda rts fs root ↔ QuedaPura st fs.val root
+```
+
+La raíz queda si aparece en el historial en un slot posterior al finalizado
+del estado del que se armó el mapa, y posterior al slot que se finaliza.
+
+| Resultado | Qué dice |
+|---|---|
+| `RTS.queda_pura` | `Queda`, dicho sobre el historial del estado |
+| `RTS.construir_rts_exacta` | **qué tiene el mapa que arma `construir_root_to_slot`**: para cada raíz, el último slot posterior al finalizado donde aparece en el historial; y nada si no aparece |
+| `RTS.hm_buscar_exacta` | `get` del `HashMap`, exacto: el valor del primer par con esa clave |
+| `RTS.hm_poner_exacta` | `insert` del `HashMap`, exacto: la clave queda con el valor nuevo y las demás con lo que tenían |
+| `RTS.acepta_deja_puro` | el bloque aceptado de **El mapa de votos, como diccionario**, sin nombrar ninguna llamada |
+| `RTS.acepta_deja_puro_alcanzable` | lo mismo en todo estado alcanzable desde el génesis |
+
+Cómo. El lazo recorre los slots en orden creciente, y el invariante dice, para
+cada raíz, lo que el mapa tiene después de los slots recorridos. Como los
+slots crecen, el que ya estaba es siempre menor que el nuevo: la rama "me
+quedo con el viejo" del código no se toma nunca, y se cierra por
+contradicción.
+
+Controles negativos, cuatro. Afirmando que insertar deja igual también la
+clave insertada, o que la consulta mira la lista al revés, las dos del
+`HashMap` no cierran. Sin pedir que el slot sea posterior al finalizado,
+`queda_pura` no cierra. Y con el primer slot en lugar del último, no cierra
+el lazo.
+
+`hm_buscar_exacta` y `hm_poner_exacta` dependen sólo de los tres axiomas de
+Lean; `construir_rts_exacta` y `queda_pura`, de seis; `acepta_deja_puro`, de
+los catorce de `process_attestations`; y el de los estados alcanzables, de los
+dieciséis.
+
+**Lo que no está.** El `HashMap` sigue apareciendo en el enunciado como
+testigo: lo que se sabe de él es la única propiedad que se usa. Y todo esto es
+sobre el modelo del `HashMap` como lista de pares, que es un supuesto escrito
+a mano: que el `HashMap` de Rust se comporta así no está demostrado. Pide
+`usize` de 64 bits.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -3159,6 +3218,10 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | finalizar sobre el diccionario, y `Paso` y el lazo como `PasoD`, tres resultados | 6 | 3 | — | 3 |
 | lo que se escribe, dicho con el diccionario | 7 | 3 | 3 | 1 |
 | un bloque aceptado, sobre el diccionario | 14 | 3 | 7 | 4 |
+| `get` e `insert` del `HashMap`, exactos | 3 | 3 | — | — |
+| qué tiene el mapa de raíces a slots, y qué raíces sobreviven a una finalización | 6 | 3 | — | 3 |
+| un bloque aceptado, sin nombrar ninguna llamada | 14 | 3 | 7 | 4 |
+| lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3253,7 +3316,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
-ochenta y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+noventa y uno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

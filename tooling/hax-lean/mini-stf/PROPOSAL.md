@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and eighty-five here, listed under **What
+about it are. There are one hundred and ninety-one here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (185 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `185` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (191 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `191` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and eighty-five proofs. At the end it prints which axioms each one depends
+one hundred and ninety-one proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 19581 | ours — the theorems. |
-| `axiomas.txt` | 2531 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 19997 | ours — the theorems. |
+| `axiomas.txt` | 2606 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 239 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 245 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2557 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2597 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and eighty-five named results:
+`teoremas/ProofObligations.lean` holds one hundred and ninety-one named results:
 
 | Result | What it is |
 |---|---|
@@ -830,6 +830,12 @@ under **Honest limits**.
 | `DIC.serializa_dic` | what is written, stated with the dictionary |
 | `DIC.acepta_deja_dic` | **an accepted block, with the vote map as a dictionary end to end** |
 | `DIC.acepta_deja_dic_alcanzable` | the same in every reachable state, with no hypothesis on the roots |
+| `RTS.hm_buscar_exacta` | the `HashMap`'s `get`, exact, over the list of pairs it is modelled with |
+| `RTS.hm_poner_exacta` | the `HashMap`'s `insert`, exact |
+| `RTS.construir_rts_exacta` | **what the root-to-slot map holds**: for each root, the last slot after the finalized one where it appears in the history |
+| `RTS.queda_pura` | **which roots survive a finalization, stated over the history** and not with a query to the `HashMap` |
+| `RTS.acepta_deja_puro` | a block accepted by `process_attestations`, naming no call |
+| `RTS.acepta_deja_puro_alcanzable` | the same in every reachable state |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2873,9 +2879,9 @@ and the one about the accepted block, on the fourteen of
 crate's model. It is not yet the refinement you ask for. That `Paso`
 determines a single result is in the section that follows. What is missing, in order:
 
-- Which roots survive a finalization is still stated with the `root_to_slot`
-  `HashMap`. The map as a dictionary is under **The vote map, as a
-  dictionary**.
+- The map as a dictionary is under **The vote map, as a dictionary**, and
+  which roots survive a finalization without the `HashMap`, under **Which
+  roots survive a finalization, without the `HashMap`**.
 - That `Paso` is what leanSpec asks for is by reading.
 - The other half: that a block valid according to the spec is accepted.
 
@@ -3000,10 +3006,62 @@ not close.
 seven; `acepta_deja_dic`, on the fourteen of `process_attestations`; and the
 one about reachable states, on all sixteen.
 
-**What is not there.** `Queda` is still stated with the `root_to_slot`
-`HashMap`. `PasoD` is not proved functional on its own: `Paso` is, and `PasoD`
+**What is not there.** `Queda` is still stated here with the `root_to_slot`
+`HashMap`; without it, it is in the section that follows. `PasoD` is not proved functional on its own: `Paso` is, and `PasoD`
 is obtained from it. And that `PasoD` is what leanSpec asks for is still by
 reading; what changes is that the two things being read now speak of the same.
+
+### Which roots survive a finalization, without the `HashMap`
+
+Which roots stay in the vote map after finalizing was stated with `Queda`: a
+query to the `root_to_slot` `HashMap`. It was the only thing in the
+description of the loop that named a call. Here it is stated over the state's
+history.
+
+```lean
+def QuedaPura (st : tipos.State) (fs : ℕ) (root : tipos.H256) : Prop :=
+  ∃ s, st.latest_finalized.slot.val < s ∧ fs < s ∧
+    st.historical_block_hashes.items.val[s]? = some root
+
+theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
+    (fs : Std.U64) (root : tipos.H256) :
+    Queda rts fs root ↔ QuedaPura st fs.val root
+```
+
+The root stays if it appears in the history at a slot after the finalized
+slot of the state the map was built from, and after the slot being finalized.
+
+| Result | What it says |
+|---|---|
+| `RTS.queda_pura` | `Queda`, stated over the state's history |
+| `RTS.construir_rts_exacta` | **what the map built by `construir_root_to_slot` holds**: for each root, the last slot after the finalized one where it appears in the history; and nothing if it does not appear |
+| `RTS.hm_buscar_exacta` | the `HashMap`'s `get`, exact: the value of the first pair with that key |
+| `RTS.hm_poner_exacta` | the `HashMap`'s `insert`, exact: the key is left with the new value and the others with what they had |
+| `RTS.acepta_deja_puro` | the accepted block of **The vote map, as a dictionary**, naming no call |
+| `RTS.acepta_deja_puro_alcanzable` | the same in every state reachable from genesis |
+
+How. The loop visits the slots in increasing order, and the invariant says,
+for each root, what the map holds after the slots visited. Since slots grow,
+the one already there is always smaller than the new one: the code's "keep the
+old one" branch is never taken, and is closed by contradiction.
+
+Negative controls, four. Claiming that inserting also leaves the inserted key
+as it was, or that the query reads the list backwards, the two about the
+`HashMap` do not close. Without asking that the slot be after the finalized
+one, `queda_pura` does not close. And with the first slot instead of the
+last, the loop does not close.
+
+`hm_buscar_exacta` and `hm_poner_exacta` depend only on Lean's three axioms;
+`construir_rts_exacta` and `queda_pura`, on six; `acepta_deja_puro`, on the
+fourteen of `process_attestations`; and the one about reachable states, on
+all sixteen.
+
+**What is not there.** The `HashMap` still appears in the statement as a
+witness: what is known about it is the one property that is used. And all of
+this is over the model of the `HashMap` as a list of pairs, which is a
+hand-written assumption: that Rust's `HashMap` behaves that way is not
+proved. It asks for a 64-bit `usize`.
 
 ### What this is against the catalog, stated exactly
 
@@ -3160,6 +3218,10 @@ own properties makes the exercise circular.
 | finalizing over the dictionary, and `Paso` and the loop as `PasoD`, three results | 6 | 3 | — | 3 |
 | what is written, stated with the dictionary | 7 | 3 | 3 | 1 |
 | an accepted block, over the dictionary | 14 | 3 | 7 | 4 |
+| the `HashMap`'s `get` and `insert`, exact | 3 | 3 | — | — |
+| what the root-to-slot map holds, and which roots survive a finalization | 6 | 3 | — | 3 |
+| an accepted block, naming no call | 14 | 3 | 7 | 4 |
+| the same in every reachable state | 16 | 3 | 9 | 4 |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
@@ -3253,7 +3315,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and eighty-five and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and ninety-one and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
