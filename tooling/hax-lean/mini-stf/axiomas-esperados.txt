@@ -51,7 +51,7 @@ supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.has
 supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (230) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (235) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -282,3 +282,8 @@ MOD.paso_modelo: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.has
 MOD.att_en: Classical.choice, Quot.sound, propext
 MOD.paso_historial: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, propext, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 MOD.corre_modelo: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, propext, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+MOD.aDatos_beq: Classical.choice, Quot.sound, propext
+MOD.distintos_modelo: Classical.choice, Quot.sound, propext
+MOD.tramo_modelo: Classical.choice, Quot.sound, propext
+MOD.rep_inicial: Classical.choice, Quot.sound, propext
+MOD.arranque_modelo: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, propext, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher

@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-treinta, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+treinta y cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (230 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `230` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (235 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `235` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas treinta demostraciones. Al final imprime de
+Lean aceptó las doscientas treinta y cinco demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -403,13 +403,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 20341 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 1662 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 2877 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ContraLeanSpec.lean` | 2009 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2903 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 284 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 289 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2854 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2900 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -658,7 +658,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos treinta resultados con nombre:
+doscientos treinta y cinco resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -891,6 +891,11 @@ doscientos treinta resultados con nombre:
 | `MOD.att_en` | lo que el crate lee de la attestation `i` es lo que tiene la del modelo |
 | `MOD.paso_historial` | una attestation no toca el historial de hashes |
 | `MOD.corre_modelo` | **el lazo de attestations entero, en el crate y en el modelo**: si el crate no anota error el modelo acepta y deja lo mismo; si anota un error, el modelo rechaza |
+| `MOD.aDatos_beq` | la igualdad de datos de attestation del modelo, sobre los datos traducidos, es la del crate |
+| `MOD.distintos_modelo` | la cantidad de datos distintos que cuenta el modelo es la que cuenta el crate |
+| `MOD.tramo_modelo` | el tramo de votos que el modelo saca de la lista plana para cada raíz es el del crate |
+| `MOD.rep_inicial` | el diccionario con que arranca el modelo representa al que arma el crate desde el estado |
+| `MOD.arranque_modelo` | **la primera punta: si el crate pasa sus cuatro guardas previas al lazo, el modelo pasa las suyas, y arranca de un acumulador que corresponde al estado** |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3366,9 +3371,49 @@ la attestation, no cierra el lema del corte.
 
 `att_en` depende sólo de los tres axiomas de Lean; los otros dos, de seis.
 
-**Lo que no está.** Las dos puntas: armar el acumulador desde el estado y
-escribir el estado desde el acumulador que queda. Recién con eso viene el
-enunciado sobre `process_attestations` entera. El error con que el modelo rechaza no se
+**El séptimo tramo: la primera punta.** Lo que el modelo hace antes del lazo:
+cuatro guardas, y armar el acumulador con que arranca.
+
+```lean
+def Corresponde (st : tipos.State) (s : LeanSpec.Forks.Lstar.State) : Prop :=
+  s.validators.size = st.validators.items.val.length ∧
+  s.historicalBlockHashes = aHist st.historical_block_hashes.items.val ∧
+  s.justifiedSlots = st.justified_slots.bits.val.toArray ∧
+  s.latestJustified = aCheckpoint st.latest_justified ∧
+  s.latestFinalized = aCheckpoint st.latest_finalized ∧
+  s.justificationsRoots = aHist st.justifications_roots.items.val ∧
+  s.justificationsValidators = st.justifications_validators.bits.val.toArray
+```
+
+`Corresponde` dice que el estado del modelo corresponde al del crate en lo que
+mira `process_attestations`.
+
+| Resultado | Qué dice |
+|---|---|
+| `MOD.arranque_modelo` | **si el crate pasa sus cuatro guardas previas al lazo, el modelo pasa las suyas**, el acumulador con que arranca corresponde al estado y al diccionario del crate, y lo que calcula es plegar las attestations desde ahí y cerrar |
+| `MOD.distintos_modelo` | la cantidad de datos distintos que cuenta el modelo es la que cuenta el crate |
+| `MOD.rep_inicial` | el diccionario con que arranca el modelo representa al que arma el crate desde el estado |
+| `MOD.tramo_modelo` | el tramo de votos que el modelo saca de la lista plana para cada raíz es el del crate |
+| `MOD.aDatos_beq` | la igualdad de datos de attestation del modelo, sobre los datos traducidos, es la del crate |
+
+El modelo cuenta los datos distintos con `eraseDups`, y sus datos de
+attestation sólo tienen una igualdad booleana derivada, sin las propiedades
+que usan los lemas de la biblioteca. Hubo que demostrarlas para lo que sale de
+la traducción.
+
+Controles negativos, cinco más. Contando con repetidos, la cuenta no coincide.
+Con el tramo de la raíz siguiente, tampoco. Sin pedir que las raíces
+pendientes no se repitan, el diccionario inicial no representa al nuestro. Sin
+pedir que no haya una raíz en cero, o permitiendo nueve datos distintos, el
+modelo no pasa sus guardas.
+
+`arranque_modelo` depende de seis axiomas; los otros cuatro, sólo de los tres
+de Lean.
+
+**Lo que no está.** La segunda punta: el estado que el modelo escribe al final,
+contra el que escribe el crate. El modelo ordena las raíces con `mergeSort` y
+el crate con una inserción escrita a mano. Recién con eso viene el enunciado
+sobre `process_attestations` entera. El error con que el modelo rechaza no se
 compara con el del crate: son tipos distintos, y el del modelo no lleva el
 índice.
 
@@ -3596,6 +3641,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | el puente: el caso `finaliza` y los ocho casos juntos, tres resultados | 6 | 3 | — | 3 |
 | el puente: lo que se lee de cada attestation | 3 | 3 | — | — |
 | el puente: el historial no cambia en el lazo, y el lazo entero | 6 | 3 | — | 3 |
+| el puente: la igualdad de datos, la cuenta de distintos y el diccionario inicial, cuatro resultados | 3 | 3 | — | — |
+| el puente: el arranque del modelo | 6 | 3 | — | 3 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3690,7 +3737,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-treinta y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+treinta y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

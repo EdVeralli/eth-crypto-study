@@ -1626,6 +1626,348 @@ theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 54 — la primera punta: las guardas previas y el arranque
+
+   Septimo tramo del puente. Lo que el modelo hace ANTES del lazo: cuatro
+   guardas, y armar el acumulador y la funcion `rootSlot` con que arranca.
+
+   Que se prueba:
+
+   - `aDatos_beq`: la igualdad de datos de attestation del modelo, sobre
+     los datos traducidos, es la igualdad de los datos del crate. El modelo
+     solo tiene una igualdad booleana derivada, sin las propiedades que usan
+     los lemas de la biblioteca; hubo que probarlas para estos valores.
+   - `distintos_modelo`: la cantidad de datos distintos que cuenta el modelo
+     (`eraseDups`) es la que cuenta el crate (teorema 40).
+   - `tramo_modelo` y `rep_inicial`: el diccionario con que arranca el
+     modelo (`unpackJustifications`) representa al que arma el crate desde
+     el estado (teorema 45).
+   - `Corresponde st s`: el estado del modelo corresponde al del crate en lo
+     que mira `process_attestations`.
+   - `arranque_modelo`: si el crate pasa sus cuatro guardas, el modelo pasa
+     las suyas; el acumulador con que arranca cumple `Acum`; su `rootSlot`
+     cumple `Raices`; y lo que calcula es plegar las attestations desde ahi
+     y cerrar con `cierre`.
+
+   `cierre` es el final de `processAttestations` del modelo, copiado: el
+   ordenamiento de las raices y el empaquetado de los votos.
+
+   Lo que NO esta: la segunda punta. `cierre` todavia no esta comparado con
+   lo que escribe `serialize_justifications`. Y por lo tanto falta el
+   enunciado sobre la funcion entera. Pide que las raices pendientes no se
+   repitan, que vale en todo estado alcanzable.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   La igualdad de datos del modelo, sobre lo que sale de la traduccion.
+   ==================================================================== -/
+
+theorem aSlot_beq (a b : Std.U64) : (aSlot a == aSlot b) = true ↔ a = b := by
+  rw [beq_iff_eq]
+  constructor
+  · intro h
+    have h1 := congrArg UInt64.toNat h
+    rw [aSlot_toNat, aSlot_toNat] at h1
+    exact UScalar.eq_of_val_eq h1
+  · intro h
+    rw [h]
+
+theorem checkpoint_beq_def (a b : LeanSpec.Forks.Lstar.Checkpoint) :
+    (a == b) = (a.root == b.root && a.slot == b.slot) := by
+  cases a
+  cases b
+  rfl
+
+theorem aCheckpoint_beq (a b : tipos.Checkpoint) :
+    (aCheckpoint a == aCheckpoint b) = true ↔ a = b := by
+  rw [checkpoint_beq_def, Bool.and_eq_true]
+  unfold aCheckpoint
+  simp only [aRaiz_beq, aSlot_beq]
+  constructor
+  · rintro ⟨h1, h2⟩
+    cases a
+    cases b
+    simp_all
+  · intro h
+    rw [h]
+    exact ⟨rfl, rfl⟩
+
+theorem datos_beq_def (a b : LeanSpec.Forks.Lstar.AttestationData) :
+    (a == b) = (a.slot == b.slot && (a.head == b.head && (a.target == b.target &&
+      a.source == b.source))) := by
+  cases a
+  cases b
+  rfl
+
+/-- La igualdad de datos del modelo, sobre los datos traducidos, es la
+    igualdad de los datos del crate. -/
+theorem aDatos_beq (a b : tipos.AttestationData) :
+    (aDatos a == aDatos b) = true ↔ a = b := by
+  rw [datos_beq_def]
+  simp only [Bool.and_eq_true]
+  unfold aDatos
+  simp only [aCheckpoint_beq, aSlot_beq]
+  constructor
+  · rintro ⟨h1, h2, h3, h4⟩
+    cases a
+    cases b
+    simp_all
+  · intro h
+    rw [h]
+    exact ⟨rfl, rfl, rfl, rfl⟩
+
+/- ====================================================================
+   Cuantos datos distintos, en el modelo.
+   ==================================================================== -/
+
+open Classical in
+/-- `eraseDups` sobre una lista traducida: queda una lista sin repetidos
+    con los mismos elementos, traducida. -/
+theorem eraseDups_traducida {α β : Type} [BEq β] (f : α → β)
+    (hbeq : ∀ a b, (f a == f b) = true ↔ a = b) :
+    ∀ (n : ℕ) (L : List α), L.length ≤ n →
+      ∃ l : List α, l.Nodup ∧ (∀ x, x ∈ l ↔ x ∈ L) ∧ (L.map f).eraseDups = l.map f := by
+  intro n
+  induction n with
+  | zero =>
+    intro L hL
+    have e : L = [] := List.eq_nil_of_length_eq_zero (by omega)
+    subst e
+    exact ⟨[], List.nodup_nil, fun _ => Iff.rfl, rfl⟩
+  | succ n ih =>
+    intro L hL
+    cases L with
+    | nil => exact ⟨[], List.nodup_nil, fun _ => Iff.rfl, rfl⟩
+    | cons a rest =>
+      have hfil : (rest.map f).filter (fun b => !b == f a) =
+          (rest.filter (fun x => decide (x ≠ a))).map f := by
+        rw [List.filter_map]
+        congr 1
+        apply List.filter_congr
+        intro x _
+        by_cases hx : x = a
+        · simp [hx, (hbeq a a).mpr rfl]
+        · have hne : ¬ (f x == f a) = true := fun h => hx ((hbeq x a).mp h)
+          simp [hx, hne]
+      obtain ⟨l', hnd, hmem, heq⟩ := ih (rest.filter (fun x => decide (x ≠ a)))
+        (by
+          have := List.length_filter_le (fun x => decide (x ≠ a)) rest
+          simp only [List.length_cons] at hL
+          omega)
+      refine ⟨a :: l', ?_, ?_, ?_⟩
+      · refine List.nodup_cons.mpr ⟨?_, hnd⟩
+        intro ha
+        have := (hmem a).mp ha
+        simp at this
+      · intro x
+        simp only [List.mem_cons, hmem, List.mem_filter, decide_eq_true_eq]
+        constructor
+        · rintro (h | ⟨h, -⟩)
+          · exact Or.inl h
+          · exact Or.inr h
+        · rintro (h | h)
+          · exact Or.inl h
+          · by_cases hx : x = a
+            · exact Or.inl hx
+            · exact Or.inr ⟨h, hx⟩
+      · rw [List.map_cons, List.eraseDups_cons, hfil, heq, List.map_cons]
+
+/-- La cantidad de datos distintos que cuenta el modelo es la que cuenta el
+    crate. -/
+theorem distintos_modelo (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (c : Std.Usize) (h : stf.contar_datos_distintos atts = ok c) :
+    (((aAtts atts).map (·.data)).eraseDups).length = c.val := by
+  have e : (aAtts atts).map (·.data) = (DAT.datosDe atts).map aDatos := by
+    unfold aAtts DAT.datosDe
+    rw [List.map_map, List.map_map]
+    rfl
+  obtain ⟨l, hnd, hmem, heq⟩ :=
+    eraseDups_traducida aDatos aDatos_beq _ (DAT.datosDe atts) (Nat.le_refl _)
+  rw [e, heq, List.length_map]
+  exact (DAT.contar_datos_cualquiera atts c h l hnd hmem).symm
+
+/- ====================================================================
+   El diccionario con que arranca el modelo.
+   ==================================================================== -/
+
+/-- El tramo de votos que el modelo saca de la lista plana para la raiz `i`
+    es `segmento`. -/
+theorem tramo_modelo (bits : List Bool) (i vc : ℕ) (h : (i + 1) * vc ≤ bits.length) :
+    bits.toArray.extract (i * vc) ((i + 1) * vc) = (SEG.segmento bits i vc).toArray := by
+  apply Array.ext'
+  apply List.ext_getElem?
+  intro k
+  have hmul : (i + 1) * vc = i * vc + vc := by rw [Nat.add_mul, Nat.one_mul]
+  by_cases hk : k < vc
+  · have hin : i * vc + k < bits.length := by omega
+    simp [SEG.segmento, hk, hmul, hin]
+  · simp [SEG.segmento, hk, hmul]
+
+/-- El diccionario con que arranca el modelo representa al nuestro. -/
+theorem rep_inicial (roots : List tipos.H256) (bits : List Bool) (vc : ℕ) (D : Dic)
+    (hnd : roots.Nodup) (hlen : bits.length = roots.length * vc)
+    (h1 : ∀ i r, roots[i]? = some r → D r = some (SEG.segmento bits i vc))
+    (h2 : ∀ r, r ∉ roots → D r = none) :
+    Rep D (LeanSpec.Forks.Lstar.State.unpackJustifications (aHist roots) bits.toArray vc) := by
+  have hsz : (aHist roots).size = roots.length := by simp [aHist]
+  have hmem : ∀ p, p ∈ LeanSpec.Forks.Lstar.State.unpackJustifications (aHist roots)
+      bits.toArray vc ↔
+      ∃ i, ∃ hi : i < roots.length,
+        p = (aRaiz roots[i], (SEG.segmento bits i vc).toArray) := by
+    intro p
+    unfold LeanSpec.Forks.Lstar.State.unpackJustifications
+    simp only [List.mem_map, List.mem_range, hsz]
+    constructor
+    · rintro ⟨i, hi, rfl⟩
+      refine ⟨i, hi, ?_⟩
+      have hg : (aHist roots)[i]! = aRaiz roots[i] := by simp [aHist, hi]
+      rw [hg, tramo_modelo bits i vc (by rw [hlen]; exact Nat.mul_le_mul_right _ hi)]
+    · rintro ⟨i, hi, rfl⟩
+      refine ⟨i, hi, ?_⟩
+      have hg : (aHist roots)[i]! = aRaiz roots[i] := by simp [aHist, hi]
+      rw [hg, tramo_modelo bits i vc (by rw [hlen]; exact Nat.mul_le_mul_right _ hi)]
+  refine ⟨?_, ?_, ?_⟩
+  · have hk : (LeanSpec.Forks.Lstar.State.unpackJustifications (aHist roots) bits.toArray
+        vc).map (·.1) = roots.map aRaiz := by
+      unfold LeanSpec.Forks.Lstar.State.unpackJustifications
+      apply List.ext_getElem?
+      intro k
+      by_cases hk : k < roots.length
+      · simp [hk, aHist]
+      · simp [hsz, hk]
+    rw [hk]
+    exact hnd.map (fun a b h => aRaiz_inj a b h)
+  · intro p hp
+    obtain ⟨i, hi, rfl⟩ := (hmem p).mp hp
+    exact ⟨roots[i], SEG.segmento bits i vc, rfl, h1 i _ (List.getElem?_eq_getElem hi)⟩
+  · intro r v hD
+    have hr : r ∈ roots := by
+      by_contra hno
+      rw [h2 r hno] at hD
+      cases hD
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hr
+    have hil := (List.getElem?_eq_some_iff.mp hi).1
+    have e := h1 i r hi
+    rw [e] at hD
+    cases hD
+    refine (hmem _).mpr ⟨i, hil, ?_⟩
+    have e2 : roots[i] = r := (List.getElem?_eq_some_iff.mp hi).2
+    rw [e2]
+
+/- ====================================================================
+   El estado del modelo y el del crate, y el arranque.
+   ==================================================================== -/
+
+/-- El estado del modelo `s` corresponde al estado `st` del crate, en lo que
+    mira `process_attestations`: la cantidad de validadores, el historial,
+    la ventana, los dos checkpoints y las dos listas de justificaciones
+    pendientes. -/
+def Corresponde (st : tipos.State) (s : LeanSpec.Forks.Lstar.State) : Prop :=
+  s.validators.size = st.validators.items.val.length ∧
+  s.historicalBlockHashes = aHist st.historical_block_hashes.items.val ∧
+  s.justifiedSlots = st.justified_slots.bits.val.toArray ∧
+  s.latestJustified = aCheckpoint st.latest_justified ∧
+  s.latestFinalized = aCheckpoint st.latest_finalized ∧
+  s.justificationsRoots = aHist st.justifications_roots.items.val ∧
+  s.justificationsValidators = st.justifications_validators.bits.val.toArray
+
+/-- El estado que el modelo escribe al final, a partir del acumulador que
+    deja el lazo. Es el final de `processAttestations`, copiado. -/
+def cierre (s : LeanSpec.Forks.Lstar.State) (acc : LeanSpec.Forks.Lstar.State.JFAcc) :
+    LeanSpec.Forks.Lstar.State :=
+  let sortedRoots := (acc.justifications.map (·.1)).mergeSort LeanSpec.Forks.Lstar.Root.lexLe
+  { s with
+    latestJustified := acc.latestJustified
+    latestFinalized := acc.latestFinalized
+    justifiedSlots := acc.justifiedSlots
+    justificationsRoots := sortedRoots.toArray
+    justificationsValidators := sortedRoots.foldl
+      (fun a r => a ++ ((LeanSpec.Forks.Lstar.State.lookupVotes acc.justifications r).getD #[]))
+      #[] }
+
+/-- El arranque: si el crate pasa sus cuatro guardas previas al lazo, el
+    modelo pasa las suyas; el acumulador con que arranca corresponde al
+    estado y al diccionario del crate; y lo que el modelo calcula es plegar
+    las attestations desde ahi y cerrar. -/
+theorem arranque_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (vc c : Std.Usize) (j0 : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (hco : Corresponde st s)
+    (hc : stf.contar_datos_distintos atts = ok c) (hc8 : c.val ≤ 8)
+    (hvc : vc.val = st.validators.items.val.length)
+    (hvc0 : st.validators.items.val.length ≠ 0)
+    (hlen : st.justifications_validators.bits.val.length =
+      st.justifications_roots.items.val.length * st.validators.items.val.length)
+    (hz : tipos.H256.ZERO ∉ st.justifications_roots.items.val)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj0 : stf.construir_mapa_de_votos st vc = ok j0)
+    (hrts : stf.construir_root_to_slot st = ok rts) :
+    ∃ (init : LeanSpec.Forks.Lstar.State.JFAcc) (rootSlot : LeanSpec.Root → Option ℕ),
+      Bien j0 ∧ Acum st (dic j0) init ∧ Raices rootSlot rts ∧
+      LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) =
+        (match (aAtts atts).foldlM
+            (LeanSpec.Forks.Lstar.State.processAttestation vc.val
+              (aHist st.historical_block_hashes.items.val) rootSlot) init with
+         | .error e => .error e
+         | .ok acc => .ok (cierre s acc)) := by
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hco
+  obtain ⟨hb0, hd1, hd2⟩ := dic_inicial st vc j0 hj0 hnd
+  refine ⟨{ justifications := LeanSpec.Forks.Lstar.State.unpackJustifications
+              s.justificationsRoots s.justificationsValidators s.validators.size
+            latestJustified := s.latestJustified
+            latestFinalized := s.latestFinalized
+            justifiedSlots := s.justifiedSlots },
+    LeanSpec.Forks.Lstar.State.rootToSlot s.historicalBlockHashes
+      (s.latestFinalized.slot.toNat + 1), hb0, ?_, ?_, ?_⟩
+  · refine ⟨c3, c5, c4, ?_⟩
+    show Rep (dic j0) (LeanSpec.Forks.Lstar.State.unpackJustifications
+      s.justificationsRoots s.justificationsValidators s.validators.size)
+    rw [c6, c7, c1, ← hvc]
+    exact rep_inicial _ _ _ _ hnd (by rw [hlen, hvc]) hd1 hd2
+  · intro fs r
+    rw [c2, c5]
+    show (match LeanSpec.Forks.Lstar.State.rootToSlot
+        (aHist st.historical_block_hashes.items.val)
+        ((aSlot st.latest_finalized.slot).toNat + 1) (aRaiz r) with
+      | some sl => decide (fs.val < sl)
+      | none => false) = true ↔ quedaB rts fs r = true
+    rw [aSlot_toNat]
+    exact (queda_modelo _ _ _ _).trans (RTS.quedaB_pura h64 st rts hrts fs r).symm
+  · have g1 : ¬ LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
+        (((aAtts atts).map (·.data)).eraseDups).length := by
+      rw [distintos_modelo atts c hc]
+      unfold LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA
+      omega
+    have g2 : ¬ s.validators.size = 0 := by
+      rw [c1]
+      exact hvc0
+    have g3 : ¬ s.justificationsValidators.size ≠
+        s.justificationsRoots.size * s.validators.size := by
+      rw [c7, c6, c1]
+      simp [aHist, hlen]
+    have g4 : ¬ s.justificationsRoots.any (· == LeanSpec.SSZ.Bytes32.zero) = true := by
+      rw [c6]
+      intro h
+      obtain ⟨x, hx, hxz⟩ := Array.any_eq_true'.mp h
+      simp only [aHist, List.mem_toArray, List.mem_map] at hx
+      obtain ⟨r, hr, rfl⟩ := hx
+      exact hz (((es_cero_modelo r).mp hxz) ▸ hr)
+    have hvs : vc.val = s.validators.size := by rw [c1, hvc]
+    rw [← c2, hvs]
+    unfold LeanSpec.Forks.Lstar.State.processAttestations
+    simp only [g1, g2, g3, g4, Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -1660,3 +2002,8 @@ end MOD
 #print axioms MOD.att_en
 #print axioms MOD.paso_historial
 #print axioms MOD.corre_modelo
+#print axioms MOD.aDatos_beq
+#print axioms MOD.distintos_modelo
+#print axioms MOD.tramo_modelo
+#print axioms MOD.rep_inicial
+#print axioms MOD.arranque_modelo

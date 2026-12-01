@@ -2850,5 +2850,51 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   contra `DIC.dic_inicial`, y `Raices` desde `queda_modelo` y
    >   `RTS.quedaB_pura`. Para la segunda: `mergeSort` con `Root.lexLe`
    >   contra `claves_ordenadas`, y el empaquetado contra `EscribeD`.
+   > Octava nota del 1 dic 2026: **teorema 54: la primera punta del puente,
+   > las guardas previas y el arranque**. Cinco resultados; el paquete pasa
+   > de 230 a 235. La base de confianza no cambia.
+   >
+   > - El modelo deriva `BEq` para `Checkpoint` y `AttestationData`, y nada
+   >   mas: no hay `LawfulBEq` ni `DecidableEq`. Los lemas de la biblioteca
+   >   sobre `eraseDups` (`mem_eraseDups`) piden `LawfulBEq`.
+   > - Como se desarma un `BEq` derivado: `cases a; cases b; rfl` contra la
+   >   conjuncion de los campos. OJO: la conjuncion va anidada A LA DERECHA
+   >   (`a1 == b1 && (a2 == b2 && (a3 == b3 && a4 == b4))`). Con dos campos
+   >   no se nota; con cuatro, el `rfl` falla si se la escribe a izquierda.
+   > - `aDatos_beq`: sobre datos traducidos, `==` del modelo es `=` del
+   >   crate. Baja por `aCheckpoint_beq`, `aSlot_beq` y `aRaiz_beq`.
+   > - `eraseDups_traducida`: generico. Para `f` con `(f a == f b) = true`
+   >   sii `a = b`, `(L.map f).eraseDups = l.map f` con `l` sin repetidos y
+   >   con los mismos elementos que `L`. Induccion sobre una cota del largo,
+   >   con `List.eraseDups_cons` (que no pide `LawfulBEq`) y
+   >   `List.filter_map`.
+   > - `distintos_modelo`: eso + `DAT.contar_datos_cualquiera` (teorema 40),
+   >   que para esto se habia enunciado sobre CUALQUIER lista sin repetidos.
+   > - `tramo_modelo`: `Array.extract (i * vc) ((i + 1) * vc)` es `segmento`
+   >   cuando la lista plana alcanza. `rep_inicial`: `unpackJustifications`
+   >   representa al diccionario de `DIC.dic_inicial`.
+   > - `Corresponde st s`: relacion sobre los siete campos que mira la
+   >   funcion. NO es una traduccion del estado entero: el header, la
+   >   config y los validadores del modelo quedan libres. Alcanza porque
+   >   `process_attestations` no los mira (de los validadores, solo cuantos
+   >   son).
+   > - `cierre`: copia del final de `processAttestations`. `arranque_modelo`
+   >   prueba que, pasadas las guardas, la funcion del modelo ES
+   >   `match foldlM ... with | error | ok acc => ok (cierre s acc)`. El
+   >   ultimo paso es `rfl` despues de un `simp only` con las cuatro guardas.
+   > - OJO: reescribir `s.historicalBlockHashes` adentro de un
+   >   `{ s with ... }` ya desplegado rompe el `rfl` contra `cierre s acc`.
+   >   Se reescribe el OTRO lado (`rw [<- c2]`) antes de desplegar.
+   > - `Raices` sale de `queda_modelo` (teorema 52) y `RTS.quedaB_pura`
+   >   (teorema 46), con `Iff.trans`.
+   > - Controles negativos, cinco: contar con repetidos; el tramo de la raiz
+   >   siguiente; `rep_inicial` sin `Nodup`; el arranque sin `ZERO` fuera; y
+   >   con nueve datos distintos.
+   > - Axiomas: `arranque_modelo`, seis; los otros cuatro, tres.
+   > - Lo que NO esta: la segunda punta. `cierre` usa `mergeSort` con
+   >   `Root.lexLe` (comparacion de bytes); del lado del crate esta
+   >   `ORD.claves_ordenadas_ordena` (ordenado y permutacion) con
+   >   `ORD.MenorIgual`. Hay que probar que `lexLe` es `MenorIgual` y que
+   >   una lista ordenada es unica.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
