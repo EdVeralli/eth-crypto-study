@@ -2942,5 +2942,50 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: juntar arranque, lazo y cierre. Hay que sacar de
    >   `process_attestations` aceptando las cuatro guardas que
    >   `arranque_modelo` tiene como hipotesis.
+   > Decima nota del 1 dic 2026: **teorema 56: `process_attestations` entera
+   > contra el modelo**. Cinco resultados; el paquete pasa de 242 a 247. La
+   > base de confianza no cambia.
+   >
+   > - `process_attestations_modelo` sale de `CMP.process_attestations_exacta`
+   >   (teorema 39), NO de `ESP.process_attestations_acepta_es_correr`: ese
+   >   tira las cuatro guardas, y `arranque_modelo` las necesita. `AttHizo`
+   >   tiene cinco ramas y las cinco se usan.
+   > - Las cuatro ramas de rechazo previo: se arma el hecho de cada guarda
+   >   del modelo (`g1`..`g4`, las anteriores negadas y la que corta
+   >   afirmada), `unfold processAttestations`, `simp only [g1, ...,
+   >   reduceIte]` y `exact <_, rfl>`. La tercera guarda es un `if a != b`:
+   >   hace falta sumar `ne_eq, not_false_eq_true` al `simp only`.
+   > - La raiz cero: `Array.any_eq_true'.mpr` con `aRaiz ZERO` y
+   >   `(es_cero_modelo _).mpr rfl`.
+   > - La quinta rama: `lazo_corre` -> `arranque_modelo` -> `corre_modelo`
+   >   con `n` = largo entero (`List.take_of_length_le`). Si el lazo anoto
+   >   error, el `foldlM` da error y el `match` de `hproc` lo pasa. Si no,
+   >   `serializa_dic` + `cierre_modelo`.
+   > - `Acotado` para `serializa_dic` sale de `Exacto` (`exacto_acotado`),
+   >   no de `corre_acotado`.
+   > - OJO: `corre_modelo` devuelve hechos sobre `(r.1, r.2.2.1, r.2.2.2).1`
+   >   y parecidos. Se los fija con `have h' : <forma limpia> := h` antes de
+   >   reescribir; son iguales por definicion pero el `rw` no los ve.
+   > - OJO, otra vez: `<fun h => by tac1; tac2, otra_cosa>` se parsea mal.
+   >   El `by` va entre parentesis.
+   > - `modelo_acepta` no tiene demostracion propia: `cases res`, y en la
+   >   rama `Err` las dos mitades se contradicen.
+   > - Controles negativos, seis: sin `hnd`, sin `hj`, sin `hcota`;
+   >   `Corresponde st s'` en vez de `st'`; el rechazo dicho como
+   >   aceptacion; y `modelo_acepta` con el modelo aceptando `[]`.
+   > - Axiomas: catorce (tres de Lean, siete nativos, cuatro declaraciones)
+   >   los cuatro primeros; dieciseis el del estado alcanzable. Son los
+   >   mismos que ya tenia `DIC.acepta_deja_dic`: los nativos vienen del
+   >   lado del crate.
+   > - De paso: en la tabla de grupos de axiomas de la propuesta habia una
+   >   fila "lo mismo en todo estado alcanzable" corrida al final desde el
+   >   teorema 47. Es la de `DIC.acepta_deja_dic_alcanzable`; volvio a su
+   >   lugar.
+   > - Lo que NO esta: `process_block_header` y `process_slots` contra el
+   >   modelo. OJO para cuando se haga: dentro de `state_transition` el
+   >   estado que recibe `process_attestations` es el que deja el header,
+   >   que no es `Alcanzable`. Hay que llevar `Nodup` de las raices y
+   >   `JB.JustBien` a traves del header (`JB.justBien_de_campos` sirve: el
+   >   header no toca ni los slots ni la ventana... verificarlo).
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

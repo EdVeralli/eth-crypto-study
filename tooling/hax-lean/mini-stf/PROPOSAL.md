@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and forty-two here, listed under **What
+about it are. There are two hundred and forty-seven here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (242 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `242` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (247 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `247` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and forty-two proofs. At the end it prints which axioms each one depends
+two hundred and forty-seven proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -396,13 +396,13 @@ Everything, with line counts as shipped.
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 20341 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 2517 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 2943 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ContraLeanSpec.lean` | 2774 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 3057 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 296 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 301 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2946 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2991 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -648,7 +648,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and forty-two named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and forty-seven named results:
 
 | Result | What it is |
 |---|---|
@@ -893,6 +893,11 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MOD.corre_validadores` | the loop does not touch the validators |
 | `MOD.empaquetar_modelo` | appending each root's votes in that order gives the flat list the crate writes |
 | `MOD.cierre_modelo` | **the second end: the state the model writes at the end corresponds to the one the crate writes** |
+| `MOD.process_attestations_modelo` | **the whole of `process_attestations` against the model: if the crate accepts, the model accepts and the states correspond; if the crate rejects, the model rejects** |
+| `MOD.acepta_modelo` | if the crate accepts the block, the model accepts it, and the states left correspond |
+| `MOD.rechaza_modelo` | if the crate rejects the block, the model rejects it |
+| `MOD.modelo_acepta` | **if the model accepts and the crate returns, the crate accepts, and leaves a state corresponding to the model's** |
+| `MOD.process_attestations_modelo_alcanzable` | the same over a reachable state, with no hypothesis on the state |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3463,10 +3468,64 @@ through.
 `corre_exacto` and `corre_validadores` depend on six axioms; the other five,
 only on Lean's three.
 
-**What is not there.** Putting the three parts together —the start, the loop
-and the closing— in the statement about the whole of `process_attestations`.
-The error the model rejects with is not compared with the crate's: they are
-different types, and the model's does not carry the index.
+**The ninth stretch: the whole function.** It puts together the start, the
+loop and the closing.
+
+```lean
+theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (hco : Corresponde st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_attestations st atts = ok (res, st')) :
+    (res = .Ok () → ∃ s',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s' ∧
+       Corresponde st' s') ∧
+    (∀ e, res = .Err e → ∃ e',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e')
+```
+
+| Result | What it says |
+|---|---|
+| `MOD.process_attestations_modelo` | **over states that correspond, what the crate does with a block's attestations is what the model does**: if it accepts, the model accepts and the states left correspond; if it rejects, the model rejects |
+| `MOD.acepta_modelo` | the first half alone |
+| `MOD.rechaza_modelo` | the second half alone |
+| `MOD.modelo_acepta` | **the way back**: if the model accepts and the crate returns, the crate accepts, and leaves a state corresponding to the model's |
+| `MOD.process_attestations_modelo_alcanzable` | the same over a reachable state, where the two hypotheses on the state hold by themselves |
+
+The rejection covers the five places where the crate can reject: its four
+guards before the loop, each against the model's, and a vote inside the loop.
+
+`modelo_acepta` is the step towards what the review asks for. It needed no
+proof of its own: it follows from the two halves, because the crate cannot
+reject something the model accepts.
+
+Three hypotheses remain, all three known. A 64-bit `usize`. The block's
+targets with slot below `2^62`: above that, the crate's justifiability rule
+and the model's really differ. And two on the state —the pending roots do not
+repeat, and the current justified checkpoint is marked in the window—, which
+hold on every reachable state.
+
+Negative controls, six more. Without any of the three hypotheses —the roots
+not repeating, the justified one marked, the `2^62` bound— the proof does not
+go through. Neither if the state left is said to correspond to the one
+before, nor if on a rejection by the crate the model is said to accept, nor
+if what the model accepts is another block.
+
+The first four depend on fourteen axioms: Lean's three, seven native ones and
+four declarations. The one on the reachable state, on sixteen.
+
+**What is not there.** The rest of the transition: `process_block_header`,
+`process_slots` and the whole `state_transition` against the model. Inside
+`state_transition`, `process_attestations` runs on the state the header
+leaves, which is not a reachable state in the sense of `Alcanzable`.
+`modelo_acepta` asks that the crate return; that it always returns is the
+no-panic theorem, and it is not put together here. The error the model
+rejects with is not compared with the crate's: they are different types, and
+the model's does not carry the index.
 
 ### On a reachable state there is no slot tie
 
@@ -3677,6 +3736,7 @@ own properties makes the exercise circular.
 | finalizing over the dictionary, and `Paso` and the loop as `PasoD`, three results | 6 | 3 | — | 3 |
 | what is written, stated with the dictionary | 7 | 3 | 3 | 1 |
 | an accepted block, over the dictionary | 14 | 3 | 7 | 4 |
+| the same in every reachable state | 16 | 3 | 9 | 4 |
 | the `HashMap`'s `get` and `insert`, exact | 3 | 3 | — | — |
 | what the root-to-slot map holds, and which roots survive a finalization | 6 | 3 | — | 3 |
 | an accepted block, naming no call | 14 | 3 | 7 | 4 |
@@ -3699,7 +3759,8 @@ own properties makes the exercise circular.
 | the bridge: the model's start | 6 | 3 | — | 3 |
 | the bridge: the order of the roots, the initial length, the packing and the closing, five results | 3 | 3 | — | — |
 | the bridge: the exact length and the validators along the loop, two results | 6 | 3 | — | 3 |
-| the same in every reachable state | 16 | 3 | 9 | 4 |
+| the bridge: the whole of `process_attestations` against the model, four results | 14 | 3 | 7 | 4 |
+| the bridge: the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -3792,7 +3853,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and forty-two and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and forty-seven and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

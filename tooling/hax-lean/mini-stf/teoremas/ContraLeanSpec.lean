@@ -2469,6 +2469,258 @@ theorem cierre_modelo (stL st' : tipos.State) (D : Dic) (vc : ℕ)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 56 — `process_attestations` entera, contra el modelo
+
+   Noveno tramo del puente: junta el arranque (teorema 54), el lazo
+   (teorema 53) y el cierre (teorema 55).
+
+   Que se prueba:
+
+   - `process_attestations_modelo`: sobre estados que se corresponden
+     (`Corresponde`), lo que hace el crate con las attestations de un bloque
+     es lo que hace el modelo. Si el crate acepta, el modelo acepta y los
+     estados que quedan se corresponden. Si el crate rechaza, por
+     cualquiera de sus cuatro guardas previas o por un voto dentro del
+     lazo, el modelo rechaza.
+   - `acepta_modelo`, `rechaza_modelo`: las dos mitades por separado.
+   - `modelo_acepta`: la vuelta. Si el modelo acepta y el crate devuelve,
+     el crate acepta, y deja un estado que corresponde al del modelo. Sale
+     de las dos mitades: el crate no puede rechazar algo que el modelo
+     acepta.
+   - `process_attestations_modelo_alcanzable`: lo mismo sobre un estado
+     alcanzable desde el genesis, donde las dos hipotesis sobre el estado
+     (raices pendientes sin repetir, y el justificado marcado en la
+     ventana) valen solas.
+
+   Hipotesis que quedan, las tres ya conocidas: `usize` de 64 bits; los
+   targets del bloque con slot menor que `2^62` (arriba de eso la regla de
+   justificabilidad del crate y la del modelo difieren de verdad); y las dos
+   del estado.
+
+   Lo que NO esta:
+
+   - El tipo de error. Se compara aceptar contra rechazar, no con que error.
+   - `modelo_acepta` pide que el crate devuelva. Que devuelve siempre, bajo
+     sus hipotesis, es el teorema de ausencia de panico; no esta juntado
+     aca.
+   - El resto de la transicion. Dentro de `state_transition`,
+     `process_attestations` corre sobre el estado que deja el header, que
+     no es un estado "alcanzable" en el sentido de `GEN.Alcanzable`. Falta
+     el puente de `process_block_header` y de `process_slots`.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/-- El largo exacto da la cota que pide la serializacion. -/
+theorem exacto_acotado {m : mapa.MapaVotos} {vc : ℕ} (he : Exacto vc m) :
+    Acotado vc m := by
+  intro q
+  by_cases hq : q < m.valores.val.length
+  · exact Nat.le_of_eq (he.2 q hq)
+  · rw [votosDe_fuera m q (List.getElem?_eq_none (by rw [List.length_map]; omega))]
+    simp
+
+/-- **`process_attestations` contra el modelo, entera.** Sobre estados que
+    se corresponden, lo que hace el crate con un bloque es lo que hace el
+    modelo: si el crate lo acepta, el modelo lo acepta y los estados que
+    quedan se corresponden; si el crate lo rechaza, el modelo lo rechaza. -/
+theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (hco : Corresponde st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_attestations st atts = ok (res, st')) :
+    (res = .Ok () → ∃ s',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s' ∧
+       Corresponde st' s') ∧
+    (∀ e, res = .Err e → ∃ e',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e') := by
+  have hco' := hco
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hco'
+  obtain ⟨dist, hdist, hcasos⟩ := CMP.process_attestations_exacta st st' atts res h
+  have hdm := distintos_modelo atts dist hdist
+  rcases hcasos with ⟨hgt, hres, -⟩ | ⟨hle, hv0, hres, -⟩ |
+    ⟨hle, hv0, hne, ⟨ex, ac, -, -, hres⟩, -⟩ |
+    ⟨hle, hv0, hlen, hz, hres, -⟩ |
+    ⟨hle, hv0, hlen, hz, vc, j0, rts, i1, r, hvc, hj0, hrts, hi1, hloop, hfin⟩
+  -- 1. demasiados datos distintos
+  · refine ⟨fun hok => (by rw [hres] at hok; cases hok), fun _ _ => ?_⟩
+    have g1 : LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
+        (((aAtts atts).map (·.data)).eraseDups).length := by
+      rw [hdm]
+      unfold LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA
+      omega
+    unfold LeanSpec.Forks.Lstar.State.processAttestations
+    simp only [g1, ↓reduceIte]
+    exact ⟨_, rfl⟩
+  -- 2. no hay validadores
+  · refine ⟨fun hok => (by rw [hres] at hok; cases hok), fun _ _ => ?_⟩
+    have g1 : ¬ LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
+        (((aAtts atts).map (·.data)).eraseDups).length := by
+      rw [hdm]
+      unfold LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA
+      omega
+    have g2 : s.validators.size = 0 := by
+      rw [c1]
+      exact hv0
+    unfold LeanSpec.Forks.Lstar.State.processAttestations
+    simp only [g1, g2, ↓reduceIte]
+    exact ⟨_, rfl⟩
+  -- 3. la lista plana de votos no mide lo que tiene que medir
+  · refine ⟨fun hok => (by rw [hres] at hok; cases hok), fun _ _ => ?_⟩
+    have g1 : ¬ LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
+        (((aAtts atts).map (·.data)).eraseDups).length := by
+      rw [hdm]
+      unfold LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA
+      omega
+    have g2 : ¬ s.validators.size = 0 := by
+      rw [c1]
+      exact hv0
+    have g3 : s.justificationsValidators.size ≠
+        s.justificationsRoots.size * s.validators.size := by
+      rw [c7, c6, c1]
+      simpa [aHist] using hne
+    unfold LeanSpec.Forks.Lstar.State.processAttestations
+    simp only [g1, g2, g3, ne_eq, not_false_eq_true, ↓reduceIte]
+    exact ⟨_, rfl⟩
+  -- 4. hay una raiz pendiente en cero
+  · refine ⟨fun hok => (by rw [hres] at hok; cases hok), fun _ _ => ?_⟩
+    have g1 : ¬ LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
+        (((aAtts atts).map (·.data)).eraseDups).length := by
+      rw [hdm]
+      unfold LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA
+      omega
+    have g2 : ¬ s.validators.size = 0 := by
+      rw [c1]
+      exact hv0
+    have g3 : ¬ s.justificationsValidators.size ≠
+        s.justificationsRoots.size * s.validators.size := by
+      rw [c7, c6, c1]
+      simp [aHist, hlen]
+    have g4 : s.justificationsRoots.any (· == LeanSpec.SSZ.Bytes32.zero) = true := by
+      rw [c6]
+      apply Array.any_eq_true'.mpr
+      refine ⟨aRaiz tipos.H256.ZERO, ?_, (es_cero_modelo _).mpr rfl⟩
+      simp only [aHist, List.mem_toArray, List.mem_map]
+      exact ⟨_, hz, rfl⟩
+    unfold LeanSpec.Forks.Lstar.State.processAttestations
+    simp only [g1, g2, g3, g4, ↓reduceIte]
+    exact ⟨_, rfl⟩
+  -- 5. pasan las cuatro guardas: el lazo
+  · have hcorre := lazo_corre h64 atts vc i1 rts st j0 r hi1 hloop
+    obtain ⟨init, rootSlot, hb0, hacc0, hraices, hproc⟩ :=
+      arranque_modelo h64 st s atts vc dist j0 rts hco hdist hle hvc hv0 hlen hz hnd
+        hj0 hrts
+    obtain ⟨hhist, hbL, -, hok, herr⟩ :=
+      corre_modelo h64 hcorre init rootSlot (Nat.le_refl _) rfl hb0 hacc0 hraices hj hcota
+    have htake : (aAtts atts).take atts.items.val.length = aAtts atts := by
+      apply List.take_of_length_le
+      simp [aAtts]
+    rw [htake] at hok herr
+    have hhist' : r.1.historical_block_hashes = st.historical_block_hashes := hhist
+    have hbL' : Bien r.2.2.1 := hbL
+    rcases hfin with ⟨e, hfe, hres, -⟩ | ⟨hnone, hres, hser⟩
+    · refine ⟨fun hok' => (by rw [hres] at hok'; cases hok'), fun _ _ => ?_⟩
+      obtain ⟨e', he'⟩ := herr e hfe
+      have he'' : (aAtts atts).foldlM
+          (LeanSpec.Forks.Lstar.State.processAttestation vc.val
+            (aHist st.historical_block_hashes.items.val) rootSlot) init = .error e' := he'
+      rw [hproc, he'']
+      exact ⟨e', rfl⟩
+    · refine ⟨fun _ => ?_, fun e he => by rw [hres] at he; cases he⟩
+      obtain ⟨acc, hacc', hAcum⟩ := hok hnone
+      have hacc'' : (aAtts atts).foldlM
+          (LeanSpec.Forks.Lstar.State.processAttestation vc.val
+            (aHist st.historical_block_hashes.items.val) rootSlot) init = .ok acc := hacc'
+      have hAcum' : Acum r.1 (dic r.2.2.1) acc := hAcum
+      refine ⟨cierre s acc, by rw [hproc, hacc''], ?_⟩
+      have hval : r.1.validators = st.validators := corre_validadores hcorre
+      have hex0 := exacto_inicial st vc j0 hj0 hnd
+      have hexL : Exacto vc.val r.2.2.1 := corre_exacto hcorre hex0
+      have haL : Acotado vc.val r.2.2.1 := exacto_acotado hexL
+      have hesc := serializa_dic r.1 st' r.2.2.1 vc hser hbL' haL
+      exact cierre_modelo r.1 st' (dic r.2.2.1) vc.val s acc
+        (by rw [hval]; exact c1) (by rw [hhist']; exact c2) hAcum' hesc
+        (fun r' v hD => exacto_dic hexL hbL'.1 r' v hD)
+
+/-- Si el crate acepta el bloque, el modelo lo acepta, y los estados que
+    quedan se corresponden. -/
+theorem acepta_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (hco : Corresponde st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_attestations st atts = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s' ∧
+      Corresponde st' s' :=
+  (process_attestations_modelo h64 st st' s atts _ hco hnd hj hcota h).1 rfl
+
+/-- Si el crate rechaza el bloque, el modelo lo rechaza. -/
+theorem rechaza_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (e : stf.Error)
+    (hco : Corresponde st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_attestations st atts = ok (.Err e, st')) :
+    ∃ e', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e' :=
+  (process_attestations_modelo h64 st st' s atts _ hco hnd hj hcota h).2 e rfl
+
+/-- **Lo que el modelo acepta, el crate no lo rechaza.** Si el modelo acepta
+    el bloque y el crate devuelve, el crate lo acepta, y el estado que deja
+    corresponde al del modelo. -/
+theorem modelo_acepta (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (hco : Corresponde st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (hm : LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s')
+    (h : stf.process_attestations st atts = ok (res, st')) :
+    res = .Ok () ∧ Corresponde st' s' := by
+  obtain ⟨h1, h2⟩ := process_attestations_modelo h64 st st' s atts res hco hnd hj hcota h
+  cases res with
+  | Ok u =>
+    obtain ⟨s'', hs, hc⟩ := h1 rfl
+    rw [hm] at hs
+    cases hs
+    exact ⟨rfl, hc⟩
+  | Err e =>
+    obtain ⟨e', he⟩ := h2 e rfl
+    rw [hm] at he
+    cases he
+
+/-- Lo mismo sobre un estado alcanzable desde el genesis, donde las dos
+    hipotesis sobre el estado valen solas. -/
+theorem process_attestations_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (halc : GEN.Alcanzable st)
+    (hco : Corresponde st s)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_attestations st atts = ok (res, st')) :
+    (res = .Ok () → ∃ s',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s' ∧
+       Corresponde st' s') ∧
+    (∀ e, res = .Err e → ∃ e',
+       LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e') :=
+  process_attestations_modelo h64 st st' s atts res hco
+    (RZ.alcanzable_raices st halc).1 (JB.alcanzable_just h64 st halc) hcota h
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -2515,3 +2767,8 @@ end MOD
 #print axioms MOD.corre_validadores
 #print axioms MOD.empaquetar_modelo
 #print axioms MOD.cierre_modelo
+#print axioms MOD.process_attestations_modelo
+#print axioms MOD.acepta_modelo
+#print axioms MOD.rechaza_modelo
+#print axioms MOD.modelo_acepta
+#print axioms MOD.process_attestations_modelo_alcanzable
