@@ -60,8 +60,8 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento sesenta y
-cuatro, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento setenta y
+una, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (164 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `164` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (171 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `171` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento sesenta y cuatro demostraciones. Al final imprime de
+Lean aceptó las ciento setenta y una demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 17693 | nuestro — los teoremas. |
-| `axiomas.txt` | 2289 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 18392 | nuestro — los teoremas. |
+| `axiomas.txt` | 2375 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 218 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 225 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2406 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2469 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento sesenta y cuatro resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento setenta y un resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -818,6 +818,13 @@ detalle, y lo que esta comparación no dice, está en
 | `IDA.ida_y_vuelta` | **armar el mapa de votos desde el estado y volver a serializarlo devuelve el mismo estado**, con las raíces en orden y sin repetir y la lista plana del largo que corresponde |
 | `IDA.ida_y_vuelta_alcanzable` | lo mismo en todo estado alcanzable, pidiendo sólo el largo de la lista plana |
 | `IDA.sin_attestations_no_cambia` | **en todo estado alcanzable, un bloque sin attestations sale de `process_attestations` con el estado igual** |
+| `ESP.votos_vacios_exacta` | `votos_vacios` devuelve `n` votos en `false` |
+| `ESP.bits_en_uno_exacta` | `bits_en_uno_en` devuelve la cantidad de bits prendidos de la attestation |
+| `ESP.primer_bit_exacta` | `primer_bit_fuera_de_rango` devuelve el primer bit prendido desde una posición, o nada si no hay |
+| `ESP.bit_del_target` | con un voto que cuenta, `set_justified` prende exactamente el bit del target |
+| `ESP.vuelta_es_paso` | **toda vuelta del lazo de attestations es un `Paso`**: uno de ocho casos, con sus condiciones escritas sin `RustM` |
+| `ESP.lazo_corre` | **lo que devuelve el lazo es lo que deja correr las attestations una por una** |
+| `ESP.process_attestations_acepta_es_correr` | **qué estado deja un bloque que `process_attestations` acepta**: armar el mapa, correr las attestations, serializar |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2622,14 +2629,12 @@ Las siete del lazo dependen de los mismos once axiomas que el cuerpo;
 `hay_raiz_cero_exacta`, de los tres de Lean; y la función entera, de los
 catorce de `process_attestations`.
 
-**Lo que no está.** El lazo entra como lo que devuelve: no hay una función de
-especificación que diga el estado final a partir de la lista de attestations.
-La cantidad de datos distintos y el mapa del que parte el lazo entran acá como
-lo que devuelven `contar_datos_distintos` y `construir_mapa_de_votos`; qué
-son, está en las dos secciones que siguen.
-Con las ocho vueltas y lo que devuelve cada pieza están los ingredientes;
-componerlos en un enunciado único contra la especificación sigue siendo la
-meta de fondo.
+**Lo que no está acá, y dónde está.** El lazo entra en este enunciado como lo
+que devuelve; qué devuelve, attestation por attestation, está en **El lazo de
+attestations, attestation por attestation**. La cantidad de datos distintos y
+el mapa del que parte el lazo entran como lo que devuelven
+`contar_datos_distintos` y `construir_mapa_de_votos`; qué son, está en las dos
+secciones que siguen a ésta.
 
 ### Cuántos datos distintos trae el bloque
 
@@ -2770,8 +2775,97 @@ otros cuatro, de los dieciséis.
 **Lo que no está.** Que la lista plana mida `raíces × validadores` en todo
 estado alcanzable: no está demostrado como invariante. Con las raíces
 desordenadas o repetidas la ida y vuelta no vale, porque la serialización las
-ordena. Y para un bloque con attestations sigue sin haber una función de
-especificación del estado final.
+ordena. Para un bloque con attestations, lo que hay está en la sección que
+sigue.
+
+### El lazo de attestations, attestation por attestation
+
+**`process_attestations` entera** describe la función, pero el lazo entraba
+como lo que devuelve. Y cada vuelta estaba dicha en función de lo que
+devolvieron las llamadas de adentro. Faltaba un enunciado sobre el lazo entero
+que no nombre ninguna llamada: es el paso que faltaba hacia lo que la revisión
+de ustedes pide como especificación del estado final.
+
+**Una attestation es un `Paso`.** `Paso` relaciona lo que lleva el lazo antes
+y después de una attestation: el estado, el mapa de votos y el error anotado.
+Tiene ocho casos, y las condiciones de cada uno están escritas sobre listas y
+números, sin `RustM`:
+
+| Caso | Cuándo | Qué deja |
+|---|---|---|
+| `ya_fallo` | ya había un error anotado | todo igual |
+| `descartado` | el voto no cuenta y no invalida el bloque | todo igual |
+| `invalida` | el source o el target caen fuera de la ventana | anota `JustifiedSlotOutOfRange` |
+| `sin_participantes` | el voto cuenta y no trae ningún bit prendido | anota `EmptyAggregationBits` |
+| `bit_fuera` | el voto cuenta y trae un bit prendido que no es de un validador | anota `AggregationBitsOutOfBounds`, con el primero |
+| `suma` | el voto cuenta y con él no se llega a los dos tercios | los votos del target, con los participantes sumados |
+| `justifica` | se llega a los dos tercios y no se finaliza | además: el justificado nuevo, el bit del target prendido en la ventana, y la raíz del target fuera del mapa |
+| `finaliza` | se llega a los dos tercios y no hay slot justificable entre el source y el target | además: el source finalizado, la ventana corrida, y fuera del mapa las raíces que quedaron atrás |
+
+"El voto cuenta" es `VotoCuenta`, las cinco guardas de **Qué devuelven tres
+funciones, exacto**.
+
+**El lazo es un `Paso` por attestation.** `Corre` encadena un `Paso` por cada
+attestation del bloque, en orden.
+
+```lean
+theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    ∃ vc j0 rts stL jL,
+      vc.val = state.validators.items.val.length ∧
+      stf.construir_mapa_de_votos state vc = ok j0 ∧
+      stf.construir_root_to_slot state = ok rts ∧
+      Corre atts vc rts (state, j0, none) atts.items.val.length (stL, jL, none) ∧
+      stf.serialize_justifications stL jL vc = ok st'
+```
+
+Un bloque aceptado deja el estado que sale de tres tramos, y de los tres hay
+ahora una descripción exacta: armar el mapa (**Qué hay en el mapa de votos que
+se arma desde el estado**), correr las attestations (`Corre`) y serializar
+(**La serialización, exacta**).
+
+| Resultado | Qué dice |
+|---|---|
+| `ESP.process_attestations_acepta_es_correr` | si la función acepta el bloque, el estado que deja es el de armar el mapa, correr las attestations una por una sin que ninguna anote un error, y serializar |
+| `ESP.lazo_corre` | lo que devuelve el lazo es lo que deja `Corre` |
+| `ESP.vuelta_es_paso` | toda vuelta del lazo con una attestation por delante es un `Paso` |
+| `ESP.bit_del_target` | con un voto que cuenta, `set_justified` prende exactamente el bit del target |
+| `ESP.votos_vacios_exacta` | `votos_vacios` devuelve `n` votos en `false` |
+| `ESP.bits_en_uno_exacta` | `bits_en_uno_en` devuelve la cantidad de bits prendidos de la attestation |
+| `ESP.primer_bit_exacta` | `primer_bit_fuera_de_rango` devuelve el primer bit prendido desde una posición, o nada si no hay |
+
+Cómo. Cada vuelta se separa por casos con lo que ya estaba: las llamadas del
+principio devuelven siempre, y lo que devuelven decide cuál de las igualdades
+de **El voto** y de **`process_attestations` entera** aplica. En el caso del
+voto que cuenta, que las llamadas siguientes devolvieron sale de que la vuelta
+devolvió. Cada resultado se pasa a su enunciado exacto. El lazo, por inducción
+sobre lo que queda del rango. Pide `usize` de 64 bits, como los enunciados de
+`is_valid_vote`.
+
+Controles negativos, siete. Con los votos vacíos en `true`, contando los bits
+apagados, o pidiendo que el primer bit prendido tampoco esté prendido, las tres
+piezas chicas no cierran. Con el bit del target corrido un lugar, tampoco su
+lema. Afirmando que el justificado nuevo es siempre el target, o que al sumar
+quedan los votos de antes, `vuelta_es_paso` no cierra. Y tomando los bits de
+la attestation siguiente, no cierra el lazo.
+
+Las tres piezas chicas dependen sólo de los tres axiomas de Lean;
+`bit_del_target`, de cinco; `vuelta_es_paso` y `lazo_corre`, de los once del
+cuerpo del lazo; y el del bloque aceptado, de los catorce de
+`process_attestations`.
+
+**Lo que no está.** Esto dice qué estado deja un bloque aceptado, sobre el
+modelo de este crate. No es todavía el refinamiento que piden. Falta, en
+orden:
+
+- `Paso` es una relación, no una función. Cada caso fija las dos listas del
+  mapa, pero no está demostrado que el resultado sea único.
+- El mapa sigue siendo la lista de pares de este crate, no un diccionario. Y
+  qué raíces sobreviven a una finalización sigue dicho con el `HashMap`
+  `root_to_slot`.
+- Que `Paso` sea lo que pide leanSpec es por lectura.
+- La otra mitad: que un bloque válido según la especificación se acepta.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2916,6 +3010,10 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 | la ida y vuelta del mapa de votos | 7 | 3 | 3 | 1 |
 | el orden de las raíces pendientes como invariante, la ida y vuelta en todo estado alcanzable y el bloque sin attestations, cuatro resultados | 16 | 3 | 9 | 4 |
+| los votos vacíos, los bits prendidos y el primer bit fuera de rango, exactos | 3 | 3 | — | — |
+| `set_justified` prende el bit del target | 5 | 3 | 1 | 1 |
+| una vuelta del lazo es un `Paso`, y el lazo entero | 11 | 3 | 4 | 4 |
+| qué estado deja un bloque que `process_attestations` acepta | 14 | 3 | 7 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -3009,7 +3107,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
-sesenta y cuatro y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+setenta y uno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

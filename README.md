@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento sesenta y cuatro resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento setenta y un resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -394,13 +394,22 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      que las raíces pendientes están en orden en todo estado alcanzable. De
      ahí sale el primer enunciado que da el estado final de
      `process_attestations` a partir de la lista de attestations, para la
-     lista vacía: un bloque sin attestations deja el estado igual.
+     lista vacía: un bloque sin attestations deja el estado igual;
+   - el lazo de attestations entero, attestation por attestation (30 nov,
+     teorema 43, namespace `ESP`, siete resultados). `Paso` dice qué hace
+     una attestation sobre el estado, el mapa de votos y el error anotado,
+     en ocho casos con condiciones escritas sin `RustM`; el lazo es un
+     `Paso` por attestation; y un bloque que `process_attestations` acepta
+     deja el estado de armar el mapa, correr las attestations y serializar.
+     Es el primer paso de la meta de fondo.
 
    Con esto están las ocho especificaciones funcionales que listaba la
-   revisión y las que habían quedado afuera. No está la meta de fondo: una
-   función de especificación que diga el estado final a partir del bloque, y
-   el teorema de que si el bloque es válido según la especificación, se
-   acepta y deja ese estado.
+   revisión, las que habían quedado afuera, y una descripción del lazo de
+   attestations que no nombra ninguna llamada. De la meta de fondo falta: que
+   esa descripción determine un único estado final; decirla sobre un
+   diccionario y no sobre la lista de pares; que sea lo que pide leanSpec,
+   que hoy es por lectura; y el teorema de que si el bloque es válido según
+   la especificación, se acepta.
 
    Queda, en el orden que ellos recomiendan:
    - del costo, lo que sigue siendo cuadrático: un estado con las raíces

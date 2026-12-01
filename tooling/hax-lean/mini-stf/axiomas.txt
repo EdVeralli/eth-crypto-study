@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean. La arma
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 164 teoremas. Tiene dos partes:
+Son 171 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -1615,6 +1615,71 @@ TEOREMA IDA.sin_attestations_no_cambia
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
+TEOREMA ESP.votos_vacios_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ESP.bits_en_uno_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ESP.primer_bit_exacta
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA ESP.bit_del_target
+  utiliza 5 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (1):
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA ESP.vuelta_es_paso
+  utiliza 11 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (4):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA ESP.lazo_corre
+  utiliza 11 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (4):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA ESP.process_attestations_acepta_es_correr
+  utiliza 14 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (7):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
 ========================================================================
 PARTE 2 — EN QUE TEOREMAS APARECE CADA AXIOMA
 ========================================================================
@@ -1631,20 +1696,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 164 teoremas
+  aparece en los 171 teoremas
 
 AXIOMA Classical.choice
-  aparece en 163 de 164 teoremas: todos menos bind_da_ok
+  aparece en 170 de 171 teoremas: todos menos bind_da_ok
 
 AXIOMA Quot.sound
-  aparece en 163 de 164 teoremas: todos menos bind_da_ok
+  aparece en 170 de 171 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 93 de 164 teoremas
+  aparece en 97 de 171 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -1707,10 +1772,12 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
     IDA.ida_y_vuelta, IDA.ida_y_vuelta_alcanzable,
-    IDA.sin_attestations_no_cambia
+    IDA.sin_attestations_no_cambia, ESP.bit_del_target,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 60 de 164 teoremas
+  aparece en 63 de 171 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -1751,10 +1818,12 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA core.hash.BuildHasher
-  aparece en 60 de 164 teoremas
+  aparece en 63 de 171 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1794,10 +1863,12 @@ AXIOMA core.hash.BuildHasher
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 60 de 164 teoremas
+  aparece en 63 de 171 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -1837,14 +1908,16 @@ AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 ------------------------------------------------------------------------
 NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 78 de 164 teoremas
+  aparece en 81 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot`.
   teoremas donde aparece:
@@ -1896,10 +1969,12 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 57 de 164 teoremas
+  aparece en 60 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1940,10 +2015,12 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 57 de 164 teoremas
+  aparece en 60 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -1984,10 +2061,12 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 53 de 164 teoremas
+  aparece en 57 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.set_justified`.
   teoremas donde aparece:
@@ -2026,47 +2105,12 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
-
-AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 46 de 164 teoremas
-  que es: una cota que el compilador calculo al traducir
-    `justified_slots_ops.extend_to_slot_loop.body`.
-  teoremas donde aparece:
-    ST3H.process_block_header_no_mueve_slots,
-    ST3T.process_block_no_retrocede,
-    ST3.state_transition_no_retrocede,
-    ST7.process_block_header_no_toca_checkpoints,
-    ST7.state_transition_adelante, ST2.process_block_header_slot,
-    ST2.state_transition_conserva_no_genesis,
-    ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible, JS.extend_to_slot_no_pierde_bits,
-    JS.extend_to_slot_conserva_respuestas,
-    NP.extend_to_slot_devuelve, VC.tras_header_cubre,
-    VC.tras_header_rechaza, VI.state_transition_conserva_ventana,
-    VI.state_transition_ventana_justa, VI.tras_header_rechaza_inv,
-    HC.header_acepta_slot_acotado,
-    HC.state_transition_conserva_acotado,
-    NP3.process_block_header_devuelve, NP8.process_block_devuelve,
-    NP8.state_transition_devuelve,
-    RV.state_transition_no_toca_validadores,
-    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
-    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
-    G7.aceptar_saca_del_genesis, G7.state_transition_conserva_inv7,
-    G7.alcanzable_inv7, G7.justificado_en_el_historial,
-    G7.st7_alcanzable, RZ.state_transition_conserva_raices,
-    RZ.alcanzable_raices, RZ.raices_pendientes_acotadas,
-    RZ.state_transition_devuelve_con_invariante,
-    RZ.state_transition_devuelve_desde_genesis,
-    HDR.process_block_header_exacta,
-    HDR.process_block_header_acepta_iff,
-    HDR.process_block_header_deja, HDR.process_block_header_rechaza,
-    SEG.construir_mapa_alcanzable,
-    IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
+    ESP.bit_del_target, ESP.vuelta_es_paso, ESP.lazo_corre,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 46 de 164 teoremas
+  aparece en 47 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -2103,10 +2147,48 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
     IDA.ida_y_vuelta, IDA.ida_y_vuelta_alcanzable,
-    IDA.sin_attestations_no_cambia
+    IDA.sin_attestations_no_cambia,
+    ESP.process_attestations_acepta_es_correr
+
+AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+  aparece en 46 de 171 teoremas
+  que es: una cota que el compilador calculo al traducir
+    `justified_slots_ops.extend_to_slot_loop.body`.
+  teoremas donde aparece:
+    ST3H.process_block_header_no_mueve_slots,
+    ST3T.process_block_no_retrocede,
+    ST3.state_transition_no_retrocede,
+    ST7.process_block_header_no_toca_checkpoints,
+    ST7.state_transition_adelante, ST2.process_block_header_slot,
+    ST2.state_transition_conserva_no_genesis,
+    ST4.state_transition_justificado_ge_finalizado,
+    ST6.finalizacion_irreversible, JS.extend_to_slot_no_pierde_bits,
+    JS.extend_to_slot_conserva_respuestas,
+    NP.extend_to_slot_devuelve, VC.tras_header_cubre,
+    VC.tras_header_rechaza, VI.state_transition_conserva_ventana,
+    VI.state_transition_ventana_justa, VI.tras_header_rechaza_inv,
+    HC.header_acepta_slot_acotado,
+    HC.state_transition_conserva_acotado,
+    NP3.process_block_header_devuelve, NP8.process_block_devuelve,
+    NP8.state_transition_devuelve,
+    RV.state_transition_no_toca_validadores,
+    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
+    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
+    G7.aceptar_saca_del_genesis, G7.state_transition_conserva_inv7,
+    G7.alcanzable_inv7, G7.justificado_en_el_historial,
+    G7.st7_alcanzable, RZ.state_transition_conserva_raices,
+    RZ.alcanzable_raices, RZ.raices_pendientes_acotadas,
+    RZ.state_transition_devuelve_con_invariante,
+    RZ.state_transition_devuelve_desde_genesis,
+    HDR.process_block_header_exacta,
+    HDR.process_block_header_acepta_iff,
+    HDR.process_block_header_deja, HDR.process_block_header_rechaza,
+    SEG.construir_mapa_alcanzable,
+    IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
+    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 45 de 164 teoremas
+  aparece en 46 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -2143,10 +2225,11 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
     IDA.ida_y_vuelta, IDA.ida_y_vuelta_alcanzable,
-    IDA.sin_attestations_no_cambia
+    IDA.sin_attestations_no_cambia,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 45 de 164 teoremas
+  aparece en 46 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -2183,10 +2266,11 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
     IDA.ida_y_vuelta, IDA.ida_y_vuelta_alcanzable,
-    IDA.sin_attestations_no_cambia
+    IDA.sin_attestations_no_cambia,
+    ESP.process_attestations_acepta_es_correr
 
 AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 43 de 164 teoremas
+  aparece en 43 de 171 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -2224,7 +2308,7 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 68 de 164.
+Son 71 de 171.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
@@ -2257,7 +2341,9 @@ Son 68 de 164.
   CMP.hay_raiz_cero_exacta, DAT.attdata_eq_iff, DAT.dato_es_exacta,
   DAT.dato_visto_exacta, DAT.contar_datos_exacta,
   DAT.contar_datos_cualquiera, SEG.votos_del_segmento_exacta,
-  SEG.construir_mapa_exacta, SEG.construir_mapa_votos
+  SEG.construir_mapa_exacta, SEG.construir_mapa_votos,
+  ESP.votos_vacios_exacta, ESP.bits_en_uno_exacta,
+  ESP.primer_bit_exacta
 
 ========================================================================
 

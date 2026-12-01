@@ -2402,5 +2402,68 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: que la lista plana mida `raices * validadores` en todo
    >   estado alcanzable (no esta como invariante); y la funcion de
    >   especificacion del estado final para un bloque CON attestations.
+   > Tercera nota del 30 nov 2026: **teorema 43: el lazo de attestations,
+   > attestation por attestation**. Primer paso de la meta de fondo de la
+   > objecion 4 de la revision. Siete resultados; el paquete pasa de 164 a
+   > 171. La base de confianza no cambia.
+   >
+   > - Namespace `ESP`. `Paso` es una relacion inductiva: lo que hace UNA
+   >   attestation sobre `(estado, mapa, error anotado)`. Ocho constructores
+   >   (`ya_fallo`, `descartado`, `invalida`, `sin_participantes`,
+   >   `bit_fuera`, `suma`, `justifica`, `finaliza`). Las premisas son
+   >   puras: no nombran ninguna llamada ni `RustM`.
+   > - Las premisas reusan lo que ya habia: `VotoCuenta` y
+   >   `VotoInvalidaElBloque` (teorema 30), `Finaliza` (31), `agregar` y
+   >   `votosDe` (34), `elegido` (35). Y cuatro definiciones nuevas que son
+   >   la conclusion de un enunciado exacto que ya existia: `Entrada`
+   >   (`poner_si_falta_exacta`), `Sumados` (`marcar_votos_exacta`), `Sacada`
+   >   (`sin_exacta`), `Finalizado` (`try_finalize_finaliza`).
+   > - `Corre` encadena un `Paso` por attestation. `lazo_corre`: lo que
+   >   devuelve el lazo es lo que deja `Corre`.
+   > - `process_attestations_acepta_es_correr`: bloque aceptado = armar el
+   >   mapa (teorema 41), `Corre` sin error, serializar (teorema 33). Sale de
+   >   `AttHizo` (39): las cuatro primeras ramas devuelven `Err`.
+   > - Faltaban tres piezas exactas: `votos_vacios` (`replicate n false`),
+   >   `bits_en_uno_en` (`count true`) y `primer_bit_fuera_de_rango`
+   >   (`PrimerDesde`). Para la segunda hizo falta `vec_index_exacta`: el
+   >   mismo `simp` de `vec_index_total` cierra tambien el contenido.
+   > - `bit_del_target`: `set_justified_eq` + `relative_index_eq`. El indice
+   >   sale modulo `2 ^ numBits`; con `h64` y `scalar_tac` el modulo se va.
+   > - Como se probo `vuelta_es_paso`. NO con `mvcgen` sobre el cuerpo: hay
+   >   demasiadas ramas. Por casos con las igualdades de las vueltas que ya
+   >   estaban. Las cuatro primeras llamadas (`dato_en`, `bits_en_uno_en`,
+   >   `is_valid_vote`, `primer_bit_fuera_de_rango`) son totales, asi que su
+   >   resultado se obtiene sin mirar la vuelta.
+   > - En el caso del voto que cuenta las llamadas siguientes pueden fallar
+   >   (`ap + 1`, las multiplicaciones). Que devolvieron sale de que la
+   >   vuelta devolvio: `unfold` del cuerpo en la hipotesis, `simp` con los
+   >   resultados conocidos, y queda un `do` limpio que se abre con
+   >   `bind_da_ok` siete veces. Con eso se arma `VotoQueCuenta` y se reusa
+   >   `vuelta_que_cuenta` sobre una COPIA de la hipotesis sin desplegar.
+   > - OJO: despues de `obtain <<p, j1>, h1, h> := bind_da_ok h` el `match`
+   >   sobre el par ya quedo reducido. Un `simp only at h` ahi falla con "no
+   >   progress".
+   > - OJO: `rw [loop.eq_1] at h` deja un `match` sobre el resultado del
+   >   cuerpo, no un `bind`: `bind_da_ok` no aplica. Se separa con
+   >   `cases hbody : cuerpo ... with` y los casos `fail` y `div` se cierran
+   >   con `simp [hbody] at h`.
+   > - OJO, de proceso: si Docker no responde, `lake env lean` no corre y la
+   >   salida trae el error de Docker, que no dice ": error". Un filtro por
+   >   esa palabra da vacio y parece un exito. Paso: dos pruebas "compilaron"
+   >   sin haber corrido, y lo detecto la compilacion completa (tres
+   >   `sorryAx`). Desde ahora se mira el TAMANIO de la salida: tiene que ser
+   >   cero.
+   > - Controles negativos, siete. Cuatro como siempre (un enunciado
+   >   alterado). Tres nuevos "de bloque": se copia un tramo entero del
+   >   archivo (la definicion y lo que depende de ella) con un cambio:
+   >   `conJustificado` con el target siempre; `suma` dejando los votos de
+   >   antes; `Corre` con los bits de la attestation siguiente.
+   > - Axiomas: las tres piezas, los tres de Lean; `bit_del_target`, cinco;
+   >   `vuelta_es_paso` y `lazo_corre`, los once del cuerpo del lazo; el del
+   >   bloque aceptado, los catorce.
+   > - Lo que NO esta, en orden: (1) que `Paso` determine un unico resultado;
+   >   (2) el mapa como diccionario y `Queda` sin el `HashMap`; (3) que `Paso`
+   >   sea lo que pide leanSpec, que es por lectura; (4) la otra mitad del
+   >   refinamiento: bloque valido segun la especificacion implica aceptado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

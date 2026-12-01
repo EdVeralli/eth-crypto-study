@@ -17529,6 +17529,698 @@ theorem sin_attestations_no_cambia (state st' : tipos.State)
 
 end IDA
 
+/- ===========================================================================
+   Teorema 43 — el lazo de attestations, attestation por attestation
+
+   El teorema 39 describe `process_attestations` entera, pero el lazo entraba
+   como lo que devuelve. Los teoremas 35 y 39 dicen que hace cada vuelta, pero
+   cada uno en funcion de lo que devolvieron las llamadas de adentro. Faltaba
+   un enunciado sobre el lazo entero que no nombre ninguna llamada.
+
+   Que se prueba:
+
+   - Tres piezas chicas que no tenian enunciado exacto: `votos_vacios_exacta`
+     (`n` votos en `false`), `bits_en_uno_exacta` (la cantidad de bits
+     prendidos de la attestation) y `primer_bit_exacta` (el primer bit
+     prendido desde una posicion, o nada si no hay).
+   - `bit_del_target`: con un voto que cuenta, `set_justified` prende
+     exactamente el bit del target.
+   - `Paso` es lo que hace UNA attestation sobre lo que lleva el lazo (el
+     estado, el mapa de votos, el error anotado). Ocho casos, cada uno con
+     sus condiciones escritas sobre listas y numeros, sin `RustM`: ya habia
+     un error; el voto se descarta; el voto invalida el bloque; no trae
+     participantes; trae un participante que no es validador; suma votos sin
+     llegar a la supermayoria; justifica; justifica y finaliza.
+   - `vuelta_es_paso`: toda vuelta del lazo con una attestation por delante
+     es un `Paso`.
+   - `lazo_corre`: lo que devuelve el lazo es lo que deja `Corre`, que es
+     encadenar un `Paso` por attestation, en orden.
+   - `process_attestations_acepta_es_correr`: si la funcion acepta el
+     bloque, el estado que deja es el de armar el mapa desde el estado
+     (teorema 41), correr las attestations una por una sin que ninguna anote
+     un error, y serializar (teorema 33).
+
+   Como. Para cada vuelta se separa por casos con lo que ya estaba: las
+   llamadas del principio devuelven siempre (ausencia de panico), y lo que
+   devuelven decide cual de las igualdades de los teoremas 35 y 39 aplica.
+   En el caso del voto que cuenta, que las llamadas siguientes devolvieron
+   sale de que la vuelta devolvio: se abren los `bind` uno por uno. Cada
+   resultado se pasa a su enunciado exacto (teoremas 30, 31, 34 y 37). El
+   lazo, por induccion fuerte sobre lo que queda del rango, como en el
+   teorema 39.
+
+   Lo que NO esta: `Paso` es una relacion, no una funcion. No esta
+   demostrado que determine un unico resultado, aunque cada caso fija las
+   dos listas del mapa. `Queda`, que decide que raices sobreviven a una
+   finalizacion, sigue dicho con el `HashMap` `root_to_slot`. El mapa sigue
+   siendo la lista de pares del crate, no un diccionario abstracto. Y que
+   `Paso` sea lo que pide leanSpec es, todavia, por lectura.
+   =========================================================================== -/
+
+namespace ESP
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   Tres piezas chicas que faltaban, exactas.
+   ==================================================================== -/
+
+section
+attribute [local spec] MV.push_largo_spec
+
+theorem votos_vacios_loop_exacta (a b : Std.Usize) (v0 : alloc.vec.Vec Bool)
+    (hab : a.val ≤ b.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.votos_vacios_loop { start := a, «end» := b } v0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = v0.val ++ List.replicate (b.val - a.val) false ⌝) ⦄ := by
+  unfold stf.votos_vacios_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Bool) =>
+       x.1.«end» = b ∧ a.val ≤ x.1.start.val ∧ x.1.start.val ≤ b.val ∧
+       x.2.val = v0.val ++ List.replicate (x.1.start.val - a.val) false)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, Nat.le_refl _, hab, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, v⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hle2, hv⟩ := hinv
+    simp only at hend hle hle2 hv
+    subst hend
+    unfold stf.votos_vacios_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    · rename_i hlt s hs v1 hv1
+      refine ⟨by omega, by omega, ?_⟩
+      have hd : s.val - a.val = (desde.val - a.val) + 1 := by omega
+      rw [hv1, hv, hd, List.replicate_succ', List.append_assoc]
+    · rename_i hge
+      show v.val = v0.val ++ List.replicate (hasta.val - a.val) false
+      have he : hasta.val = desde.val := by omega
+      rw [he]
+      exact hv
+end
+
+/-- `votos_vacios`, exacta: `n` votos en `false`. -/
+theorem votos_vacios_exacta (n : Std.Usize) (v : alloc.vec.Vec Bool)
+    (h : stf.votos_vacios n = ok v) : v.val = List.replicate n.val false := by
+  unfold stf.votos_vacios at h
+  obtain ⟨v0, hv0, h⟩ := bind_da_ok h
+  have e0 : v0.val = [] :=
+    List.eq_nil_of_length_eq_zero (NP4.de_total (vec_new_total _) hv0)
+  have hr := of_triple_mayThrow (votos_vacios_loop_exacta 0#usize n v0 (by simp)) h
+  rw [hr, e0]
+  simp
+
+/-- Indexar un vector, exacto. -/
+theorem vec_index_exacta {T : Type} (v : alloc.vec.Vec T) (i : Std.Usize)
+    (h : i.val < v.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+      (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) v i
+    ⦃ ⇓ r => ⌜ v.val[i.val]? = some r ⌝ ⦄ :=
+  triple_total_of (by
+    simp [alloc.vec.Vec.Insts.CoreOpsIndexIndex.index,
+      alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref, alloc.vec.Vec.as_slice,
+      rust_primitives.sequence.seq_to_slice,
+      core.Slice.Insts.CoreOpsIndexIndex.index]
+    simp [h, core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get,
+      rust_primitives.slice.slice_length, rust_primitives.slice.slice_index,
+      Slice.index_usize])
+
+section
+attribute [local spec] vec_len_total vec_index_exacta
+
+theorem count_ones_loop_exacta (n : Std.Usize) (v : alloc.vec.Vec Bool)
+    (hn : n.val ≤ v.val.length) :
+    ⦃ ⌜ True ⌝ ⦄
+    ssz.SszBitlist.count_ones_loop { start := 0#usize, «end» := n } v 0#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.val = (v.val.take n.val).count true ⌝) ⦄ := by
+  unfold ssz.SszBitlist.count_ones_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.val = (v.val.take x.1.start.val).count true)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, c⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc⟩ := hinv
+    simp only at hend hle hc
+    subst hend
+    unfold ssz.SszBitlist.count_ones_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | omega
+      | simp [PostCond.mayThrow]
+    -- 1. el bit esta prendido: uno mas
+    · rename_i hlt s hs b hbt hget r hr
+      refine ⟨by omega, ?_⟩
+      subst hbt
+      rw [hr, hs, List.take_add_one, hget]
+      simp [hc]
+    -- 2. esta apagado
+    · rename_i hlt s hs b hbf hget
+      refine ⟨by omega, ?_⟩
+      have e : b = false := by simpa using hbf
+      subst e
+      rw [hs, List.take_add_one, hget]
+      simp [hc]
+    -- 3. se recorrieron todos
+    · rename_i hge
+      show c.val = (v.val.take hasta.val).count true
+      have he : hasta.val = desde.val := by omega
+      rw [he]
+      exact hc
+end
+
+/-- `bits_en_uno_en`, exacta: la cantidad de bits prendidos de la
+    attestation. -/
+theorem bits_en_uno_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (i b : Std.Usize)
+    (h : stf.bits_en_uno_en atts i = ok b) :
+    b.val = (bitsDe atts i.val).count true := by
+  unfold stf.bits_en_uno_en at h
+  obtain ⟨o, ho, h⟩ := bind_da_ok h
+  have eo : o = atts.items.val[i.val]? := NP4.de_total (ssz_get_total atts i) ho
+  unfold bitsDe
+  rw [← eo]
+  cases o with
+  | none =>
+    simp only [RustM.ok.injEq] at h
+    subst h
+    rfl
+  | some a =>
+    have h' : ssz.SszBitlist.count_ones a.aggregation_bits = ok b := h
+    unfold ssz.SszBitlist.count_ones at h'
+    obtain ⟨n, hn, h'⟩ := bind_da_ok h'
+    have en : n.val = a.aggregation_bits.bits.val.length :=
+      NP4.de_total (bl_len_total a.aggregation_bits) hn
+    have hr := of_triple_mayThrow
+      (count_ones_loop_exacta n a.aggregation_bits.bits (by omega)) h'
+    rw [hr, en, List.take_length]
+    rfl
+
+/-- Lo que devuelve `primer_bit_fuera_de_rango`: el primer bit prendido desde
+    `desde`, o nada si no hay ninguno. -/
+def PrimerDesde (bits : List Bool) (desde : ℕ) (o : core.option.Option Std.Usize) : Prop :=
+  (o = none → ∀ k, desde ≤ k → bits[k]? ≠ some true) ∧
+  (∀ ix : Std.Usize, o = some ix →
+     desde ≤ ix.val ∧ bits[ix.val]? = some true ∧
+     ∀ k, desde ≤ k → k < ix.val → bits[k]? ≠ some true)
+
+section
+attribute [local spec] ST3.is_none_spec VOT.bit_en_exacta_spec
+
+theorem primer_bit_loop_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (idx largo desde : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.primer_bit_fuera_de_rango_loop atts idx largo none desde
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ (r = none → ∀ k, desde.val ≤ k → k < largo.val →
+              (bitsDe atts idx.val)[k]? ≠ some true) ∧
+          (∀ ix : Std.Usize, r = some ix →
+             desde.val ≤ ix.val ∧ (bitsDe atts idx.val)[ix.val]? = some true ∧
+             ∀ k, desde.val ≤ k → k < ix.val →
+               (bitsDe atts idx.val)[k]? ≠ some true) ⌝) ⦄ := by
+  unfold stf.primer_bit_fuera_de_rango_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.option.Option Std.Usize) × Std.Usize =>
+       desde.val ≤ x.2.val ∧
+       (x.1 = none → ∀ k, desde.val ≤ k → k < x.2.val →
+          (bitsDe atts idx.val)[k]? ≠ some true) ∧
+       (∀ ix : Std.Usize, x.1 = some ix →
+          desde.val ≤ ix.val ∧ (bitsDe atts idx.val)[ix.val]? = some true ∧
+          ∀ k, desde.val ≤ k → k < ix.val → (bitsDe atts idx.val)[k]? ≠ some true))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨Nat.le_refl _, ?_, ?_⟩
+    · intro _ k hk1 hk2
+      have hk3 : k < desde.val := hk2
+      omega
+    · intro ix h
+      cases h
+  · intro x hinv
+    obtain ⟨enc, i⟩ := x
+    obtain ⟨hdi, h1, h2⟩ := hinv
+    simp only at hdi h1 h2
+    unfold stf.primer_bit_fuera_de_rango_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. el bit `i` esta prendido: es el primero
+    · rename_i b hbt hlt hb b1 hb1 hb1t r hr
+      have hen := hb.mp hbt
+      subst hb1
+      exact ⟨by scalar_tac, hdi, of_decide_eq_true hb1t, h1 hen⟩
+    -- 2. esta apagado: se sigue
+    · rename_i b hbt hlt hb b1 hb1 hb1f r hr
+      refine ⟨by scalar_tac, ?_, h2⟩
+      intro hen k hk1 hk2
+      by_cases hki : k < i.val
+      · exact h1 hen k hk1 hki
+      · have e : k = i.val := by scalar_tac
+        subst e
+        intro hx
+        exact hb1f (by rw [hb1]; exact decide_eq_true hx)
+    -- 3. se llego al final sin encontrar
+    · rename_i b hbt hnlt hb
+      have hen := hb.mp hbt
+      exact ⟨fun _ k hk1 hk2 => h1 hen k hk1 (by scalar_tac), h2⟩
+    -- 4. ya se habia encontrado
+    · rename_i b hbf hb
+      have hne : enc ≠ none := fun h => hbf (hb.mpr h)
+      exact ⟨fun h => absurd h hne, h2⟩
+end
+
+/-- `primer_bit_fuera_de_rango`, exacta. -/
+theorem primer_bit_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (idx desde : Std.Usize) (o : core.option.Option Std.Usize)
+    (h : stf.primer_bit_fuera_de_rango atts idx desde = ok o) :
+    PrimerDesde (bitsDe atts idx.val) desde.val o := by
+  unfold stf.primer_bit_fuera_de_rango at h
+  obtain ⟨largo, hl, h⟩ := bind_da_ok h
+  have el : largo.val = (bitsDe atts idx.val).length :=
+    NP4.de_total (bits_largo_exacta_spec atts idx) hl
+  obtain ⟨h1, h2⟩ := of_triple_mayThrow (primer_bit_loop_exacta atts idx largo desde) h
+  refine ⟨fun hn k hk => ?_, h2⟩
+  by_cases hkl : k < largo.val
+  · exact h1 hn k hk hkl
+  · rw [List.getElem?_eq_none (by omega)]
+    simp
+
+/- ====================================================================
+   Una attestation, en terminos puros.
+   ==================================================================== -/
+
+/-- Lo que lleva el lazo, sin el contador de metricas: el estado, el mapa de
+    votos y el error anotado, si hay. -/
+abbrev Est := tipos.State × mapa.MapaVotos × core.option.Option stf.Error
+
+/-- Buscar o crear la entrada de la raiz `k`: si estaba, el mapa no cambia y
+    `p` es un lugar donde esta; si no, va al final con `vc` votos en
+    `false`. -/
+def Entrada (m : mapa.MapaVotos) (k : tipos.H256) (vc p : ℕ) (m' : mapa.MapaVotos) : Prop :=
+  (k ∈ m.claves.val → m' = m ∧ m.claves.val[p]? = some k) ∧
+  (k ∉ m.claves.val → m'.claves.val = m.claves.val ++ [k] ∧
+     m'.valores.val.map (·.val) =
+       m.valores.val.map (·.val) ++ [List.replicate vc false] ∧
+     p = m.claves.val.length)
+
+/-- Sumar los participantes a los votos de la posicion `p`. -/
+def Sumados (m : mapa.MapaVotos) (p : ℕ) (bits : List Bool) (m' : mapa.MapaVotos) : Prop :=
+  m'.claves = m.claves ∧
+  m'.valores.val.length = m.valores.val.length ∧
+  ∀ q, votosDe m' q = if q = p then agregar (votosDe m p) bits else votosDe m q
+
+/-- Sacar la raiz `k` del mapa. -/
+def Sacada (m : mapa.MapaVotos) (k : tipos.H256) (m' : mapa.MapaVotos) : Prop :=
+  m'.claves.val =
+    (MVX.distintos m.claves.val k m.claves.val.length).filterMap
+      (fun i => m.claves.val[i]?) ∧
+  m'.valores.val.map (·.val) =
+    (MVX.distintos m.claves.val k m.claves.val.length).map (votosDe m) ∧
+  k ∉ m'.claves.val
+
+/-- Lo que deja la finalizacion del `source`. -/
+def Finalizado (st : tipos.State) (source : tipos.Checkpoint) (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (st' : tipos.State) (j' : mapa.MapaVotos) : Prop :=
+  st' = { st with latest_finalized := source,
+                  justified_slots := st'.justified_slots } ∧
+  st'.justified_slots.bits.val = st.justified_slots.bits.val.drop
+    (source.slot.val - st.latest_finalized.slot.val) ∧
+  j'.claves.val = (quedan j rts source.slot).filterMap (fun i => j.claves.val[i]?) ∧
+  j'.valores.val.map (·.val) = (quedan j rts source.slot).map (votosDe j)
+
+/-- El error con que un voto invalida el bloque. -/
+def ErrorDeVoto (st : tipos.State) (d : tipos.AttestationData) (e : stf.Error) : Prop :=
+  ∃ n : Std.Usize, n.val = st.justified_slots.bits.val.length ∧
+    ((FueraDeLaVentana st d.source.slot.val ∧
+        e = stf.Error.JustifiedSlotOutOfRange d.source.slot st.latest_finalized.slot n) ∨
+     (Justificado st d.source.slot.val ∧ FueraDeLaVentana st d.target.slot.val ∧
+        e = stf.Error.JustifiedSlotOutOfRange d.target.slot st.latest_finalized.slot n))
+
+/-- El estado con el target justificado: el justificado que queda es
+    `elegido`, y la ventana es `sb`. -/
+def conJustificado (st : tipos.State) (d : tipos.AttestationData)
+    (sb : ssz.SszBitlist 262144#usize) : tipos.State :=
+  { st with latest_justified := elegido st d.target, justified_slots := sb }
+
+/-- Lo que hace UNA attestation, con datos `d` y bits de participacion
+    `bits`, sobre lo que lleva el lazo. Ocho casos, sin nada de `RustM`. -/
+inductive Paso
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (vc : Std.Usize) (d : tipos.AttestationData) (bits : List Bool) : Est → Est → Prop
+  /-- Ya habia un error: no hace nada. -/
+  | ya_fallo (st : tipos.State) (j : mapa.MapaVotos) (e : stf.Error) :
+      Paso rts vc d bits (st, j, some e) (st, j, some e)
+  /-- El voto no cuenta y no invalida el bloque: no hace nada. -/
+  | descartado (st : tipos.State) (j : mapa.MapaVotos) :
+      ¬ VotoCuenta st d → ¬ VotoInvalidaElBloque st d →
+      Paso rts vc d bits (st, j, none) (st, j, none)
+  /-- El voto invalida el bloque: queda anotado el error. -/
+  | invalida (st : tipos.State) (j : mapa.MapaVotos) (e : stf.Error) :
+      ErrorDeVoto st d e →
+      Paso rts vc d bits (st, j, none) (st, j, some e)
+  /-- El voto cuenta y no trae participantes. -/
+  | sin_participantes (st : tipos.State) (j : mapa.MapaVotos) :
+      VotoCuenta st d → true ∉ bits →
+      Paso rts vc d bits (st, j, none) (st, j, some stf.Error.EmptyAggregationBits)
+  /-- El voto cuenta y trae un participante que no es validador: el error
+      lleva el primero. -/
+  | bit_fuera (st : tipos.State) (j : mapa.MapaVotos) (ix : Std.Usize) :
+      VotoCuenta st d → true ∈ bits →
+      vc.val ≤ ix.val → bits[ix.val]? = some true →
+      (∀ k, vc.val ≤ k → k < ix.val → bits[k]? ≠ some true) →
+      Paso rts vc d bits (st, j, none)
+        (st, j, some (stf.Error.AggregationBitsOutOfBounds ix vc))
+  /-- El voto cuenta y no alcanza la supermayoria: quedan los votos
+      sumados. -/
+  | suma (st : tipos.State) (j j1 j2 : mapa.MapaVotos) (p : ℕ) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      Entrada j d.target.root vc.val p j1 → Sumados j1 p bits j2 →
+      3 * (votosDe j2 p).count true < 2 * vc.val →
+      Paso rts vc d bits (st, j, none) (st, j2, none)
+  /-- Alcanza la supermayoria y no finaliza: el target queda justificado y
+      su raiz sale del mapa. -/
+  | justifica (st : tipos.State) (j j1 j2 j3 : mapa.MapaVotos) (p : ℕ)
+      (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      Entrada j d.target.root vc.val p j1 → Sumados j1 p bits j2 →
+      2 * vc.val ≤ 3 * (votosDe j2 p).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      Sacada j2 d.target.root j3 →
+      ¬ Finaliza (conJustificado st d sb) d.source d.target →
+      Paso rts vc d bits (st, j, none) (conJustificado st d sb, j3, none)
+  /-- Alcanza la supermayoria y finaliza el source. -/
+  | finaliza (st st4 : tipos.State) (j j1 j2 j3 j4 : mapa.MapaVotos) (p : ℕ)
+      (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      Entrada j d.target.root vc.val p j1 → Sumados j1 p bits j2 →
+      2 * vc.val ≤ 3 * (votosDe j2 p).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      Sacada j2 d.target.root j3 →
+      Finaliza (conJustificado st d sb) d.source d.target →
+      Finalizado (conJustificado st d sb) d.source j3 rts st4 j4 →
+      Paso rts vc d bits (st, j, none) (st4, j4, none)
+
+/-- Con un voto que cuenta, `set_justified` prende el bit del target, que
+    esta dentro de la ventana. -/
+theorem bit_del_target (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (d : tipos.AttestationData) (sb : ssz.SszBitlist 262144#usize)
+    (hc : VotoCuenta st d)
+    (h : justified_slots_ops.set_justified st.justified_slots
+           st.latest_finalized.slot d.target.slot = ok sb) :
+    sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true := by
+  have hlt : st.latest_finalized.slot.val < d.target.slot.val := hc.2.1.1
+  obtain ⟨o, ho, hn, hval⟩ :=
+    JS.relative_index_eq d.target.slot st.latest_finalized.slot
+  rcases JS.set_justified_eq _ _ _ _ h with ⟨hnone, -⟩ | ⟨ix, hix, -, hset⟩
+  · rw [ho] at hnone
+    cases hnone
+    have := hn.mp rfl
+    omega
+  · rw [ho] at hix
+    cases hix
+    have e := hval ix rfl
+    rw [h64, Nat.mod_eq_of_lt (by scalar_tac)] at e
+    rw [hset, e]
+
+/-- Una vuelta del lazo con una attestation por delante es un `Paso`. -/
+theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (iter iter1 : core.ops.range.Range Std.Usize) (idx : Std.Usize)
+    (state : tipos.State) (ap : Std.U64) (j : mapa.MapaVotos)
+    (fallo : core.option.Option stf.Error)
+    (cf : ControlFlow ((core.ops.range.Range Std.Usize) × ST3.Acc) ST3.Acc)
+    (hnext : core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+               core.Usize.Insts.CoreIterRangeStep iter = ok (some idx, iter1))
+    (hbody : stf.process_attestations_loop.body atts vc rts iter state ap j fallo
+               = ok cf) :
+    ∃ (st' : tipos.State) (ap' : Std.U64) (j' : mapa.MapaVotos)
+      (f' : core.option.Option stf.Error) (d : tipos.AttestationData),
+      cf = cont (iter1, st', ap', j', f') ∧
+      stf.dato_en atts idx = ok d ∧
+      Paso rts vc d (bitsDe atts idx.val) (state, j, fallo) (st', j', f') := by
+  obtain ⟨d, hd, -⟩ := of_triple_total (dato_en_total atts idx)
+  cases fallo with
+  | some e =>
+    rw [CMP.vuelta_ya_fallo atts vc rts iter iter1 state ap j idx e hnext] at hbody
+    cases hbody
+    exact ⟨state, ap, j, some e, d, rfl, hd, Paso.ya_fallo state j e⟩
+  | none =>
+    obtain ⟨b1, hb1, -⟩ := of_triple_total (bits_en_uno_total atts idx)
+    have ecount := bits_en_uno_exacta atts idx b1 hb1
+    obtain ⟨r, hr⟩ := NP2.is_valid_vote_total state d
+    rcases r with (_ | _) | e
+    · -- `Ok(false)`: el voto se descarta
+      rw [CMP.vuelta_voto_descartado atts vc rts iter iter1 state ap j idx b1 d
+        hnext hd hb1 hr] at hbody
+      cases hbody
+      obtain ⟨h1, h2⟩ := (is_valid_vote_descarta_iff h64 state d).mp hr
+      exact ⟨state, ap, j, none, d, rfl, hd, Paso.descartado state j h1 h2⟩
+    · -- `Ok(true)`: el voto cuenta
+      have hc := (is_valid_vote_acepta_iff h64 state d).mp hr
+      by_cases hz : b1 = 0#usize
+      · subst hz
+        rw [CMP.vuelta_bits_vacios atts vc rts iter iter1 state ap j idx d
+          hnext hd hb1 hr] at hbody
+        cases hbody
+        have hno : true ∉ bitsDe atts idx.val :=
+          List.count_eq_zero.mp (by rw [← ecount]; rfl)
+        exact ⟨state, ap, j, _, d, rfl, hd, Paso.sin_participantes state j hc hno⟩
+      · have hsi : true ∈ bitsDe atts idx.val := by
+          by_contra hn
+          have h0 := List.count_eq_zero.mpr hn
+          rw [← ecount] at h0
+          exact hz (UScalar.eq_of_val_eq (by simpa using h0))
+        obtain ⟨o, ho, -⟩ := of_triple_total (primer_bit_total atts idx vc)
+        obtain ⟨hp1, hp2⟩ := primer_bit_exacta atts idx vc o ho
+        cases o with
+        | some ix =>
+          rw [CMP.vuelta_bit_fuera atts vc rts iter iter1 state ap j idx b1 ix d
+            hnext hd hb1 hz hr ho] at hbody
+          cases hbody
+          obtain ⟨g1, g2, g3⟩ := hp2 ix rfl
+          exact ⟨state, ap, j, _, d, rfl, hd, Paso.bit_fuera state j ix hc hsi g1 g2 g3⟩
+        | none =>
+          have hdentro := hp1 rfl
+          have hbody0 := hbody
+          unfold stf.process_attestations_loop.body at hbody
+          simp [hnext, hd, hb1, hz, hr, ho, core.option.Option.is_none,
+            core.option.Option.is_some] at hbody
+          obtain ⟨ap1, hap, hbody⟩ := bind_da_ok hbody
+          obtain ⟨v, hv, hbody⟩ := bind_da_ok hbody
+          obtain ⟨⟨p, j1⟩, hpon, hbody⟩ := bind_da_ok hbody
+          obtain ⟨j2, hmar, hbody⟩ := bind_da_ok hbody
+          obtain ⟨c, hcta, hbody⟩ := bind_da_ok hbody
+          obtain ⟨i, h3, hbody⟩ := bind_da_ok hbody
+          obtain ⟨i1, h2, -⟩ := bind_da_ok hbody
+          have hq : VotoQueCuenta atts vc iter iter1 state ap ap1 j j1 j2 d p c i i1 :=
+            ⟨idx, b1, v, hnext, hd, hb1, hz, hr, ho, hap, hv, hpon, hmar, hcta, h3, h2⟩
+          have e3 : i.val = 3 * c.val := by
+            have := mul_valor _ _ _ h3
+            simpa using this
+          have e2 : i1.val = 2 * vc.val := by
+            have := mul_valor _ _ _ h2
+            simpa using this
+          have ec := cuenta_votos_exacta j2 p c hcta
+          have hent : Entrada j d.target.root vc.val p.val j1 := by
+            obtain ⟨g1, g2⟩ := MVX.poner_si_falta_exacta j d.target.root v p j1 hpon
+            refine ⟨g1, fun hno => ?_⟩
+            obtain ⟨k1, k2, k3⟩ := g2 hno
+            refine ⟨k1, ?_, k3⟩
+            have ev := votos_vacios_exacta vc v hv
+            rw [k2, List.map_append]
+            simp [ev]
+          have hsum : Sumados j1 p.val (bitsDe atts idx.val) j2 :=
+            marcar_votos_exacta j1 j2 p atts idx hmar
+          rw [vuelta_que_cuenta atts vc rts iter iter1 state ap ap1 j j1 j2 d p c i i1 hq]
+            at hbody0
+          by_cases hu : i1.val ≤ i.val
+          · rw [if_pos hu] at hbody0
+            obtain ⟨sb, hset, hbody0⟩ := bind_da_ok hbody0
+            obtain ⟨_, _, hbody0⟩ := bind_da_ok hbody0
+            obtain ⟨j3, hsin, hbody0⟩ := bind_da_ok hbody0
+            obtain ⟨⟨st4, j4⟩, hfin, hbody0⟩ := bind_da_ok hbody0
+            cases hbody0
+            have hmas : 2 * vc.val ≤ 3 * (votosDe j2 p.val).count true := by
+              rw [← ec]
+              omega
+            have hbit := bit_del_target h64 state d sb hc hset
+            have hsac : Sacada j2 d.target.root j3 := MVX.sin_exacta j2 j3 _ hsin
+            have hfin' : stf.try_finalize (conJustificado state d sb) d.source d.target
+                j3 rts = ok (st4, j4) := hfin
+            by_cases hF : Finaliza (conJustificado state d sb) d.source d.target
+            · have hdeja := try_finalize_finaliza h64 _ _ _ _ _ _ hfin' hF
+              exact ⟨st4, ap1, j4, none, d, rfl, hd,
+                Paso.finaliza state st4 j j1 j2 j3 j4 p.val sb hc hsi hdentro hent hsum
+                  hmas hbit hsac hF hdeja⟩
+            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ _ hfin' hF
+              cases hno
+              exact ⟨_, ap1, j3, none, d, rfl, hd,
+                Paso.justifica state j j1 j2 j3 p.val sb hc hsi hdentro hent hsum
+                  hmas hbit hsac hF⟩
+          · rw [if_neg hu] at hbody0
+            cases hbody0
+            have hmenos : 3 * (votosDe j2 p.val).count true < 2 * vc.val := by
+              rw [← ec]
+              omega
+            exact ⟨state, ap1, j2, none, d, rfl, hd,
+              Paso.suma state j j1 j2 p.val hc hsi hdentro hent hsum hmenos⟩
+    · -- `Err(e)`: el voto invalida el bloque
+      rw [CMP.vuelta_voto_invalida atts vc rts iter iter1 state ap j idx b1 d e
+        hnext hd hb1 hr] at hbody
+      cases hbody
+      exact ⟨state, ap, j, some e, d, rfl, hd,
+        Paso.invalida state j e ((is_valid_vote_error_iff h64 state d e).mp hr)⟩
+
+/- ====================================================================
+   El lazo entero: las attestations, una por una.
+   ==================================================================== -/
+
+/-- Correr las primeras `i` attestations del bloque, una por una, desde
+    `s0`. -/
+inductive Corre
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (s0 : Est) : ℕ → Est → Prop
+  | cero : Corre atts vc rts s0 0 s0
+  | mas (i : ℕ) (d : tipos.AttestationData) (s s' : Est) :
+      Corre atts vc rts s0 i s →
+      (DAT.datosDe atts)[i]? = some d →
+      Paso rts vc d (bitsDe atts i) s s' →
+      Corre atts vc rts s0 (i + 1) s'
+
+theorem lazo_corre_desde (h64 : UScalarTy.Usize.numBits = 64)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (s0 : Est) :
+    ∀ (n : ℕ) (a b : Std.Usize) (state : tipos.State) (ap : Std.U64)
+      (j : mapa.MapaVotos) (fallo : core.option.Option stf.Error) (r : ST3.Acc),
+      b.val - a.val = n → a.val ≤ b.val → b.val ≤ atts.items.val.length →
+      Corre atts vc rts s0 a.val (state, j, fallo) →
+      stf.process_attestations_loop { start := a, «end» := b } state atts vc ap j rts
+        fallo = ok r →
+      Corre atts vc rts s0 b.val (r.1, r.2.2.1, r.2.2.2) := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro a b state ap j fallo r hn hab hb hc h
+    obtain ⟨o, it1, hnext, hcasos⟩ := CMP.rango_next_devuelve a b
+    unfold stf.process_attestations_loop at h
+    rw [loop.eq_1] at h
+    rcases hcasos with ⟨rfl, hle⟩ | ⟨rfl, hlt, hend, hst⟩
+    · have hbd := CMP.vuelta_fin atts vc rts _ it1 state ap j fallo hnext
+      simp only [hbd] at h
+      cases h
+      have e : b.val = a.val := by omega
+      rw [e]
+      exact hc
+    · cases hbody : stf.process_attestations_loop.body atts vc rts
+          { start := a, «end» := b } state ap j fallo with
+      | fail e => simp [hbody] at h
+      | div => simp [hbody] at h
+      | ok cf =>
+      obtain ⟨st', ap', j', f', d, hcf, hd, hpaso⟩ :=
+        vuelta_es_paso h64 atts vc rts _ it1 a state ap j fallo cf hnext hbody
+      subst hcf
+      simp only [hbody] at h
+      obtain ⟨a', b'⟩ := it1
+      simp only at hend hst
+      subst hend
+      have hi : a.val < atts.items.val.length := by omega
+      have ha := List.getElem?_eq_getElem hi
+      have ed := NP4.de_total (DAT.dato_en_contenido atts a) hd _ ha
+      have hdato : (DAT.datosDe atts)[a.val]? = some d := by
+        unfold DAT.datosDe
+        rw [List.getElem?_map, ha, ed]
+        rfl
+      have hc' := Corre.mas a.val d _ _ hc hdato hpaso
+      rw [← hst] at hc'
+      exact ih (b'.val - a'.val) (by omega) a' b' st' ap' j' f' r rfl (by omega) hb hc'
+        (by unfold stf.process_attestations_loop; exact h)
+
+/-- El lazo de attestations entero: lo que devuelve es lo que deja correr
+    las attestations del bloque una por una. -/
+theorem lazo_corre (h64 : UScalarTy.Usize.numBits = 64)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc n : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (state : tipos.State) (j0 : mapa.MapaVotos) (r : ST3.Acc)
+    (hn : n.val = atts.items.val.length)
+    (h : stf.process_attestations_loop { start := 0#usize, «end» := n } state atts vc
+           0#u64 j0 rts none = ok r) :
+    Corre atts vc rts (state, j0, none) atts.items.val.length
+      (r.1, r.2.2.1, r.2.2.2) := by
+  have hr := lazo_corre_desde h64 atts vc rts (state, j0, none) n.val 0#usize n state
+    0#u64 j0 none r (by simp) (by simp) (by omega) Corre.cero h
+  rw [hn] at hr
+  exact hr
+
+/-- Un bloque que `process_attestations` acepta: el estado que deja es el
+    de armar el mapa de votos desde el estado, correr las attestations una
+    por una sin que ninguna anote un error, y serializar. -/
+theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    ∃ (vc : Std.Usize) (j0 : mapa.MapaVotos)
+      (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+      (stL : tipos.State) (jL : mapa.MapaVotos),
+      vc.val = state.validators.items.val.length ∧
+      stf.construir_mapa_de_votos state vc = ok j0 ∧
+      stf.construir_root_to_slot state = ok rts ∧
+      Corre atts vc rts (state, j0, none) atts.items.val.length (stL, jL, none) ∧
+      stf.serialize_justifications stL jL vc = ok st' := by
+  obtain ⟨dist, hdist, hcasos⟩ := CMP.process_attestations_exacta state st' atts _ h
+  rcases hcasos with ⟨-, e, -⟩ | ⟨-, -, e, -⟩ | ⟨-, -, -, ⟨_, _, _, _, e⟩, -⟩ |
+    ⟨-, -, -, -, e, -⟩ |
+    ⟨-, -, -, -, vc, j0, rts, i1, r, hvc, hj0, hrts, hi1, hloop, hfin⟩
+  · cases e
+  · cases e
+  · cases e
+  · cases e
+  · have hcorre := lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+    rcases hfin with ⟨e, -, he, -⟩ | ⟨hnone, -, hser⟩
+    · cases he
+    · rw [hnone] at hcorre
+      exact ⟨vc, j0, rts, r.1, r.2.2.1, hvc, hj0, hrts, hcorre, hser⟩
+
+end ESP
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -17691,3 +18383,10 @@ end IDA
 #print axioms IDA.ida_y_vuelta
 #print axioms IDA.ida_y_vuelta_alcanzable
 #print axioms IDA.sin_attestations_no_cambia
+#print axioms ESP.votos_vacios_exacta
+#print axioms ESP.bits_en_uno_exacta
+#print axioms ESP.primer_bit_exacta
+#print axioms ESP.bit_del_target
+#print axioms ESP.vuelta_es_paso
+#print axioms ESP.lazo_corre
+#print axioms ESP.process_attestations_acepta_es_correr
