@@ -1443,6 +1443,189 @@ theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 53 — el lazo de attestations entero, contra el modelo
+
+   Sexto tramo del puente. El teorema 52 compara UNA attestation. Aca se
+   encadena sobre todas las del bloque.
+
+   Que se prueba:
+
+   - `aAtt` y `aAtts` llevan las attestations del bloque a las del modelo.
+     `att_en`: lo que el crate lee de la attestation `i` (sus datos y sus
+     bits de participacion) es lo que tiene la del modelo.
+   - `paso_historial`: una attestation no toca el historial de hashes. Hace
+     falta porque el modelo usa un solo historial para todo el lazo, el del
+     estado inicial.
+   - `corre_modelo`: correr las primeras `n` attestations en el crate
+     (`Corre`, teorema 43) y plegar `processAttestation` del modelo sobre
+     las mismas (`foldlM`) dan lo mismo. Si el crate no anoto error, el
+     modelo acepta y su acumulador corresponde al estado y al diccionario
+     del crate. Si anoto un error, el modelo rechaza.
+
+   Como. Induccion sobre `Corre`. En cada vuelta se llevan cuatro cosas: el
+   historial es el del principio; el mapa esta bien formado (`DIC.Bien`); el
+   invariante que excluye el empate (`JB.JustBien`); y el resultado del
+   plegado del modelo. Con un error ya anotado el crate no hace nada, y el
+   `foldlM` del modelo ya habia cortado.
+
+   Hipotesis: `usize` de 64 bits, y que los slots de los targets del bloque
+   sean menores que `2 ^ 62`. La segunda es mas simple de decir que la del
+   paso, y alcanza: la distancia al finalizado no pasa del slot.
+
+   Lo que NO esta: las dos puntas. `corre_modelo` arranca de un acumulador
+   que ya corresponde al estado, y termina en otro; falta armar el primero
+   desde el estado (`unpackJustifications`) y escribir el ultimo
+   (`mergeSort` y el empaquetado).
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   Las attestations del bloque, como las del modelo.
+   ==================================================================== -/
+
+/-- Una attestation agregada del crate, como la del modelo. -/
+def aAtt (a : tipos.AggregatedAttestation) : LeanSpec.Forks.Lstar.AggregatedAttestation :=
+  { aggregationBits := a.aggregation_bits.bits.val.toArray, data := aDatos a.data }
+
+/-- La lista de attestations del bloque, como la del modelo. -/
+def aAtts (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    List LeanSpec.Forks.Lstar.AggregatedAttestation :=
+  atts.items.val.map aAtt
+
+/-- Lo que el crate lee de la attestation `i` es lo que tiene la del
+    modelo. -/
+theorem att_en (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (i : ℕ)
+    (d : tipos.AttestationData) (hi : i < atts.items.val.length)
+    (hd : (DAT.datosDe atts)[i]? = some d) :
+    (aAtts atts)[i]? = some (aAtt atts.items.val[i]) ∧
+    (aAtt atts.items.val[i]).data = aDatos d ∧
+    (aAtt atts.items.val[i]).aggregationBits = (bitsDe atts i).toArray := by
+  have ha := List.getElem?_eq_getElem hi
+  refine ⟨?_, ?_, ?_⟩
+  · unfold aAtts
+    rw [List.getElem?_map, ha]
+    rfl
+  · unfold DAT.datosDe at hd
+    rw [List.getElem?_map, ha] at hd
+    have e : atts.items.val[i].data = d := Option.some.inj hd
+    unfold aAtt
+    rw [e]
+  · unfold bitsDe aAtt
+    rw [ha]
+    rfl
+
+/-- Una attestation no toca el historial de hashes. -/
+theorem paso_historial
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) :
+    st'.historical_block_hashes = st.historical_block_hashes := by
+  cases h with
+  | ya_fallo _ _ e => rfl
+  | descartado _ _ h1 h2 => rfl
+  | invalida _ _ e he => rfl
+  | sin_participantes _ _ hc hno => rfl
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => rfl
+  | suma _ _ j1 _ p hc hsi hd he hs hm => rfl
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf => rfl
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    rw [hfin.1]
+    rfl
+
+/- ====================================================================
+   El lazo entero: el `foldlM` del modelo.
+   ==================================================================== -/
+
+theorem foldlM_mas_ok {ε α β : Type} (f : β → α → Except ε β) (l : List α) (a : α)
+    (init acc : β) (h : l.foldlM f init = .ok acc) :
+    (l ++ [a]).foldlM f init = f acc a := by
+  rw [List.foldlM_append, h]
+  show [a].foldlM f acc = f acc a
+  simp
+
+theorem foldlM_mas_error {ε α β : Type} (f : β → α → Except ε β) (l : List α) (a : α)
+    (init : β) (e : ε) (h : l.foldlM f init = .error e) :
+    (l ++ [a]).foldlM f init = .error e := by
+  rw [List.foldlM_append, h]
+  rfl
+
+/-- El lazo de attestations, en el crate y en el modelo. Correr las
+    primeras `n` attestations en el crate (`Corre`) y plegar
+    `processAttestation` sobre las mismas en el modelo dan lo mismo: si el
+    crate no anoto error, el modelo acepta y su acumulador corresponde; si
+    anoto un error, el modelo rechaza. -/
+theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s)
+    (acc0 : LeanSpec.Forks.Lstar.State.JFAcc) (rootSlot : LeanSpec.Root → Option ℕ)
+    (hn : n ≤ atts.items.val.length) (hf0 : s0.2.2 = none)
+    (hb0 : Bien s0.2.1) (hacc : Acum s0.1 (dic s0.2.1) acc0)
+    (hrs : Raices rootSlot rts) (hj : JB.JustBien s0.1)
+    (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62) :
+    s.1.historical_block_hashes = s0.1.historical_block_hashes ∧
+    Bien s.2.1 ∧ JB.JustBien s.1 ∧
+    (s.2.2 = none → ∃ acc,
+       ((aAtts atts).take n).foldlM
+         (LeanSpec.Forks.Lstar.State.processAttestation vc.val
+           (aHist s0.1.historical_block_hashes.items.val) rootSlot) acc0 = .ok acc ∧
+       Acum s.1 (dic s.2.1) acc) ∧
+    (∀ e, s.2.2 = some e → ∃ e',
+       ((aAtts atts).take n).foldlM
+         (LeanSpec.Forks.Lstar.State.processAttestation vc.val
+           (aHist s0.1.historical_block_hashes.items.val) rootSlot) acc0 = .error e') := by
+  induction h with
+  | cero =>
+    refine ⟨rfl, hb0, hj, fun _ => ⟨acc0, rfl, hacc⟩, fun e he => ?_⟩
+    rw [hf0] at he
+    cases he
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨ihh, ihb, ihj, ihok, iherr⟩ := ih (by omega)
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    simp only at ihh ihb ihj ihok iherr ⊢
+    have hi : i < atts.items.val.length := by omega
+    obtain ⟨hat, hdat, hbits⟩ := att_en atts i d hi hd
+    have htake : (aAtts atts).take (i + 1) =
+        (aAtts atts).take i ++ [aAtt atts.items.val[i]] := by
+      rw [List.take_add_one, hat]
+      rfl
+    rw [htake]
+    cases f with
+    | some e0 =>
+      -- ya habia un error anotado: el paso no hace nada, y el modelo ya
+      -- habia rechazado
+      cases hp
+      obtain ⟨e', he'⟩ := iherr e0 rfl
+      refine ⟨ihh, ihb, ihj, fun hx => (by cases hx), fun e _ => ⟨e', ?_⟩⟩
+      exact foldlM_mas_error _ _ _ _ _ he'
+    | none =>
+      obtain ⟨acc, hfold, haccS⟩ := ihok rfl
+      obtain ⟨hb', hpd⟩ := paso_a_dic hp ihb
+      have hc1 : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62 := by
+        have := hcota d (List.mem_of_getElem? hd)
+        omega
+      have hpm := paso_modelo h64 hpd acc (aAtt atts.items.val[i]) rootSlot haccS hdat
+        hbits hrs hc1 ihj
+      rw [ihh] at hpm
+      refine ⟨by rw [paso_historial hp]; exact ihh, hb', JB.paso_conserva hp ihj,
+        fun hf' => ?_, fun e he => ?_⟩
+      · obtain ⟨acc', h1, h2⟩ := hpm.1 hf'
+        exact ⟨acc', by rw [foldlM_mas_ok _ _ _ _ _ hfold]; exact h1, h2⟩
+      · obtain ⟨e', h1⟩ := hpm.2 e he
+        exact ⟨e', by rw [foldlM_mas_ok _ _ _ _ _ hfold]; exact h1⟩
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -1474,3 +1657,6 @@ end MOD
 #print axioms MOD.finalizar_modelo
 #print axioms MOD.paso_finaliza_modelo
 #print axioms MOD.paso_modelo
+#print axioms MOD.att_en
+#print axioms MOD.paso_historial
+#print axioms MOD.corre_modelo

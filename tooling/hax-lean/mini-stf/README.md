@@ -2818,5 +2818,37 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   historial no cambia en el lazo, `JustBien` sale de
    >   `JB.corre_conserva`, y la cota de `2 ^ 62` hay que pedirla para cada
    >   attestation.
+   > Septima nota del 1 dic 2026: **teorema 53: el lazo de attestations
+   > entero, contra el modelo**. Tres resultados; el paquete pasa de 227 a
+   > 230. La base de confianza no cambia.
+   >
+   > - `aAtt` y `aAtts`: una attestation y la lista, como las del modelo.
+   >   `att_en` junta lo que hace falta de la posicion `i`: el elemento, sus
+   >   datos (`DAT.datosDe`) y sus bits (`VOT.bitsDe`).
+   > - `paso_historial`: `Paso` no toca `historical_block_hashes`. El modelo
+   >   recibe UN historial para todo el `foldlM`, el del estado inicial;
+   >   `paso_modelo` habla del historial del estado actual. Con esto son el
+   >   mismo.
+   > - `corre_modelo`: induccion sobre `Corre` (teorema 43), no sobre
+   >   `CorreD`. Asi `JustBien` sale de `JB.paso_conserva` y `Bien` de
+   >   `DIC.paso_a_dic`, que ya estaban sobre `Paso`. El paso al diccionario
+   >   se hace en cada vuelta.
+   > - `List.take_add_one` + dos lemas chicos sobre `foldlM` en `Except`:
+   >   `foldlM_mas_ok` (si lo anterior dio `ok acc`, agregar un elemento es
+   >   aplicar la funcion a `acc`) y `foldlM_mas_error` (si dio error, sigue
+   >   siendo ese error). El segundo es `rfl`; el primero necesita un `show`
+   >   para que el `bind` sobre `Except.ok` se reduzca.
+   > - Con un error ya anotado, `cases hp` deja solo `ya_fallo`.
+   > - La cota: en vez de pedir `target - finalizado < 2 ^ 62` en cada
+   >   estado intermedio (el finalizado cambia), se pide `target < 2 ^ 62`
+   >   para los targets del bloque. Es mas fuerte, mas simple, y no hace
+   >   falta probar que el finalizado no retrocede.
+   > - Controles negativos, cuatro: sin la cota; sin `JustBien`; los bits de
+   >   la attestation siguiente; y el plegado que no corta tras un error.
+   > - Axiomas: `att_en`, tres; los otros dos, seis.
+   > - Lo que NO esta: las dos puntas. Para la primera: `unpackJustifications`
+   >   contra `DIC.dic_inicial`, y `Raices` desde `queda_modelo` y
+   >   `RTS.quedaB_pura`. Para la segunda: `mergeSort` con `Root.lexLe`
+   >   contra `claves_ordenadas`, y el empaquetado contra `EscribeD`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
