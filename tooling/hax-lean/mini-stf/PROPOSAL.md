@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and sixteen here, listed under **What
+about it are. There are two hundred and twenty-one here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (216 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `216` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (221 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `221` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and sixteen proofs. At the end it prints which axioms each one depends
+two hundred and twenty-one proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -395,14 +395,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 19997 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 1082 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 2715 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 20341 | ours — the theorems. |
+| `teoremas/ContraLeanSpec.lean` | 1084 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 2814 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 270 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 275 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2745 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2784 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -648,7 +648,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and sixteen named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and twenty-one named results:
 
 | Result | What it is |
 |---|---|
@@ -842,6 +842,11 @@ Between them, `teoremas/ProofObligations.lean` and
 | `RTS.queda_pura` | **which roots survive a finalization, stated over the history** and not with a query to the `HashMap` |
 | `RTS.acepta_deja_puro` | a block accepted by `process_attestations`, naming no call |
 | `RTS.acepta_deja_puro_alcanzable` | the same in every reachable state |
+| `JB.paso_conserva` | one attestation preserves that the slot of the current justified checkpoint is marked as justified |
+| `JB.corre_conserva` | and so does the whole loop |
+| `JB.state_transition_conserva_just` | a block's transition preserves it, accepting or rejecting |
+| `JB.alcanzable_just` | it holds on every state reachable from genesis |
+| `JB.sin_empate_alcanzable` | **on a reachable state there is no slot tie**: a vote that counts does not have its target at the slot of the current justified checkpoint |
 | `MOD.indice_modelo` | the index of a slot in the window of justified slots is, in the model of the spec, the same number the crate uses |
 | `MOD.consulta_modelo` | **the query to that window, in the model, over the crate's same list of bits** |
 | `MOD.justificado_modelo` | the model's query answers `true` exactly when the slot is `Justificado` |
@@ -3249,8 +3254,8 @@ current justified one's; your code, if it is greater or equal. With both slots
 equal they leave different checkpoints, and the statement without that
 hypothesis is false. `sin_empate` says where its not happening would come
 from: an invariant, that the slot of the current justified checkpoint be
-marked in the window of justified slots. That invariant seems to hold on
-reachable states, but it is not proved.
+marked in the window of justified slots. That invariant is proved: it is **On
+a reachable state there is no slot tie**, further down.
 
 Negative controls, four more. Without the tie hypothesis, `justificar_modelo`
 does not close, and it fails exactly at the case of equal slots. Without the
@@ -3261,11 +3266,64 @@ current justified checkpoint be marked, the tie cannot be excluded.
 These five depend only on Lean's axioms: `sin_justificable_modelo` on two, the
 others on the three.
 
-**What is not there.** The invariant that would discharge the tie. The
-`finaliza` case, and the two ends; only after them comes the statement about
+**What is not there.** The `finaliza` case, and the two ends; only after them comes the statement about
 the whole of `process_attestations`. The error the model rejects with is not
 compared with the crate's: they are different types, and the model's does not
 carry the index.
+
+### On a reachable state there is no slot tie
+
+The bridge left a hypothesis in plain sight: on justifying, the model of the
+spec and your code agree if the target and the current justified checkpoint
+do not have the same slot. Here it is proved that on a state reachable from
+genesis they do not.
+
+```lean
+def JustBien (st : tipos.State) : Prop :=
+  Justificado st st.latest_justified.slot.val
+
+theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (d : tipos.AttestationData) (ha : Alcanzable st) (hc : VotoCuenta st d) :
+    st.latest_justified.slot.val ≠ d.target.slot.val
+```
+
+`JustBien` says the slot of the current justified checkpoint is marked as
+justified: it does not exceed the finalized one, or its bit in the window is
+set. A vote that counts has its target not justified, so it cannot be that
+slot.
+
+| Result | What it says |
+|---|---|
+| `JB.sin_empate_alcanzable` | **on a reachable state, a vote that counts does not have its target at the slot of the current justified checkpoint** |
+| `JB.alcanzable_just` | `JustBien` holds on every state reachable from genesis |
+| `JB.state_transition_conserva_just` | a block's transition preserves it, accepting or rejecting |
+| `JB.paso_conserva` | one attestation preserves it, whatever the case of `Paso` |
+| `JB.corre_conserva` | and so does the whole loop |
+
+Why it is preserved. Justifying sets the target's bit, or leaves the old
+justified checkpoint with its bit. Finalizing shifts the window, and the
+justified checkpoint's place shifts with it. The header extends the window
+without losing bits, and on anchoring it changes roots, not slots.
+`process_slots` and the serialization touch none of this. The loop is reasoned
+over `Paso`, which names no calls.
+
+**`ST-7` from genesis** already said that on a reachable state the tie does
+not change the justified checkpoint's root. This is more direct: there the tie
+does not occur.
+
+Negative controls, four. Without asking that the window be the same, the
+invariant does not pass from one state to another. Without knowing which bit
+was set, it is not preserved on justifying. Without having it before
+finalizing, it does not come out after. And without asking that the vote
+count, the tie cannot be excluded.
+
+`paso_conserva` and `corre_conserva` depend on six axioms; the other three, on
+all sixteen.
+
+**What is not there.** Inside the loop the intermediate states are not
+"reachable" in the sense of `Alcanzable`; for them the invariant comes from
+`corre_conserva`. The bridge's other two hypotheses, the `2^62` one and the
+64-bit `usize` one, remain hypotheses.
 
 ### What this is against the catalog, stated exactly
 
@@ -3426,6 +3484,8 @@ own properties makes the exercise circular.
 | what the root-to-slot map holds, and which roots survive a finalization | 6 | 3 | — | 3 |
 | an accepted block, naming no call | 14 | 3 | 7 | 4 |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
+| one attestation and the loop preserve that the current justified checkpoint is marked | 6 | 3 | — | 3 |
+| that invariant along the transition and on every reachable state, and that there is no tie there, three results | 16 | 3 | 9 | 4 |
 | the bridge: the index and the query to the window, in the model | 2 | 2 | — | — |
 | the bridge: the three answers of the query and the translation of roots, five results | 3 | 3 | — | — |
 | the bridge: the justifiability rule, in the model | 2 | 2 | — | — |
@@ -3527,7 +3587,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and sixteen and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and twenty-one and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

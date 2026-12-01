@@ -838,11 +838,13 @@ end MOD
    slot es MAYOR que el del justificado vigente; el crate, si es mayor O
    IGUAL. Con los dos slots iguales dejan checkpoints distintos. Por eso
    `justificar_modelo` pide `hempate`: que los slots sean distintos. Sin esa
-   hipotesis el enunciado es falso. `sin_empate` dice de donde saldria: de
-   un invariante, que el slot del justificado vigente este marcado en la
-   ventana. Ese invariante NO esta demostrado.
+   hipotesis el enunciado es falso. `sin_empate` dice de donde sale: de un
+   invariante, que el slot del justificado vigente este marcado en la
+   ventana. Ese invariante esta demostrado en `ProofObligations.lean`,
+   teorema 51 (`JB.alcanzable_just`, `JB.corre_conserva`): vale en todo
+   estado alcanzable desde el genesis y a lo largo del lazo.
 
-   Lo que NO esta: ese invariante; el caso `finaliza`; y las dos puntas.
+   Lo que NO esta: el caso `finaliza` y las dos puntas.
    =========================================================================== -/
 
 namespace MOD

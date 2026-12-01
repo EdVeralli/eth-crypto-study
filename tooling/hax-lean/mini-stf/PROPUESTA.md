@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-dieciséis, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+veintiuna, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (216 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `216` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (221 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `221` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas dieciséis demostraciones. Al final imprime de
+Lean aceptó las doscientas veintiuna demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -402,14 +402,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 19997 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 1082 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 2715 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 20341 | nuestro — los teoremas. |
+| `teoremas/ContraLeanSpec.lean` | 1084 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2814 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 270 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 275 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2745 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2784 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -658,7 +658,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos dieciséis resultados con nombre:
+doscientos veintiún resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -852,6 +852,11 @@ doscientos dieciséis resultados con nombre:
 | `RTS.queda_pura` | **qué raíces sobreviven a una finalización, dicho sobre el historial** y no con una consulta al `HashMap` |
 | `RTS.acepta_deja_puro` | un bloque aceptado por `process_attestations`, sin nombrar ninguna llamada |
 | `RTS.acepta_deja_puro_alcanzable` | lo mismo en todo estado alcanzable |
+| `JB.paso_conserva` | una attestation conserva que el slot del justificado vigente está marcado como justificado |
+| `JB.corre_conserva` | y el lazo entero también |
+| `JB.state_transition_conserva_just` | la transición de un bloque lo conserva, acepte o rechace |
+| `JB.alcanzable_just` | vale en todo estado alcanzable desde el génesis |
+| `JB.sin_empate_alcanzable` | **en un estado alcanzable no hay empate de slots**: un voto que cuenta no tiene el target en el slot del justificado vigente |
 | `MOD.indice_modelo` | el índice de un slot en la ventana de slots justificados es, en el modelo de la especificación, el mismo número que usa el crate |
 | `MOD.consulta_modelo` | **la consulta a esa ventana, en el modelo, sobre la misma lista de bits del crate** |
 | `MOD.justificado_modelo` | la consulta del modelo responde `true` exactamente cuando el slot está `Justificado` |
@@ -3250,8 +3255,8 @@ del justificado vigente; el código de ustedes, si es mayor o igual. Con los dos
 slots iguales dejan checkpoints distintos, y el enunciado sin esa hipótesis es
 falso. `sin_empate` dice de dónde saldría que no pasa: de un invariante, que el
 slot del justificado vigente esté marcado en la ventana de slots justificados.
-Ese invariante parece valer en los estados alcanzables, pero no está
-demostrado.
+Ese invariante está demostrado: es **En un estado alcanzable no hay empate de
+slots**, más abajo.
 
 Controles negativos, cuatro más. Sin la hipótesis del empate,
 `justificar_modelo` no cierra, y falla justo en el caso de slots iguales. Sin
@@ -3262,11 +3267,61 @@ vigente esté marcado, no se puede excluir el empate.
 Estos cinco dependen sólo de axiomas de Lean: `sin_justificable_modelo` de dos,
 los otros de los tres.
 
-**Lo que no está.** El invariante que descargaría el empate. El caso
-`finaliza`, y las dos puntas; recién después viene el enunciado sobre
+**Lo que no está.** El caso `finaliza`, y las dos puntas; recién después viene el enunciado sobre
 `process_attestations` entera. El error con que el modelo rechaza no se
 compara con el del crate: son tipos distintos, y el del modelo no lleva el
 índice.
+
+### En un estado alcanzable no hay empate de slots
+
+El puente dejó una hipótesis a la vista: al justificar, el modelo de la
+especificación y el código de ustedes coinciden si el target y el justificado
+vigente no tienen el mismo slot. Acá se demuestra que en un estado alcanzable
+desde el génesis no lo tienen.
+
+```lean
+def JustBien (st : tipos.State) : Prop :=
+  Justificado st st.latest_justified.slot.val
+
+theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (d : tipos.AttestationData) (ha : Alcanzable st) (hc : VotoCuenta st d) :
+    st.latest_justified.slot.val ≠ d.target.slot.val
+```
+
+`JustBien` dice que el slot del justificado vigente está marcado como
+justificado: no pasa del finalizado, o su bit en la ventana está prendido. Un
+voto que cuenta tiene el target sin justificar, así que no puede ser ese slot.
+
+| Resultado | Qué dice |
+|---|---|
+| `JB.sin_empate_alcanzable` | **en un estado alcanzable, un voto que cuenta no tiene el target en el slot del justificado vigente** |
+| `JB.alcanzable_just` | `JustBien` vale en todo estado alcanzable desde el génesis |
+| `JB.state_transition_conserva_just` | la transición de un bloque lo conserva, acepte o rechace |
+| `JB.paso_conserva` | una attestation lo conserva, sea cual sea el caso de `Paso` |
+| `JB.corre_conserva` | y el lazo entero también |
+
+Por qué se conserva. Justificar prende el bit del target, o deja el
+justificado viejo con su bit. Finalizar corre la ventana, y el lugar del
+justificado se corre con ella. El header extiende la ventana sin perder bits,
+y al anclar cambia raíces, no slots. `process_slots` y la serialización no
+tocan nada de esto. El lazo se razona sobre `Paso`, que no nombra llamadas.
+
+**`ST-7` desde el génesis** ya decía que en un estado alcanzable el empate no
+le cambia la raíz al justificado. Esto es más directo: ahí el empate no
+ocurre.
+
+Controles negativos, cuatro. Sin pedir que la ventana sea la misma, el
+invariante no pasa de un estado a otro. Sin saber qué bit se prendió, no se
+conserva al justificar. Sin tenerlo antes de finalizar, no sale después. Y
+sin pedir que el voto cuente, no se puede excluir el empate.
+
+`paso_conserva` y `corre_conserva` dependen de seis axiomas; los otros tres,
+de los dieciséis.
+
+**Lo que no está.** Dentro del lazo los estados intermedios no son
+"alcanzables" en el sentido de `Alcanzable`; para ellos el invariante sale de
+`corre_conserva`. Las otras dos hipótesis del puente, la de `2^62` y la de
+`usize` de 64 bits, siguen siendo hipótesis.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -3427,6 +3482,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | qué tiene el mapa de raíces a slots, y qué raíces sobreviven a una finalización | 6 | 3 | — | 3 |
 | un bloque aceptado, sin nombrar ninguna llamada | 14 | 3 | 7 | 4 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
+| una attestation y el lazo conservan que el justificado vigente está marcado | 6 | 3 | — | 3 |
+| ese invariante a lo largo de la transición y en todo estado alcanzable, y que ahí no hay empate, tres resultados | 16 | 3 | 9 | 4 |
 | el puente: el índice y la consulta a la ventana, en el modelo | 2 | 2 | — | — |
 | el puente: las tres respuestas de la consulta y la traducción de raíces, cinco resultados | 3 | 3 | — | — |
 | el puente: la regla de justificabilidad, en el modelo | 2 | 2 | — | — |
@@ -3529,7 +3586,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-dieciséis y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+veintiuno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

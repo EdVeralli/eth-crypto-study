@@ -2741,5 +2741,44 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Axiomas: solo de Lean (dos `sin_justificable_modelo`, tres los demas).
    > - Lo que NO esta: el invariante del empate, el caso `finaliza` y las
    >   dos puntas.
+   > Quinta nota del 1 dic 2026: **teorema 51: el slot del justificado
+   > vigente esta marcado como justificado**, que descarga el empate de
+   > slots en los estados alcanzables. Cinco resultados; el paquete pasa de
+   > 216 a 221. La base de confianza no cambia.
+   >
+   > - Va en `ProofObligations.lean`, namespace `JB`: es un hecho del crate,
+   >   no del puente. Lo motivo el puente (teorema 50).
+   > - `JustBien st := Justificado st st.latest_justified.slot.val`. Reusa
+   >   `Justificado` del teorema 30.
+   > - Sobre `Paso` (teorema 43), que es puro: seis casos no tocan nada;
+   >   `justifica_conserva` y `finaliza_conserva` son los dos que trabajan.
+   >   Al justificar: si queda el target, su bit se acaba de prender
+   >   (`List.set`); si queda el viejo, `List.getElem?_set_ne`. Al
+   >   finalizar: `List.getElem?_drop` y una cuenta con `omega`.
+   > - `atts_conserva`: sale de `AttHizo` (teorema 39) + `ESP.lazo_corre` +
+   >   las tres `serialize_no_toca_*` que ya estaban.
+   > - `header_conserva`: de `HDR.process_block_header_rechaza` y `_deja`
+   >   (teorema 38). `anclado` cambia raices, no slots.
+   >   `JS.extend_to_slot_no_pierde_bits` (teorema 10) da el resto.
+   > - `slots_conserva`: `process_slots_no_toca_checkpoints` y
+   >   `process_slots_no_toca_ventana`.
+   > - Para pasar por `process_block` y `state_transition` con `mvcgen`: los
+   >   lemas de cada paso necesitan `h64`, y un lema con un argumento asi no
+   >   sirve de `local spec`. Se metio la hipotesis ADENTRO de la
+   >   postcondicion (`numBits = 64 -> JustBien antes -> JustBien despues`).
+   >   Con eso el molde de `RaicesOrdenadas` (teorema 42) funciono igual.
+   > - Todo compilo al primer intento: las piezas estaban.
+   > - `alcanzable_just` y `sin_empate_alcanzable`. El genesis tiene los dos
+   >   checkpoints iguales (`EsGenesis`), asi que vale por la primera rama.
+   > - La propuesta ya decia (seccion del reemplazo de checkpoint) que el
+   >   estado del contraejemplo no se alcanza, via `ST-7` desde el genesis.
+   >   Esto es otra ruta y dice mas: el empate no ocurre.
+   > - Controles negativos, cuatro: `justBien_de_campos` sin la ventana;
+   >   justificar sin saber que bit se prendio; finalizar sin el invariante
+   >   de antes; y `sin_empate_alcanzable` sin `VotoCuenta`.
+   > - Axiomas: `paso_conserva` y `corre_conserva`, seis; los otros tres,
+   >   dieciseis.
+   > - Lo que NO esta: las otras dos hipotesis del puente (`2 ^ 62` y
+   >   `usize` de 64 bits) siguen. El caso `finaliza` y las dos puntas.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

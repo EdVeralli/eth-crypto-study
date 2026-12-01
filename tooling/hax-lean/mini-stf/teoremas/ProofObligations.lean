@@ -19806,6 +19806,345 @@ theorem acepta_deja_puro_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
 
 end RTS
 
+/- ===========================================================================
+   Teorema 51 — el slot del justificado vigente esta marcado como justificado
+
+   Al comparar con el modelo de la especificacion (ContraLeanSpec.lean)
+   aparecio una diferencia: al justificar, el modelo se queda con el target
+   solo si su slot es mayor que el del justificado vigente, y el codigo si
+   es mayor o igual. Con los dos slots iguales dejan checkpoints distintos.
+   Aca se prueba que eso no pasa en ningun estado alcanzable.
+
+   Que se prueba:
+
+   - `JustBien st`: el slot de `latest_justified` no pasa del finalizado, o
+     su bit en la ventana de slots justificados esta prendido.
+   - `paso_conserva` y `corre_conserva`: una attestation, sea cual sea el
+     caso de `Paso`, conserva el invariante; y el lazo entero tambien.
+   - `state_transition_conserva_just`: la transicion de un bloque lo
+     conserva, acepte o rechace.
+   - `alcanzable_just`: vale en todo estado alcanzable desde el genesis.
+   - `sin_empate_alcanzable`: en un estado alcanzable, un voto que cuenta no
+     tiene el target en el slot del justificado vigente.
+
+   Como. Un voto que cuenta tiene el target `SinJustificar`: su bit esta
+   apagado. Si el slot del justificado vigente esta marcado, no puede ser
+   ese. Que esta marcado se conserva: justificar prende el bit del target, o
+   deja el justificado viejo con su bit; finalizar corre la ventana y el
+   lugar del justificado se corre con ella; el header extiende la ventana
+   sin perder bits y al anclar cambia raices, no slots; y `process_slots` y
+   la serializacion no tocan nada de esto. El lazo se razona sobre `Paso`
+   (teorema 43), que es puro.
+
+   Lo que NO esta: dentro del lazo los estados intermedios no son
+   "alcanzables" en el sentido de `Alcanzable`; para ellos el invariante
+   sale de `corre_conserva`, no de `alcanzable_just`. Pide `usize` de 64
+   bits, por los teoremas del lazo y del header que usa.
+   =========================================================================== -/
+
+namespace JB
+open mini_stf
+open Std.Tactic
+open ST3 ST7 JS NP NP2 NP3 NP4 NP5 NP6 NP7 NP8 RV GEN MV VC VI HC ORD RZ EX FIN SER VOT ESP
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- El slot del justificado vigente esta marcado como justificado: o no pasa
+    del finalizado, o su bit en la ventana esta prendido. -/
+def JustBien (st : tipos.State) : Prop :=
+  Justificado st st.latest_justified.slot.val
+
+/-- Depende solo de tres cosas: los dos slots y la ventana. -/
+theorem justBien_de_campos {st st' : tipos.State} (h : JustBien st)
+    (e1 : st'.latest_justified.slot = st.latest_justified.slot)
+    (e2 : st'.latest_finalized.slot = st.latest_finalized.slot)
+    (e3 : st'.justified_slots = st.justified_slots) : JustBien st' := by
+  unfold JustBien Justificado at *
+  rw [e1, e2, e3]
+  exact h
+
+/- ====================================================================
+   Una attestation conserva el invariante.
+   ==================================================================== -/
+
+/-- Justificar el target conserva el invariante: si el justificado pasa a
+    ser el target, su bit se acaba de prender; si queda el viejo, su bit
+    sigue prendido. -/
+theorem justifica_conserva (st : tipos.State) (d : tipos.AttestationData)
+    (sb : ssz.SszBitlist 262144#usize) (hc : VotoCuenta st d)
+    (hbit : sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true)
+    (hb : JustBien st) : JustBien (conJustificado st d sb) := by
+  obtain ⟨hft, hbf⟩ := hc.2.1
+  have hil := (List.getElem?_eq_some_iff.mp hbf).1
+  unfold JustBien Justificado
+  show (elegido st d.target).slot.val ≤ st.latest_finalized.slot.val ∨
+    sb.bits.val[(elegido st d.target).slot.val - st.latest_finalized.slot.val - 1]? =
+      some true
+  rw [hbit]
+  unfold elegido
+  by_cases hge : d.target.slot ≥ st.latest_justified.slot
+  · rw [if_pos hge]
+    right
+    simp [hil]
+  · rw [if_neg hge]
+    rcases hb with h | h
+    · exact Or.inl h
+    · right
+      by_cases hik : d.target.slot.val - st.latest_finalized.slot.val - 1 =
+          st.latest_justified.slot.val - st.latest_finalized.slot.val - 1
+      · rw [← hik]
+        simp [hil]
+      · rw [List.getElem?_set_ne hik]
+        exact h
+
+/-- Finalizar el source conserva el invariante: la ventana se corre, y el
+    lugar del justificado se corre con ella. -/
+theorem finaliza_conserva (st st4 : tipos.State) (d : tipos.AttestationData)
+    (sb : ssz.SszBitlist 262144#usize) (j3 j4 : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (hf : Finaliza (conJustificado st d sb) d.source d.target)
+    (hfin : Finalizado (conJustificado st d sb) d.source j3 rts st4 j4)
+    (hb : JustBien (conJustificado st d sb)) : JustBien st4 := by
+  obtain ⟨hst4, hbits, -, -⟩ := hfin
+  have hfs : st.latest_finalized.slot.val < d.source.slot.val := hf.1
+  have e1 : st4.latest_justified = elegido st d.target := by
+    rw [hst4]
+    rfl
+  have e2 : st4.latest_finalized = d.source := by
+    rw [hst4]
+  have hb' : (elegido st d.target).slot.val ≤ st.latest_finalized.slot.val ∨
+      sb.bits.val[(elegido st d.target).slot.val - st.latest_finalized.slot.val - 1]? =
+        some true := hb
+  have hbits' : st4.justified_slots.bits.val =
+      sb.bits.val.drop (d.source.slot.val - st.latest_finalized.slot.val) := hbits
+  unfold JustBien Justificado
+  rw [e1, e2, hbits']
+  by_cases hcs : (elegido st d.target).slot.val ≤ d.source.slot.val
+  · exact Or.inl hcs
+  · right
+    rcases hb' with h | h
+    · omega
+    · rw [List.getElem?_drop]
+      have e : d.source.slot.val - st.latest_finalized.slot.val +
+          ((elegido st d.target).slot.val - d.source.slot.val - 1) =
+          (elegido st d.target).slot.val - st.latest_finalized.slot.val - 1 := by omega
+      rw [e]
+      exact h
+
+/-- Una attestation, sea cual sea el caso, conserva el invariante. -/
+theorem paso_conserva
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) (hb : JustBien st) :
+    JustBien st' := by
+  cases h with
+  | ya_fallo _ _ e => exact hb
+  | descartado _ _ h1 h2 => exact hb
+  | invalida _ _ e he => exact hb
+  | sin_participantes _ _ hc hno => exact hb
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => exact hb
+  | suma _ _ j1 _ p hc hsi hd he hs hm => exact hb
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf =>
+    exact justifica_conserva st d sb hc hbit hb
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    exact finaliza_conserva st _ d sb j3 _ rts hf hfin (justifica_conserva st d sb hc hbit hb)
+
+theorem corre_conserva
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) (hb : JustBien s0.1) : JustBien s.1 := by
+  induction h with
+  | cero => exact hb
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    exact paso_conserva hp ih
+
+/- ====================================================================
+   La transicion entera conserva el invariante.
+   ==================================================================== -/
+
+/-- `process_attestations` conserva el invariante, acepte o rechace. -/
+theorem atts_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_attestations state atts = ok (res, st'))
+    (hb : JustBien state) : JustBien st' := by
+  obtain ⟨dist, hdist, hcasos⟩ := CMP.process_attestations_exacta state st' atts res h
+  rcases hcasos with ⟨-, -, e⟩ | ⟨-, -, -, e⟩ | ⟨-, -, -, -, e⟩ | ⟨-, -, -, -, -, e⟩ |
+    ⟨-, -, hlen, -, vc, j0, rts, i1, r, hvc, hj0, hrts, hi1, hloop, hfin⟩
+  · rw [e]
+    exact hb
+  · rw [e]
+    exact hb
+  · rw [e]
+    exact hb
+  · rw [e]
+    exact hb
+  · have hcorre := ESP.lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+    have hbr : JustBien r.1 := corre_conserva hcorre hb
+    rcases hfin with ⟨e, -, -, he⟩ | ⟨-, -, hser⟩
+    · rw [he]
+      exact hbr
+    · exact justBien_de_campos hbr
+        (by rw [serialize_no_toca_justified _ _ _ _ hser])
+        (by rw [serialize_no_toca_finalized _ _ _ _ hser])
+        (VI.serialize_no_toca_ventana _ _ _ _ hser)
+
+theorem anclado_slots (st : tipos.State) (pr : tipos.H256) :
+    (HDR.anclado st pr).latest_justified.slot = st.latest_justified.slot ∧
+    (HDR.anclado st pr).latest_finalized.slot = st.latest_finalized.slot ∧
+    (HDR.anclado st pr).justified_slots = st.justified_slots := by
+  unfold HDR.anclado
+  split <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- `process_block_header` conserva el invariante, acepte o rechace: anclar
+    cambia las raices y no los slots, y extender la ventana no pierde
+    bits. -/
+theorem header_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+    (block : tipos.Block) (res : core.result.Result Unit stf.Error)
+    (h : stf.process_block_header state block = ok (res, st'))
+    (hb : JustBien state) : JustBien st' := by
+  cases res with
+  | Err e =>
+    rcases HDR.process_block_header_rechaza h64 state st' block e h with
+      e1 | ⟨pr, g, l, -, -, e1⟩
+    · rw [e1]
+      exact hb
+    · rw [e1]
+      obtain ⟨a1, a2, a3⟩ := anclado_slots state pr
+      exact justBien_de_campos hb a1 a2 a3
+  | Ok u =>
+    cases u
+    obtain ⟨pr, br, -, -, -, hd1, -, u, -, hext⟩ :=
+      HDR.process_block_header_deja h64 state st' block h
+    obtain ⟨a1, a2, a3⟩ := anclado_slots state pr
+    have e1 : st'.latest_justified.slot = state.latest_justified.slot := by
+      rw [hd1]
+      exact a1
+    have e2 : st'.latest_finalized.slot = state.latest_finalized.slot := by
+      rw [hd1]
+      exact a2
+    unfold JustBien Justificado at *
+    rw [e1, e2]
+    rcases hb with hle | hbit
+    · exact Or.inl hle
+    · exact Or.inr (JS.extend_to_slot_no_pierde_bits _ _ _ _ hext _ _ hbit)
+
+theorem slots_conserva (state st' : tipos.State) (t : Std.U64)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_slots state t = ok (res, st')) (hb : JustBien state) :
+    JustBien st' :=
+  justBien_de_campos hb
+    (by rw [(process_slots_no_toca_checkpoints state st' t res h).1])
+    (by rw [(process_slots_no_toca_checkpoints state st' t res h).2])
+    (VI.process_slots_no_toca_ventana state st' t res h)
+
+theorem header_just_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv h64 hb => by
+    obtain ⟨res, st'⟩ := v
+    exact header_conserva h64 state st' block res hv hb)
+
+theorem atts_just_spec (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv h64 hb => by
+    obtain ⟨res, st'⟩ := v
+    exact atts_conserva h64 state st' atts res hv hb)
+
+theorem slots_just_spec (state : tipos.State) (t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv _ hb => by
+    obtain ⟨res, st'⟩ := v
+    exact slots_conserva state st' t res hv hb)
+
+section
+attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
+  ST3T.time_block_spec header_just_spec atts_just_spec
+
+theorem process_block_just_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ := by
+  unfold stf.process_block
+  hax_mvcgen
+  all_goals first
+    | rfl
+    | assumption
+    | simp_all
+end
+
+section
+attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
+  ST3H.ne_default_spec ST3T.time_transition_spec ST3T.state_hash_spec
+  slots_just_spec process_block_just_spec
+
+theorem state_transition_just_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ := by
+  unfold stf.state_transition
+  hax_mvcgen
+  all_goals first
+    | rfl
+    | assumption
+    | simp_all
+end
+
+/-- La transicion de un bloque conserva el invariante, acepte el bloque o
+    lo rechace. -/
+theorem state_transition_conserva_just (h64 : UScalarTy.Usize.numBits = 64)
+    (state state' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (hb : JustBien state)
+    (h : stf.state_transition state block = ok (res, state')) :
+    JustBien state' :=
+  of_triple_mayThrow (state_transition_just_spec state block) h h64 hb
+
+/-- En todo estado alcanzable desde el genesis, el slot del justificado
+    vigente esta marcado como justificado. -/
+theorem alcanzable_just (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (ha : Alcanzable st) : JustBien st := by
+  induction ha with
+  | genesis t vs st h =>
+    obtain ⟨-, -, -, -, -, hfj, -⟩ := of_triple_mayThrow (from_genesis_spec t vs) h
+    unfold JustBien Justificado
+    left
+    rw [hfj]
+  | paso st st' block res _ h ih =>
+    exact state_transition_conserva_just h64 st st' block res ih h
+
+/-- Por eso, en un estado alcanzable, un voto que cuenta no tiene el target
+    en el slot del justificado vigente: no hay empate. -/
+theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (d : tipos.AttestationData) (ha : Alcanzable st) (hc : VotoCuenta st d) :
+    st.latest_justified.slot.val ≠ d.target.slot.val := by
+  have hj := alcanzable_just h64 st ha
+  intro e
+  obtain ⟨g1, g2⟩ := hc.2.1
+  unfold JustBien at hj
+  rw [e] at hj
+  rcases hj with h | h
+  · omega
+  · rw [g2] at h
+    cases h
+
+end JB
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -19995,3 +20334,8 @@ end RTS
 #print axioms RTS.queda_pura
 #print axioms RTS.acepta_deja_puro
 #print axioms RTS.acepta_deja_puro_alcanzable
+#print axioms JB.paso_conserva
+#print axioms JB.corre_conserva
+#print axioms JB.state_transition_conserva_just
+#print axioms JB.alcanzable_just
+#print axioms JB.sin_empate_alcanzable
