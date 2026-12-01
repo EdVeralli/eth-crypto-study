@@ -18633,6 +18633,769 @@ theorem acepta_deja (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.Stat
 
 end UNI
 
+/- ===========================================================================
+   Teorema 45 — el mapa de votos, como diccionario
+
+   Los teoremas 41, 43 y 33 dicen de donde sale el mapa de votos, que le hace
+   cada attestation y que se escribe a partir de el. Los tres hablan de las
+   dos listas paralelas del crate: raices y listas de votos, por posicion. La
+   especificacion habla de un diccionario. Aca se dice lo mismo sobre el
+   diccionario.
+
+   Que se prueba:
+
+   - `dic m k` son los votos de la raiz `k` en el mapa `m`, o nada si no
+     esta. `Bien m`: el mapa no repite raices y tiene una lista de votos por
+     raiz.
+   - Cada operacion, sobre el diccionario. `dic_voto`: el target queda con
+     los votos que tenia (o `vc` en `false`) y los participantes sumados; las
+     demas raices, como estaban. `dic_sacada`: la raiz sale y las demas
+     quedan. `dic_finalizado`: quedan las raices que cumplen `Queda`.
+   - `PasoD` es `Paso` con el mapa como diccionario: los mismos ocho casos,
+     y el mapa aparece solo como "los votos de tal raiz". `paso_a_dic`: todo
+     `Paso` es un `PasoD` sobre el diccionario de su mapa. `corre_a_dic`: lo
+     mismo el lazo.
+   - `dic_inicial`: el diccionario del que parte el lazo tiene cada raiz
+     pendiente con su tramo de la lista plana, y nada mas.
+   - `serializa_dic`: lo que se escribe (`EscribeD`) son las raices que
+     tienen entrada, en orden y sin repetir, y por cada una un tramo con sus
+     votos.
+   - `acepta_deja_dic`: un bloque aceptado, de punta a punta sobre el
+     diccionario. Y `acepta_deja_dic_alcanzable`, sin hipotesis sobre las
+     raices en todo estado alcanzable.
+
+   Como. Con las raices sin repetir, los votos de una raiz son los de LA
+   posicion donde esta (`dic_de_posicion`). Sacar una raiz y finalizar son
+   el mismo caso: quedarse con una lista de posiciones (`Filtrado`). La cota
+   de votos por lista (`Acotado`), que la serializacion necesita, se lleva
+   aparte a lo largo de `Paso`.
+
+   Lo que NO esta: `Queda` sigue dicho con el `HashMap` `root_to_slot`.
+   `PasoD` no esta demostrado funcional por separado: lo es `Paso` (teorema
+   44) y `PasoD` se obtiene de el. Y que `PasoD` sea lo que pide leanSpec
+   sigue siendo por lectura; ahora se leen dos cosas que hablan de lo mismo.
+   =========================================================================== -/
+
+namespace DIC
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP
+
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   El mapa de votos como diccionario.
+   ==================================================================== -/
+
+/-- El mapa esta bien formado: no repite raices y tiene una lista de votos
+    por raiz. -/
+def Bien (m : mapa.MapaVotos) : Prop :=
+  m.claves.val.Nodup ∧ m.claves.val.length = m.valores.val.length
+
+open Classical in
+/-- El mapa de votos como diccionario: los votos de la raiz `k`, si esta. -/
+noncomputable def dic (m : mapa.MapaVotos) (k : tipos.H256) : Option (List Bool) :=
+  if h : ∃ p, m.claves.val[p]? = some k then some (votosDe m (Nat.find h)) else none
+
+open Classical in
+theorem dic_none (m : mapa.MapaVotos) (k : tipos.H256) (h : k ∉ m.claves.val) :
+    dic m k = none := by
+  unfold dic
+  rw [dif_neg]
+  rintro ⟨p, hp⟩
+  exact h (List.mem_of_getElem? hp)
+
+open Classical in
+/-- Sin raices repetidas, los votos de una raiz son los de la posicion donde
+    esta. -/
+theorem dic_de_posicion (m : mapa.MapaVotos) (k : tipos.H256) (p : ℕ)
+    (hn : m.claves.val.Nodup) (hp : m.claves.val[p]? = some k) :
+    dic m k = some (votosDe m p) := by
+  unfold dic
+  have hex : ∃ p, m.claves.val[p]? = some k := ⟨p, hp⟩
+  rw [dif_pos hex]
+  have e : Nat.find hex = p :=
+    SER.unico_de_nodup _ hn k _ _ hp (Nat.find_spec hex)
+  rw [e]
+
+/- ====================================================================
+   Quedarse con algunas posiciones del mapa.
+   ==================================================================== -/
+
+theorem filterMap_es_map (cl : List tipos.H256) (idxs : List ℕ)
+    (h : ∀ i ∈ idxs, i < cl.length) :
+    idxs.filterMap (fun i => cl[i]?) =
+      idxs.map (fun i => (cl[i]?).getD tipos.H256.ZERO) := by
+  induction idxs with
+  | nil => rfl
+  | cons i rest ih =>
+    have hi := h i (by simp)
+    simp [List.getElem?_eq_getElem hi,
+      ih (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+
+/-- `m'` son las entradas de `m` de las posiciones `idxs`, en ese orden. -/
+def Filtrado (m : mapa.MapaVotos) (idxs : List ℕ) (m' : mapa.MapaVotos) : Prop :=
+  m'.claves.val = idxs.filterMap (fun i => m.claves.val[i]?) ∧
+  m'.valores.val.map (·.val) = idxs.map (votosDe m)
+
+theorem filtrado_bien {m m' : mapa.MapaVotos} {idxs : List ℕ}
+    (hf : Filtrado m idxs m') (hb : Bien m) (hnd : idxs.Nodup)
+    (hr : ∀ i ∈ idxs, i < m.claves.val.length) : Bien m' := by
+  obtain ⟨hc, hv⟩ := hf
+  refine ⟨?_, ?_⟩
+  · rw [hc]
+    refine List.Nodup.filterMap ?_ hnd
+    intro a a' b hb1 hb2
+    exact (SER.unico_de_nodup _ hb.1 b a a' (by simpa using hb1) (by simpa using hb2)).symm
+  · have h1 : m'.claves.val.length = idxs.length := by
+      rw [hc, filterMap_es_map _ _ hr, List.length_map]
+    have h2 := congrArg List.length hv
+    simp only [List.length_map] at h2
+    omega
+
+theorem filtrado_posicion {m m' : mapa.MapaVotos} {idxs : List ℕ}
+    (hf : Filtrado m idxs m') (hr : ∀ i ∈ idxs, i < m.claves.val.length)
+    (t i : ℕ) (ht : idxs[t]? = some i) :
+    m'.claves.val[t]? = m.claves.val[i]? ∧ votosDe m' t = votosDe m i := by
+  obtain ⟨hc, hv⟩ := hf
+  have hi := hr i (List.mem_of_getElem? ht)
+  refine ⟨?_, ?_⟩
+  · rw [hc, filterMap_es_map _ _ hr, List.getElem?_map, ht]
+    simp [List.getElem?_eq_getElem hi]
+  · have e : (m'.valores.val[t]?).map (·.val) = some (votosDe m i) := by
+      have e0 := congrArg (fun l => l[t]?) hv
+      simpa [ht] using e0
+    show ((m'.valores.val[t]?).map (·.val)).getD [] = votosDe m i
+    rw [e]
+    rfl
+
+open Classical in
+/-- El diccionario de un mapa filtrado: lo que tenian las raices de las
+    posiciones que quedan, y nada para las demas. -/
+theorem dic_filtrado {m m' : mapa.MapaVotos} {idxs : List ℕ}
+    (hf : Filtrado m idxs m') (hb : Bien m) (hnd : idxs.Nodup)
+    (hr : ∀ i ∈ idxs, i < m.claves.val.length) (r : tipos.H256) :
+    dic m' r = if ∃ i ∈ idxs, m.claves.val[i]? = some r then dic m r else none := by
+  have hb' := filtrado_bien hf hb hnd hr
+  by_cases hex : ∃ i ∈ idxs, m.claves.val[i]? = some r
+  · rw [if_pos hex]
+    obtain ⟨i, hi, hcl⟩ := hex
+    obtain ⟨t, ht⟩ := List.mem_iff_getElem?.mp hi
+    obtain ⟨e1, e2⟩ := filtrado_posicion hf hr t i ht
+    rw [dic_de_posicion m' r t hb'.1 (by rw [e1]; exact hcl),
+      dic_de_posicion m r i hb.1 hcl, e2]
+  · rw [if_neg hex]
+    apply dic_none
+    intro hmem
+    rw [hf.1] at hmem
+    obtain ⟨i, hi, hcl⟩ := List.mem_filterMap.mp hmem
+    exact hex ⟨i, hi, hcl⟩
+
+open Classical in
+theorem mem_distintos (cl : List tipos.H256) (k : tipos.H256) (n i : ℕ) :
+    i ∈ MVX.distintos cl k n ↔ i < n ∧ cl[i]? ≠ some k := by
+  unfold MVX.distintos
+  simp [List.mem_filter]
+
+open Classical in
+/-- Sacar una raiz, sobre el diccionario: esa raiz deja de estar y las demas
+    quedan con lo que tenian. -/
+theorem dic_sacada {m m' : mapa.MapaVotos} {k : tipos.H256}
+    (h : Sacada m k m') (hb : Bien m) :
+    Bien m' ∧ ∀ r, dic m' r = if r = k then none else dic m r := by
+  have hf : Filtrado m (MVX.distintos m.claves.val k m.claves.val.length) m' :=
+    ⟨h.1, h.2.1⟩
+  have hnd : (MVX.distintos m.claves.val k m.claves.val.length).Nodup := by
+    unfold MVX.distintos
+    exact List.Nodup.filter _ List.nodup_range
+  have hr : ∀ i ∈ MVX.distintos m.claves.val k m.claves.val.length,
+      i < m.claves.val.length := fun i hi => ((mem_distintos _ _ _ _).mp hi).1
+  refine ⟨filtrado_bien hf hb hnd hr, fun r => ?_⟩
+  rw [dic_filtrado hf hb hnd hr r]
+  by_cases hrk : r = k
+  · rw [if_pos hrk, if_neg]
+    rintro ⟨i, hi, hcl⟩
+    exact ((mem_distintos _ _ _ _).mp hi).2 (by rw [hcl, hrk])
+  · rw [if_neg hrk]
+    by_cases hmem : r ∈ m.claves.val
+    · obtain ⟨i, hcl⟩ := List.mem_iff_getElem?.mp hmem
+      rw [if_pos ⟨i, (mem_distintos _ _ _ _).mpr
+        ⟨(List.getElem?_eq_some_iff.mp hcl).1, by rw [hcl]; simpa using hrk⟩, hcl⟩]
+    · rw [dic_none m r hmem]
+      split <;> rfl
+
+theorem mem_quedan (j : mapa.MapaVotos)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (fs : Std.U64) (i : ℕ) :
+    i ∈ quedan j rts fs ↔
+      ∃ r, j.claves.val[i]? = some r ∧ quedaB rts fs r = true := by
+  unfold quedan marcados
+  simp only [List.mem_filter, List.mem_range, List.getElem?_map, decide_eq_true_eq]
+  constructor
+  · rintro ⟨hlt, h⟩
+    refine ⟨j.claves.val[i], List.getElem?_eq_getElem hlt, ?_⟩
+    rw [List.getElem?_eq_getElem hlt] at h
+    simpa using h
+  · rintro ⟨r, hr, hq⟩
+    exact ⟨(List.getElem?_eq_some_iff.mp hr).1, by rw [hr]; simp [hq]⟩
+
+open Classical in
+/-- Finalizar, sobre el diccionario: quedan las raices que cumplen `Queda`,
+    con lo que tenian. -/
+theorem dic_finalizado {st st' : tipos.State} {source : tipos.Checkpoint}
+    {j j' : mapa.MapaVotos}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    (h : Finalizado st source j rts st' j') (hb : Bien j) :
+    Bien j' ∧
+    ∀ r, dic j' r = if quedaB rts source.slot r = true then dic j r else none := by
+  have hf : Filtrado j (quedan j rts source.slot) j' := ⟨h.2.2.1, h.2.2.2⟩
+  have hnd : (quedan j rts source.slot).Nodup := by
+    unfold quedan marcados
+    exact List.Nodup.filter _ List.nodup_range
+  have hr : ∀ i ∈ quedan j rts source.slot, i < j.claves.val.length := by
+    intro i hi
+    obtain ⟨r, hcl, -⟩ := (mem_quedan _ _ _ _).mp hi
+    exact (List.getElem?_eq_some_iff.mp hcl).1
+  refine ⟨filtrado_bien hf hb hnd hr, fun r => ?_⟩
+  rw [dic_filtrado hf hb hnd hr r]
+  by_cases hq : quedaB rts source.slot r = true
+  · rw [if_pos hq]
+    by_cases hmem : r ∈ j.claves.val
+    · obtain ⟨i, hcl⟩ := List.mem_iff_getElem?.mp hmem
+      rw [if_pos ⟨i, (mem_quedan _ _ _ _).mpr ⟨r, hcl, hq⟩, hcl⟩]
+    · rw [dic_none j r hmem]
+      split <;> rfl
+  · rw [if_neg hq, if_neg]
+    rintro ⟨i, hi, hcl⟩
+    obtain ⟨r', hcl', hq'⟩ := (mem_quedan _ _ _ _).mp hi
+    rw [hcl] at hcl'
+    cases hcl'
+    exact hq hq'
+
+/- ====================================================================
+   Buscar o crear la entrada y sumarle votos, sobre el diccionario.
+   ==================================================================== -/
+
+/-- Despues de `Entrada`, la raiz `k` esta en la posicion `p`, con los votos
+    que tenia o con `vc` votos en `false` si no estaba; y las demas raices
+    tienen lo que tenian. -/
+theorem dic_entrada {j j1 : mapa.MapaVotos} {k : tipos.H256} {vc p : ℕ}
+    (he : Entrada j k vc p j1) (hb : Bien j) :
+    Bien j1 ∧ j1.claves.val[p]? = some k ∧
+    votosDe j1 p = (dic j k).getD (List.replicate vc false) ∧
+    ∀ r, r ≠ k → dic j1 r = dic j r := by
+  by_cases hk : k ∈ j.claves.val
+  · obtain ⟨e, hp, -⟩ := he.1 hk
+    subst e
+    refine ⟨hb, hp, ?_, fun _ _ => rfl⟩
+    rw [dic_de_posicion j1 k p hb.1 hp]
+    rfl
+  · obtain ⟨hc, hv, hp⟩ := he.2 hk
+    have hlen : j1.valores.val.length = j.valores.val.length + 1 := by
+      have := congrArg List.length hv
+      simpa using this
+    have hb1 : Bien j1 := by
+      refine ⟨?_, ?_⟩
+      · rw [hc]
+        refine List.nodup_append.mpr ⟨hb.1, List.nodup_singleton _, ?_⟩
+        intro x hx y hy
+        have e : y = k := by simpa using hy
+        rw [e]
+        intro hxy
+        exact hk (hxy ▸ hx)
+      · rw [hc, hlen, List.length_append, hb.2]
+        rfl
+    have hpk : j1.claves.val[p]? = some k := by
+      rw [hc, hp]
+      simp
+    have hvp : votosDe j1 p = List.replicate vc false := by
+      have e : (j1.valores.val[p]?).map (·.val) = some (List.replicate vc false) := by
+        have e0 := congrArg (fun l => l[p]?) hv
+        simp only [List.getElem?_map] at e0
+        rw [e0, hp, hb.2]
+        simp
+      show ((j1.valores.val[p]?).map (·.val)).getD [] = List.replicate vc false
+      rw [e]
+      rfl
+    refine ⟨hb1, hpk, ?_, ?_⟩
+    · rw [hvp, dic_none j k hk]
+      rfl
+    · intro r hrk
+      by_cases hmem : r ∈ j.claves.val
+      · obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp hmem
+        have hql := (List.getElem?_eq_some_iff.mp hq).1
+        have hq1 : j1.claves.val[q]? = some r := by
+          rw [hc, List.getElem?_append_left hql]
+          exact hq
+        have hvq : votosDe j1 q = votosDe j q := by
+          have e0 := congrArg (fun l => l[q]?) hv
+          simp only [List.getElem?_map] at e0
+          have hlv := hb.2
+          rw [List.getElem?_append_left (by rw [List.length_map]; omega)] at e0
+          simp only [List.getElem?_map] at e0
+          show ((j1.valores.val[q]?).map (·.val)).getD [] =
+            ((j.valores.val[q]?).map (·.val)).getD []
+          rw [e0]
+        rw [dic_de_posicion j1 r q hb1.1 hq1, dic_de_posicion j r q hb.1 hq, hvq]
+      · rw [dic_none j r hmem, dic_none j1 r]
+        rw [hc]
+        intro hx
+        rcases List.mem_append.mp hx with h1 | h1
+        · exact hmem h1
+        · exact hrk (by simpa using h1)
+
+open Classical in
+/-- Despues de `Sumados` en la posicion de `k`, esa raiz tiene los votos
+    sumados y las demas lo que tenian. -/
+theorem dic_sumados {j1 j2 : mapa.MapaVotos} {k : tipos.H256} {p : ℕ}
+    {bits : List Bool}
+    (hs : Sumados j1 p bits j2) (hb : Bien j1) (hp : j1.claves.val[p]? = some k) :
+    Bien j2 ∧
+    ∀ r, dic j2 r = if r = k then some (agregar (votosDe j1 p) bits) else dic j1 r := by
+  obtain ⟨hc, hl, hv⟩ := hs
+  have hb2 : Bien j2 := ⟨by rw [hc]; exact hb.1, by rw [hc, hl]; exact hb.2⟩
+  refine ⟨hb2, fun r => ?_⟩
+  by_cases hmem : r ∈ j1.claves.val
+  · obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp hmem
+    rw [dic_de_posicion j2 r q hb2.1 (by rw [hc]; exact hq), hv q]
+    by_cases hrk : r = k
+    · subst hrk
+      have e : q = p := SER.unico_de_nodup _ hb.1 r p q hp hq
+      rw [if_pos e, if_pos rfl]
+    · have hqp : q ≠ p := by
+        intro e
+        rw [e, hp] at hq
+        exact hrk (Option.some.inj hq).symm
+      rw [if_neg hqp, if_neg hrk, dic_de_posicion j1 r q hb.1 hq]
+  · have hrk : r ≠ k := fun e => hmem (e ▸ List.mem_of_getElem? hp)
+    rw [if_neg hrk, dic_none j1 r hmem, dic_none j2 r (by rw [hc]; exact hmem)]
+
+open Classical in
+/-- Las dos juntas: lo que hace un voto que cuenta con el diccionario. -/
+theorem dic_voto {j j1 j2 : mapa.MapaVotos} {k : tipos.H256} {vc p : ℕ}
+    {bits : List Bool}
+    (he : Entrada j k vc p j1) (hs : Sumados j1 p bits j2) (hb : Bien j) :
+    Bien j2 ∧
+    votosDe j2 p = agregar ((dic j k).getD (List.replicate vc false)) bits ∧
+    ∀ r, dic j2 r =
+      if r = k then some (agregar ((dic j k).getD (List.replicate vc false)) bits)
+      else dic j r := by
+  obtain ⟨hb1, hpk, hvp, hresto⟩ := dic_entrada he hb
+  obtain ⟨hb2, hd⟩ := dic_sumados hs hb1 hpk
+  refine ⟨hb2, ?_, fun r => ?_⟩
+  · rw [hs.2.2 p, if_pos rfl, hvp]
+  · rw [hd r, hvp]
+    by_cases hrk : r = k
+    · rw [if_pos hrk, if_pos hrk]
+    · rw [if_neg hrk, if_neg hrk, hresto r hrk]
+
+/- ====================================================================
+   Una attestation y el lazo, sobre el diccionario.
+   ==================================================================== -/
+
+/-- Un diccionario de votos: a cada raiz, su lista de votos si la tiene. -/
+abbrev Dic := tipos.H256 → Option (List Bool)
+
+/-- Lo que lleva el lazo, con el mapa de votos como diccionario. -/
+abbrev EstD := tipos.State × Dic × core.option.Option stf.Error
+
+/-- Los votos del target despues de sumarle los participantes: los que tenia,
+    o `vc` votos en `false` si no tenia entrada, con los bits sumados. -/
+def votosNuevos (D : Dic) (vc : Std.Usize) (d : tipos.AttestationData)
+    (bits : List Bool) : List Bool :=
+  agregar ((D d.target.root).getD (List.replicate vc.val false)) bits
+
+open Classical in
+/-- Lo que hace UNA attestation, con el mapa de votos como diccionario. Los
+    mismos ocho casos de `ESP.Paso`; el mapa aparece solo como "los votos
+    de tal raiz". -/
+inductive PasoD
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (vc : Std.Usize) (d : tipos.AttestationData) (bits : List Bool) : EstD → EstD → Prop
+  | ya_fallo (st : tipos.State) (D : Dic) (e : stf.Error) :
+      PasoD rts vc d bits (st, D, some e) (st, D, some e)
+  | descartado (st : tipos.State) (D : Dic) :
+      ¬ VotoCuenta st d → ¬ VotoInvalidaElBloque st d →
+      PasoD rts vc d bits (st, D, none) (st, D, none)
+  | invalida (st : tipos.State) (D : Dic) (e : stf.Error) :
+      ErrorDeVoto st d e →
+      PasoD rts vc d bits (st, D, none) (st, D, some e)
+  | sin_participantes (st : tipos.State) (D : Dic) :
+      VotoCuenta st d → true ∉ bits →
+      PasoD rts vc d bits (st, D, none) (st, D, some stf.Error.EmptyAggregationBits)
+  | bit_fuera (st : tipos.State) (D : Dic) (ix : Std.Usize) :
+      VotoCuenta st d → true ∈ bits →
+      vc.val ≤ ix.val → bits[ix.val]? = some true →
+      (∀ k, vc.val ≤ k → k < ix.val → bits[k]? ≠ some true) →
+      PasoD rts vc d bits (st, D, none)
+        (st, D, some (stf.Error.AggregationBitsOutOfBounds ix vc))
+  /-- Suma sin llegar a los dos tercios: el target queda con los votos
+      nuevos, y las demas raices como estaban. -/
+  | suma (st : tipos.State) (D D' : Dic) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      (∀ r, D' r = if r = d.target.root then some (votosNuevos D vc d bits) else D r) →
+      3 * (votosNuevos D vc d bits).count true < 2 * vc.val →
+      PasoD rts vc d bits (st, D, none) (st, D', none)
+  /-- Llega a los dos tercios y no finaliza: el target queda justificado y
+      su raiz sale del diccionario. -/
+  | justifica (st : tipos.State) (D D' : Dic) (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      (∀ r, D' r = if r = d.target.root then none else D r) →
+      ¬ Finaliza (conJustificado st d sb) d.source d.target →
+      PasoD rts vc d bits (st, D, none) (conJustificado st d sb, D', none)
+  /-- Llega a los dos tercios y finaliza el source: ademas salen del
+      diccionario las raices que no cumplen `Queda`. -/
+  | finaliza (st st4 : tipos.State) (D D' : Dic) (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      Finaliza (conJustificado st d sb) d.source d.target →
+      st4 = { conJustificado st d sb with latest_finalized := d.source,
+                                           justified_slots := st4.justified_slots } →
+      st4.justified_slots.bits.val = sb.bits.val.drop
+        (d.source.slot.val - st.latest_finalized.slot.val) →
+      (∀ r, D' r = if r = d.target.root then none
+                   else if quedaB rts d.source.slot r = true then D r else none) →
+      PasoD rts vc d bits (st, D, none) (st4, D', none)
+
+open Classical in
+/-- Un `Paso` sobre el mapa es un `PasoD` sobre su diccionario, y deja un
+    mapa bien formado. -/
+theorem paso_a_dic
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) (hb : Bien j) :
+    Bien j' ∧ PasoD rts vc d bits (st, dic j, f) (st', dic j', f') := by
+  cases h with
+  | ya_fallo _ _ e => exact ⟨hb, PasoD.ya_fallo _ _ e⟩
+  | descartado _ _ h1 h2 => exact ⟨hb, PasoD.descartado _ _ h1 h2⟩
+  | invalida _ _ e he => exact ⟨hb, PasoD.invalida _ _ e he⟩
+  | sin_participantes _ _ hc hno => exact ⟨hb, PasoD.sin_participantes _ _ hc hno⟩
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => exact ⟨hb, PasoD.bit_fuera _ _ ix hc hsi g1 g2 g3⟩
+  | suma _ _ j1 _ p hc hsi hd he hs hm =>
+    obtain ⟨hb2, hvp, hD⟩ := dic_voto he hs hb
+    refine ⟨hb2, PasoD.suma _ _ _ hc hsi hd hD ?_⟩
+    unfold votosNuevos
+    rw [← hvp]
+    exact hm
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf =>
+    obtain ⟨hb2, hvp, hD⟩ := dic_voto he hs hb
+    obtain ⟨hb3, hD3⟩ := dic_sacada hsac hb2
+    refine ⟨hb3, PasoD.justifica _ _ _ sb hc hsi hd ?_ hbit ?_ hnf⟩
+    · unfold votosNuevos
+      rw [← hvp]
+      exact hm
+    · intro r
+      rw [hD3 r, hD r]
+      by_cases hrk : r = d.target.root
+      · rw [if_pos hrk, if_pos hrk]
+      · rw [if_neg hrk, if_neg hrk, if_neg hrk]
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    obtain ⟨hb2, hvp, hD⟩ := dic_voto he hs hb
+    obtain ⟨hb3, hD3⟩ := dic_sacada hsac hb2
+    obtain ⟨hb4, hD4⟩ := dic_finalizado hfin hb3
+    refine ⟨hb4, PasoD.finaliza _ _ _ _ sb hc hsi hd ?_ hbit hf hfin.1 hfin.2.1 ?_⟩
+    · unfold votosNuevos
+      rw [← hvp]
+      exact hm
+    · intro r
+      rw [hD4 r, hD3 r, hD r]
+      by_cases hrk : r = d.target.root
+      · rw [if_pos hrk, if_pos hrk]
+        split <;> rfl
+      · rw [if_neg hrk, if_neg hrk, if_neg hrk]
+
+/-- Correr las primeras `i` attestations, sobre el diccionario. -/
+inductive CorreD
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (s0 : EstD) : ℕ → EstD → Prop
+  | cero : CorreD atts vc rts s0 0 s0
+  | mas (i : ℕ) (d : tipos.AttestationData) (s s' : EstD) :
+      CorreD atts vc rts s0 i s →
+      (DAT.datosDe atts)[i]? = some d →
+      PasoD rts vc d (bitsDe atts i) s s' →
+      CorreD atts vc rts s0 (i + 1) s'
+
+/-- El lazo entero pasa al diccionario. -/
+theorem corre_a_dic
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) (hb : Bien s0.2.1) :
+    Bien s.2.1 ∧
+    CorreD atts vc rts (s0.1, dic s0.2.1, s0.2.2) n (s.1, dic s.2.1, s.2.2) := by
+  induction h with
+  | cero => exact ⟨hb, CorreD.cero⟩
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨hbs, hcd⟩ := ih
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    obtain ⟨hb', hpd⟩ := paso_a_dic hp hbs
+    exact ⟨hb', CorreD.mas i d _ _ hcd hd hpd⟩
+
+/-- El diccionario del que parte el lazo: cada raiz pendiente del estado con
+    su tramo de la lista plana de votos, y nada mas. -/
+theorem dic_inicial (st : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    Bien m ∧
+    (∀ i r, st.justifications_roots.items.val[i]? = some r →
+       dic m r = some (SEG.segmento st.justifications_validators.bits.val i vc.val)) ∧
+    (∀ r, r ∉ st.justifications_roots.items.val → dic m r = none) := by
+  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m h hnd
+  have hb : Bien m := by
+    refine ⟨by rw [hk]; exact hnd, ?_⟩
+    have hl := congrArg List.length hv
+    simp only [List.length_map, List.length_range] at hl
+    rw [hk, hl]
+  refine ⟨hb, fun i r hi => ?_, fun r hr => dic_none m r (by rw [hk]; exact hr)⟩
+  have hil := (List.getElem?_eq_some_iff.mp hi).1
+  have hvi := SEG.construir_mapa_votos st vc m h hnd i hil
+  rw [dic_de_posicion m r i hb.1 (by rw [hk]; exact hi)]
+  show some (((m.valores.val[i]?).map (·.val)).getD []) = _
+  rw [hvi]
+  rfl
+
+/- ====================================================================
+   Ninguna lista de votos pasa de `vc`: hace falta para serializar.
+   ==================================================================== -/
+
+/-- Ninguna lista de votos del mapa tiene mas de `vc` votos. -/
+def Acotado (vc : ℕ) (m : mapa.MapaVotos) : Prop :=
+  ∀ q, (votosDe m q).length ≤ vc
+
+theorem votosDe_fuera (m : mapa.MapaVotos) (q : ℕ)
+    (h : (m.valores.val.map (·.val))[q]? = none) : votosDe m q = [] := by
+  rw [List.getElem?_map] at h
+  show ((m.valores.val[q]?).map (·.val)).getD [] = []
+  rw [h]
+  rfl
+
+theorem votosDe_en (m : mapa.MapaVotos) (q : ℕ) (v : List Bool)
+    (h : (m.valores.val.map (·.val))[q]? = some v) : votosDe m q = v := by
+  rw [List.getElem?_map] at h
+  show ((m.valores.val[q]?).map (·.val)).getD [] = v
+  rw [h]
+  rfl
+
+theorem acotado_filtrado {m m' : mapa.MapaVotos} {idxs : List ℕ} {vc : ℕ}
+    (hf : Filtrado m idxs m') (hr : ∀ i ∈ idxs, i < m.claves.val.length)
+    (ha : Acotado vc m) : Acotado vc m' := by
+  intro q
+  cases hq : idxs[q]? with
+  | some i =>
+    rw [(filtrado_posicion hf hr q i hq).2]
+    exact ha i
+  | none =>
+    rw [votosDe_fuera m' q (by rw [hf.2, List.getElem?_map, hq]; rfl)]
+    simp
+
+theorem acotado_entrada {j j1 : mapa.MapaVotos} {k : tipos.H256} {vc p : ℕ}
+    (he : Entrada j k vc p j1) (ha : Acotado vc j) : Acotado vc j1 := by
+  by_cases hk : k ∈ j.claves.val
+  · obtain ⟨e, -, -⟩ := he.1 hk
+    rw [e]
+    exact ha
+  · obtain ⟨-, hv, -⟩ := he.2 hk
+    intro q
+    rcases Nat.lt_trichotomy q (j.valores.val.map (·.val)).length with hlt | heq | hgt
+    · have e : votosDe j1 q = votosDe j q := by
+        have h1 : (j1.valores.val.map (·.val))[q]? = (j.valores.val.map (·.val))[q]? := by
+          rw [hv, List.getElem?_append_left hlt]
+        cases hx : (j.valores.val.map (·.val))[q]? with
+        | none => rw [votosDe_fuera j q hx, votosDe_fuera j1 q (by rw [h1, hx])]
+        | some v => rw [votosDe_en j q v hx, votosDe_en j1 q v (by rw [h1, hx])]
+      rw [e]
+      exact ha q
+    · rw [votosDe_en j1 q (List.replicate vc false) (by rw [hv, heq]; simp)]
+      simp
+    · rw [votosDe_fuera j1 q (by
+        rw [hv]
+        apply List.getElem?_eq_none
+        simp only [List.length_append, List.length_cons, List.length_nil]
+        omega)]
+      simp
+
+theorem acotado_sumados {j1 j2 : mapa.MapaVotos} {p vc : ℕ} {bits : List Bool}
+    (hs : Sumados j1 p bits j2) (ha : Acotado vc j1) : Acotado vc j2 := by
+  intro q
+  rw [hs.2.2 q]
+  by_cases hqp : q = p
+  · rw [if_pos hqp, agregar_length]
+    exact ha p
+  · rw [if_neg hqp]
+    exact ha q
+
+/-- Un `Paso` conserva la cota. -/
+theorem paso_acotado
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) (ha : Acotado vc.val j) :
+    Acotado vc.val j' := by
+  cases h with
+  | ya_fallo _ _ e => exact ha
+  | descartado _ _ h1 h2 => exact ha
+  | invalida _ _ e he => exact ha
+  | sin_participantes _ _ hc hno => exact ha
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => exact ha
+  | suma _ _ j1 _ p hc hsi hd he hs hm =>
+    exact acotado_sumados hs (acotado_entrada he ha)
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf =>
+    have h2 := acotado_sumados hs (acotado_entrada he ha)
+    exact acotado_filtrado (m := j2) ⟨hsac.1, hsac.2.1⟩
+      (fun i hi => ((mem_distintos _ _ _ _).mp hi).1) h2
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    have h2 := acotado_sumados hs (acotado_entrada he ha)
+    have h3 : Acotado vc.val j3 := acotado_filtrado (m := j2) ⟨hsac.1, hsac.2.1⟩
+      (fun i hi => ((mem_distintos _ _ _ _).mp hi).1) h2
+    exact acotado_filtrado (m := j3) ⟨hfin.2.2.1, hfin.2.2.2⟩
+      (fun i hi => by
+        obtain ⟨r, hcl, -⟩ := (mem_quedan _ _ _ _).mp hi
+        exact (List.getElem?_eq_some_iff.mp hcl).1) h3
+
+theorem corre_acotado
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) (ha : Acotado vc.val s0.2.1) :
+    Acotado vc.val s.2.1 := by
+  induction h with
+  | cero => exact ha
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    exact paso_acotado hp ih
+
+/- ====================================================================
+   La serializacion, y el bloque aceptado, sobre el diccionario.
+   ==================================================================== -/
+
+theorem dic_esta_iff (m : mapa.MapaVotos) (hb : Bien m) (r : tipos.H256) :
+    r ∈ m.claves.val ↔ dic m r ≠ none := by
+  constructor
+  · intro hmem
+    obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
+    rw [dic_de_posicion m r p hb.1 hp]
+    simp
+  · intro hne
+    by_contra hno
+    exact hne (dic_none m r hno)
+
+/-- Lo que la serializacion escribe en el estado, dicho con el diccionario:
+    las raices que tienen entrada, en orden y sin repetir, y por cada una un
+    tramo de `vc` bits con sus votos. -/
+def EscribeD (stL : tipos.State) (D : Dic) (vc : ℕ) (st' : tipos.State) : Prop :=
+  st' = { stL with justifications_roots := st'.justifications_roots,
+                   justifications_validators := st'.justifications_validators } ∧
+  st'.justifications_roots.items.val.Pairwise ORD.MenorIgual ∧
+  st'.justifications_roots.items.val.Nodup ∧
+  (∀ r, r ∈ st'.justifications_roots.items.val ↔ D r ≠ none) ∧
+  st'.justifications_validators.bits.val.length =
+    st'.justifications_roots.items.val.length * vc ∧
+  ∀ i r v, st'.justifications_roots.items.val[i]? = some r → D r = some v →
+    ∀ k, k < vc →
+      st'.justifications_validators.bits.val[i * vc + k]? =
+        some (decide (v[k]? = some true))
+
+theorem serializa_dic (stL st' : tipos.State) (jL : mapa.MapaVotos) (vc : Std.Usize)
+    (h : stf.serialize_justifications stL jL vc = ok st')
+    (hb : Bien jL) (ha : Acotado vc.val jL) :
+    EscribeD stL (dic jL) vc.val st' := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := SER.serialize_exacta stL st' jL vc h hb.1 ha
+  refine ⟨h1, h2, h3.nodup_iff.mpr hb.1, fun r => ?_, ?_, ?_⟩
+  · rw [h3.mem_iff]
+    exact dic_esta_iff jL hb r
+  · rw [h4, h3.length_eq]
+  · intro i r v hi hD k hk
+    have hmem : r ∈ jL.claves.val := (dic_esta_iff jL hb r).mpr (by rw [hD]; simp)
+    obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hmem
+    rw [dic_de_posicion jL r p hb.1 hp] at hD
+    cases hD
+    exact h5 i r hi p k hp hk
+
+/-- Un bloque que `process_attestations` acepta, con el mapa de votos como
+    diccionario de punta a punta. El diccionario del que se parte tiene cada
+    raiz pendiente con su tramo; se corren las attestations; y lo que se
+    escribe sale del diccionario que queda. Pide que las raices pendientes
+    no se repitan. -/
+theorem acepta_deja_dic (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    ∃ (vc : Std.Usize)
+      (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+      (D0 DL : Dic) (stL : tipos.State),
+      vc.val = state.validators.items.val.length ∧
+      stf.construir_root_to_slot state = ok rts ∧
+      (∀ i r, state.justifications_roots.items.val[i]? = some r →
+         D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+      (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+      CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+      EscribeD stL DL vc.val st' := by
+  obtain ⟨vc, j0, rts, stL, jL, hvc, hj0, hrts, hcorre, hser⟩ :=
+    process_attestations_acepta_es_correr h64 state st' atts h
+  obtain ⟨hb0, hd1, hd2⟩ := dic_inicial state vc j0 hj0 hnd
+  have ha0 : Acotado vc.val j0 := by
+    intro q
+    obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta state vc j0 hj0 hnd
+    cases hq : (j0.valores.val.map (·.val))[q]? with
+    | none =>
+      rw [votosDe_fuera j0 q hq]
+      simp
+    | some v =>
+      rw [votosDe_en j0 q v hq]
+      rw [hv, List.getElem?_map] at hq
+      obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp hq
+      simp [SEG.segmento]
+  obtain ⟨hbL, hcd⟩ := corre_a_dic hcorre hb0
+  have haL := corre_acotado hcorre ha0
+  exact ⟨vc, rts, dic j0, dic jL, stL, hvc, hrts, hd1, hd2, hcd,
+    serializa_dic stL st' jL vc hser hbL haL⟩
+
+/-- Lo mismo en todo estado alcanzable desde el genesis, donde las raices
+    pendientes no se repiten. -/
+theorem acepta_deja_dic_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (halc : GEN.Alcanzable state)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    ∃ (vc : Std.Usize)
+      (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+      (D0 DL : Dic) (stL : tipos.State),
+      vc.val = state.validators.items.val.length ∧
+      stf.construir_root_to_slot state = ok rts ∧
+      (∀ i r, state.justifications_roots.items.val[i]? = some r →
+         D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+      (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+      CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+      EscribeD stL DL vc.val st' :=
+  acepta_deja_dic h64 state st' atts h (RZ.alcanzable_raices state halc).1
+
+end DIC
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -18807,3 +19570,12 @@ end UNI
 #print axioms UNI.corre_unico
 #print axioms UNI.deja_unico
 #print axioms UNI.acepta_deja
+#print axioms DIC.dic_voto
+#print axioms DIC.dic_sacada
+#print axioms DIC.dic_finalizado
+#print axioms DIC.paso_a_dic
+#print axioms DIC.corre_a_dic
+#print axioms DIC.dic_inicial
+#print axioms DIC.serializa_dic
+#print axioms DIC.acepta_deja_dic
+#print axioms DIC.acepta_deja_dic_alcanzable

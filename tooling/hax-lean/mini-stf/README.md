@@ -2510,5 +2510,48 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: `Deja` nombra tres llamadas, y de
    >   `construir_root_to_slot` no hay descripcion exacta. Sigue faltando: el
    >   mapa como diccionario, leanSpec, y que bloque valido implica aceptado.
+   > Quinta nota del 30 nov 2026: **teorema 45: el mapa de votos, como
+   > diccionario**. Nueve resultados; el paquete pasa de 176 a 185. La base
+   > de confianza no cambia.
+   >
+   > - Namespace `DIC`. `dic m k`: los votos de la raiz `k`, o nada. Definido
+   >   con `Nat.find` (la primera posicion), asi no pide hipotesis; con las
+   >   raices sin repetir es LA posicion (`dic_de_posicion`).
+   > - `Bien m`: no repite raices, y tiene tantas listas de votos como raices.
+   >   Lo segundo hizo falta: una entrada nueva cae en la posicion
+   >   `claves.length`, y sus votos en `valores.length`. Si no coinciden, la
+   >   raiz nueva y sus votos quedan en posiciones distintas.
+   > - Sacar una raiz y finalizar son el mismo caso, `Filtrado m idxs m'`:
+   >   quedarse con las posiciones `idxs`. Un solo lema, `dic_filtrado`, y
+   >   dos instancias (`distintos` y `quedan`).
+   > - `filterMap_es_map`: si todos los indices estan en rango,
+   >   `filterMap (cl[.]?)` es un `map`. Con eso el largo y el `getElem?`
+   >   salen gratis.
+   > - `PasoD`: los ocho casos de `Paso` sobre `(estado, diccionario, error)`.
+   >   Al justificar, el diccionario que queda es el de antes sin la raiz
+   >   del target: los votos sumados solo cuentan para el umbral. Con las
+   >   listas eso no se veia.
+   > - `paso_a_dic` y `corre_a_dic` llevan `Bien` a lo largo. `Acotado vc`
+   >   (ninguna lista pasa de `vc` votos) va aparte, con `paso_acotado` y
+   >   `corre_acotado`: lo pide `serialize_exacta`.
+   > - `EscribeD`: lo que se escribe, dicho con el diccionario. Las raices
+   >   escritas son las que tienen entrada (`dic_esta_iff`).
+   > - `acepta_deja_dic`: bloque aceptado = `dic_inicial` + `CorreD` +
+   >   `EscribeD`. Pide las raices pendientes sin repetir; la version
+   >   `_alcanzable` no.
+   > - OJO: un `if r = k` sobre `H256` en un enunciado o en un `inductive`
+   >   necesita `open Classical in` adelante. Y el extractor de controles
+   >   copia desde `theorem`: se comia esa linea y el original no compilaba.
+   >   Ahora el arnes abre `Classical` en cada control.
+   > - Controles negativos, cinco: `dic_de_posicion` sin `Nodup`; la raiz
+   >   sacada que queda; una entrada nueva con votos en `true`; la
+   >   serializacion sin la cota; y de bloque, `PasoD.justifica` dejando la
+   >   raiz del target.
+   > - Axiomas: `dic_voto`, `dic_sacada`, `dic_inicial`, tres;
+   >   `dic_finalizado`, `paso_a_dic`, `corre_a_dic`, seis; `serializa_dic`,
+   >   siete; `acepta_deja_dic`, catorce; `_alcanzable`, dieciseis.
+   > - Lo que NO esta: `Queda` sin el `HashMap` (falta una descripcion exacta
+   >   de `construir_root_to_slot`); que `PasoD` sea funcional por separado;
+   >   leanSpec; y que bloque valido implica aceptado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

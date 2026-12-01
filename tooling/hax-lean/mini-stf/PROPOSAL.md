@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and seventy-six here, listed under **What
+about it are. There are one hundred and eighty-five here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (176 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `176` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (185 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `185` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and seventy-six proofs. At the end it prints which axioms each one depends
+one hundred and eighty-five proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 18809 | ours — the theorems. |
-| `axiomas.txt` | 2432 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 19581 | ours — the theorems. |
+| `axiomas.txt` | 2531 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 230 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 239 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2514 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2557 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and seventy-six named results:
+`teoremas/ProofObligations.lean` holds one hundred and eighty-five named results:
 
 | Result | What it is |
 |---|---|
@@ -821,6 +821,15 @@ under **Honest limits**.
 | `UNI.corre_unico` | and so is what the whole loop leaves |
 | `UNI.deja_unico` | the description of the state an accepted block leaves is satisfied by at most one state |
 | `UNI.acepta_deja` | **if `process_attestations` accepts the block, the state it leaves is the only one satisfying the description** |
+| `DIC.dic_voto` | a vote that counts, over the dictionary: the target is left with its votes and the participants added, and the other roots as they were |
+| `DIC.dic_sacada` | removing a root, over the dictionary: that root is gone and the others stay |
+| `DIC.dic_finalizado` | finalizing, over the dictionary: the roots satisfying `Queda` stay |
+| `DIC.paso_a_dic` | **every `Paso` over the map is a `PasoD` over its dictionary** |
+| `DIC.corre_a_dic` | and so is the whole loop |
+| `DIC.dic_inicial` | the dictionary the loop starts from: each pending root with its stretch, and nothing else |
+| `DIC.serializa_dic` | what is written, stated with the dictionary |
+| `DIC.acepta_deja_dic` | **an accepted block, with the vote map as a dictionary end to end** |
+| `DIC.acepta_deja_dic_alcanzable` | the same in every reachable state, with no hypothesis on the roots |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2864,9 +2873,9 @@ and the one about the accepted block, on the fourteen of
 crate's model. It is not yet the refinement you ask for. That `Paso`
 determines a single result is in the section that follows. What is missing, in order:
 
-- The map is still this crate's list of pairs, not a dictionary. And which
-  roots survive a finalization is still stated with the `root_to_slot`
-  `HashMap`.
+- Which roots survive a finalization is still stated with the `root_to_slot`
+  `HashMap`. The map as a dictionary is under **The vote map, as a
+  dictionary**.
 - That `Paso` is what leanSpec asks for is by reading.
 - The other half: that a block valid according to the spec is accepted.
 
@@ -2921,8 +2930,80 @@ fourteen of `process_attestations`.
 **What is not there.** `Deja` still names three calls. For
 `construir_mapa_de_votos` and `serialize_justifications` there is an exact
 description; for `construir_root_to_slot`, there is not. It does not say the
-block is accepted: it says what state it leaves if it is. And the map is
-still the list of pairs.
+block is accepted: it says what state it leaves if it is. The map as a
+dictionary is in the section that follows.
+
+### The vote map, as a dictionary
+
+The three descriptions of the vote map — where it comes from, what each
+attestation does to it, what is written from it — spoke of this crate's two
+parallel lists: roots and vote lists, by position. The spec speaks of a
+dictionary. Here the same is said over the dictionary.
+
+`dic m k` is the votes of root `k` in map `m`, or nothing if it is not there.
+
+**Each operation, over the dictionary.**
+
+| Operation | What it does to the dictionary | Result |
+|---|---|---|
+| a vote that counts | the target is left with the votes it had, or `vc` set to `false` if it had no entry, and the participants added; the other roots, as they were | `DIC.dic_voto` |
+| justifying | the target's root goes out; the others stay | `DIC.dic_sacada` |
+| finalizing | the roots satisfying `Queda` stay, with what they had | `DIC.dic_finalizado` |
+
+**The loop, over the dictionary.** `PasoD` is `Paso` with the map as a
+dictionary: the same eight cases, and the map shows up only as "the votes of
+such a root". A simplification comes out that the lists hid: on justifying,
+the dictionary left is the earlier one without the target's root. The added
+votes only count for deciding whether two thirds are reached.
+
+**The two ends.**
+
+```lean
+def EscribeD (stL : tipos.State) (D : Dic) (vc : ℕ) (st' : tipos.State) : Prop :=
+  st' = { stL with justifications_roots := st'.justifications_roots,
+                   justifications_validators := st'.justifications_validators } ∧
+  st'.justifications_roots.items.val.Pairwise ORD.MenorIgual ∧
+  st'.justifications_roots.items.val.Nodup ∧
+  (∀ r, r ∈ st'.justifications_roots.items.val ↔ D r ≠ none) ∧
+  st'.justifications_validators.bits.val.length =
+    st'.justifications_roots.items.val.length * vc ∧
+  ∀ i r v, st'.justifications_roots.items.val[i]? = some r → D r = some v →
+    ∀ k, k < vc →
+      st'.justifications_validators.bits.val[i * vc + k]? =
+        some (decide (v[k]? = some true))
+```
+
+| Result | What it says |
+|---|---|
+| `DIC.acepta_deja_dic` | **an accepted block, end to end over the dictionary**: where it starts, `CorreD`, and `EscribeD`; it asks that the pending roots do not repeat |
+| `DIC.acepta_deja_dic_alcanzable` | the same in every state reachable from genesis, without that hypothesis |
+| `DIC.dic_inicial` | the dictionary the loop starts from has each pending root with its stretch of the flat list, and nothing else |
+| `DIC.serializa_dic` | what is written satisfies `EscribeD`: the roots that have an entry, in order and not repeating, and for each one a stretch with its votes |
+| `DIC.paso_a_dic` | every `Paso` over the map is a `PasoD` over its dictionary, and leaves a well-formed map |
+| `DIC.corre_a_dic` | the same for the whole loop |
+
+How. With the roots not repeating, the votes of a root are those at the
+position where it is. Removing a root and finalizing are the same case:
+keeping a list of positions. Two invariants are carried along `Paso`: that the
+map does not repeat roots and has one vote list per root, and that no list
+exceeds `vc` votes, which is what the serialization needs.
+
+Negative controls, five. Without asking that the roots not repeat, "the votes
+at the position where it is" does not close. Claiming the removed root stays,
+or that a new entry is born with the votes set to `true`, neither. Without the
+bound on votes the serialization does not close. And if on justifying the
+target's root stayed in the dictionary, the step from `Paso` to `PasoD` does
+not close.
+
+`dic_voto`, `dic_sacada` and `dic_inicial` depend only on Lean's three axioms;
+`dic_finalizado`, `paso_a_dic` and `corre_a_dic`, on six; `serializa_dic`, on
+seven; `acepta_deja_dic`, on the fourteen of `process_attestations`; and the
+one about reachable states, on all sixteen.
+
+**What is not there.** `Queda` is still stated with the `root_to_slot`
+`HashMap`. `PasoD` is not proved functional on its own: `Paso` is, and `PasoD`
+is obtained from it. And that `PasoD` is what leanSpec asks for is still by
+reading; what changes is that the two things being read now speak of the same.
 
 ### What this is against the catalog, stated exactly
 
@@ -3075,6 +3156,11 @@ own properties makes the exercise circular.
 | one `Paso` and the whole loop determine what they leave | 6 | 3 | — | 3 |
 | the description of the state an accepted block leaves is satisfied by at most one | 10 | 3 | 3 | 4 |
 | an accepted block leaves the only state satisfying the description | 14 | 3 | 7 | 4 |
+| the vote and removing a root over the dictionary, and the initial dictionary, three results | 3 | 3 | — | — |
+| finalizing over the dictionary, and `Paso` and the loop as `PasoD`, three results | 6 | 3 | — | 3 |
+| what is written, stated with the dictionary | 7 | 3 | 3 | 1 |
+| an accepted block, over the dictionary | 14 | 3 | 7 | 4 |
+| the same in every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -3167,7 +3253,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and seventy-six and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and eighty-five and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

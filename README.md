@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento setenta y seis resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento ochenta y cinco resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -407,13 +407,19 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      lo mismo, y un bloque aceptado deja el único estado que cumple la
      descripción. Hizo falta corregir el teorema 43: la entrada del target
      tenía que estar en la primera posición donde está la raíz, no en una
-     cualquiera.
+     cualquiera;
+   - el mapa de votos como diccionario (30 nov, teorema 45, namespace `DIC`,
+     nueve resultados): cada operación dicha como "los votos de tal raíz",
+     el lazo entero (`PasoD`), de dónde parte y qué se escribe. Un bloque
+     aceptado queda descrito de punta a punta sin las dos listas paralelas
+     del crate.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que no nombra ninguna llamada y que determina un único estado
-   final. De la meta de fondo falta: decirla sobre un diccionario y no sobre
-   la lista de pares; que sea lo que pide leanSpec,
+   final, también dicha sobre un diccionario. De la meta de fondo falta: sacar
+   el `HashMap` `root_to_slot` de la condición de qué raíces sobreviven a una
+   finalización; que sea lo que pide leanSpec,
    que hoy es por lectura; y el teorema de que si el bloque es válido según
    la especificación, se acepta.
 

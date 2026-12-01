@@ -60,8 +60,8 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento setenta y
-seis, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento ochenta y
+cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (176 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `176` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (185 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `185` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento setenta y seis demostraciones. Al final imprime de
+Lean aceptó las ciento ochenta y cinco demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 18809 | nuestro — los teoremas. |
-| `axiomas.txt` | 2432 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 19581 | nuestro — los teoremas. |
+| `axiomas.txt` | 2531 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 230 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 239 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2514 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2557 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento setenta y seis resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento ochenta y cinco resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -830,6 +830,15 @@ detalle, y lo que esta comparación no dice, está en
 | `UNI.corre_unico` | y lo que deja el lazo entero también |
 | `UNI.deja_unico` | la descripción del estado que deja un bloque aceptado la cumple a lo sumo un estado |
 | `UNI.acepta_deja` | **si `process_attestations` acepta el bloque, el estado que deja es el único que cumple la descripción** |
+| `DIC.dic_voto` | un voto que cuenta, sobre el diccionario: el target queda con sus votos y los participantes sumados, y las demás raíces como estaban |
+| `DIC.dic_sacada` | sacar una raíz, sobre el diccionario: esa raíz deja de estar y las demás quedan |
+| `DIC.dic_finalizado` | finalizar, sobre el diccionario: quedan las raíces que cumplen `Queda` |
+| `DIC.paso_a_dic` | **todo `Paso` sobre el mapa es un `PasoD` sobre su diccionario** |
+| `DIC.corre_a_dic` | y el lazo entero también |
+| `DIC.dic_inicial` | el diccionario del que parte el lazo: cada raíz pendiente con su tramo, y nada más |
+| `DIC.serializa_dic` | lo que se escribe, dicho con el diccionario |
+| `DIC.acepta_deja_dic` | **un bloque aceptado, con el mapa de votos como diccionario de punta a punta** |
+| `DIC.acepta_deja_dic_alcanzable` | lo mismo en todo estado alcanzable, sin hipótesis sobre las raíces |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2864,9 +2873,9 @@ cuerpo del lazo; y el del bloque aceptado, de los catorce de
 modelo de este crate. No es todavía el refinamiento que piden. Que `Paso`
 determina un único resultado está en la sección que sigue. Falta, en orden:
 
-- El mapa sigue siendo la lista de pares de este crate, no un diccionario. Y
-  qué raíces sobreviven a una finalización sigue dicho con el `HashMap`
-  `root_to_slot`.
+- Qué raíces sobreviven a una finalización sigue dicho con el `HashMap`
+  `root_to_slot`. El mapa como diccionario está en **El mapa de votos, como
+  diccionario**.
 - Que `Paso` sea lo que pide leanSpec es por lectura.
 - La otra mitad: que un bloque válido según la especificación se acepta.
 
@@ -2920,7 +2929,80 @@ tercios, `paso_unico` no cierra.
 **Lo que no está.** `Deja` sigue nombrando tres llamadas. De
 `construir_mapa_de_votos` y de `serialize_justifications` hay descripción
 exacta; de `construir_root_to_slot`, no. No dice que el bloque se acepte: dice
-qué estado deja si se acepta. Y el mapa sigue siendo la lista de pares.
+qué estado deja si se acepta. El mapa como diccionario está en la sección que
+sigue.
+
+### El mapa de votos, como diccionario
+
+Las tres descripciones del mapa de votos —de dónde sale, qué le hace cada
+attestation, qué se escribe a partir de él— hablaban de las dos listas
+paralelas de este crate: raíces y listas de votos, por posición. La
+especificación habla de un diccionario. Acá se dice lo mismo sobre el
+diccionario.
+
+`dic m k` son los votos de la raíz `k` en el mapa `m`, o nada si no está.
+
+**Cada operación, sobre el diccionario.**
+
+| Operación | Qué le hace al diccionario | Resultado |
+|---|---|---|
+| un voto que cuenta | el target queda con los votos que tenía, o `vc` en `false` si no tenía entrada, y los participantes sumados; las demás raíces, como estaban | `DIC.dic_voto` |
+| justificar | la raíz del target sale; las demás quedan | `DIC.dic_sacada` |
+| finalizar | quedan las raíces que cumplen `Queda`, con lo que tenían | `DIC.dic_finalizado` |
+
+**El lazo, sobre el diccionario.** `PasoD` es `Paso` con el mapa como
+diccionario: los mismos ocho casos, y el mapa aparece sólo como "los votos de
+tal raíz". Sale una simplificación que con las listas no se veía: al
+justificar, el diccionario que queda es el de antes sin la raíz del target.
+Los votos sumados sólo cuentan para decidir si se llega a los dos tercios.
+
+**Las dos puntas.**
+
+```lean
+def EscribeD (stL : tipos.State) (D : Dic) (vc : ℕ) (st' : tipos.State) : Prop :=
+  st' = { stL with justifications_roots := st'.justifications_roots,
+                   justifications_validators := st'.justifications_validators } ∧
+  st'.justifications_roots.items.val.Pairwise ORD.MenorIgual ∧
+  st'.justifications_roots.items.val.Nodup ∧
+  (∀ r, r ∈ st'.justifications_roots.items.val ↔ D r ≠ none) ∧
+  st'.justifications_validators.bits.val.length =
+    st'.justifications_roots.items.val.length * vc ∧
+  ∀ i r v, st'.justifications_roots.items.val[i]? = some r → D r = some v →
+    ∀ k, k < vc →
+      st'.justifications_validators.bits.val[i * vc + k]? =
+        some (decide (v[k]? = some true))
+```
+
+| Resultado | Qué dice |
+|---|---|
+| `DIC.acepta_deja_dic` | **un bloque aceptado, de punta a punta sobre el diccionario**: de dónde parte, `CorreD`, y `EscribeD`; pide que las raíces pendientes no se repitan |
+| `DIC.acepta_deja_dic_alcanzable` | lo mismo en todo estado alcanzable desde el génesis, sin esa hipótesis |
+| `DIC.dic_inicial` | el diccionario del que parte el lazo tiene cada raíz pendiente con su tramo de la lista plana, y nada más |
+| `DIC.serializa_dic` | lo que se escribe cumple `EscribeD`: las raíces que tienen entrada, en orden y sin repetir, y por cada una un tramo con sus votos |
+| `DIC.paso_a_dic` | todo `Paso` sobre el mapa es un `PasoD` sobre su diccionario, y deja un mapa bien formado |
+| `DIC.corre_a_dic` | lo mismo el lazo entero |
+
+Cómo. Con las raíces sin repetir, los votos de una raíz son los de la
+posición donde está. Sacar una raíz y finalizar son el mismo caso: quedarse
+con una lista de posiciones. Dos invariantes se llevan a lo largo de `Paso`:
+que el mapa no repite raíces y tiene una lista de votos por raíz, y que
+ninguna lista pasa de `vc` votos, que es lo que la serialización necesita.
+
+Controles negativos, cinco. Sin pedir que las raíces no se repitan, "los votos
+de la posición donde está" no cierra. Afirmando que la raíz sacada queda, o
+que una entrada nueva nace con los votos en `true`, tampoco. Sin la cota de
+votos no cierra la serialización. Y si al justificar la raíz del target
+quedara en el diccionario, no cierra el paso de `Paso` a `PasoD`.
+
+`dic_voto`, `dic_sacada` y `dic_inicial` dependen sólo de los tres axiomas de
+Lean; `dic_finalizado`, `paso_a_dic` y `corre_a_dic`, de seis;
+`serializa_dic`, de siete; `acepta_deja_dic`, de los catorce de
+`process_attestations`; y el de los estados alcanzables, de los dieciséis.
+
+**Lo que no está.** `Queda` sigue dicho con el `HashMap` `root_to_slot`.
+`PasoD` no está demostrado funcional por separado: lo es `Paso`, y `PasoD` se
+obtiene de él. Y que `PasoD` sea lo que pide leanSpec sigue siendo por
+lectura; lo que cambia es que ahora se leen dos cosas que hablan de lo mismo.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -3073,6 +3155,11 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | un `Paso` y el lazo entero determinan lo que dejan | 6 | 3 | — | 3 |
 | la descripción del estado que deja un bloque aceptado la cumple a lo sumo uno | 10 | 3 | 3 | 4 |
 | un bloque aceptado deja el único estado que cumple la descripción | 14 | 3 | 7 | 4 |
+| el voto y sacar una raíz sobre el diccionario, y el diccionario inicial, tres resultados | 3 | 3 | — | — |
+| finalizar sobre el diccionario, y `Paso` y el lazo como `PasoD`, tres resultados | 6 | 3 | — | 3 |
+| lo que se escribe, dicho con el diccionario | 7 | 3 | 3 | 1 |
+| un bloque aceptado, sobre el diccionario | 14 | 3 | 7 | 4 |
+| lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -3166,7 +3253,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
-setenta y seis y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+ochenta y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
