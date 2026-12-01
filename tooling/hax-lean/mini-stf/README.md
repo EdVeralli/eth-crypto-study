@@ -2780,5 +2780,43 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   dieciseis.
    > - Lo que NO esta: las otras dos hipotesis del puente (`2 ^ 62` y
    >   `usize` de 64 bits) siguen. El caso `finaliza` y las dos puntas.
+   > Sexta nota del 1 dic 2026: **teorema 52: finalizar, y los ocho casos
+   > del paso juntos, contra el modelo**. Seis resultados; el paquete pasa
+   > de 221 a 227. La base de confianza no cambia.
+   >
+   > - `rootToSlot` del modelo es un `foldl` sobre `range (size - start)`
+   >   que se queda con el ultimo `start + k` cuya raiz coincide.
+   >   `rootToSlot_visto`: invariante `VistoN`, induccion sobre `n` con
+   >   `List.range_succ` y `List.foldl_append`. Es el mismo invariante que
+   >   `RTS.Visto` del teorema 46, con `Nat` en vez de `U64`.
+   > - `rootToSlot_exacta` y `queda_modelo`: el `match ... decide (fs < sl)`
+   >   del modelo equivale a "existe un slot posterior a `f0` y a `fs` con
+   >   esa raiz". Es `QuedaPura`. Los dos lados llegan a lo mismo por
+   >   caminos distintos: el crate con un `HashMap` armado en un lazo, el
+   >   modelo con un `foldl`.
+   > - `Raices rootSlot rts`: la relacion entre los dos. Queda como
+   >   hipotesis del paso; se descarga en las puntas.
+   > - `rep_filtrar`: generaliza `rep_borrar` a un criterio cualquiera.
+   > - `finalizar_modelo`: como `justificar_modelo` con la rama `if_pos`.
+   >   La ventana: `Array.extract delta` es `List.drop delta`; un `simp` con
+   >   las tres igualdades lo cierra.
+   > - OJO: `h4 : st4 = { ... justified_slots := st4.justified_slots }`
+   >   nombra a `st4` de los dos lados. Con ella en el contexto,
+   >   `scalar_tac` falla con "maximum recursion depth". Se sacan de `h4`
+   >   las dos igualdades que hacen falta y despues `clear h4`.
+   > - `paso_modelo`: `cases` sobre `PasoD` y un teorema ya probado por
+   >   caso. El empate sale de `JB.JustBien` con `sin_empate`.
+   > - OJO (otra vez): `fun h => by cases h, otra_cosa` adentro de un
+   >   constructor anonimo se parsea mal. Va `(by cases h)` entre parentesis.
+   > - Controles negativos, cuatro: finalizar sin `hempate`; `queda_modelo`
+   >   sin la cota del finalizado inicial; `rep_filtrar` sin filtrar; y
+   >   `paso_modelo` sin `JustBien`.
+   > - Axiomas: tres los tres primeros; seis los otros (los del `HashMap`,
+   >   por `quedaB`).
+   > - Lo que NO esta: las dos puntas y el lazo. Para el lazo hace falta que
+   >   las hipotesis del paso valgan en cada estado intermedio: el
+   >   historial no cambia en el lazo, `JustBien` sale de
+   >   `JB.corre_conserva`, y la cota de `2 ^ 62` hay que pedirla para cada
+   >   attestation.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

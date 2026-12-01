@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos veintiún resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos veintisiete resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -448,14 +448,20 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      en `ProofObligations.lean`): el slot del justificado vigente está
      marcado como justificado en todo estado alcanzable desde el génesis, y
      por eso ahí un voto que cuenta nunca tiene el target en ese slot. El
-     empate no ocurre.
+     empate no ocurre;
+   - finalizar, y los ocho casos del paso juntos, contra el modelo (1 dic,
+     teorema 52, seis resultados): `paso_modelo` dice que, para una
+     attestation, si el crate no anota error el modelo acepta y deja lo
+     mismo, y si anota un error el modelo rechaza. El criterio del modelo
+     para qué raíces sobreviven a una finalización resulta ser el del
+     teorema 46.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
    diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   resto del puente contra el modelo de la especificación —la finalización
-   y las dos puntas—, y con él el teorema de que si el bloque es válido según la
+   resto del puente contra el modelo de la especificación —las dos puntas
+   y el lazo entero—, y con él el teorema de que si el bloque es válido según la
    especificación, se acepta. Hay una diferencia conocida que el puente tiene
    que tratar: ante un empate de slots el modelo conserva el justificado
    viejo y el código de ethlambda toma el target.

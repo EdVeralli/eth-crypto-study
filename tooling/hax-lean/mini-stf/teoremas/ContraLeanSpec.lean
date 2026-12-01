@@ -844,7 +844,8 @@ end MOD
    teorema 51 (`JB.alcanzable_just`, `JB.corre_conserva`): vale en todo
    estado alcanzable desde el genesis y a lo largo del lazo.
 
-   Lo que NO esta: el caso `finaliza` y las dos puntas.
+   Lo que NO esta: el caso `finaliza`, que esta en el teorema 52, y las dos
+   puntas.
    =========================================================================== -/
 
 namespace MOD
@@ -1057,6 +1058,391 @@ theorem paso_justifica_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 52 — finalizar, y los ocho casos del paso juntos, contra el modelo
+
+   Quinto tramo del puente. El caso `finaliza` de `PasoD`, que era el ultimo,
+   y con el un solo enunciado para una attestation.
+
+   Que se prueba:
+
+   - `rootToSlot_exacta`: `rootToSlot` del modelo da el ULTIMO slot desde
+     `start` donde la raiz aparece en el historial, o nada.
+   - `queda_modelo`: el criterio con que el modelo deja una raiz tras
+     finalizar es `QuedaPura` del teorema 46: aparece en un slot posterior
+     al finalizado del estado inicial y al slot que se finaliza.
+   - `rep_filtrar`: quedarse con las entradas del diccionario del modelo que
+     cumplen un criterio es quedarse con las del nuestro.
+   - `finalizar_modelo` y `paso_finaliza_modelo`: en el caso `finaliza`, el
+     modelo deja lo que deja el crate: el source finalizado, la ventana
+     corrida, y el diccionario filtrado.
+   - `paso_modelo`: los ocho casos juntos. Si el paso del crate no anota
+     error, `processAttestation` del modelo acepta y deja un acumulador que
+     corresponde a lo que deja el crate. Si anota un error, el modelo
+     rechaza.
+
+   `Raices rootSlot rts` dice que la funcion `rootSlot` del modelo y el mapa
+   `rts` del crate deciden lo mismo sobre que raices quedan.
+
+   Hipotesis de `paso_modelo`: `usize` de 64 bits; la distancia del target
+   al finalizado menor que `2 ^ 62`; y `JB.JustBien`, que descarga el empate
+   y vale en todo estado alcanzable (teorema 51).
+
+   Lo que NO esta: las dos puntas (armar el diccionario desde el estado y
+   serializar) y el lazo entero. `paso_modelo` habla de UNA attestation.
+   Los errores no se comparan: se dice que el modelo rechaza, no con que.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   Que raices sobreviven a una finalizacion, en el modelo.
+   ==================================================================== -/
+
+/-- Lo que `rootToSlot` lleva encontrado despues de mirar los slots de `a`
+    a `i`: nada si la raiz no aparecio, o el ultimo slot donde aparecio. -/
+def VistoN (hist : List tipos.H256) (a i : ℕ) (r : tipos.H256) (o : Option ℕ) : Prop :=
+  match o with
+  | none => ∀ s, a ≤ s → s < i → hist[s]? ≠ some r
+  | some v => a ≤ v ∧ v < i ∧ hist[v]? = some r ∧
+      ∀ s, a ≤ s → s < i → hist[s]? = some r → s ≤ v
+
+theorem rootToSlot_visto (hist : List tipos.H256) (start : ℕ) (r : tipos.H256) (n : ℕ)
+    (hn : start + n ≤ hist.length) :
+    VistoN hist start (start + n) r
+      ((List.range n).foldl
+        (fun acc k => if (aHist hist)[start + k]! == aRaiz r then some (start + k) else acc)
+        none) := by
+  induction n with
+  | zero =>
+    intro s h1 h2
+    omega
+  | succ n ih =>
+    have ih' := ih (by omega)
+    have hlt : start + n < hist.length := by omega
+    have hg : (aHist hist)[start + n]! = aRaiz hist[start + n] := by
+      simp [aHist, hlt]
+    rw [List.range_succ, List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil, hg]
+    by_cases he : hist[start + n] = r
+    · rw [if_pos ((aRaiz_beq _ _).mpr he)]
+      refine ⟨by omega, by omega, ?_, fun s _ h2 _ => by omega⟩
+      rw [List.getElem?_eq_getElem hlt, he]
+    · rw [if_neg (fun h => he ((aRaiz_beq _ _).mp h))]
+      have hno : hist[start + n]? ≠ some r := by
+        rw [List.getElem?_eq_getElem hlt]
+        intro h
+        exact he (Option.some.inj h)
+      generalize (List.range n).foldl
+        (fun acc k => if (aHist hist)[start + k]! == aRaiz r then some (start + k) else acc)
+        none = o at ih' ⊢
+      cases o with
+      | none =>
+        intro s h1 h2
+        by_cases hs : s < start + n
+        · exact ih' s h1 hs
+        · have e : s = start + n := by omega
+          rw [e]
+          exact hno
+      | some v =>
+        obtain ⟨g1, g2, g3, g4⟩ := ih'
+        refine ⟨g1, by omega, g3, fun s h1 h2 hs => ?_⟩
+        by_cases hsn : s < start + n
+        · exact g4 s h1 hsn hs
+        · have e : s = start + n := by omega
+          rw [e] at hs
+          exact absurd hs hno
+
+/-- `rootToSlot` del modelo, exacto: el ULTIMO slot desde `start` donde la
+    raiz aparece en el historial, o nada si no aparece. -/
+theorem rootToSlot_exacta (hist : List tipos.H256) (start : ℕ) (r : tipos.H256) :
+    match LeanSpec.Forks.Lstar.State.rootToSlot (aHist hist) start (aRaiz r) with
+    | none => ∀ s, start ≤ s → hist[s]? ≠ some r
+    | some v => start ≤ v ∧ hist[v]? = some r ∧
+        ∀ s, start ≤ s → hist[s]? = some r → s ≤ v := by
+  have hsz : (aHist hist).size = hist.length := by simp [aHist]
+  unfold LeanSpec.Forks.Lstar.State.rootToSlot
+  rw [hsz]
+  by_cases hle : start ≤ hist.length
+  · have hv := rootToSlot_visto hist start r (hist.length - start) (by omega)
+    have e : start + (hist.length - start) = hist.length := by omega
+    rw [e] at hv
+    generalize (List.range (hist.length - start)).foldl
+      (fun acc k => if (aHist hist)[start + k]! == aRaiz r then some (start + k) else acc)
+      none = o at hv ⊢
+    cases o with
+    | none =>
+      intro s h1
+      by_cases hs : s < hist.length
+      · exact hv s h1 hs
+      · rw [List.getElem?_eq_none (by omega)]
+        simp
+    | some v =>
+      obtain ⟨g1, g2, g3, g4⟩ := hv
+      refine ⟨g1, g3, fun s h1 hs => ?_⟩
+      exact g4 s h1 (List.getElem?_eq_some_iff.mp hs).1 hs
+  · have e : hist.length - start = 0 := by omega
+    rw [e]
+    intro s h1
+    rw [List.getElem?_eq_none (by omega)]
+    simp
+
+/-- El criterio con que el modelo deja una raiz tras finalizar el slot
+    `fs`, dicho sobre el historial: aparece en un slot posterior a `f0` y a
+    `fs`. Es `QuedaPura` del teorema 46. -/
+theorem queda_modelo (hist : List tipos.H256) (f0 fs : ℕ) (r : tipos.H256) :
+    (match LeanSpec.Forks.Lstar.State.rootToSlot (aHist hist) (f0 + 1) (aRaiz r) with
+     | some sl => decide (fs < sl)
+     | none => false) = true ↔
+      ∃ s, f0 < s ∧ fs < s ∧ hist[s]? = some r := by
+  have h := rootToSlot_exacta hist (f0 + 1) r
+  generalize LeanSpec.Forks.Lstar.State.rootToSlot (aHist hist) (f0 + 1) (aRaiz r) = o at h ⊢
+  cases o with
+  | none =>
+    constructor
+    · intro hx
+      cases hx
+    · rintro ⟨s, h1, -, h3⟩
+      exact absurd h3 (h s (by omega))
+  | some v =>
+    obtain ⟨g1, g2, g3⟩ := h
+    constructor
+    · intro hx
+      exact ⟨v, by omega, of_decide_eq_true hx, g2⟩
+    · rintro ⟨s, h1, h2, h3⟩
+      have := g3 s (by omega) h3
+      exact decide_eq_true (by omega)
+
+open Classical in
+/-- Quedarse con las entradas del diccionario del modelo que cumplen un
+    criterio sobre la raiz. -/
+theorem rep_filtrar {D D' : Dic} {js : List (LeanSpec.Root × Array Bool)}
+    (h : Rep D js) (P : tipos.H256 → Prop) (pm : LeanSpec.Root → Bool)
+    (hpm : ∀ r, pm (aRaiz r) = true ↔ P r)
+    (hD' : ∀ r, D' r = if P r then D r else none) :
+    Rep D' (js.filter (fun p => pm p.1)) := by
+  obtain ⟨hnd, hin, hout⟩ := h
+  refine ⟨hnd.sublist ((List.filter_sublist).map _), ?_, ?_⟩
+  · intro p hp
+    obtain ⟨hpj, hfil⟩ := List.mem_filter.mp hp
+    obtain ⟨r, v, rfl, hDr⟩ := hin p hpj
+    exact ⟨r, v, rfl, by rw [hD', if_pos ((hpm r).mp hfil)]; exact hDr⟩
+  · intro r v hDr
+    rw [hD'] at hDr
+    by_cases hP : P r
+    · rw [if_pos hP] at hDr
+      exact List.mem_filter.mpr ⟨hout r v hDr, (hpm r).mpr hP⟩
+    · rw [if_neg hP] at hDr
+      cases hDr
+
+/-- La funcion `rootSlot` del modelo y el mapa `rts` del crate deciden lo
+    mismo sobre que raices quedan despues de finalizar un slot. -/
+def Raices (rootSlot : LeanSpec.Root → Option ℕ)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global) : Prop :=
+  ∀ (fs : Std.U64) (r : tipos.H256),
+    (match rootSlot (aRaiz r) with
+     | some sl => decide (fs.val < sl)
+     | none => false) = true ↔ quedaB rts fs r = true
+
+/- ====================================================================
+   Justificar y finalizar, en el modelo.
+   ==================================================================== -/
+
+open Classical in
+/-- Justificar y finalizar, en el modelo: `applyJustification` deja un
+    acumulador que corresponde al estado y al diccionario que deja el
+    crate. -/
+theorem finalizar_modelo (st st4 : tipos.State) (d : tipos.AttestationData)
+    (D D' : Dic) (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (rootSlot : LeanSpec.Root → Option ℕ)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (sb : ssz.SszBitlist 262144#usize)
+    (hacc : Acum st D acc) (hc : VotoCuenta st d)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hbit : sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true)
+    (hf : Finaliza (conJustificado st d sb) d.source d.target)
+    (h4 : st4 = { conJustificado st d sb with latest_finalized := d.source,
+                                              justified_slots := st4.justified_slots })
+    (hb4 : st4.justified_slots.bits.val = sb.bits.val.drop
+      (d.source.slot.val - st.latest_finalized.slot.val))
+    (hD' : ∀ r, D' r = if r = d.target.root then none
+                       else if quedaB rts d.source.slot r = true then D r else none)
+    (hrs : Raices rootSlot rts)
+    (hempate : st.latest_justified.slot.val ≠ d.target.slot.val) :
+    Acum st4 D'
+      (LeanSpec.Forks.Lstar.State.applyJustification rootSlot acc
+        (aCheckpoint d.source) (aCheckpoint d.target)) := by
+  obtain ⟨a1, a2, a3, a4⟩ := hacc
+  have hft : st.latest_finalized.slot.val < d.target.slot.val := hc.2.1.1
+  have e4j : st4.latest_justified = elegido st d.target := by
+    rw [h4]
+    rfl
+  have e4f : st4.latest_finalized = d.source := by
+    rw [h4]
+  -- `h4` nombra a `st4` de los dos lados: `scalar_tac` se pierde con ella.
+  clear h4
+  unfold LeanSpec.Forks.Lstar.State.applyJustification
+  simp only [a1, a2, a3, aCheckpoint]
+  have hcond : aSlot st.latest_finalized.slot < aSlot d.source.slot ∧
+      LeanSpec.Forks.Lstar.State.noJustifiableBetween
+        (UInt64.toNat (aSlot st.latest_finalized.slot))
+        (UInt64.toNat (aSlot d.source.slot)) (UInt64.toNat (aSlot d.target.slot)) = true := by
+    refine ⟨(aSlot_lt _ _).mpr hf.1, ?_⟩
+    rw [aSlot_toNat, aSlot_toNat, aSlot_toNat]
+    exact (sin_justificable_modelo _ _ _ hcota).mpr hf.2
+  rw [if_pos hcond]
+  have hidx : (aSlot st.latest_finalized.slot).justifiedIndexAfter (aSlot d.target.slot) =
+      some (d.target.slot.val - st.latest_finalized.slot.val - 1) := by
+    rw [indice_modelo, if_neg (by omega)]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp only [hidx]
+    apply Array.ext'
+    simp [hb4, hbit, aSlot_toNat]
+  · rw [e4f]
+    rfl
+  · rw [e4j]
+    unfold elegido aCheckpoint
+    by_cases hlt : st.latest_justified.slot.val < d.target.slot.val
+    · have h1 : aSlot st.latest_justified.slot < aSlot d.target.slot := (aSlot_lt _ _).mpr hlt
+      have h2 : d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      rw [if_pos h1, if_pos h2]
+    · have hgt : d.target.slot.val < st.latest_justified.slot.val := by omega
+      have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
+        fun h => hlt ((aSlot_lt _ _).mp h)
+      have h2 : ¬ d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      rw [if_neg h1, if_neg h2]
+  · have hr1 := rep_borrar (D' := fun r => if r = d.target.root then none else D r)
+      a4 d.target.root (fun _ => rfl)
+    refine rep_filtrar hr1 (fun r => quedaB rts d.source.slot r = true)
+      (fun x => match rootSlot x with
+        | some sl => decide (UInt64.toNat (aSlot d.source.slot) < sl)
+        | none => false)
+      (fun r => by rw [aSlot_toNat]; exact hrs d.source.slot r) ?_
+    intro r
+    rw [hD' r]
+    by_cases hrk : r = d.target.root
+    · rw [if_pos hrk]
+      simp [hrk]
+    · rw [if_neg hrk]
+      simp [hrk]
+
+open Classical in
+/-- El caso `finaliza` de `PasoD`, en el modelo. -/
+theorem paso_finaliza_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st4 : tipos.State) (d : tipos.AttestationData)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (vc : Std.Usize) (rootSlot : LeanSpec.Root → Option ℕ)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (bits : List Bool) (D D' : Dic) (sb : ssz.SszBitlist 262144#usize)
+    (hacc : Acum st D acc) (hd : att.data = aDatos d)
+    (hb : att.aggregationBits = bits.toArray)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hc : VotoCuenta st d) (hsi : true ∈ bits)
+    (hdentro : ∀ k, vc.val ≤ k → bits[k]? ≠ some true)
+    (hmas : 2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true)
+    (hbit : sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true)
+    (hf : Finaliza (conJustificado st d sb) d.source d.target)
+    (h4 : st4 = { conJustificado st d sb with latest_finalized := d.source,
+                                              justified_slots := st4.justified_slots })
+    (hb4 : st4.justified_slots.bits.val = sb.bits.val.drop
+      (d.source.slot.val - st.latest_finalized.slot.val))
+    (hD' : ∀ r, D' r = if r = d.target.root then none
+                       else if quedaB rts d.source.slot r = true then D r else none)
+    (hrs : Raices rootSlot rts)
+    (hempate : st.latest_justified.slot.val ≠ d.target.slot.val) :
+    ∃ acc', LeanSpec.Forks.Lstar.State.processAttestation vc.val
+        (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
+      Acum st4 D' acc' := by
+  have hl := acum_enlazado hacc d att hd
+  rw [voto_cuenta_modelo h64 st d acc _ att vc.val rootSlot hl hcota hc]
+  have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
+      bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
+  have hnf' : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
+      (fun i => decide (vc.val ≤ i)) = true := fun h => by
+    obtain ⟨k, k1, k2⟩ := (indices_fuera bits vc.val).mp h
+    exact hdentro k k1 k2
+  have hlk := rep_buscar hacc.2.2.2 d.target.root
+  have hv0 : (LeanSpec.Forks.Lstar.State.lookupVotes acc.justifications
+      (aRaiz d.target.root)).getD (Array.replicate vc.val false) =
+      ((D d.target.root).getD (List.replicate vc.val false)).toArray := by
+    rw [hlk]
+    cases D d.target.root <;> simp
+  refine ⟨LeanSpec.Forks.Lstar.State.applyJustification rootSlot acc
+    (aCheckpoint d.source) (aCheckpoint d.target), ?_,
+    finalizar_modelo st st4 d D D' acc rootSlot rts sb hacc hc hcota hbit hf h4 hb4 hD'
+      hrs hempate⟩
+  unfold cola
+  simp only [hb, hd, aDatos, aCheckpoint]
+  rw [if_neg hne, if_neg hnf', hv0, sumar_modelo, contar_modelo]
+  have hm : ¬ 3 * (agregar ((D d.target.root).getD (List.replicate vc.val false)) bits).count
+      true < 2 * vc.val := Nat.not_lt.mpr hmas
+  rw [if_neg hm]
+
+/- ====================================================================
+   Los ocho casos juntos: una attestation, en el crate y en el modelo.
+   ==================================================================== -/
+
+open Classical in
+/-- Una attestation, en el crate y en el modelo. Si el paso del crate
+    (`PasoD`) no anota error, `processAttestation` del modelo acepta y deja
+    un acumulador que corresponde a lo que deja el crate. Si anota un
+    error, el modelo rechaza. -/
+theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {D D' : Dic} {f' : core.option.Option stf.Error}
+    (h : PasoD rts vc d bits (st, D, none) (st', D', f'))
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (rootSlot : LeanSpec.Root → Option ℕ)
+    (hacc : Acum st D acc) (hd : att.data = aDatos d)
+    (hb : att.aggregationBits = bits.toArray)
+    (hrs : Raices rootSlot rts)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hj : JB.JustBien st) :
+    (f' = none → ∃ acc', LeanSpec.Forks.Lstar.State.processAttestation vc.val
+        (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
+        Acum st' D' acc') ∧
+    (∀ e, f' = some e → ∃ e', LeanSpec.Forks.Lstar.State.processAttestation vc.val
+        (aHist st.historical_block_hashes.items.val) rootSlot acc att = .error e') := by
+  have hl := acum_enlazado hacc d att hd
+  cases h with
+  | descartado _ _ h1 h2 =>
+    exact ⟨fun _ => ⟨acc, voto_descartado_modelo h64 st d acc _ att vc.val rootSlot hl
+      hcota h1 h2, hacc⟩, fun e he => by cases he⟩
+  | invalida _ _ e he =>
+    exact ⟨fun h => (by cases h), fun _ _ => voto_invalida_modelo st d acc _ att vc.val
+      rootSlot hl (UNI.error_invalida he)⟩
+  | sin_participantes _ _ hc hno =>
+    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_sin_participantes_modelo h64 st d acc _
+      att vc.val rootSlot bits hl hcota hc hb hno⟩⟩
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 =>
+    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_bit_fuera_modelo h64 st d acc _
+      att vc.val rootSlot bits hl hcota hc hb hsi ix.val g1 g2⟩⟩
+  | suma _ _ _ hc hsi hdentro hD' hm =>
+    obtain ⟨js', k1, k2⟩ := paso_suma_modelo h64 st d acc _ att vc rootSlot bits D D' hl
+      hcota hc hb hsi hdentro hacc.2.2.2 hD' hm
+    exact ⟨fun _ => ⟨_, k1, hacc.1, hacc.2.1, hacc.2.2.1, k2⟩, fun e he => by cases he⟩
+  | justifica _ _ _ sb hc hsi hdentro hm hbit hD' hnf =>
+    exact ⟨fun _ => paso_justifica_modelo h64 st d acc att vc rootSlot bits D D' sb hacc
+      hd hb hcota hc hsi hdentro hm hbit hD' hnf (sin_empate st d hj hc),
+      fun e he => by cases he⟩
+  | finaliza _ _ _ _ sb hc hsi hdentro hm hbit hf h4 hb4 hD' =>
+    exact ⟨fun _ => paso_finaliza_modelo h64 st _ d acc att vc rootSlot rts bits D D' sb
+      hacc hd hb hcota hc hsi hdentro hm hbit hf h4 hb4 hD' hrs (sin_empate st d hj hc),
+      fun e he => by cases he⟩
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -1082,3 +1468,9 @@ end MOD
 #print axioms MOD.sin_empate
 #print axioms MOD.justificar_modelo
 #print axioms MOD.paso_justifica_modelo
+#print axioms MOD.rootToSlot_exacta
+#print axioms MOD.queda_modelo
+#print axioms MOD.rep_filtrar
+#print axioms MOD.finalizar_modelo
+#print axioms MOD.paso_finaliza_modelo
+#print axioms MOD.paso_modelo
