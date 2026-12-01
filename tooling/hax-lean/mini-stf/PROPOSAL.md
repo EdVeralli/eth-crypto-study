@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are one hundred and fifty-nine here, listed under **What
+about it are. There are one hundred and sixty-four here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,13 +226,13 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (159 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
-| 6 | `159` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1742 jobs).`, then `chequeo de axiomas: ok (164 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (1743 jobs the first time on a clean checkout) |
+| 6 | `164` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean`; step 5 copies that file into the Lean project
 and `lake build` checks all of it. If the build ends green, Lean accepted the
-one hundred and fifty-nine proofs. At the end it prints which axioms each one depends
+one hundred and sixty-four proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -391,13 +391,13 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 17378 | ours — the theorems. |
-| `axiomas.txt` | 2173 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 17693 | ours — the theorems. |
+| `axiomas.txt` | 2289 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 182 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 213 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 218 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 2358 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 2406 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -642,7 +642,7 @@ under **Honest limits**.
 
 ## What you get
 
-`teoremas/ProofObligations.lean` holds one hundred and fifty-nine named results:
+`teoremas/ProofObligations.lean` holds one hundred and sixty-four named results:
 
 | Result | What it is |
 |---|---|
@@ -804,6 +804,11 @@ under **Honest limits**.
 | `SEG.construir_mapa_exacta` | **what is in the vote map built from the state**, with the pending roots not repeating: those roots in order, each with its stretch |
 | `SEG.construir_mapa_votos` | the same entry by entry |
 | `SEG.construir_mapa_alcanzable` | and in every state reachable from genesis, without that hypothesis |
+| `IDA.state_transition_conserva_orden` | the transition preserves the order of the pending roots, accepting or rejecting |
+| `IDA.alcanzable_orden` | in every state reachable from genesis the pending roots are in order |
+| `IDA.ida_y_vuelta` | **building the vote map from the state and serializing it back returns the same state**, with the roots in order and not repeating and the flat list of the matching length |
+| `IDA.ida_y_vuelta_alcanzable` | the same in every reachable state, asking only for the length of the flat list |
+| `IDA.sin_attestations_no_cambia` | **in every reachable state, a block with no attestations leaves `process_attestations` with the state unchanged** |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2710,8 +2715,63 @@ reachable states.
 
 **What is not there.** The case with repeated pending roots: there the last
 occurrence wins, as in the original's `collect`, and that is not stated. No
-state reachable from genesis has them repeated. Nor is it there that building
-the map and serializing it back returns the two lists one started from.
+state reachable from genesis has them repeated. That building the map and
+serializing it back returns the state one started from is in the section that
+follows.
+
+### Building the map and serializing it back leaves the state as it was
+
+**The serialization, exactly** says what `serialize_justifications` writes
+from the map, and the previous section, what map comes out of the state.
+Putting one after the other was missing.
+
+```lean
+theorem ida_y_vuelta (st st' : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
+    (hm : stf.construir_mapa_de_votos st vc = ok m)
+    (hs : stf.serialize_justifications st m vc = ok st')
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hord : RaicesOrdenadas st)
+    (hlen : st.justifications_validators.bits.val.length =
+              st.justifications_roots.items.val.length * vc.val) :
+    st' = st
+```
+
+| Result | What it says |
+|---|---|
+| `IDA.ida_y_vuelta` | with the pending roots in order and not repeating, and the flat list of votes of the matching length, serializing the freshly built map returns the same state |
+| `IDA.ida_y_vuelta_alcanzable` | in a state reachable from genesis the two hypotheses about the roots are not needed; the one about the length remains |
+| `IDA.sin_attestations_no_cambia` | **in every reachable state, a block with no attestations leaves `process_attestations` with the state unchanged**, accepted or rejected |
+| `IDA.alcanzable_orden` | in every reachable state the pending roots are in order |
+| `IDA.state_transition_conserva_orden` | the transition preserves that order, accepting or rejecting |
+
+The order is a new invariant. It follows the mold of the one about roots not
+repeating (**The bound on roots comes from an invariant**) and is easier: what
+the serialization writes is in order whatever the map, and nothing else
+touches the pending roots.
+
+For the roots: the ones that remain are a permutation of the ones there were
+and both lists are in order, so they are the same list. For the bits: place
+`j` is `i * vc + k`, stretch `i` carries the votes of root `i`, and those
+votes are stretch `i` of the list one started from.
+
+`sin_attestations_no_cambia` is the first statement giving the final state of
+`process_attestations` from the list of attestations, and only for the empty
+list. It asks nothing about the length of the flat list: the function's third
+guard checks it.
+
+Negative controls, four. Without asking that the roots be in order, the round
+trip does not close. Without the length of the flat list, neither. Without
+asking that the block come empty, the loop does not reduce. And claiming the
+serialization writes in decreasing order, its lemma does not close.
+
+`ida_y_vuelta` depends on the seven axioms of `serialize_justifications`. The
+other four, on all sixteen.
+
+**What is not there.** That the flat list measures `roots × validators` in
+every reachable state: it is not proved as an invariant. With the roots out
+of order or repeated the round trip does not hold, because the serialization
+sorts them. And for a block with attestations there is still no specification
+function for the final state.
 
 ### What this is against the catalog, stated exactly
 
@@ -2854,6 +2914,8 @@ own properties makes the exercise circular.
 | how many distinct data the block carries, the five results | 3 | 3 | — | — |
 | what is in the vote map built from the state, three results | 3 | 3 | — | — |
 | the same in every reachable state | 16 | 3 | 9 | 4 |
+| the round trip of the vote map | 7 | 3 | 3 | 1 |
+| the order of the pending roots as an invariant, the round trip in every reachable state and the block with no attestations, four results | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -2946,7 +3008,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at one hundred and fifty-nine and there would be no `sorryAx`. So `regenerar.sh`
+stay at one hundred and sixty-four and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

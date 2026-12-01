@@ -60,8 +60,8 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay ciento cincuenta y
-nueve, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+demuestra": se demuestran afirmaciones sobre él. Acá hay ciento sesenta y
+cuatro, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,13 +232,13 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (159 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
-| 6 | `159` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1742 jobs).`, después `chequeo de axiomas: ok (164 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (1743 jobs la primera vez sobre un checkout limpio) |
+| 6 | `164` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean`; el paso 5 copia ese archivo adentro del
 proyecto Lean y `lake build` lo chequea entero. Si el build termina en verde,
-Lean aceptó las ciento cincuenta y nueve demostraciones. Al final imprime de
+Lean aceptó las ciento sesenta y cuatro demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -397,13 +397,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 17378 | nuestro — los teoremas. |
-| `axiomas.txt` | 2173 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 17693 | nuestro — los teoremas. |
+| `axiomas.txt` | 2289 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 182 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 213 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 218 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2358 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2406 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -651,7 +651,7 @@ detalle, y lo que esta comparación no dice, está en
 
 ## Qué recibe
 
-`teoremas/ProofObligations.lean` tiene ciento cincuenta y nueve resultados con nombre:
+`teoremas/ProofObligations.lean` tiene ciento sesenta y cuatro resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -813,6 +813,11 @@ detalle, y lo que esta comparación no dice, está en
 | `SEG.construir_mapa_exacta` | **qué hay en el mapa de votos que se arma desde el estado**, con las raíces pendientes sin repetir: esas raíces en orden, cada una con su tramo |
 | `SEG.construir_mapa_votos` | lo mismo entrada por entrada |
 | `SEG.construir_mapa_alcanzable` | y en todo estado alcanzable desde el génesis, sin esa hipótesis |
+| `IDA.state_transition_conserva_orden` | la transición conserva el orden de las raíces pendientes, acepte o rechace |
+| `IDA.alcanzable_orden` | en todo estado alcanzable desde el génesis las raíces pendientes están en orden |
+| `IDA.ida_y_vuelta` | **armar el mapa de votos desde el estado y volver a serializarlo devuelve el mismo estado**, con las raíces en orden y sin repetir y la lista plana del largo que corresponde |
+| `IDA.ida_y_vuelta_alcanzable` | lo mismo en todo estado alcanzable, pidiendo sólo el largo de la lista plana |
+| `IDA.sin_attestations_no_cambia` | **en todo estado alcanzable, un bloque sin attestations sale de `process_attestations` con el estado igual** |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2711,8 +2716,62 @@ sobre los estados alcanzables.
 **Lo que no está.** El caso con raíces pendientes repetidas: ahí gana la
 última aparición, igual que en el `collect` del original, y eso no está
 enunciado. Ningún estado alcanzable desde el génesis las tiene repetidas.
-Tampoco está que armar el mapa y volver a serializarlo devuelva las dos listas
-de las que se partió.
+Que armar el mapa y volver a serializarlo devuelve el estado del que se partió
+está en la sección que sigue.
+
+### Armar el mapa y volver a serializarlo deja el estado igual
+
+**La serialización, exacta** dice qué escribe `serialize_justifications` a
+partir del mapa, y la sección anterior, qué mapa sale del estado. Faltaba
+ponerlas una después de la otra.
+
+```lean
+theorem ida_y_vuelta (st st' : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
+    (hm : stf.construir_mapa_de_votos st vc = ok m)
+    (hs : stf.serialize_justifications st m vc = ok st')
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hord : RaicesOrdenadas st)
+    (hlen : st.justifications_validators.bits.val.length =
+              st.justifications_roots.items.val.length * vc.val) :
+    st' = st
+```
+
+| Resultado | Qué dice |
+|---|---|
+| `IDA.ida_y_vuelta` | con las raíces pendientes en orden y sin repetir, y la lista plana de votos del largo que corresponde, serializar el mapa recién armado devuelve el mismo estado |
+| `IDA.ida_y_vuelta_alcanzable` | en un estado alcanzable desde el génesis las dos hipótesis sobre las raíces sobran; queda la del largo |
+| `IDA.sin_attestations_no_cambia` | **en todo estado alcanzable, un bloque sin attestations sale de `process_attestations` con el estado igual**, lo acepte o lo rechace |
+| `IDA.alcanzable_orden` | en todo estado alcanzable las raíces pendientes están en orden |
+| `IDA.state_transition_conserva_orden` | la transición conserva ese orden, acepte o rechace |
+
+El orden es un invariante nuevo. Sigue el molde del de las raíces sin repetir
+(**La cota de raíces sale de un invariante**) y es más fácil: lo que escribe la
+serialización está en orden sea cual sea el mapa, y lo demás no toca las raíces
+pendientes.
+
+Para las raíces: las que quedan son permutación de las que había y las dos
+listas están en orden, así que son la misma. Para los bits: el lugar `j` es
+`i * vc + k`, el tramo `i` lleva los votos de la raíz `i`, y esos votos son el
+tramo `i` de la lista de la que se partió.
+
+`sin_attestations_no_cambia` es el primer enunciado que da el estado final de
+`process_attestations` a partir de la lista de attestations, y sólo para la
+lista vacía. No pide nada del largo de la lista plana: lo chequea la tercera
+guarda de la función.
+
+Controles negativos, cuatro. Sin pedir que las raíces estén en orden, la ida y
+vuelta no cierra. Sin el largo de la lista plana, tampoco. Sin pedir que el
+bloque venga vacío, el lazo no se reduce. Y afirmando que la serialización
+escribe en orden decreciente, su lema no cierra.
+
+`ida_y_vuelta` depende de los siete axiomas de `serialize_justifications`. Los
+otros cuatro, de los dieciséis.
+
+**Lo que no está.** Que la lista plana mida `raíces × validadores` en todo
+estado alcanzable: no está demostrado como invariante. Con las raíces
+desordenadas o repetidas la ida y vuelta no vale, porque la serialización las
+ordena. Y para un bloque con attestations sigue sin haber una función de
+especificación del estado final.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -2855,6 +2914,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | cuántos datos distintos trae el bloque, los cinco resultados | 3 | 3 | — | — |
 | qué hay en el mapa de votos armado desde el estado, tres resultados | 3 | 3 | — | — |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
+| la ida y vuelta del mapa de votos | 7 | 3 | 3 | 1 |
+| el orden de las raíces pendientes como invariante, la ida y vuelta en todo estado alcanzable y el bloque sin attestations, cuatro resultados | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -2948,7 +3009,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en ciento
-cincuenta y nueve y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+sesenta y cuatro y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

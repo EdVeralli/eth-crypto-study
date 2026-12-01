@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 30 nov 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y ciento cincuenta y nueve resultados demostrados encima. Veinte son sobre la
+`sorry` y ciento sesenta y cuatro resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -387,7 +387,14 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      repetidos con exactamente esos datos; y el mapa de votos que se arma
      desde el estado tiene las raíces pendientes en orden, cada una con su
      tramo de la lista plana de votos. Esto último pide que las raíces
-     pendientes no se repitan, que vale en todo estado alcanzable.
+     pendientes no se repitan, que vale en todo estado alcanzable;
+   - la ida y vuelta (30 nov, teorema 42, namespace `IDA`, cinco
+     resultados): armar el mapa de votos desde el estado y volver a
+     serializarlo devuelve el mismo estado. Hizo falta un invariante nuevo,
+     que las raíces pendientes están en orden en todo estado alcanzable. De
+     ahí sale el primer enunciado que da el estado final de
+     `process_attestations` a partir de la lista de attestations, para la
+     lista vacía: un bloque sin attestations deja el estado igual.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión y las que habían quedado afuera. No está la meta de fondo: una

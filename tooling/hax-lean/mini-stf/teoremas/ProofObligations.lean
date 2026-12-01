@@ -16968,8 +16968,8 @@ end DAT
    Lo que NO esta: el caso con raices pendientes repetidas. Ahi gana la
    ultima aparicion (es lo que hace `poner`, igual que el `collect` del
    original), y eso no esta enunciado. Ningun estado alcanzable desde el
-   genesis las tiene repetidas. Tampoco esta que armar el mapa y volver a
-   serializarlo devuelva las dos listas de las que se partio.
+   genesis las tiene repetidas. Que armar el mapa y volver a serializarlo
+   devuelve el estado del que se partio esta en el teorema 42.
    =========================================================================== -/
 
 namespace SEG
@@ -17219,6 +17219,316 @@ theorem construir_mapa_alcanzable (st : tipos.State) (ha : GEN.Alcanzable st)
 
 end SEG
 
+/- ===========================================================================
+   Teorema 42 — armar el mapa y volver a serializarlo deja el estado igual
+
+   El teorema 33 dice que escribe `serialize_justifications` a partir del
+   mapa, y el 41 que mapa sale del estado. Faltaba ponerlos uno despues del
+   otro.
+
+   Que se prueba:
+
+   - `state_transition_conserva_orden` y `alcanzable_orden`: la transicion
+     conserva el orden de las raices pendientes, acepte o rechace, y en todo
+     estado alcanzable desde el genesis estan en orden.
+   - `ida_y_vuelta`: si las raices pendientes estan en orden y sin repetir,
+     y la lista plana de votos mide `raices * vc`, serializar el mapa recien
+     armado devuelve EL MISMO estado.
+   - `ida_y_vuelta_alcanzable`: en un estado alcanzable las dos hipotesis
+     sobre las raices sobran; queda la del largo.
+   - `sin_attestations_no_cambia`: en todo estado alcanzable, un bloque sin
+     attestations sale de `process_attestations` con el estado igual, lo
+     acepte o lo rechace. Aca no hay hipotesis sobre el largo: la garantiza
+     la tercera guarda de la funcion.
+
+   Como. El invariante sigue el molde del de las raices sin repetir
+   (`RZ.alcanzable_raices`), y es mas facil: lo que escribe la serializacion
+   esta en orden sea cual sea el mapa. Para las raices: las que quedan son
+   permutacion de las que habia y las dos listas estan en orden, asi que son
+   la misma. Para los bits: el lugar `j` es `i * vc + k`, el tramo `i` lleva
+   los votos de la raiz `i`, y esos votos son el segmento `i` de la lista de
+   la que se partio. El bloque vacio sale de `AttHizo`: en cuatro ramas el
+   estado ya es el mismo, y en la quinta el lazo no da ninguna vuelta.
+
+   Lo que NO esta: que la lista plana mida `raices * validadores` en todo
+   estado alcanzable. No esta demostrado como invariante. Y con las raices
+   desordenadas o repetidas la ida y vuelta no vale: la serializacion las
+   ordena.
+   =========================================================================== -/
+
+namespace IDA
+open mini_stf
+open Std.Tactic
+open ST3 ST7 JS NP NP2 NP3 NP4 NP5 NP6 NP7 NP8 RV GEN MV VC VI HC ORD RZ
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/-- Las raices pendientes del estado estan en orden. -/
+def RaicesOrdenadas (st : tipos.State) : Prop :=
+  st.justifications_roots.items.val.Pairwise ORD.MenorIgual
+
+/-- Lo que escribe `serialize_justifications` esta en orden, sea cual sea
+    el mapa. -/
+theorem serialize_orden_spec (st : tipos.State) (j : mapa.MapaVotos)
+    (vc : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.serialize_justifications st j vc
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas r ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv => (ORD.serialize_escribe_ordenado st v j vc hv).1)
+
+section
+attribute [local spec] ST3.timer_spec ST3.inc_procesadas_spec ST3.contar_datos_spec
+  ST3.hay_raiz_cero_spec RZ.construir_mapa_buenas_spec ST3.construir_rts_spec
+  ST3.ssz_len_spec ST3.bitlist_len_spec serialize_orden_spec
+  RZ.process_attestations_loop_buenas_spec
+
+/-- `process_attestations` conserva el orden, acepte o rechace. -/
+theorem process_attestations_orden_spec (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas state → RaicesOrdenadas r.2 ⌝) ⦄ := by
+  unfold stf.process_attestations
+  hax_mvcgen
+  all_goals try first
+    | rfl
+    | assumption
+    | trivial
+    | exact fun h => h
+    | simp [PostCond.div, PostCond.mayThrow]
+  -- Queda el bloque que un voto invalido corto: no se llego a serializar, y
+  -- el lazo no toca las raices pendientes.
+  rename_i hloop hb
+  unfold RaicesOrdenadas at *
+  rw [hloop.2.1]
+  exact hb
+end
+
+theorem header_orden (state state' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (hb : RaicesOrdenadas state)
+    (h : stf.process_block_header state block = ok (res, state')) :
+    RaicesOrdenadas state' := by
+  have hr : state'.justifications_roots = state.justifications_roots :=
+    (of_triple_mayThrow (header_registro_spec state block) h).2
+  unfold RaicesOrdenadas at *
+  rw [hr]
+  exact hb
+
+theorem slots_orden (state state' : tipos.State) (t : Std.U64)
+    (res : core.result.Result Unit stf.Error) (hb : RaicesOrdenadas state)
+    (h : stf.process_slots state t = ok (res, state')) : RaicesOrdenadas state' := by
+  have hr := (process_slots_no_toca_registro state state' t res h).2
+  unfold RaicesOrdenadas at *
+  rw [hr]
+  exact hb
+
+theorem header_orden_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas state → RaicesOrdenadas r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hb => by
+    obtain ⟨res, st'⟩ := v
+    exact header_orden state st' block res hb hv)
+
+theorem slots_orden_spec (state : tipos.State) (t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas state → RaicesOrdenadas r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hb => by
+    obtain ⟨res, st'⟩ := v
+    exact slots_orden state st' t res hb hv)
+
+section
+attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
+  ST3T.time_block_spec header_orden_spec process_attestations_orden_spec
+
+theorem process_block_orden_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas state → RaicesOrdenadas r.2 ⌝) ⦄ := by
+  unfold stf.process_block
+  hax_mvcgen
+  all_goals first
+    | rfl
+    | assumption
+    | simp_all
+end
+
+section
+attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
+  ST3H.ne_default_spec ST3T.time_transition_spec ST3T.state_hash_spec
+  slots_orden_spec process_block_orden_spec
+
+theorem state_transition_orden_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ RaicesOrdenadas state → RaicesOrdenadas r.2 ⌝) ⦄ := by
+  unfold stf.state_transition
+  hax_mvcgen
+  all_goals first
+    | rfl
+    | assumption
+    | simp_all
+end
+
+/-- La transicion de un bloque conserva el orden de las raices pendientes,
+    acepte el bloque o lo rechace. -/
+theorem state_transition_conserva_orden
+    (state state' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (hb : RaicesOrdenadas state)
+    (h : stf.state_transition state block = ok (res, state')) :
+    RaicesOrdenadas state' :=
+  of_triple_mayThrow (state_transition_orden_spec state block) h hb
+
+/-- En todo estado alcanzable desde el genesis las raices pendientes estan
+    en orden. -/
+theorem alcanzable_orden (st : tipos.State) (ha : Alcanzable st) :
+    RaicesOrdenadas st := by
+  induction ha with
+  | genesis t vs st h =>
+    obtain ⟨-, -, -, -, -, -, -, hroots, -⟩ := of_triple_mayThrow (from_genesis_spec t vs) h
+    unfold RaicesOrdenadas
+    rw [hroots]
+    simp
+  | paso st st' block res _ h ih =>
+    exact state_transition_conserva_orden st st' block res ih h
+
+/- ====================================================================
+   La ida y vuelta.
+   ==================================================================== -/
+
+theorem sszlist_ext {T : Type} {N : Std.Usize} (a b : ssz.SszList T N)
+    (h : a.items.val = b.items.val) : a = b := by
+  cases a
+  cases b
+  simp only [ssz.SszList.mk.injEq]
+  exact Subtype.ext h
+
+theorem bitlist_ext {N : Std.Usize} (a b : ssz.SszBitlist N)
+    (h : a.bits.val = b.bits.val) : a = b := by
+  cases a
+  cases b
+  simp only [ssz.SszBitlist.mk.injEq]
+  exact Subtype.ext h
+
+/-- Los votos de la posicion `q` de un mapa cuyas listas son los segmentos. -/
+theorem votosDe_segmentos (m : mapa.MapaVotos) (bits : List Bool) (n vc : ℕ)
+    (hv : m.valores.val.map (·.val) =
+            (List.range n).map (fun k => SEG.segmento bits k vc)) (q : ℕ) :
+    FIN.votosDe m q = if q < n then SEG.segmento bits q vc else [] := by
+  have e := congrArg (fun l => l[q]?) hv
+  simp only [List.getElem?_map] at e
+  unfold FIN.votosDe
+  rw [e]
+  by_cases hq : q < n
+  · rw [if_pos hq, List.getElem?_range hq]
+    rfl
+  · rw [if_neg hq, List.getElem?_eq_none (by simp; omega)]
+    rfl
+
+/-- Armar el mapa de votos desde el estado y volver a serializarlo deja el
+    estado como estaba. Pide que las raices pendientes esten en orden y sin
+    repetir, y que la lista plana mida `raices * vc`. -/
+theorem ida_y_vuelta (st st' : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
+    (hm : stf.construir_mapa_de_votos st vc = ok m)
+    (hs : stf.serialize_justifications st m vc = ok st')
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (hord : RaicesOrdenadas st)
+    (hlen : st.justifications_validators.bits.val.length =
+              st.justifications_roots.items.val.length * vc.val) :
+    st' = st := by
+  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m hm hnd
+  have hvd := votosDe_segmentos m _ _ _ hv
+  have hvc : ∀ q, (FIN.votosDe m q).length ≤ vc.val := by
+    intro q
+    rw [hvd q]
+    split <;> simp [SEG.segmento]
+  obtain ⟨h1, h2, h3, h4, h5⟩ :=
+    SER.serialize_exacta st st' m vc hs (by rw [hk]; exact hnd) hvc
+  have eR : st'.justifications_roots.items.val = st.justifications_roots.items.val :=
+    List.Perm.eq_of_pairwise
+      (fun a b _ _ hab hba => ORD.menorIgual_antisimetrica hab hba) h2 hord
+      (by rw [← hk]; exact h3)
+  have eB : st'.justifications_validators.bits.val =
+      st.justifications_validators.bits.val := by
+    apply List.ext_getElem?
+    intro j
+    by_cases hj : j < st.justifications_roots.items.val.length * vc.val
+    · have hvcpos : 0 < vc.val := by
+        rcases Nat.eq_zero_or_pos vc.val with h0 | h0
+        · rw [h0] at hj
+          omega
+        · exact h0
+      obtain ⟨i, k, hk', hi, ej⟩ : ∃ i k, k < vc.val ∧
+          i < st.justifications_roots.items.val.length ∧ i * vc.val + k = j :=
+        ⟨j / vc.val, j % vc.val, Nat.mod_lt _ hvcpos,
+          (Nat.div_lt_iff_lt_mul hvcpos).mpr hj,
+          by rw [Nat.mul_comm]; exact Nat.div_add_mod j vc.val⟩
+      subst ej
+      have hroot := List.getElem?_eq_getElem hi
+      have ht := h5 i _ (by rw [eR]; exact hroot) i k (by rw [hk]; exact hroot) hk'
+      rw [hvd i, if_pos hi] at ht
+      have hjB : i * vc.val + k < st.justifications_validators.bits.val.length := by
+        rw [hlen]
+        exact hj
+      have hseg : (SEG.segmento st.justifications_validators.bits.val i vc.val)[k]? =
+          some (decide (st.justifications_validators.bits.val[i * vc.val + k]? =
+            some true)) := by
+        simp [SEG.segmento, hk']
+      rw [ht, hseg, List.getElem?_eq_getElem hjB]
+      simp
+    · rw [List.getElem?_eq_none (by rw [h4, hk]; omega),
+        List.getElem?_eq_none (by rw [hlen]; omega)]
+  rw [h1, sszlist_ext _ _ eR, bitlist_ext _ _ eB]
+
+/-- En todo estado alcanzable desde el genesis, las dos hipotesis sobre las
+    raices sobran. -/
+theorem ida_y_vuelta_alcanzable (st st' : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos) (ha : Alcanzable st)
+    (hm : stf.construir_mapa_de_votos st vc = ok m)
+    (hs : stf.serialize_justifications st m vc = ok st')
+    (hlen : st.justifications_validators.bits.val.length =
+              st.justifications_roots.items.val.length * vc.val) :
+    st' = st :=
+  ida_y_vuelta st st' vc m hm hs (RZ.alcanzable_raices st ha).1
+    (alcanzable_orden st ha) hlen
+
+/-- Con el rango vacio, el lazo de attestations devuelve lo que recibio. -/
+theorem lazo_vacio
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global)
+    (state : tipos.State) (ap : Std.U64) (j : mapa.MapaVotos)
+    (fallo : core.option.Option stf.Error) (a b : Std.Usize) (hab : b.val ≤ a.val) :
+    stf.process_attestations_loop { start := a, «end» := b } state atts vc ap j rts
+      fallo = ok (state, ap, j, fallo) := by
+  obtain ⟨o, it1, hnext, hcasos⟩ := CMP.rango_next_devuelve a b
+  unfold stf.process_attestations_loop
+  rw [loop.eq_1]
+  rcases hcasos with ⟨rfl, hle⟩ | ⟨rfl, hlt, hend, hst⟩
+  · have hb := CMP.vuelta_fin atts vc rts _ it1 state ap j fallo hnext
+    simp only [hb]
+  · omega
+
+/-- Un bloque sin attestations no cambia el estado en `process_attestations`,
+    lo acepte o lo rechace, en todo estado alcanzable desde el genesis. -/
+theorem sin_attestations_no_cambia (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (ha : Alcanzable state) (hvacia : atts.items.val = [])
+    (h : stf.process_attestations state atts = ok (res, st')) : st' = state := by
+  obtain ⟨dist, hdist, hcasos⟩ := CMP.process_attestations_exacta state st' atts res h
+  rcases hcasos with ⟨-, -, e⟩ | ⟨-, -, -, e⟩ | ⟨-, -, -, -, e⟩ | ⟨-, -, -, -, -, e⟩ |
+    ⟨-, -, hlen, -, vc, j0, rts, i1, r, hvc, hj0, hrts, hi1, hloop, hfin⟩
+  · exact e
+  · exact e
+  · exact e
+  · exact e
+  · rw [lazo_vacio atts vc rts state 0#u64 j0 none 0#usize i1
+      (by rw [hi1, hvacia]; simp)] at hloop
+    simp only [RustM.ok.injEq] at hloop
+    subst hloop
+    rcases hfin with ⟨e, he, -, -⟩ | ⟨-, -, hser⟩
+    · cases he
+    · exact ida_y_vuelta_alcanzable state st' vc j0 ha hj0 hser (by rw [hvc]; exact hlen)
+
+end IDA
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -17376,3 +17686,8 @@ end SEG
 #print axioms SEG.construir_mapa_exacta
 #print axioms SEG.construir_mapa_votos
 #print axioms SEG.construir_mapa_alcanzable
+#print axioms IDA.state_transition_conserva_orden
+#print axioms IDA.alcanzable_orden
+#print axioms IDA.ida_y_vuelta
+#print axioms IDA.ida_y_vuelta_alcanzable
+#print axioms IDA.sin_attestations_no_cambia

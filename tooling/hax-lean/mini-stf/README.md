@@ -2352,7 +2352,55 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   claves en el orden inverso.
    > - Lo que NO esta: el mapa con raices pendientes repetidas (gana la
    >   ultima; no lo tiene ningun estado alcanzable); que armar el mapa y
-   >   serializarlo devuelva las dos listas de partida; y la meta de fondo,
-   >   una funcion de especificacion del estado final a partir del bloque.
+   >   serializarlo devuelva las dos listas de partida (hecho despues, en
+   >   la nota que sigue); y la meta de fondo, una funcion de especificacion
+   >   del estado final a partir del bloque.
+   > Segunda nota del 30 nov 2026: **teorema 42: armar el mapa de votos y
+   > volver a serializarlo deja el estado igual**. Cinco resultados; el
+   > paquete pasa de 159 a 164. La base de confianza no cambia.
+   >
+   > - Namespace `IDA`. `ida_y_vuelta`: con las raices pendientes en orden y
+   >   sin repetir, y la lista plana de votos midiendo `raices * vc`,
+   >   `serialize_justifications` sobre el mapa que arma
+   >   `construir_mapa_de_votos` devuelve EL MISMO estado (`st' = st`).
+   > - Hizo falta un invariante nuevo: `RaicesOrdenadas`, las raices
+   >   pendientes en orden (`Pairwise ORD.MenorIgual`). `alcanzable_orden`:
+   >   vale en todo estado alcanzable. Copia el molde de `RaicesBuenas`
+   >   (`RZ.alcanzable_raices`) funcion por funcion, y es mas facil: lo que
+   >   escribe la serializacion esta en orden sea cual sea el mapa
+   >   (`ORD.serialize_escribe_ordenado`), sin hipotesis.
+   > - Las raices: las que quedan son permutacion de las del mapa, que son
+   >   las del estado (teorema 41), y las dos listas estan en orden. Con
+   >   `List.Perm.eq_of_pairwise` y `ORD.menorIgual_antisimetrica` son la
+   >   misma lista.
+   > - Los bits: `List.ext_getElem?`. Un lugar `j` dentro del largo se parte
+   >   en `j / vc` y `j % vc`. `TramoBien` da el bit a partir de `votosDe`, y
+   >   `votosDe_segmentos` dice que `votosDe m i` es el segmento `i`. Si
+   >   `vc = 0` no hay lugares.
+   > - Para pasar de "las dos listas son iguales" a "el estado es igual":
+   >   `sszlist_ext` y `bitlist_ext` (las dos estructuras tienen un solo
+   >   campo), y el primer renglon de `serialize_exacta`, que dice que del
+   >   estado solo cambian esos dos campos.
+   > - `sin_attestations_no_cambia`: en todo estado alcanzable, un bloque sin
+   >   attestations sale de `process_attestations` con el estado igual. Sale
+   >   de `AttHizo` (teorema 39): en las cuatro ramas de rechazo el estado ya
+   >   es el mismo; en la quinta, `lazo_vacio` dice que el lazo no da ninguna
+   >   vuelta y queda la ida y vuelta. El largo de la lista plana lo da la
+   >   tercera guarda, asi que no es hipotesis.
+   > - Es el primer enunciado que da el estado final de
+   >   `process_attestations` a partir de la lista, y solo para la vacia.
+   > - OJO con el orden de argumentos: `CMP.process_attestations_exacta`
+   >   recibe `state state' atts res`, no `state atts res state'`.
+   > - Los lemas auxiliares de `process_attestations` (`timer_spec`,
+   >   `contar_datos_spec`, `ssz_len_spec`...) viven en `ST3`, no en `RZ`.
+   > - Controles negativos, cuatro, con la prueba tal cual esta y la misma
+   >   alterada: la ida y vuelta sin pedir el orden; sin pedir el largo de la
+   >   lista plana; el bloque sin pedir que venga vacio; y la serializacion
+   >   escribiendo en orden decreciente.
+   > - Axiomas: `ida_y_vuelta`, los siete de `serialize_justifications`; los
+   >   otros cuatro, los dieciseis.
+   > - Lo que NO esta: que la lista plana mida `raices * validadores` en todo
+   >   estado alcanzable (no esta como invariante); y la funcion de
+   >   especificacion del estado final para un bloque CON attestations.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
