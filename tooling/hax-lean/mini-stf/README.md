@@ -2640,5 +2640,39 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   empate de slots el modelo conserva el justificado viejo (`<`) y el
    >   codigo toma el target (`>=`). El refinamiento sin condiciones es
    >   falso.
+   > Segunda nota del 1 dic 2026: **teorema 48: las cinco guardas del voto,
+   > contra el modelo**. Seis resultados; el paquete pasa de 198 a 204. La
+   > base de confianza no cambia.
+   >
+   > - `aCheckpoint`, `aDatos`, `aHist`: checkpoints, datos e historial del
+   >   crate como los del modelo. `aRaiz_zero`: la raiz cero es la misma
+   >   (`Subtype.ext`, un `simp` con las definiciones y `rfl`).
+   > - `coincide_modelo`: `liesOnChain` = `CoincideConElHistorial`. El crate
+   >   lee el historial con `(UScalar.cast .Usize slot).val`; por eso pide
+   >   `h64` (`VI.cast_usize_64`). Se prueba por checkpoint (`coincide_uno`)
+   >   y despues los tres `if` del modelo con `split`.
+   > - `regla_modelo`: usa `LeanSpec.Slot.justifiable_iff`, un teorema DEL
+   >   MODELO (delta <= 5, cuadrado o pronico). `Regla` del crate pide
+   >   ademas `delta < 2 ^ 62` para el caso pronico. Coinciden solo con esa
+   >   cota como hipotesis. Es la diferencia del teorema 28, ahora dicha
+   >   contra un objeto formal.
+   > - `Enlazado st d acc hist att`: la misma ventana, el mismo finalizado,
+   >   el mismo historial y los mismos datos de los dos lados.
+   > - `cola`: el final de `processAttestation` del modelo, copiado como
+   >   definicion nuestra. `voto_cuenta_modelo` prueba que con `VotoCuenta`
+   >   el modelo llega exactamente ahi. Sale con `unfold`, reescribir las
+   >   cuatro igualdades de `Enlazado` y un `simp` con las cinco guardas.
+   > - `voto_descartado_modelo`: por casos sobre las dos consultas a la
+   >   ventana (`cases hq : isSlotJustified ...`); los casos de error
+   >   contradicen `no invalida`, y los demas terminan en `.ok acc`.
+   > - `voto_invalida_modelo`: el modelo tambien rechaza. El error del
+   >   modelo y el del crate no se comparan: son tipos distintos.
+   > - Controles negativos, tres: `regla_modelo` sin la cota; el historial
+   >   leido un lugar mas adelante; y el voto descartado sin pedir que no
+   >   invalide el bloque.
+   > - Axiomas: solo de Lean (dos `regla_modelo`, tres los demas).
+   > - Lo que NO esta: lo que hace `cola` (el diccionario de votos, la suma,
+   >   la justificacion con el empate de slots, la finalizacion) y las dos
+   >   puntas.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
