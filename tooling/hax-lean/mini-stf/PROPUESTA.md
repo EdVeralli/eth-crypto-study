@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-once, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+dieciséis, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (211 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `211` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (216 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `216` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas once demostraciones. Al final imprime de
+Lean aceptó las doscientas dieciséis demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -403,13 +403,13 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
 | `teoremas/ProofObligations.lean` | 19997 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 835 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 2693 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ContraLeanSpec.lean` | 1082 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 2715 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 265 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 270 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 2709 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 2745 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -658,7 +658,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos once resultados con nombre:
+doscientos dieciséis resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -872,6 +872,11 @@ doscientos once resultados con nombre:
 | `MOD.paso_sin_participantes_modelo` | en el caso `sin_participantes` de `PasoD`, el modelo rechaza el bloque |
 | `MOD.paso_bit_fuera_modelo` | en el caso `bit_fuera`, el modelo rechaza el bloque |
 | `MOD.paso_suma_modelo` | **en el caso `suma`, el modelo hace lo mismo**: guarda los votos sumados y nada más |
+| `MOD.sin_justificable_modelo` | "no hay slot justificable entre el source y el target", en el modelo, es lo que dice el crate, por debajo de `2^62` |
+| `MOD.rep_borrar` | sacar una raíz del diccionario del modelo es sacarla del nuestro |
+| `MOD.sin_empate` | si el justificado vigente está marcado como justificado, un voto que cuenta no tiene el target en su mismo slot |
+| `MOD.justificar_modelo` | `applyJustification` del modelo deja lo que deja el crate al justificar sin finalizar, si no hay empate de slots |
+| `MOD.paso_justifica_modelo` | **en el caso `justifica`, el modelo hace lo mismo, si no hay empate de slots** |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3216,15 +3221,52 @@ los dos tercios al revés, el caso `suma` no cierra. Y con el error del caso
 Estos siete dependen sólo de axiomas de Lean: `contar_modelo` de dos, los
 otros de los tres.
 
-**Lo que no está.** Los dos casos de `PasoD` que justifican, `justifica` y
+**El cuarto tramo: justificar sin finalizar, y el empate.** El caso
+`justifica` de `PasoD`: se llega a los dos tercios, el target queda justificado
+y su raíz sale del diccionario.
+
+```lean
+def Acum (st : tipos.State) (D : Dic) (acc : LeanSpec.Forks.Lstar.State.JFAcc) : Prop :=
+  acc.justifiedSlots = st.justified_slots.bits.val.toArray ∧
+  acc.latestFinalized = aCheckpoint st.latest_finalized ∧
+  acc.latestJustified = aCheckpoint st.latest_justified ∧
+  Rep D acc.justifications
+```
+
+`Acum st D acc` dice que el acumulador del modelo corresponde al estado y al
+diccionario del crate.
+
+| Resultado | Qué dice |
+|---|---|
+| `MOD.paso_justifica_modelo` | en el caso `justifica`, el modelo acepta el voto y deja un acumulador que corresponde al estado y al diccionario que deja el crate, **si no hay empate de slots** |
+| `MOD.justificar_modelo` | lo mismo, sobre `applyJustification` del modelo |
+| `MOD.sin_empate` | si el justificado vigente está marcado como justificado, un voto que cuenta no puede tener el target en su mismo slot |
+| `MOD.sin_justificable_modelo` | "no hay slot justificable entre el source y el target" del modelo es lo que dice el crate, por debajo de `2^62` |
+| `MOD.rep_borrar` | sacar una raíz del diccionario del modelo es sacarla del nuestro |
+
+**El empate es una diferencia real, y acá queda como hipótesis.** Al
+justificar, el modelo se queda con el target sólo si su slot es mayor que el
+del justificado vigente; el código de ustedes, si es mayor o igual. Con los dos
+slots iguales dejan checkpoints distintos, y el enunciado sin esa hipótesis es
+falso. `sin_empate` dice de dónde saldría que no pasa: de un invariante, que el
+slot del justificado vigente esté marcado en la ventana de slots justificados.
+Ese invariante parece valer en los estados alcanzables, pero no está
+demostrado.
+
+Controles negativos, cuatro más. Sin la hipótesis del empate,
+`justificar_modelo` no cierra, y falla justo en el caso de slots iguales. Sin
+la cota de `2^62` no cierra la condición de finalización. Afirmando que sacar
+una raíz no cambia el diccionario, tampoco. Y sin pedir que el justificado
+vigente esté marcado, no se puede excluir el empate.
+
+Estos cinco dependen sólo de axiomas de Lean: `sin_justificable_modelo` de dos,
+los otros de los tres.
+
+**Lo que no está.** El invariante que descargaría el empate. El caso
 `finaliza`, y las dos puntas; recién después viene el enunciado sobre
 `process_attestations` entera. El error con que el modelo rechaza no se
 compara con el del crate: son tipos distintos, y el del modelo no lleva el
-índice. Y hay otra diferencia que el puente va a tener que tratar, la misma de
-**El reemplazo de checkpoint**: ante un empate de slots el modelo conserva el
-justificado viejo y el código de ustedes toma el target. El refinamiento sin
-condiciones es falso; va a llevar una hipótesis, o un invariante que la
-descargue en los estados alcanzables.
+índice.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -3391,6 +3433,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | el puente: la raíz cero, la coincidencia con el historial y las cinco guardas juntas, cinco resultados | 3 | 3 | — | — |
 | el puente: el conteo de votos, en el modelo | 2 | 2 | — | — |
 | el puente: la suma, el diccionario y tres casos de `PasoD`, seis resultados | 3 | 3 | — | — |
+| el puente: la condición de finalización, en el modelo | 2 | 2 | — | — |
+| el puente: sacar una raíz, el empate y el caso `justifica`, cuatro resultados | 3 | 3 | — | — |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
@@ -3485,7 +3529,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-once y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+dieciséis y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos once resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos dieciséis resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -437,14 +437,20 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      conteo del modelo son los del crate; `Rep` relaciona el diccionario de
      votos del modelo con el nuestro; y en tres de los ocho casos de `PasoD`
      —sin participantes, un participante que no es validador, y sumar sin
-     llegar a los dos tercios— el modelo hace lo mismo.
+     llegar a los dos tercios— el modelo hace lo mismo;
+   - justificar sin finalizar, contra el modelo (1 dic, teorema 50, cinco
+     resultados): el modelo deja lo mismo que el crate, con una hipótesis
+     que es una diferencia real: que el target y el justificado vigente no
+     tengan el mismo slot. Con slots iguales el modelo conserva el
+     justificado viejo y el crate toma el target. `sin_empate` muestra que
+     la hipótesis saldría de un invariante que todavía no está demostrado.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
    diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   resto del puente contra el modelo de la especificación —la justificación,
-   la finalización y las dos puntas—, y con él el teorema de que si el bloque es válido según la
+   resto del puente contra el modelo de la especificación —el invariante
+   que descarga el empate, la finalización y las dos puntas—, y con él el teorema de que si el bloque es válido según la
    especificación, se acepta. Hay una diferencia conocida que el puente tiene
    que tratar: ante un empate de slots el modelo conserva el justificado
    viejo y el código de ethlambda toma el target.

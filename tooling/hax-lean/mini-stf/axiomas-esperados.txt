@@ -51,7 +51,7 @@ supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.has
 supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (211) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (216) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -263,3 +263,8 @@ MOD.rep_insertar: Classical.choice, Quot.sound, propext
 MOD.paso_sin_participantes_modelo: Classical.choice, Quot.sound, propext
 MOD.paso_bit_fuera_modelo: Classical.choice, Quot.sound, propext
 MOD.paso_suma_modelo: Classical.choice, Quot.sound, propext
+MOD.sin_justificable_modelo: Quot.sound, propext
+MOD.rep_borrar: Classical.choice, Quot.sound, propext
+MOD.sin_empate: Classical.choice, Quot.sound, propext
+MOD.justificar_modelo: Classical.choice, Quot.sound, propext
+MOD.paso_justifica_modelo: Classical.choice, Quot.sound, propext

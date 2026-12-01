@@ -2705,5 +2705,41 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: `justifica` y `finaliza` (ahi aparece el empate de
    >   slots) y las dos puntas. Los errores no se comparan: el del modelo
    >   para un bit fuera de rango no lleva el indice.
+   > Cuarta nota del 1 dic 2026: **teorema 50: justificar sin finalizar,
+   > contra el modelo, y el empate de slots**. Cinco resultados; el paquete
+   > pasa de 211 a 216. La base de confianza no cambia.
+   >
+   > - `sin_justificable_modelo`: `noJustifiableBetween` del modelo es "no
+   >   `HayJustificable`" del teorema 31, con `tgt - f < 2 ^ 62`. El modelo
+   >   recorre `range (tgt - src - 1)` con `src + 1 + k`; el slot del crate
+   >   es ese mismo numero.
+   > - `rep_borrar`: `eraseVotes` es sacar la raiz del diccionario.
+   > - `Acum st D acc`: la relacion entre el acumulador del modelo y el
+   >   estado + diccionario del crate. Reemplaza a `Enlazado` como relacion
+   >   de simulacion (`acum_enlazado` da el segundo a partir del primero).
+   > - `justificar_modelo`: `applyJustification` sin finalizar. Cuatro
+   >   campos: la ventana (`setIfInBounds` es `List.set`), el finalizado
+   >   (`rfl`), el justificado y el diccionario.
+   > - EL EMPATE. Modelo: `if lj.slot < tgt.slot then tgt else lj`. Crate
+   >   (`elegido`): `if tgt.slot >= lj.slot then tgt else lj`. Con slots
+   >   iguales, distintos. La prueba separa `lj < tgt` y `tgt < lj`; el caso
+   >   igual lo excluye la hipotesis `hempate`. El control negativo sin
+   >   `hempate` falla justo en ese `omega`.
+   > - `sin_empate`: `Justificado st lj.slot` + `VotoCuenta` da que no hay
+   >   empate (el target esta `SinJustificar`: su bit es `false`). O sea: el
+   >   empate se descarga con el invariante "el slot del justificado vigente
+   >   esta marcado en la ventana".
+   > - Ese invariante NO esta demostrado. Bosquejo de por que valdria: el
+   >   genesis tiene los dos slots en cero; `process_slots` no toca nada de
+   >   eso; el header extiende la ventana con `false` sin tocar lo que
+   >   habia; justificar prende el bit del target; finalizar corre la
+   >   ventana y el indice se corre igual. Se podria probar sobre `PasoD`,
+   >   que ya es puro.
+   > - Controles negativos, cuatro: sin `hempate`; sin la cota en la
+   >   condicion de finalizacion; `rep_borrar` sin sacar nada; y
+   >   `sin_empate` sin el invariante.
+   > - Axiomas: solo de Lean (dos `sin_justificable_modelo`, tres los demas).
+   > - Lo que NO esta: el invariante del empate, el caso `finaliza` y las
+   >   dos puntas.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

@@ -813,6 +813,248 @@ theorem paso_suma_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 50 — justificar sin finalizar, contra el modelo, y el empate
+
+   Cuarto tramo del puente: el caso `justifica` de `PasoD`. Se llega a los
+   dos tercios, el target queda justificado y su raiz sale del diccionario.
+
+   Que se prueba:
+
+   - `sin_justificable_modelo`: "no hay slot justificable entre el source y
+     el target" del modelo es lo que dice el crate, por debajo de `2 ^ 62`.
+   - `rep_borrar`: sacar una raiz del diccionario del modelo es sacarla del
+     nuestro.
+   - `Acum st D acc`: el acumulador del modelo corresponde al estado `st` y
+     al diccionario `D`. La misma ventana, los mismos dos checkpoints, y un
+     diccionario que representa a `D`.
+   - `justificar_modelo`: `applyJustification` del modelo deja un acumulador
+     que corresponde al estado que deja el crate. `paso_justifica_modelo`:
+     lo mismo desde `processAttestation`.
+   - `sin_empate`: si el justificado vigente esta marcado como justificado,
+     un voto que cuenta no puede tener el target en su mismo slot.
+
+   EL EMPATE. Al justificar, el modelo se queda con el target solo si su
+   slot es MAYOR que el del justificado vigente; el crate, si es mayor O
+   IGUAL. Con los dos slots iguales dejan checkpoints distintos. Por eso
+   `justificar_modelo` pide `hempate`: que los slots sean distintos. Sin esa
+   hipotesis el enunciado es falso. `sin_empate` dice de donde saldria: de
+   un invariante, que el slot del justificado vigente este marcado en la
+   ventana. Ese invariante NO esta demostrado.
+
+   Lo que NO esta: ese invariante; el caso `finaliza`; y las dos puntas.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   La condicion de finalizacion, y sacar una raiz.
+   ==================================================================== -/
+
+/-- Por debajo de `2 ^ 62`, la regla del modelo sobre una distancia es
+    `Regla`. -/
+theorem regla_delta (δ : ℕ) (h : δ < 2 ^ 62) :
+    LeanSpec.Slot.justifiableDelta δ = true ↔ Regla δ := by
+  rw [LeanSpec.Slot.justifiableDelta_iff]
+  unfold Regla
+  constructor
+  · rintro (h1 | h1 | h1)
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+    · exact Or.inr (Or.inr ⟨h, h1⟩)
+  · rintro (h1 | h1 | ⟨-, h1⟩)
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+    · exact Or.inr (Or.inr h1)
+
+/-- "No hay slot justificable entre el source y el target", en el modelo, es
+    lo que dice el crate. -/
+theorem sin_justificable_modelo (f src tgt : ℕ) (hc : tgt - f < 2 ^ 62) :
+    LeanSpec.Forks.Lstar.State.noJustifiableBetween f src tgt = true ↔
+      ¬ HayJustificable (src + 1) tgt f := by
+  unfold LeanSpec.Forks.Lstar.State.noJustifiableBetween HayJustificable
+  simp only [List.all_eq_true, List.mem_range]
+  constructor
+  · rintro hall ⟨slot, h1, h2, h3, h4⟩
+    have hk := hall (slot - src - 1) (by omega)
+    have e : src + 1 + (slot - src - 1) = slot := by omega
+    simp only [e] at hk
+    rw [if_neg (by omega)] at hk
+    have hj := (regla_delta (slot - f) (by omega)).mpr h4
+    rw [hj] at hk
+    cases hk
+  · intro hno k hk
+    by_cases hlt : src + 1 + k < f
+    · simp [hlt]
+    · simp only [hlt, if_false, Bool.not_eq_true']
+      cases hj : LeanSpec.Slot.justifiableDelta (src + 1 + k - f) with
+      | false => rfl
+      | true =>
+        exact absurd ⟨src + 1 + k, by omega, by omega, by omega,
+          (regla_delta _ (by omega)).mp hj⟩ hno
+
+open Classical in
+/-- Sacar una raiz del diccionario del modelo: representa al nuestro sin
+    esa raiz. -/
+theorem rep_borrar {D D' : Dic} {js : List (LeanSpec.Root × Array Bool)}
+    (h : Rep D js) (k : tipos.H256)
+    (hD' : ∀ r, D' r = if r = k then none else D r) :
+    Rep D' (LeanSpec.Forks.Lstar.State.eraseVotes js (aRaiz k)) := by
+  obtain ⟨hnd, hin, hout⟩ := h
+  unfold LeanSpec.Forks.Lstar.State.eraseVotes
+  refine ⟨hnd.sublist ((List.filter_sublist).map _), ?_, ?_⟩
+  · intro p hp
+    obtain ⟨hpj, hfil⟩ := List.mem_filter.mp hp
+    obtain ⟨r, v, rfl, hDr⟩ := hin p hpj
+    have hrk : r ≠ k := by
+      intro e
+      subst e
+      simp at hfil
+    exact ⟨r, v, rfl, by rw [hD', if_neg hrk]; exact hDr⟩
+  · intro r v hDr
+    rw [hD'] at hDr
+    by_cases hrk : r = k
+    · rw [if_pos hrk] at hDr
+      cases hDr
+    · rw [if_neg hrk] at hDr
+      refine List.mem_filter.mpr ⟨hout r v hDr, ?_⟩
+      have hne : ¬ (aRaiz r == aRaiz k) = true := fun h => hrk ((aRaiz_beq r k).mp h)
+      simpa using hne
+
+/- ====================================================================
+   El acumulador del modelo y el estado del crate.
+   ==================================================================== -/
+
+/-- El acumulador del modelo corresponde al estado `st` y al diccionario
+    `D`: la misma ventana, los mismos dos checkpoints, y un diccionario que
+    representa a `D`. -/
+def Acum (st : tipos.State) (D : Dic) (acc : LeanSpec.Forks.Lstar.State.JFAcc) : Prop :=
+  acc.justifiedSlots = st.justified_slots.bits.val.toArray ∧
+  acc.latestFinalized = aCheckpoint st.latest_finalized ∧
+  acc.latestJustified = aCheckpoint st.latest_justified ∧
+  Rep D acc.justifications
+
+theorem acum_enlazado {st : tipos.State} {D : Dic}
+    {acc : LeanSpec.Forks.Lstar.State.JFAcc} (h : Acum st D acc)
+    (d : tipos.AttestationData) (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (hd : att.data = aDatos d) :
+    Enlazado st d acc (aHist st.historical_block_hashes.items.val) att :=
+  ⟨h.1, by rw [h.2.1]; rfl, rfl, hd⟩
+
+/-- Con un voto que cuenta, el slot del target no es el del justificado
+    vigente, si el justificado vigente esta marcado como justificado. -/
+theorem sin_empate (st : tipos.State) (d : tipos.AttestationData)
+    (hj : Justificado st st.latest_justified.slot.val) (hc : VotoCuenta st d) :
+    st.latest_justified.slot.val ≠ d.target.slot.val := by
+  intro e
+  obtain ⟨g1, g2⟩ := hc.2.1
+  rw [e] at hj
+  rcases hj with h | h
+  · omega
+  · rw [g2] at h
+    cases h
+
+open Classical in
+/-- Justificar sin finalizar, en el modelo: `applyJustification` deja un
+    acumulador que corresponde al estado que deja el crate. Pide que no
+    haya empate de slots entre el target y el justificado vigente. -/
+theorem justificar_modelo (st : tipos.State) (d : tipos.AttestationData)
+    (D D' : Dic) (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (rootSlot : LeanSpec.Root → Option ℕ) (sb : ssz.SszBitlist 262144#usize)
+    (hacc : Acum st D acc) (hc : VotoCuenta st d)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hbit : sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true)
+    (hD' : ∀ r, D' r = if r = d.target.root then none else D r)
+    (hnf : ¬ Finaliza (conJustificado st d sb) d.source d.target)
+    (hempate : st.latest_justified.slot.val ≠ d.target.slot.val) :
+    Acum (conJustificado st d sb) D'
+      (LeanSpec.Forks.Lstar.State.applyJustification rootSlot acc
+        (aCheckpoint d.source) (aCheckpoint d.target)) := by
+  obtain ⟨a1, a2, a3, a4⟩ := hacc
+  unfold LeanSpec.Forks.Lstar.State.applyJustification
+  simp only [a1, a2, a3, aCheckpoint]
+  have hft : st.latest_finalized.slot.val < d.target.slot.val := hc.2.1.1
+  have hcond : ¬ (aSlot st.latest_finalized.slot < aSlot d.source.slot ∧
+      LeanSpec.Forks.Lstar.State.noJustifiableBetween
+        (UInt64.toNat (aSlot st.latest_finalized.slot))
+        (UInt64.toNat (aSlot d.source.slot)) (UInt64.toNat (aSlot d.target.slot)) = true) := by
+    rintro ⟨h1, h2⟩
+    rw [aSlot_toNat, aSlot_toNat, aSlot_toNat] at h2
+    exact hnf ⟨(aSlot_lt _ _).mp h1, (sin_justificable_modelo _ _ _ hcota).mp h2⟩
+  rw [if_neg hcond]
+  have hidx : (aSlot st.latest_finalized.slot).justifiedIndexAfter (aSlot d.target.slot) =
+      some (d.target.slot.val - st.latest_finalized.slot.val - 1) := by
+    rw [indice_modelo, if_neg (by omega)]
+  refine ⟨?_, rfl, ?_, rep_borrar a4 d.target.root hD'⟩
+  · simp only [hidx]
+    apply Array.ext'
+    simp [conJustificado, hbit]
+  · have e : (conJustificado st d sb).latest_justified = elegido st d.target := rfl
+    rw [e]
+    unfold elegido aCheckpoint
+    by_cases hlt : st.latest_justified.slot.val < d.target.slot.val
+    · have h1 : aSlot st.latest_justified.slot < aSlot d.target.slot := (aSlot_lt _ _).mpr hlt
+      have h2 : d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      simp only [h1, h2, if_true]
+    · have hgt : d.target.slot.val < st.latest_justified.slot.val := by omega
+      have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
+        fun h => hlt ((aSlot_lt _ _).mp h)
+      have h2 : ¬ d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      simp only [h1, h2, if_false]
+
+open Classical in
+/-- El caso `justifica` de `PasoD`, en el modelo: acepta el voto y deja un
+    acumulador que corresponde al estado y al diccionario que deja el crate.
+    Pide que no haya empate de slots. -/
+theorem paso_justifica_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st : tipos.State) (d : tipos.AttestationData)
+    (acc : LeanSpec.Forks.Lstar.State.JFAcc)
+    (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (vc : Std.Usize) (rootSlot : LeanSpec.Root → Option ℕ) (bits : List Bool)
+    (D D' : Dic) (sb : ssz.SszBitlist 262144#usize)
+    (hacc : Acum st D acc) (hd : att.data = aDatos d)
+    (hb : att.aggregationBits = bits.toArray)
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
+    (hc : VotoCuenta st d) (hsi : true ∈ bits)
+    (hdentro : ∀ k, vc.val ≤ k → bits[k]? ≠ some true)
+    (hmas : 2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true)
+    (hbit : sb.bits.val = st.justified_slots.bits.val.set
+      (d.target.slot.val - st.latest_finalized.slot.val - 1) true)
+    (hD' : ∀ r, D' r = if r = d.target.root then none else D r)
+    (hnf : ¬ Finaliza (conJustificado st d sb) d.source d.target)
+    (hempate : st.latest_justified.slot.val ≠ d.target.slot.val) :
+    ∃ acc', LeanSpec.Forks.Lstar.State.processAttestation vc.val
+        (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
+      Acum (conJustificado st d sb) D' acc' := by
+  have hl := acum_enlazado hacc d att hd
+  rw [voto_cuenta_modelo h64 st d acc _ att vc.val rootSlot hl hcota hc]
+  have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
+      bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
+  have hnf' : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
+      (fun i => decide (vc.val ≤ i)) = true := fun h => by
+    obtain ⟨k, k1, k2⟩ := (indices_fuera bits vc.val).mp h
+    exact hdentro k k1 k2
+  have hlk := rep_buscar hacc.2.2.2 d.target.root
+  have hv0 : (LeanSpec.Forks.Lstar.State.lookupVotes acc.justifications
+      (aRaiz d.target.root)).getD (Array.replicate vc.val false) =
+      ((D d.target.root).getD (List.replicate vc.val false)).toArray := by
+    rw [hlk]
+    cases D d.target.root <;> simp
+  refine ⟨LeanSpec.Forks.Lstar.State.applyJustification rootSlot acc
+    (aCheckpoint d.source) (aCheckpoint d.target), ?_,
+    justificar_modelo st d D D' acc rootSlot sb hacc hc hcota hbit hD' hnf hempate⟩
+  unfold cola
+  simp only [hb, hd, aDatos, aCheckpoint]
+  rw [if_neg hne, if_neg hnf', hv0, sumar_modelo, contar_modelo]
+  have hm : ¬ 3 * (agregar ((D d.target.root).getD (List.replicate vc.val false)) bits).count
+      true < 2 * vc.val := Nat.not_lt.mpr hmas
+  rw [if_neg hm]
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -833,3 +1075,8 @@ end MOD
 #print axioms MOD.paso_sin_participantes_modelo
 #print axioms MOD.paso_bit_fuera_modelo
 #print axioms MOD.paso_suma_modelo
+#print axioms MOD.sin_justificable_modelo
+#print axioms MOD.rep_borrar
+#print axioms MOD.sin_empate
+#print axioms MOD.justificar_modelo
+#print axioms MOD.paso_justifica_modelo
