@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Una sola operacion: los tests de Rust, la extraccion a Lean, el build de
 # Lean y el chequeo de la base de confianza. Si algo falla, corta y devuelve
-# distinto de cero. Es exactamente lo que corre el CI
-# (.github/workflows/mini-stf.yml), y sirve igual a mano.
+# distinto de cero.
 #
 # Se corre ADENTRO del contenedor, desde /work:
 #     bash verificar.sh

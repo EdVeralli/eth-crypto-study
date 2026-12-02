@@ -352,11 +352,12 @@ cargo test
 
 Eighteen pass.
 
-### All together, and in CI
+### All together
 
 The review asked two things about the axiom check: that it stop the build, and
 that it run in CI together with the rest, as a single operation. The first has
-been there since 27 Nov. The second is this.
+been there since 27 Nov. Of the second, the single operation is there, and CI
+is not.
 
 ```bash
 bash verificar.sh
@@ -367,21 +368,16 @@ checks the trust base. It stops at the first step that fails and returns
 non-zero. It does nothing those two commands do not do; it puts them together
 so that "everything is fine" is a single exit code.
 
-The workflow `.github/workflows/mini-stf.yml`, at the root of the repository,
-builds the image from the `Dockerfile` on a clean checkout and runs that same
-command. It fires on every push to `master` or pull request that touches the
-crate, the `Dockerfile` or the workflow. It fails if a Rust test fails, if the
-extraction or the Lean build fail, if a `sorry` is left, or if the trust base
-is not the one in `axiomas-esperados.txt`: an axiom that was not there, a
-result that changes what it depends on, one that is missing or extra.
+We did not put it in CI. This package is a minimum product: a CI adds nothing
+to what is proved, and every run would have to build the image and download
+Mathlib from scratch. If you want it in yours it is one step: build the image
+from the `Dockerfile` and run that command inside.
 
-What was checked here, on 2 Dec, before uploading it: the same command on a
-clean clone of the repository, with no `proofs/` and no Lean dependencies
-downloaded. It gave eighteen tests, `Build completed successfully (1759
-jobs).`, the axiom check at `ok` with 277 results, and exit 0. With a Rust
-test broken on purpose, the command exits with an error and does not get to
-build Lean. What could not be checked from here is the run on GitHub's
-servers: that shows in the repository's Actions tab.
+What was checked, on 2 Dec: the same command on a clean clone of the
+repository, with no `proofs/` and no Lean dependencies downloaded. It gave
+eighteen tests, `Build completed successfully (1759 jobs).`, the axiom check
+at `ok` with 277 results, and exit 0. With a Rust test broken on purpose, the
+command exits with an error and does not get to build Lean.
 
 ### The comparison against your crate
 
@@ -423,7 +419,7 @@ Everything, with line counts as shipped.
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
 | `regenerar.sh` | 81 | ours — extract, restore, add the model of the spec, build, check the trust base. |
-| `verificar.sh` | 26 | ours — a single operation: the Rust tests and `regenerar.sh`. It is what CI runs. |
+| `verificar.sh` | 25 | ours — a single operation: the Rust tests and `regenerar.sh`. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
@@ -434,7 +430,7 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 331 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3254 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3267 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |

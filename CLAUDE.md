@@ -113,8 +113,8 @@ mediciones de costo contra ethlambda (`medir.sh`, 29 nov 2026): si un cambio
 toca un loop de `mini-stf`, hay que volver a medir.
 
 `verificar.sh` (2 dic 2026) junta `cargo test` y `regenerar.sh` en un solo
-comando, y es lo que corre el CI (`.github/workflows/mini-stf.yml`) en cada
-push que toca el crate.
+comando. No hay CI para este paquete, a propósito: es un producto mínimo y
+una CI no agrega nada a lo demostrado.
 
 Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
 tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29

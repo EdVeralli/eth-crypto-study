@@ -1,6 +1,6 @@
 # Respuesta a la revisión de `mini-stf`, punto por punto
 
-Estado al **2 dic 2026**, commit `4abaabb` de `master`.
+Estado al **2 dic 2026**.
 
 Este documento recorre la revisión que nos devolvieron el 26 nov 2026, en el
 mismo orden y con los mismos números, y dice para cada punto qué objetaba, qué
@@ -18,13 +18,13 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 |---|---|---|
 | 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
 | 2 | La regresión de rendimiento estaba subestimada | **Resuelto en parte.** Queda un caso cuadrático |
-| 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto.** Falta ver en verde la primera corrida en GitHub |
+| 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
 | 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto** (texto) |
 | 7 | `ST-5` no debía contarse como transferida | **Resuelto** (texto) |
 | — | Cinco mejoras para el código de ethlambda | Son de ustedes. Tres tienen ahora un teorema que las respalda |
-| — | Mantenimiento y reproducibilidad | Cuatro de seis hechas. Faltan el digest de Docker y partir el archivo de teoremas |
+| — | Mantenimiento y reproducibilidad | Dos de seis hechas y dos en parte. Faltan el digest de Docker y partir el archivo de teoremas |
 
 ## Hallazgos principales
 
@@ -130,15 +130,14 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   Falla también ante un `sorry` y ante una declaración `axiom` u `opaque`
   nueva en los archivos escritos a mano.
 - `verificar.sh`: tests de Rust, extracción, build de Lean y chequeo de
-  axiomas en un solo comando, con un solo código de salida.
-- El workflow `.github/workflows/mini-stf.yml`, que corre ese comando sobre un
-  checkout limpio en cada push o pull request que toque el crate.
+  axiomas en un solo comando, con un solo código de salida. Probado sobre un
+  clon limpio del repositorio: 18 tests, build de 1759 jobs, 277 resultados,
+  salida 0. Con un test roto a propósito, sale con error.
 
-**Qué quedó sin resolver.** El comando está probado sobre un clon limpio del
-repositorio (18 tests, build de 1759 jobs, 277 resultados, salida 0; con un
-test roto a propósito, sale con error). El workflow se subió el 2 dic y su
-primera corrida en GitHub estaba en curso al escribir esto: hasta verla en
-verde, la parte de CI está hecha pero no confirmada.
+**Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
+mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.
+Si la quieren en la suya es un paso: armar la imagen del `Dockerfile` y correr
+`bash verificar.sh` adentro.
 
 ### 4. Cobertura de seguridad y terminación, no de corrección funcional
 
@@ -284,14 +283,14 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
 | Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 20.733 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
-| Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho** el 2 dic. Ver el punto 3 |
+| Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
 ## El orden de trabajo que recomendaba la revisión
 
 | # | Paso | Estado |
 |---|---|---|
 | 1 | Equivalencia diferencial y tests faltantes | Hecho |
-| 2 | Lista permitida de axiomas en CI | Hecho; falta ver la primera corrida en GitHub |
+| 2 | Lista permitida de axiomas en CI | La lista permitida, hecha, y frena el build. En CI no está |
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
@@ -303,7 +302,7 @@ De nuestro lado:
 
 1. El caso cuadrático con raíces pendientes desordenadas, y `sin` y `filtrado`
    que copian el mapa (punto 2).
-2. Ver en verde la primera corrida del workflow en GitHub (punto 3).
+2. La CI, que decidimos no poner en un producto mínimo (punto 3).
 3. La imagen de Docker por digest (mantenimiento).
 4. Partir `ProofObligations.lean` en módulos (mantenimiento).
 5. Un chequeo automático de los hashes de los archivos copiados

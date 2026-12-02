@@ -3250,5 +3250,18 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   mirar es el espacio en disco y el tiempo (`timeout-minutes: 180`).
    > - Tropiezo: la sesion se corto a mitad de la primera prueba y se
    >   perdieron `$TMPDIR` y el clon. Se rehizo entera.
+   > Segunda nota del 2 dic 2026: **se saco el workflow de CI**. La nota
+   > anterior queda como registro de lo que se hizo; esto la corrige.
+   >
+   > - Decision: este paquete es un producto minimo, y una CI no agrega
+   >   nada a lo demostrado. Hace lo mismo que `bash verificar.sh` a mano.
+   > - Se borro `.github/workflows/mini-stf.yml`. Estuvo en `master` un
+   >   solo commit (`4abaabb`); su unica corrida en GitHub no llego a
+   >   terminar antes de sacarlo.
+   > - Queda `verificar.sh`, sin cambios de fondo: tests de Rust y
+   >   `regenerar.sh`, un solo codigo de salida. Y queda lo probado: sobre
+   >   un clon limpio da 18 tests, 1759 jobs, 277 resultados y salida 0.
+   > - En la respuesta a la revision el punto 3 queda asi: el chequeo que
+   >   frena el build esta, el comando unico esta, la CI no.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
