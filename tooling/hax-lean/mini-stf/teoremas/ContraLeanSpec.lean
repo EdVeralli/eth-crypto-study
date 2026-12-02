@@ -3527,6 +3527,231 @@ theorem transicion_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 60 — `AnclaBien` vale en todo estado alcanzable
+
+   Cierra la hipotesis que le quedaba al teorema 59 sobre estados
+   alcanzables. Es un hecho del crate solo; esta en este archivo porque
+   `AnclaBien` se definio aca.
+
+   Que se prueba:
+
+   - `process_block_hizo`, `state_transition_hizo`: que estado dejan esas
+     dos funciones, acepten o rechacen. El de la ultima parte que corrio.
+   - `header_ancla`: el header conserva `AnclaBien`, acepte o rechace; y si
+     acepta, el ultimo header queda en un slot mayor que 0.
+   - `transicion_ancla`: la transicion de un bloque conserva `AnclaBien`,
+     acepte el bloque o lo rechace.
+   - `alcanzable_ancla`: en todo estado alcanzable desde el genesis, si el
+     ultimo header esta en el slot 0, los dos checkpoints estan en el slot
+     0.
+   - `transicion_modelo_desde_genesis`: el teorema 59 sobre un estado
+     alcanzable, ya sin hipotesis sobre el estado. Quedan `usize` de 64
+     bits y los targets con slot menor que `2^62`.
+
+   Por que no es inmediato. Las attestations, solas, NO conservan
+   `AnclaBien`: con el ultimo header en el slot 0 pueden justificar un slot
+   mayor. Dentro de `process_block` corren despues de un header aceptado, y
+   un header aceptado deja el ultimo header en el slot del bloque, que es
+   mayor que 0; las attestations no tocan el header, asi que la condicion
+   queda vacia. Y un header rechazado no mueve los slots de los
+   checkpoints.
+
+   Lo que NO esta: la correspondencia entre el genesis del crate y el del
+   modelo. Con eso el enunciado arrancaria del genesis y no de un par de
+   estados que ya se corresponden.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open Std.Tactic
+open ST3 NP EX FIN SER VOT ESP DIC
+
+set_option mvcgen.warning false
+
+/- ====================================================================
+   Que hace una transicion, acepte o rechace.
+   ==================================================================== -/
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ST3T.time_block_spec header_refleja atts_refleja
+
+theorem process_block_hizo_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ ∃ p1,
+        stf.process_block_header state block = ok p1 ∧
+        (r.2 = p1.2 ∨
+         (p1.1 = .Ok () ∧ ∃ p2,
+            stf.process_attestations p1.2 block.body.attestations = ok p2 ∧
+            r.2 = p2.2)) ⌝) ⦄ := by
+  unfold stf.process_block
+  hax_mvcgen
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 u2 x2 b1 b2
+    have hp1 : p1.1 = .Ok () := by
+      cases hres : p1.1 with
+      | Ok v => rfl
+      | Err e => cases b1.2 e hres
+    exact ⟨p1, hh, Or.inr ⟨hp1, p2, ha, rfl⟩⟩
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 res x2 b2 rr hr b1
+    have hp1 : p1.1 = .Ok () := by
+      cases hres : p1.1 with
+      | Ok v => rfl
+      | Err e => cases b1.2 e hres
+    exact ⟨p1, hh, Or.inr ⟨hp1, p2, ha, rfl⟩⟩
+  · rename_i g p1 hh cf1 res x1 b1 rr hr
+    exact ⟨p1, hh, Or.inl rfl⟩
+end
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ST3H.ne_default_spec ST3T.time_transition_spec ST3T.state_hash_spec
+  slots_refleja block_refleja
+
+theorem state_transition_hizo_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ ∃ p1,
+        stf.process_slots state block.slot = ok p1 ∧
+        (r.2 = p1.2 ∨ ∃ p2, stf.process_block p1.2 block = ok p2 ∧ r.2 = p2.2) ⌝) ⦄ := by
+  unfold stf.state_transition
+  hax_mvcgen
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 u2 x2 raiz bb hbt b1 b2
+    exact ⟨p1, hs, Or.inr ⟨p2, hb, rfl⟩⟩
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 u2 x2 raiz bb hbt b1 b2
+    exact ⟨p1, hs, Or.inr ⟨p2, hb, rfl⟩⟩
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 res x2 b2 rr hr b1
+    exact ⟨p1, hs, Or.inr ⟨p2, hb, rfl⟩⟩
+  · rename_i g p1 hs cf1 res x1 b1 rr hr
+    exact ⟨p1, hs, Or.inl rfl⟩
+end
+
+/-- Que estado deja `process_block`, acepte o rechace: el del header, si el
+    header rechazo; el de las attestations, si el header acepto. -/
+theorem process_block_hizo (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_block state block = ok (res, st')) :
+    ∃ p1, stf.process_block_header state block = ok p1 ∧
+      (st' = p1.2 ∨
+       (p1.1 = .Ok () ∧ ∃ p2,
+          stf.process_attestations p1.2 block.body.attestations = ok p2 ∧ st' = p2.2)) :=
+  of_triple_mayThrow (process_block_hizo_spec state block) h
+
+/-- Que estado deja `state_transition`, acepte o rechace: el de
+    `process_slots`, o el de `process_block` corrido despues. -/
+theorem state_transition_hizo (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition state block = ok (res, st')) :
+    ∃ p1, stf.process_slots state block.slot = ok p1 ∧
+      (st' = p1.2 ∨ ∃ p2, stf.process_block p1.2 block = ok p2 ∧ st' = p2.2) :=
+  of_triple_mayThrow (state_transition_hizo_spec state block) h
+
+/- ====================================================================
+   `AnclaBien` a lo largo de la transicion.
+   ==================================================================== -/
+
+theorem slots_ancla (st st' : tipos.State) (t : Std.U64)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_slots st t = ok (res, st')) (ha : AnclaBien st) : AnclaBien st' := by
+  obtain ⟨h1, h2⟩ := PS.process_slots_exacta st t _ h
+  by_cases hlt : st.slot.val < t.val
+  · obtain ⟨raiz, -, -, e⟩ := h2 hlt
+    cases e
+    exact ha
+  · have e := h1 (by omega)
+    cases e
+    exact ha
+
+/-- El header conserva `AnclaBien`, acepte o rechace; y si acepta, el
+    ultimo header queda en un slot mayor que 0. -/
+theorem header_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+    (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
+    (h : stf.process_block_header st blk = ok (res, st')) (ha : AnclaBien st) :
+    AnclaBien st' ∧ (res = .Ok () → st'.latest_block_header.slot.val ≠ 0) := by
+  cases res with
+  | Err e =>
+    refine ⟨?_, fun hx => (by cases hx)⟩
+    rcases HDR.process_block_header_rechaza h64 st st' blk e h with e1 | ⟨pr, g, l, -, -, e1⟩
+    · rw [e1]
+      exact ha
+    · rw [e1]
+      obtain ⟨a1, a2, -⟩ := JB.anclado_slots st pr
+      have hh : (HDR.anclado st pr).latest_block_header = st.latest_block_header := by
+        unfold HDR.anclado
+        split <;> rfl
+      unfold AnclaBien
+      intro hz
+      rw [hh] at hz
+      rw [a1, a2]
+      exact ha hz
+  | Ok u =>
+    cases u
+    obtain ⟨pr, br, -, -, ⟨-, a2, -⟩, hd1, -⟩ :=
+      HDR.process_block_header_deja h64 st st' blk h
+    have f7 : st'.latest_block_header.slot = blk.slot := by rw [hd1]
+    have hne : st'.latest_block_header.slot.val ≠ 0 := by
+      rw [f7]
+      omega
+    exact ⟨fun hz => absurd hz hne, fun _ => hne⟩
+
+/-- `process_block` conserva `AnclaBien`, acepte o rechace. Las attestations
+    solas no la conservan; aca corren despues de un header aceptado, que
+    deja el slot del ultimo header mayor que 0, y no lo tocan. -/
+theorem block_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+    (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
+    (h : stf.process_block st blk = ok (res, st')) (ha : AnclaBien st) : AnclaBien st' := by
+  obtain ⟨⟨r1, st1⟩, hh, hcase⟩ := process_block_hizo st st' blk res h
+  obtain ⟨ha1, hne⟩ := header_ancla h64 st st1 blk r1 hh ha
+  rcases hcase with e | ⟨hok, ⟨r2, st2⟩, hat, e⟩
+  · rw [e]
+    exact ha1
+  · have hhd : st2.latest_block_header = st1.latest_block_header :=
+      of_triple_mayThrow (ST2.process_attestations_header_spec st1 blk.body.attestations) hat
+    rw [e]
+    unfold AnclaBien
+    intro hz
+    have hz' : st2.latest_block_header.slot.val = 0 := hz
+    rw [hhd] at hz'
+    exact absurd hz' (hne hok)
+
+/-- La transicion de un bloque conserva `AnclaBien`, acepte el bloque o lo
+    rechace. -/
+theorem transicion_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+    (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition st blk = ok (res, st')) (ha : AnclaBien st) : AnclaBien st' := by
+  obtain ⟨⟨r1, st1⟩, hs, hcase⟩ := state_transition_hizo st st' blk res h
+  have ha1 : AnclaBien st1 := slots_ancla st st1 blk.slot r1 hs ha
+  rcases hcase with e | ⟨⟨r2, st2⟩, hb, e⟩
+  · rw [e]
+    exact ha1
+  · rw [e]
+    exact block_ancla h64 st1 st2 blk r2 hb ha1
+
+/-- **En todo estado alcanzable desde el genesis vale `AnclaBien`.** -/
+theorem alcanzable_ancla (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+    (halc : GEN.Alcanzable st) : AnclaBien st := by
+  induction halc with
+  | genesis t vs st h =>
+    obtain ⟨-, -, -, -, hlj, hlf, -⟩ := of_triple_mayThrow (GEN.from_genesis_spec t vs) h
+    intro _
+    rw [hlf, hlj]
+    exact ⟨rfl, rfl⟩
+  | paso st st' block res _ h ih =>
+    exact transicion_ancla h64 st st' block res h ih
+
+/-- **La transicion entera contra el modelo, sobre un estado alcanzable.**
+    Ya sin hipotesis sobre el estado. -/
+theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (halc : GEN.Alcanzable st)
+    (hco : CorrespondeH st s)
+    (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
+    (h : stf.state_transition st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s' :=
+  transicion_modelo_alcanzable h64 st st' s blk halc hco (alcanzable_ancla h64 st halc) hcota h
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -3592,3 +3817,9 @@ end MOD
 #print axioms MOD.bloque_modelo
 #print axioms MOD.transicion_modelo
 #print axioms MOD.transicion_modelo_alcanzable
+#print axioms MOD.process_block_hizo
+#print axioms MOD.state_transition_hizo
+#print axioms MOD.header_ancla
+#print axioms MOD.transicion_ancla
+#print axioms MOD.alcanzable_ancla
+#print axioms MOD.transicion_modelo_desde_genesis

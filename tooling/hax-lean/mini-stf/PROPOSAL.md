@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and sixty-one here, listed under **What
+about it are. There are two hundred and sixty-seven here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (261 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `261` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (267 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `267` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and sixty-one proofs. At the end it prints which axioms each one depends
+two hundred and sixty-seven proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -396,13 +396,13 @@ Everything, with line counts as shipped.
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 20341 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 3594 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3347 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ContraLeanSpec.lean` | 3825 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 3482 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 315 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 321 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3113 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3148 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -648,7 +648,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and sixty-one named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and sixty-seven named results:
 
 | Result | What it is |
 |---|---|
@@ -912,6 +912,12 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MOD.bloque_modelo` | `process_block` against the model: if the crate accepts, the model accepts and the states correspond |
 | `MOD.transicion_modelo` | **the whole transition against the model: if the crate accepts the block, the model accepts it, and the states left correspond** |
 | `MOD.transicion_modelo_alcanzable` | the same over a reachable state |
+| `MOD.process_block_hizo` | which state `process_block` leaves, accepting or rejecting: the header's, or the attestations' if the header accepted |
+| `MOD.state_transition_hizo` | which state `state_transition` leaves, accepting or rejecting: the one from `process_slots`, or the one from `process_block` run afterwards |
+| `MOD.header_ancla` | the header keeps `AnclaBien`, accepting or rejecting; and if it accepts, the latest header is left at a slot above 0 |
+| `MOD.transicion_ancla` | a block's transition keeps `AnclaBien`, whether it accepts the block or rejects it |
+| `MOD.alcanzable_ancla` | **on every reachable state, if the latest header is at slot 0, the two checkpoints are at slot 0** |
+| `MOD.transicion_modelo_desde_genesis` | **the whole transition against the model, over a reachable state, with no hypothesis on the state** |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3664,8 +3670,54 @@ said not to touch the justified checkpoint.
 `slots_modelo` depends on Lean's three axioms; `atts_no_toca`, on fourteen;
 the other five, on sixteen.
 
-**What is not there.** That `AnclaBien` holds on every reachable state: today
-it is a hypothesis. `Corresponde` and `CorrespondeH` speak of the fields the
+**The thirteenth stretch: `AnclaBien` on every reachable state.** It closes
+the hypothesis the previous stretch was left with. It is a fact about the
+crate alone.
+
+```lean
+theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (halc : GEN.Alcanzable st)
+    (hco : CorrespondeH st s)
+    (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
+    (h : stf.state_transition st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s'
+```
+
+| Result | What it says |
+|---|---|
+| `MOD.transicion_modelo_desde_genesis` | **the whole transition against the model, over a reachable state, with no hypothesis on the state** |
+| `MOD.alcanzable_ancla` | **on every reachable state, if the latest header is at slot 0, the two checkpoints are at slot 0** |
+| `MOD.transicion_ancla` | a block's transition keeps that, whether it accepts the block or rejects it |
+| `MOD.header_ancla` | the header keeps it, accepting or rejecting; and if it accepts, the latest header is left at a slot above 0 |
+| `MOD.state_transition_hizo` | which state `state_transition` leaves, accepting or rejecting: the one from `process_slots`, or the one from `process_block` run afterwards |
+| `MOD.process_block_hizo` | which state `process_block` leaves, accepting or rejecting: the header's, or the attestations' if the header accepted |
+
+It is not immediate. The attestations, by themselves, do not keep the
+condition: with the latest header at slot 0 they can justify a later slot.
+Inside `process_block` they run after an accepted header, which leaves the
+latest header at the block's slot, above 0; the attestations do not touch the
+header, so the condition becomes vacuous. And a rejected header does not move
+the checkpoints' slots.
+
+In the version over a reachable state two hypotheses remain: a 64-bit
+`usize`, and the block's targets with slot below `2^62`.
+
+Negative controls, six more. Saying the header always leaves the latest
+header at a slot above 0, also when it rejects, does not go through. Without
+starting from `AnclaBien` the transition does not give it. Saying that on
+every reachable state the two checkpoints are at slot 0, without the
+condition on the header, does not go through. Neither if `process_block` is
+said to leave either the state before or the attestations'; if
+`state_transition` is said to always leave the state from `process_block`; or
+if the final theorem is stated without asking that the state be reachable.
+
+`header_ancla` depends on seven axioms; the other five, on sixteen.
+
+**What is not there.** The correspondence between the crate's genesis and the
+model's: the statement starts from a pair of states that already correspond.
+`Corresponde` and `CorrespondeH` speak of the fields the
 functions look at, they are not an equality of whole states: the config, the
 contents of the validators, and the roots and the proposer of the latest
 header are left out. The model is the one in `formal-leanSpec`: that it is
@@ -3916,6 +3968,9 @@ own properties makes the exercise circular.
 | the bridge: the attestations touch neither the slot nor the header | 14 | 3 | 7 | 4 |
 | the bridge: `process_slots` against the model | 3 | 3 | — | — |
 | the bridge: `process_block` and the whole transition against the model, three results | 16 | 3 | 9 | 4 |
+| which state `process_block` and `state_transition` leave, accepting or rejecting, two results | 16 | 3 | 9 | 4 |
+| the header keeps `AnclaBien` | 7 | 3 | 3 | 1 |
+| `AnclaBien` along the transition and on every reachable state, and the transition against the model with no hypothesis on the state, three results | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -4008,7 +4063,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and sixty-one and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and sixty-seven and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

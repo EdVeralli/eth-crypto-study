@@ -3109,5 +3109,40 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   conservan `AnclaBien` solas (pueden justificar con el header en slot
    >   0); sirve porque dentro de `process_block` corren despues de un
    >   header aceptado, que deja el slot del header mayor que 0.
+   > Decimocuarta nota del 1 dic 2026: **teorema 60: `AnclaBien` vale en
+   > todo estado alcanzable**. Seis resultados; el paquete pasa de 261 a
+   > 267. La base de confianza no cambia.
+   >
+   > - Para un invariante hace falta la transicion acepte o rechace
+   >   (`Alcanzable.paso` lleva un `res` cualquiera). El teorema 59 solo
+   >   tenia la descomposicion cuando acepta. Se sumaron
+   >   `process_block_hizo` y `state_transition_hizo`: que estado queda, en
+   >   cualquier caso. Mismo metodo (reflejos + `branch`/`from_residual`
+   >   exactos), y aca NO hay premisa que contar en el `rename_i`.
+   > - En `process_block_hizo` hace falta saber que el header acepto antes
+   >   de las attestations: `cases hres : p1.1`, y en `Err e` el reflejo de
+   >   `branch` da `Continue = Break`.
+   > - `header_ancla`: rechazo con `HDR.process_block_header_rechaza`
+   >   (queda el estado, o `anclado`, que no mueve slots:
+   >   `JB.anclado_slots`); aceptacion con `process_block_header_deja`: el
+   >   slot del header nuevo es el del bloque, mayor que el anterior, o sea
+   >   distinto de 0.
+   > - `block_ancla`: las attestations no tocan el header
+   >   (`ST2.process_attestations_header_spec`, que vale acepten o no).
+   > - `slots_ancla`: `exact ha` alcanza; `AnclaBien (PS.conRaiz ...)`
+   >   reduce por definicion.
+   > - `alcanzable_ancla`: genesis con `GEN.from_genesis_spec`
+   >   (`EsGenesis`: `latest_justified.slot = 0` y `latest_finalized =
+   >   latest_justified`).
+   > - OJO: para hacer `intro` sobre `AnclaBien st` hay que `unfold
+   >   AnclaBien` antes.
+   > - Controles negativos, seis: el header dejando siempre slot > 0; la
+   >   transicion sin `AnclaBien` de entrada; los checkpoints en 0 sin la
+   >   condicion; `process_block` dejando el estado de antes; la transicion
+   >   dejando siempre el de `process_block`; y el final sin `Alcanzable`.
+   > - Axiomas: `header_ancla` siete; el resto dieciseis.
+   > - Lo que NO esta: que `from_genesis` del crate y `generateGenesis` del
+   >   modelo se corresponden (`CorrespondeH`). Con eso, y una induccion
+   >   sobre la lista de bloques, el enunciado arranca del genesis.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

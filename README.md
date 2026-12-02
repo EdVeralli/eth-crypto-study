@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos sesenta y un resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos sesenta y siete resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -490,15 +490,19 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    - la transición entera (1 dic, teorema 59, siete resultados): si el
      crate acepta el bloque, el modelo lo acepta, y los estados que quedan
      se corresponden. Es un refinamiento en una dirección, y se puede
-     aplicar bloque tras bloque.
+     aplicar bloque tras bloque;
+   - la hipótesis del anclaje (1 dic, teorema 60, seis resultados): vale en
+     todo estado alcanzable. Sobre un estado alcanzable, a la transición
+     contra el modelo le quedan dos hipótesis: `usize` de 64 bits y targets
+     con slot menor que `2^62`.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
    diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   cierre de una hipótesis del puente contra el modelo de la especificación
-   (`AnclaBien`, en todo estado alcanzable). El teorema de que si el bloque
-   es válido según la especificación se acepta está para
+   arranque del puente contra el modelo de la especificación (que el
+   génesis del crate y el del modelo se corresponden). El teorema de que si
+   el bloque es válido según la especificación se acepta está para
    `process_attestations`. Para la transición entera no se puede enunciar
    contra este modelo, que no calcula hashes: ahí lo demostrado es que el
    código es por lo menos tan estricto, y que cuando acepta deja lo mismo. Hay una diferencia conocida que el puente tiene
