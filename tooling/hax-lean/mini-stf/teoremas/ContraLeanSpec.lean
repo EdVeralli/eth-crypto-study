@@ -3131,6 +3131,402 @@ theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 59 — la transicion entera contra el modelo
+
+   Duodecimo tramo del puente. Junta `process_slots`, el header (teorema 58)
+   y las attestations (teorema 56) en `state_transition`.
+
+   Que se prueba:
+
+   - `process_block_acepta`, `state_transition_acepta`: del lado del crate,
+     que una transicion aceptada es `process_slots`, el header y las
+     attestations, cada uno aceptando, uno atras del otro; y que el estado
+     que queda es el que dejan las attestations. El chequeo final de la
+     raiz del estado no lo toca.
+   - `atts_no_toca`: un bloque que `process_attestations` acepta deja el
+     slot y el ultimo header como estaban.
+   - `slots_modelo`: `process_slots` contra el modelo. En el modelo solo
+     cambia el slot; en el crate ademas guarda la raiz del estado en el
+     ultimo header, que la correspondencia no mira.
+   - `bloque_modelo`: `process_block` contra el modelo.
+   - `transicion_modelo`: si el crate acepta el bloque, el modelo de la
+     especificacion lo acepta, y los estados que quedan se corresponden.
+   - `transicion_modelo_alcanzable`: lo mismo sobre un estado alcanzable.
+
+   Es un refinamiento, en una direccion: todo lo que el crate acepta es una
+   transicion valida del modelo, con el mismo resultado. La otra direccion
+   es falsa (teorema 58): el modelo no calcula hashes y acepta bloques que
+   el crate rechaza por la raiz del padre, por la raiz del estado o por la
+   capacidad del historial.
+
+   La correspondencia que queda al final (`CorrespondeH st' s'`) es la que
+   se pide al principio, asi que el enunciado se puede aplicar bloque tras
+   bloque.
+
+   Hipotesis: `usize` de 64 bits; targets del bloque con slot menor que
+   `2^62`; raices pendientes sin repetir y el justificado marcado (valen en
+   todo estado alcanzable); y `AnclaBien`.
+
+   Lo que NO esta: que `AnclaBien` vale en todo estado alcanzable. La
+   correspondencia no mira la config, el contenido de los validadores, ni
+   las raices y el proponente del ultimo header.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open Std.Tactic
+open ST3 NP EX FIN SER VOT ESP DIC
+
+set_option mvcgen.warning false
+
+theorem header_refleja (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_block_header state block = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem atts_refleja (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_attestations state atts = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem slots_refleja (state : tipos.State) (t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_slots state t = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem block_refleja (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_block state block = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ST3T.time_block_spec header_refleja atts_refleja
+
+theorem process_block_acepta_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.1 = .Ok () → ∃ st1,
+        stf.process_block_header state block = ok (.Ok (), st1) ∧
+        stf.process_attestations st1 block.body.attestations = ok (.Ok (), r.2) ⌝) ⦄ := by
+  unfold stf.process_block
+  hax_mvcgen
+  -- el header y las attestations siguieron: los dos devolvieron `Ok`
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 u2 x2 b1 b2
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Err e => cases b2.2 e rfl
+      | Ok v2 => exact ⟨st1, hh, ha⟩
+  -- las attestations cortaron: lo que se devuelve no es `Ok`
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 res x2 b2 rr hr b1 hok
+    obtain ⟨res2, st2⟩ := p2
+    cases res2 with
+    | Ok v => cases b2.1 v rfl
+    | Err e =>
+      have e1 := b2.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      rw [e2] at hok
+      cases hok
+  -- el header corto: lo que se devuelve no es `Ok`
+  · rename_i g p1 hh cf1 res x1 b1 rr hr hok
+    obtain ⟨res1, st1⟩ := p1
+    cases res1 with
+    | Ok v => cases b1.1 v rfl
+    | Err e =>
+      have e1 := b1.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      rw [e2] at hok
+      cases hok
+end
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ST3H.ne_default_spec ST3T.time_transition_spec ST3T.state_hash_spec
+  slots_refleja block_refleja
+
+theorem state_transition_acepta_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.1 = .Ok () → ∃ st1,
+        stf.process_slots state block.slot = ok (.Ok (), st1) ∧
+        stf.process_block st1 block = ok (.Ok (), r.2) ⌝) ⦄ := by
+  unfold stf.state_transition
+  hax_mvcgen
+  -- la raiz del estado no coincide: lo que se devuelve no es `Ok`
+  · rename_i hbad
+    cases hbad
+  -- todo siguio
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 u2 x2 raiz bb hnb b1 b2
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Err e => cases b2.2 e rfl
+      | Ok v2 => exact ⟨st1, hs, hb⟩
+  -- `process_block` corto
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 res x2 b2 rr hr b1 hok
+    obtain ⟨res2, st2⟩ := p2
+    cases res2 with
+    | Ok v => cases b2.1 v rfl
+    | Err e =>
+      have e1 := b2.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      rw [e2] at hok
+      cases hok
+  -- `process_slots` corto
+  · rename_i g p1 hs cf1 res x1 b1 rr hr hok
+    obtain ⟨res1, st1⟩ := p1
+    cases res1 with
+    | Ok v => cases b1.1 v rfl
+    | Err e =>
+      have e1 := b1.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      rw [e2] at hok
+      cases hok
+end
+
+/-- Cuando `process_block` acepta, el header acepto y las attestations
+    aceptaron, una atras de la otra. -/
+theorem process_block_acepta (state st' : tipos.State) (block : tipos.Block)
+    (h : stf.process_block state block = ok (.Ok (), st')) :
+    ∃ st1, stf.process_block_header state block = ok (.Ok (), st1) ∧
+      stf.process_attestations st1 block.body.attestations = ok (.Ok (), st') :=
+  of_triple_mayThrow (process_block_acepta_spec state block) h rfl
+
+/-- Cuando `state_transition` acepta, aceptaron `process_slots`, el header
+    y las attestations, en ese orden, y el estado que queda es el que dejan
+    las attestations: el chequeo de la raiz del estado no lo toca. -/
+theorem state_transition_acepta (state st' : tipos.State) (block : tipos.Block)
+    (h : stf.state_transition state block = ok (.Ok (), st')) :
+    ∃ st1 st2, stf.process_slots state block.slot = ok (.Ok (), st1) ∧
+      stf.process_block_header st1 block = ok (.Ok (), st2) ∧
+      stf.process_attestations st2 block.body.attestations = ok (.Ok (), st') := by
+  obtain ⟨st1, hs, hb⟩ := of_triple_mayThrow (state_transition_acepta_spec state block) h rfl
+  obtain ⟨st2, hh, ha⟩ := process_block_acepta st1 st' block hb
+  exact ⟨st1, st2, hs, hh, ha⟩
+
+/- ====================================================================
+   Lo que las attestations no tocan: el slot y el ultimo header.
+   ==================================================================== -/
+
+theorem paso_slot_header
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {st st' : tipos.State} {j j' : mapa.MapaVotos}
+    {f f' : core.option.Option stf.Error}
+    (h : Paso rts vc d bits (st, j, f) (st', j', f')) :
+    st'.slot = st.slot ∧ st'.latest_block_header = st.latest_block_header := by
+  cases h with
+  | ya_fallo _ _ e => exact ⟨rfl, rfl⟩
+  | descartado _ _ h1 h2 => exact ⟨rfl, rfl⟩
+  | invalida _ _ e he => exact ⟨rfl, rfl⟩
+  | sin_participantes _ _ hc hno => exact ⟨rfl, rfl⟩
+  | bit_fuera _ _ ix hc hsi g1 g2 g3 => exact ⟨rfl, rfl⟩
+  | suma _ _ j1 _ p hc hsi hd he hs hm => exact ⟨rfl, rfl⟩
+  | justifica _ _ j1 j2 _ p sb hc hsi hd he hs hm hbit hsac hnf => exact ⟨rfl, rfl⟩
+  | finaliza _ _ _ j1 j2 j3 _ p sb hc hsi hd he hs hm hbit hsac hf hfin =>
+    rw [hfin.1]
+    exact ⟨rfl, rfl⟩
+
+theorem corre_slot_header
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {s0 s : Est} {n : ℕ}
+    (h : Corre atts vc rts s0 n s) :
+    s.1.slot = s0.1.slot ∧ s.1.latest_block_header = s0.1.latest_block_header := by
+  induction h with
+  | cero => exact ⟨rfl, rfl⟩
+  | mas i d s s' hc hd hp ih =>
+    obtain ⟨st, j, f⟩ := s
+    obtain ⟨st', j', f'⟩ := s'
+    obtain ⟨p1, p2⟩ := paso_slot_header hp
+    exact ⟨p1.trans ih.1, p2.trans ih.2⟩
+
+/-- Un bloque que `process_attestations` acepta deja el slot y el ultimo
+    header como estaban. -/
+theorem atts_no_toca (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (h : stf.process_attestations st atts = ok (.Ok (), st')) :
+    st'.slot = st.slot ∧ st'.latest_block_header = st.latest_block_header := by
+  obtain ⟨vc, j0, rts, stL, jL, hvc, hj0, hrts, hcorre, hser⟩ :=
+    process_attestations_acepta_es_correr h64 st st' atts h
+  obtain ⟨hb0, -, -⟩ := dic_inicial st vc j0 hj0 hnd
+  obtain ⟨hbL, -⟩ := corre_a_dic hcorre hb0
+  have hexL : Exacto vc.val jL := corre_exacto hcorre (exacto_inicial st vc j0 hj0 hnd)
+  obtain ⟨e1, -⟩ := serializa_dic stL st' jL vc hser hbL (exacto_acotado hexL)
+  obtain ⟨q1, q2⟩ := corre_slot_header hcorre
+  have q1' : stL.slot = st.slot := q1
+  have q2' : stL.latest_block_header = st.latest_block_header := q2
+  refine ⟨?_, ?_⟩
+  · rw [e1]
+    exact q1'
+  · rw [e1]
+    exact q2'
+
+/-- Lo mismo en el modelo, para el slot. Para el header ya lo tiene el
+    modelo (`processAttestations_header`). -/
+theorem atts_modelo_slot (s s' : LeanSpec.Forks.Lstar.State)
+    (atts : List LeanSpec.Forks.Lstar.AggregatedAttestation)
+    (h : LeanSpec.Forks.Lstar.State.processAttestations s atts = .ok s') :
+    s'.slot = s.slot := by
+  unfold LeanSpec.Forks.Lstar.State.processAttestations at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · split at h
+    · simp at h
+    · split at h
+      · simp at h
+      · split at h
+        · simp at h
+        · split at h
+          · simp at h
+          · injection h with h'
+            subst h'
+            rfl
+
+/- ====================================================================
+   `process_slots`.
+   ==================================================================== -/
+
+/-- `processSlots` del modelo solo cambia el slot. -/
+theorem processSlots_solo_slot (s : LeanSpec.Forks.Lstar.State) (target : LeanSpec.Slot) :
+    LeanSpec.Forks.Lstar.State.processSlots s target =
+      { s with slot := (LeanSpec.Forks.Lstar.State.processSlots s target).slot } := by
+  induction s using LeanSpec.Forks.Lstar.State.processSlots.induct (target := target) with
+  | case1 s hlt ih =>
+    rw [LeanSpec.Forks.Lstar.State.processSlots, dif_pos hlt]
+    exact ih
+  | case2 s hnlt =>
+    rw [LeanSpec.Forks.Lstar.State.processSlots, dif_neg hnlt]
+
+/-- Lo que deja `process_slots` del crate cuando acepta. -/
+theorem slots_deja (st st1 : tipos.State) (t : Std.U64)
+    (h : stf.process_slots st t = ok (.Ok (), st1)) :
+    st.slot.val < t.val ∧ ∃ raiz, st1 = PS.conRaiz st raiz t := by
+  obtain ⟨h1, h2⟩ := PS.process_slots_exacta st t _ h
+  by_cases hlt : st.slot.val < t.val
+  · obtain ⟨raiz, -, -, e⟩ := h2 hlt
+    cases e
+    exact ⟨hlt, raiz, rfl⟩
+  · have e := h1 (by omega)
+    cases e
+
+/-- **`process_slots` contra el modelo.** -/
+theorem slots_modelo (st st1 : tipos.State) (s : LeanSpec.Forks.Lstar.State) (t : Std.U64)
+    (hco : CorrespondeH st s)
+    (h : stf.process_slots st t = ok (.Ok (), st1)) :
+    CorrespondeH st1 (LeanSpec.Forks.Lstar.State.processSlots s (aSlot t)) := by
+  obtain ⟨hlt, raiz, rfl⟩ := slots_deja st st1 t h
+  obtain ⟨⟨c1, c2, c3, c4, c5, c6, c7⟩, cs, ch⟩ := hco
+  have hadv : (LeanSpec.Forks.Lstar.State.processSlots s (aSlot t)).slot = aSlot t := by
+    apply LeanSpec.Forks.Lstar.State.process_slots_advances
+    rw [cs, aSlot_le]
+    omega
+  rw [processSlots_solo_slot]
+  exact ⟨⟨c1, c2, c3, c4, c5, c6, c7⟩, hadv, ch⟩
+
+/- ====================================================================
+   `process_block` y la transicion entera.
+   ==================================================================== -/
+
+/-- El header, cuando acepta, no toca las raices pendientes. -/
+theorem header_no_toca_raices (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (blk : tipos.Block)
+    (h : stf.process_block_header st blk = ok (.Ok (), st')) :
+    st'.justifications_roots = st.justifications_roots := by
+  obtain ⟨pr, br, -, -, -, hd1, -, -⟩ := HDR.process_block_header_deja h64 st st' blk h
+  rw [hd1]
+  exact (anclado_campos st pr).2.1
+
+/-- **`process_block` contra el modelo.** Si el crate acepta el bloque, el
+    modelo lo acepta, y los estados que quedan se corresponden. -/
+theorem bloque_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (hco : CorrespondeH st s) (hancla : AnclaBien st)
+    (hnd : st.justifications_roots.items.val.Nodup) (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
+    (h : stf.process_block st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.processBlock s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s' := by
+  obtain ⟨st1, hh, ha⟩ := process_block_acepta st st' blk h
+  obtain ⟨s1, hs1, hc1, hsl1, hhd1⟩ := header_modelo h64 st st1 s blk hco hancla hh
+  have hnd1 : st1.justifications_roots.items.val.Nodup := by
+    rw [header_no_toca_raices h64 st st1 blk hh]
+    exact hnd
+  have hj1 : JB.JustBien st1 := JB.header_conserva h64 st st1 blk _ hh hj
+  obtain ⟨s', hs', hc'⟩ :=
+    acepta_modelo h64 st1 st' s1 blk.body.attestations hc1 hnd1 hj1 hcota ha
+  obtain ⟨n1, n2⟩ := atts_no_toca h64 st1 st' blk.body.attestations hnd1 ha
+  have m1 := atts_modelo_slot s1 s' _ hs'
+  have m2 := LeanSpec.Forks.Lstar.State.processAttestations_header s1 s' _ hs'
+  refine ⟨s', ?_, hc', ?_, ?_⟩
+  · unfold LeanSpec.Forks.Lstar.State.processBlock
+    rw [hs1]
+    exact hs'
+  · rw [m1, n1]
+    exact hsl1
+  · rw [m2, n2]
+    exact hhd1
+
+/-- **La transicion entera contra el modelo.** Si el crate acepta el bloque,
+    el modelo de la especificacion lo acepta, y los estados que quedan se
+    corresponden. -/
+theorem transicion_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (hco : CorrespondeH st s) (hancla : AnclaBien st)
+    (hnd : st.justifications_roots.items.val.Nodup) (hj : JB.JustBien st)
+    (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
+    (h : stf.state_transition st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s' := by
+  obtain ⟨st1, hs, hb⟩ := of_triple_mayThrow (state_transition_acepta_spec st blk) h rfl
+  have hco1 := slots_modelo st st1 s blk.slot hco hs
+  have hj1 : JB.JustBien st1 := JB.slots_conserva st st1 blk.slot _ hs hj
+  obtain ⟨hlt, raiz, e⟩ := slots_deja st st1 blk.slot hs
+  have hnd1 : st1.justifications_roots.items.val.Nodup := by
+    rw [e]
+    exact hnd
+  have hancla1 : AnclaBien st1 := by
+    rw [e]
+    exact hancla
+  have g : ¬ (aBloque blk).slot ≤ s.slot := by
+    show ¬ aSlot blk.slot ≤ s.slot
+    rw [hco.2.1, aSlot_le]
+    omega
+  unfold LeanSpec.Forks.Lstar.State.transition
+  rw [if_neg g]
+  exact bloque_modelo h64 st1 st' _ blk hco1 hancla1 hnd1 hj1 hcota hb
+
+/-- Lo mismo sobre un estado alcanzable desde el genesis. De las hipotesis
+    sobre el estado queda una: `AnclaBien`. -/
+theorem transicion_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (halc : GEN.Alcanzable st)
+    (hco : CorrespondeH st s) (hancla : AnclaBien st)
+    (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
+    (h : stf.state_transition st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s' :=
+  transicion_modelo h64 st st' s blk hco hancla (RZ.alcanzable_raices st halc).1
+    (JB.alcanzable_just h64 st halc) hcota h
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -3189,3 +3585,10 @@ end MOD
 #print axioms MOD.extender_modelo
 #print axioms MOD.anclado_checkpoints
 #print axioms MOD.header_modelo
+#print axioms MOD.process_block_acepta
+#print axioms MOD.state_transition_acepta
+#print axioms MOD.atts_no_toca
+#print axioms MOD.slots_modelo
+#print axioms MOD.bloque_modelo
+#print axioms MOD.transicion_modelo
+#print axioms MOD.transicion_modelo_alcanzable

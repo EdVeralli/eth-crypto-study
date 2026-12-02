@@ -3060,5 +3060,54 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   rechazado no mueve los slots de los checkpoints... verificarlo);
    >   `process_slots` (en el modelo es trivial: solo cambia `slot`); y
    >   `process_block` y `state_transition`, en una direccion.
+   > Decimotercera nota del 1 dic 2026: **teorema 59: la transicion entera
+   > contra el modelo**. Siete resultados; el paquete pasa de 254 a 261. La
+   > base de confianza no cambia.
+   >
+   > - No habia especificacion exacta de `process_block` ni de
+   >   `state_transition` (solo propiedades). Se hizo la que hacia falta:
+   >   que, aceptando, las partes aceptaron una atras de la otra.
+   > - Como: especificaciones "reflejo" de las partes (`header_refleja`,
+   >   `atts_refleja`, `slots_refleja`, `block_refleja`: lo que devuelve es
+   >   lo que devuelve) + `HDR.branch_exacta_spec` y
+   >   `HDR.from_residual_exacta_spec` para el `?`. La postcondicion es
+   >   `r.1 = Ok () -> existe ...`.
+   > - OJO: `hax_mvcgen` ya deja la premisa `r.1 = Ok ()` INTRODUCIDA, como
+   >   ultima hipotesis (o resuelta, en la rama donde todo sigue). Un
+   >   `intro` ahi falla con "no additional binders". Hay que contarla en el
+   >   `rename_i`.
+   > - Las ramas que cortan se cierran igual: `cases` sobre el resultado de
+   >   la parte; con `Ok` el reflejo de `branch` da `Break = Continue`; con
+   >   `Err e` da el residual, `from_residual` da `r = Err e`, y eso choca
+   >   con `r = Ok ()`.
+   > - `atts_no_toca`: por `Corre` (`paso_slot_header`, `corre_slot_header`,
+   >   todo `rfl`) y el primer conjunto de `EscribeD`.
+   > - Del lado del modelo: `processAttestations_header` YA esta en
+   >   `formal-leanSpec` y se usa tal cual. Para el slot se copio su
+   >   demostracion (`atts_modelo_slot`): `unfold`, `dsimp only`, cinco
+   >   `split`, `injection`, `subst`, `rfl`.
+   > - `processSlots_solo_slot`: con `processSlots.induct`, como hace el
+   >   modelo en `processSlots_checkpoints`. `rw [processSlots, dif_pos]`
+   >   reescribe las dos apariciones a la vez.
+   > - `slots_modelo`: de `PS.process_slots_exacta` (teorema 32). El crate
+   >   guarda la raiz del estado en el header; `CorrespondeH` no la mira.
+   > - `bloque_modelo`: `header_modelo` -> `acepta_modelo`. Las dos
+   >   hipotesis de las attestations pasan por el header con
+   >   `header_no_toca_raices` y `JB.header_conserva` (teorema 51).
+   >   `(aAtts x).toArray.toList` reduce a `aAtts x` por definicion.
+   > - `transicion_modelo`: despues de `process_slots` el estado es
+   >   `PS.conRaiz st raiz t`; `Nodup` y `AnclaBien` pasan con `rw` + `exact`.
+   > - Controles negativos, siete: sin `hancla`, sin `hj`, sin `hcota`;
+   >   `CorrespondeH st s'`; `process_slots` dejando el modelo igual; la
+   >   descomposicion con `res` cualquiera; y las attestations sin tocar el
+   >   justificado.
+   > - Axiomas: `slots_modelo` tres; `atts_no_toca` catorce; el resto
+   >   dieciseis.
+   > - Lo que NO esta: `AnclaBien` en todo estado alcanzable. Va en
+   >   `ProofObligations.lean`, con el patron del teorema 51: un `_spec` por
+   >   parte y la composicion por `hax_mvcgen`. OJO: las attestations NO
+   >   conservan `AnclaBien` solas (pueden justificar con el header en slot
+   >   0); sirve porque dentro de `process_block` corren despues de un
+   >   header aceptado, que deja el slot del header mayor que 0.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
