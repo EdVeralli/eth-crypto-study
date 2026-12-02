@@ -3014,5 +3014,51 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: lo mismo para `state_transition` entera. Y que el
    >   modelo de `formal-leanSpec` sea fiel al leanSpec en Python: eso es de
    >   ellos.
+   > Duodecima nota del 1 dic 2026: **teorema 58: `process_block_header`
+   > contra el modelo**. Tres resultados; el paquete pasa de 251 a 254. La
+   > base de confianza no cambia.
+   >
+   > - EL MODELO NO CALCULA HASHES. Esta en su encabezado: `processSlots`
+   >   solo incrementa el slot (no cachea la raiz del estado),
+   >   `processBlockHeader` no chequea `parent_root`, instala el header con
+   >   `stateRoot` y `bodyRoot` en cero, y `transition` no chequea la raiz
+   >   del estado final. Donde la especificacion usa la raiz del header
+   >   padre, el modelo usa `b.parentRoot`.
+   > - Consecuencia: para el header hay UNA direccion (crate acepta =>
+   >   modelo acepta). La otra es falsa: el crate rechaza por
+   >   `InvalidParent` y por `SlotGapTooLarge`, y el modelo no tiene
+   >   ninguno de los dos. Para la transicion entera, lo mismo: "valido
+   >   segun la especificacion => aceptado" NO se puede enunciar contra
+   >   este modelo. Lo que se puede es el refinamiento.
+   > - Tercera diferencia real entre el codigo y el modelo (las otras: el
+   >   empate y `2^62`): el anclaje. `HDR.anclado` hace
+   >   `{ state.latest_justified with root := pr }`, o sea deja el slot. El
+   >   modelo hace `{ root := b.parentRoot, slot := 0 }`. Hipotesis
+   >   `AnclaBien`, que es la `AnchorWF` del modelo.
+   > - `extender_modelo`: de `JS.relative_index_eq`,
+   >   `VC.extend_to_slot_largo_spec` (el largo exacto) y
+   >   `JS.extend_to_slot_eq` (solo agrega ceros). OJO: esta ultima es
+   >   autorreferente (`slots'.bits.val = ... slots'.bits.val.length ...`)
+   >   y con ella en contexto `scalar_tac` da "maximum recursion depth".
+   >   Las cotas se sacan ANTES de introducirla.
+   > - `header_modelo`: sale de `HDR.process_block_header_deja` (teorema
+   >   38). Las cuatro guardas del modelo se abren con `rw [if_neg g1, ...]`
+   >   y NO con `simp only [g1, ...]`: enunciadas como igualdades, `simp`
+   >   las usaria para reescribir `(aBloque blk).slot` en todo el objetivo.
+   > - Despues de los `if_neg`, `refine <_, rfl, ...>` resuelve los `let`
+   >   del modelo solo. Los campos se preparan antes como `have` con la
+   >   forma exacta del modelo (`hJ`, `hF`, `hW`, `hH`) y se cierran con
+   >   `exact`.
+   > - `aSlot blk.slot - 1 = aSlot u`: `UInt64.toNat_inj` +
+   >   `UInt64.toNat_sub_of_le`.
+   > - Controles negativos, cinco: sin `hancla` (dos), `CorrespondeH st s'`,
+   >   los slots al reves en `extendToSlot`, y la ventana sin cambiar.
+   > - Axiomas: `header_modelo` siete, `extender_modelo` seis,
+   >   `anclado_checkpoints` tres.
+   > - Lo que NO esta: `AnclaBien` en todo estado alcanzable (deberia salir:
+   >   si el header tiene slot 0 no se acepto ningun bloque, y un header
+   >   rechazado no mueve los slots de los checkpoints... verificarlo);
+   >   `process_slots` (en el modelo es trivial: solo cambia `slot`); y
+   >   `process_block` y `state_transition`, en una direccion.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

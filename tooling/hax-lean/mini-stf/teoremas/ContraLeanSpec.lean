@@ -2834,6 +2834,303 @@ theorem acepta_sii_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 58 — `process_block_header` contra el modelo
+
+   Undecimo tramo del puente. Sale de `process_attestations` y va a la otra
+   mitad de `process_block`.
+
+   El modelo no calcula ningun hash (lo dice su propio encabezado: la
+   merkleizacion queda afuera). Por eso su header NO chequea que la raiz
+   del padre que trae el bloque sea la del ultimo header del estado, y
+   donde la especificacion anota esa raiz, el modelo anota la que trae el
+   bloque. El crate si calcula y si chequea.
+
+   Que se prueba:
+
+   - `extender_modelo`: extender la ventana de justificados en el modelo es
+     extenderla en el crate.
+   - `aBloque`, `CorrespondeH`: el bloque del crate como bloque del modelo,
+     y la correspondencia de estados ampliada con lo que mira el header
+     (el slot y el slot del ultimo header).
+   - `anclado_checkpoints`: el anclaje de los dos checkpoints en el primer
+     bloque. El crate les cambia la raiz y les deja el slot; el modelo les
+     pone el slot en 0. Coinciden cuando antes del primer bloque los dos
+     estaban en el slot 0 (`AnclaBien`, que es la `AnchorWF` del modelo).
+   - `header_modelo`: si el crate acepta el header, el modelo lo acepta, y
+     los estados que quedan se corresponden.
+
+   Una sola direccion, y no por falta de trabajo: la otra es FALSA. El
+   modelo acepta headers que el crate rechaza, porque el crate chequea dos
+   cosas que el modelo no tiene: la raiz del padre, y que el historial no
+   pase de su capacidad. Lo que hay es un refinamiento: el crate es por lo
+   menos tan estricto como el modelo.
+
+   Lo que NO esta: que `AnclaBien` vale en todo estado alcanzable (es una
+   hipotesis); `process_slots`; y juntar todo en la transicion entera.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   Extender la ventana.
+   ==================================================================== -/
+
+/-- Extender la ventana en el modelo es extenderla en el crate. -/
+theorem extender_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
+    (h : justified_slots_ops.extend_to_slot slots f t = ok slots') :
+    LeanSpec.Forks.Lstar.JustifiedSlots.extendToSlot slots.bits.val.toArray
+      (aSlot f) (aSlot t) = slots'.bits.val.toArray := by
+  have ht : t.val < 2 ^ 64 := by scalar_tac
+  obtain ⟨o, ho, hnone, hval⟩ := JS.relative_index_eq t f
+  obtain ⟨hn, hs⟩ := of_triple_mayThrow (VC.extend_to_slot_largo_spec slots f t) h
+  have heq := JS.extend_to_slot_eq slots slots' f t h
+  unfold LeanSpec.Forks.Lstar.JustifiedSlots.extendToSlot
+  rw [indice_modelo]
+  by_cases hle : t.val ≤ f.val
+  · rw [if_pos hle]
+    have e : o = none := hnone.mpr hle
+    rw [e] at ho
+    rw [hn ho]
+  · rw [if_neg hle]
+    cases o with
+    | none => exact absurd (hnone.mp rfl) hle
+    | some idx =>
+      have hidx : idx.val = t.val - f.val - 1 := by
+        rw [hval idx rfl, h64]
+        apply Nat.mod_eq_of_lt
+        omega
+      have hlen := hs idx ho
+      show (if t.val - f.val - 1 + 1 ≤ slots.bits.val.toArray.size then slots.bits.val.toArray
+        else slots.bits.val.toArray ++
+          Array.replicate (t.val - f.val - 1 + 1 - slots.bits.val.toArray.size) false) = _
+      rw [List.size_toArray]
+      by_cases hya : t.val - f.val - 1 + 1 ≤ slots.bits.val.length
+      · rw [if_pos hya]
+        have e : slots'.bits.val.length = slots.bits.val.length := by
+          rw [hlen, hidx]
+          omega
+        rw [heq, e]
+        simp
+      · rw [if_neg hya]
+        have e : slots'.bits.val.length = t.val - f.val - 1 + 1 := by
+          rw [hlen, hidx]
+          omega
+        rw [heq, e]
+        apply Array.ext'
+        simp
+
+/- ====================================================================
+   El bloque y lo que el header mira del estado.
+   ==================================================================== -/
+
+/-- Un bloque del crate, como bloque del modelo. -/
+def aBloque (b : tipos.Block) : LeanSpec.Forks.Lstar.Block :=
+  { slot := aSlot b.slot, proposerIndex := UInt64.ofNat b.proposer_index.val,
+    parentRoot := aRaiz b.parent_root, stateRoot := aRaiz b.state_root,
+    body := { attestations := (aAtts b.body.attestations).toArray } }
+
+/-- El estado del modelo corresponde al del crate en lo que miran el header
+    y las attestations: lo de `Corresponde`, el slot, y el slot del ultimo
+    header. -/
+def CorrespondeH (st : tipos.State) (s : LeanSpec.Forks.Lstar.State) : Prop :=
+  Corresponde st s ∧ s.slot = aSlot st.slot ∧
+  s.latestBlockHeader.slot = aSlot st.latest_block_header.slot
+
+/-- Antes del primer bloque, los dos checkpoints estan en el slot 0. Es la
+    `AnchorWF` del modelo, del lado del crate. -/
+def AnclaBien (st : tipos.State) : Prop :=
+  st.latest_block_header.slot.val = 0 →
+    st.latest_justified.slot.val = 0 ∧ st.latest_finalized.slot.val = 0
+
+theorem aSlot_cero (x : Std.U64) : aSlot x = 0 ↔ x.val = 0 := by
+  constructor
+  · intro h
+    have h' := congrArg UInt64.toNat h
+    rw [aSlot_toNat] at h'
+    exact h'
+  · intro h
+    apply UInt64.toNat_inj.mp
+    rw [aSlot_toNat, h]
+    rfl
+
+theorem anclado_campos (st : tipos.State) (pr : tipos.H256) :
+    (HDR.anclado st pr).validators = st.validators ∧
+    (HDR.anclado st pr).justifications_roots = st.justifications_roots ∧
+    (HDR.anclado st pr).justifications_validators = st.justifications_validators ∧
+    (HDR.anclado st pr).slot = st.slot := by
+  unfold HDR.anclado
+  split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Anclar los checkpoints en el crate, con `AnclaBien`, es lo que hace el
+    modelo: el crate cambia la raiz y deja el slot, el modelo pone el slot
+    en 0. -/
+theorem anclado_checkpoints (st : tipos.State) (pr : tipos.H256) (hancla : AnclaBien st) :
+    aCheckpoint (HDR.anclado st pr).latest_justified =
+      (if st.latest_block_header.slot.val = 0
+        then ({ root := aRaiz pr, slot := 0 } : LeanSpec.Forks.Lstar.Checkpoint)
+        else aCheckpoint st.latest_justified) ∧
+    aCheckpoint (HDR.anclado st pr).latest_finalized =
+      (if st.latest_block_header.slot.val = 0
+        then ({ root := aRaiz pr, slot := 0 } : LeanSpec.Forks.Lstar.Checkpoint)
+        else aCheckpoint st.latest_finalized) := by
+  unfold HDR.anclado
+  by_cases hz : st.latest_block_header.slot.val = 0
+  · have e : st.latest_block_header.slot = 0#u64 := UScalar.eq_of_val_eq (by simpa using hz)
+    obtain ⟨j0, f0⟩ := hancla hz
+    rw [if_pos e, if_pos hz, if_pos hz]
+    refine ⟨?_, ?_⟩
+    · show ({ root := aRaiz pr, slot := aSlot st.latest_justified.slot } :
+        LeanSpec.Forks.Lstar.Checkpoint) = _
+      rw [(aSlot_cero _).mpr j0]
+    · show ({ root := aRaiz pr, slot := aSlot st.latest_finalized.slot } :
+        LeanSpec.Forks.Lstar.Checkpoint) = _
+      rw [(aSlot_cero _).mpr f0]
+  · have e : ¬ st.latest_block_header.slot = 0#u64 := fun e => hz (by rw [e]; rfl)
+    rw [if_neg e, if_neg hz, if_neg hz]
+    exact ⟨rfl, rfl⟩
+
+/- ====================================================================
+   El header.
+   ==================================================================== -/
+
+/-- **`process_block_header` contra el modelo.** Si el crate acepta el
+    header del bloque, el modelo lo acepta, y los estados que quedan se
+    corresponden. -/
+theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
+    (hco : CorrespondeH st s) (hancla : AnclaBien st)
+    (h : stf.process_block_header st blk = ok (.Ok (), st')) :
+    ∃ s', LeanSpec.Forks.Lstar.State.processBlockHeader s (aBloque blk) = .ok s' ∧
+      CorrespondeH st' s' := by
+  obtain ⟨pr, br, hpr, hbr, ⟨a1, a2, a3, a4, a5, a6⟩, hd1, hd2, u, hu, hext⟩ :=
+    HDR.process_block_header_deja h64 st st' blk h
+  obtain ⟨⟨c1, c2, c3, c4, c5, c6, c7⟩, cs, ch⟩ := hco
+  obtain ⟨k1, k2, k3, k4⟩ := anclado_campos st pr
+  obtain ⟨kj, kf⟩ := anclado_checkpoints st pr hancla
+  -- lo que deja el crate, campo por campo
+  have f1 : st'.validators = st.validators := by rw [hd1]; exact k1
+  have f2 : st'.justifications_roots = st.justifications_roots := by rw [hd1]; exact k2
+  have f3 : st'.justifications_validators = st.justifications_validators := by
+    rw [hd1]; exact k3
+  have f4 : st'.slot = st.slot := by rw [hd1]; exact k4
+  have f5 : st'.latest_justified = (HDR.anclado st pr).latest_justified := by rw [hd1]
+  have f6 : st'.latest_finalized = (HDR.anclado st pr).latest_finalized := by rw [hd1]
+  have f7 : st'.latest_block_header.slot = blk.slot := by rw [hd1]
+  clear hd1
+  have hcond : s.latestBlockHeader.slot = 0 ↔ st.latest_block_header.slot.val = 0 := by
+    rw [ch]
+    exact aSlot_cero _
+  -- las cuatro guardas del modelo
+  have g1 : ¬ (aBloque blk).slot ≠ s.slot := by
+    show ¬ aSlot blk.slot ≠ s.slot
+    rw [cs, a1]
+    simp
+  have g2 : ¬ (aBloque blk).slot ≤ s.latestBlockHeader.slot := by
+    show ¬ aSlot blk.slot ≤ s.latestBlockHeader.slot
+    rw [ch, aSlot_le]
+    omega
+  have g3 : ¬ s.validators.size = 0 := by
+    rw [c1]
+    exact a3
+  have g4 : ¬ (aBloque blk).proposerIndex ≠
+      LeanSpec.Forks.Lstar.ValidatorIndex.proposerForSlot (aBloque blk).slot
+        s.validators.size := by
+    show ¬ UInt64.ofNat blk.proposer_index.val ≠
+      UInt64.ofNat ((aSlot blk.slot).toNat % s.validators.size)
+    rw [aSlot_toNat, c1, a4]
+    simp
+  -- los checkpoints
+  have hJ : (if s.latestBlockHeader.slot = 0
+      then ({ root := (aBloque blk).parentRoot, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint)
+      else s.latestJustified) = aCheckpoint st'.latest_justified := by
+    rw [f5, kj]
+    by_cases hz : st.latest_block_header.slot.val = 0
+    · rw [if_pos hz, if_pos (hcond.mpr hz)]
+      show ({ root := aRaiz blk.parent_root, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint) = _
+      rw [a5]
+    · rw [if_neg hz, if_neg (fun hx => hz (hcond.mp hx))]
+      exact c4
+  have hF : (if s.latestBlockHeader.slot = 0
+      then ({ root := (aBloque blk).parentRoot, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint)
+      else s.latestFinalized) = aCheckpoint st'.latest_finalized := by
+    rw [f6, kf]
+    by_cases hz : st.latest_block_header.slot.val = 0
+    · rw [if_pos hz, if_pos (hcond.mpr hz)]
+      show ({ root := aRaiz blk.parent_root, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint) = _
+      rw [a5]
+    · rw [if_neg hz, if_neg (fun hx => hz (hcond.mp hx))]
+      exact c5
+  -- la ventana
+  have hfs : (if s.latestBlockHeader.slot = 0
+      then ({ root := (aBloque blk).parentRoot, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint)
+      else s.latestFinalized).slot = aSlot st.latest_finalized.slot := by
+    by_cases hz : st.latest_block_header.slot.val = 0
+    · rw [if_pos (hcond.mpr hz)]
+      exact ((aSlot_cero _).mpr (hancla hz).2).symm
+    · rw [if_neg (fun hx => hz (hcond.mp hx)), c5]
+      rfl
+  have hu' : (aBloque blk).slot - 1 = aSlot u := by
+    show aSlot blk.slot - 1 = aSlot u
+    apply UInt64.toNat_inj.mp
+    have h1 : (1 : UInt64) ≤ aSlot blk.slot := by
+      rw [UInt64.le_iff_toNat_le, aSlot_toNat]
+      show 1 ≤ blk.slot.val
+      omega
+    rw [UInt64.toNat_sub_of_le _ _ h1, aSlot_toNat, aSlot_toNat]
+    show blk.slot.val - 1 = u.val
+    omega
+  have hW : LeanSpec.Forks.Lstar.JustifiedSlots.extendToSlot s.justifiedSlots
+      (if s.latestBlockHeader.slot = 0
+        then ({ root := (aBloque blk).parentRoot, slot := 0 } :
+          LeanSpec.Forks.Lstar.Checkpoint)
+        else s.latestFinalized).slot ((aBloque blk).slot - 1) =
+      st'.justified_slots.bits.val.toArray := by
+    rw [hfs, hu', c3]
+    exact extender_modelo h64 _ _ _ _ hext
+  -- el historial
+  have hH : (s.historicalBlockHashes.push (aBloque blk).parentRoot) ++
+      Array.replicate ((aBloque blk).slot.toNat - s.latestBlockHeader.slot.toNat - 1)
+        LeanSpec.SSZ.Bytes32.zero = aHist st'.historical_block_hashes.items.val := by
+    show (s.historicalBlockHashes.push (aRaiz blk.parent_root)) ++
+      Array.replicate ((aSlot blk.slot).toNat - s.latestBlockHeader.slot.toNat - 1)
+        LeanSpec.SSZ.Bytes32.zero = _
+    rw [hd2, c2, ch, aSlot_toNat, aSlot_toNat, ← aRaiz_zero, a5]
+    apply Array.ext'
+    simp [aHist]
+  unfold LeanSpec.Forks.Lstar.State.processBlockHeader
+  rw [if_neg g1, if_neg g2, if_neg g3, if_neg g4]
+  refine ⟨_, rfl, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · show s.validators.size = _
+    rw [f1]
+    exact c1
+  · exact hH
+  · exact hW
+  · exact hJ
+  · exact hF
+  · show s.justificationsRoots = _
+    rw [f2]
+    exact c6
+  · show s.justificationsValidators = _
+    rw [f3]
+    exact c7
+  · show s.slot = _
+    rw [f4]
+    exact cs
+  · show (aBloque blk).slot = _
+    rw [f7]
+    rfl
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -2889,3 +3186,6 @@ end MOD
 #print axioms MOD.acepta_sii_modelo
 #print axioms MOD.modelo_acepta_crate_acepta_alcanzable
 #print axioms MOD.acepta_sii_modelo_alcanzable
+#print axioms MOD.extender_modelo
+#print axioms MOD.anclado_checkpoints
+#print axioms MOD.header_modelo

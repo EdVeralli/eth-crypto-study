@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos cincuenta y un resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos cincuenta y cuatro resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -480,16 +480,24 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      Es la forma del enunciado que pide la revisión, para
      `process_attestations`. En un estado alcanzable quedan tres hipótesis:
      `usize` de 64 bits, no más de 4096 attestations, y targets con slot
-     menor que `2^62`.
+     menor que `2^62`;
+   - el header (1 dic, teorema 58, tres resultados): si el crate acepta el
+     header, el modelo lo acepta y los estados se corresponden. Va en una
+     sola dirección: el modelo no calcula hashes, no chequea la raíz del
+     padre, y acepta headers que el crate rechaza. Apareció una tercera
+     diferencia entre el código y el modelo: al anclar los checkpoints en
+     el primer bloque el código les deja el slot y el modelo lo pone en 0.
 
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
    diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   resto del puente contra el modelo de la especificación
-   —`process_block_header`, `process_slots` y la transición entera—. El
-   teorema de que si el bloque es válido según la especificación se acepta
-   está hoy para `process_attestations`, no para la transición entera. Hay una diferencia conocida que el puente tiene
+   resto del puente contra el modelo de la especificación —`process_slots`
+   y la transición entera—. El teorema de que si el bloque es válido según
+   la especificación se acepta está para `process_attestations`. Para la
+   transición entera no se puede enunciar contra este modelo, que no
+   calcula hashes: ahí lo que se puede demostrar es que el código es por lo
+   menos tan estricto, y que cuando acepta deja lo mismo. Hay una diferencia conocida que el puente tiene
    que tratar: ante un empate de slots el modelo conserva el justificado
    viejo y el código de ethlambda toma el target.
 

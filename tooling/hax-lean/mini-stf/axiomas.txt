@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean y teoremas/Contr
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 251 teoremas. Tiene dos partes:
+Son 254 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -2320,6 +2320,29 @@ TEOREMA MOD.acepta_sii_modelo_alcanzable
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
+TEOREMA MOD.extender_modelo
+  utiliza 6 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (2):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA MOD.anclado_checkpoints
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA MOD.header_modelo
+  utiliza 7 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (3):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
 ========================================================================
 PARTE 2 — EN QUE TEOREMAS APARECE CADA AXIOMA
 ========================================================================
@@ -2336,20 +2359,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 251 teoremas
+  aparece en los 254 teoremas
 
 AXIOMA Classical.choice
-  aparece en 245 de 251 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
+  aparece en 248 de 254 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
 
 AXIOMA Quot.sound
-  aparece en 250 de 251 teoremas: todos menos bind_da_ok
+  aparece en 253 de 254 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 116 de 251 teoremas
+  aparece en 118 de 254 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -2424,10 +2447,11 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable
+    MOD.acepta_sii_modelo_alcanzable, MOD.extender_modelo,
+    MOD.header_modelo
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 98 de 251 teoremas
+  aparece en 98 de 254 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -2489,7 +2513,7 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA core.hash.BuildHasher
-  aparece en 98 de 251 teoremas
+  aparece en 98 de 254 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -2550,7 +2574,7 @@ AXIOMA core.hash.BuildHasher
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 98 de 251 teoremas
+  aparece en 98 de 254 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -2615,7 +2639,7 @@ NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 98 de 251 teoremas
+  aparece en 100 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot`.
   teoremas donde aparece:
@@ -2678,10 +2702,11 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable
+    MOD.acepta_sii_modelo_alcanzable, MOD.extender_modelo,
+    MOD.header_modelo
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 77 de 251 teoremas
+  aparece en 77 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -2736,7 +2761,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 77 de 251 teoremas
+  aparece en 77 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -2791,7 +2816,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 74 de 251 teoremas
+  aparece en 74 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.set_justified`.
   teoremas donde aparece:
@@ -2844,7 +2869,7 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 66 de 251 teoremas
+  aparece en 66 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -2895,7 +2920,7 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 65 de 251 teoremas
+  aparece en 65 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -2946,7 +2971,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 65 de 251 teoremas
+  aparece en 65 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -2997,7 +3022,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     MOD.acepta_sii_modelo_alcanzable
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 54 de 251 teoremas
+  aparece en 56 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot_loop.body`.
   teoremas donde aparece:
@@ -3037,10 +3062,11 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     JB.sin_empate_alcanzable,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable
+    MOD.acepta_sii_modelo_alcanzable, MOD.extender_modelo,
+    MOD.header_modelo
 
 AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 51 de 251 teoremas
+  aparece en 52 de 254 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -3078,13 +3104,13 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
     JB.sin_empate_alcanzable,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable
+    MOD.acepta_sii_modelo_alcanzable, MOD.header_modelo
 
 ------------------------------------------------------------------------
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 115 de 251.
+Son 116 de 254.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
@@ -3134,7 +3160,8 @@ Son 115 de 251.
   MOD.rootToSlot_exacta, MOD.queda_modelo, MOD.rep_filtrar,
   MOD.att_en, MOD.aDatos_beq, MOD.distintos_modelo, MOD.tramo_modelo,
   MOD.rep_inicial, MOD.lexLe_modelo, MOD.ordenadas_modelo,
-  MOD.exacto_inicial, MOD.empaquetar_modelo, MOD.cierre_modelo
+  MOD.exacto_inicial, MOD.empaquetar_modelo, MOD.cierre_modelo,
+  MOD.anclado_checkpoints
 
 ========================================================================
 

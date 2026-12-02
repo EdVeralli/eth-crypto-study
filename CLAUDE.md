@@ -82,7 +82,7 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 251 resultados (veintiocho,
+comentario del código de ethlambda verificado. Son 254 resultados (veintiocho,
 del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
 attestations; cuatro, del 29 nov, dicen que los atajos de costo no
@@ -94,7 +94,7 @@ desde el estado, que armarlo y volver a serializarlo deja el estado
 igual, qué hace el lazo de attestations entero, attestation por
 attestation, que eso determina un único estado final, y lo mismo con el
 mapa de votos como diccionario y sin el `HashMap` de raíces a slots; y
-sesenta, del 1 dic, son los diez primeros tramos del puente, y el invariante que descarga el empate de slots, contra el modelo en Lean de
+sesenta y tres, del 1 dic, son los once primeros tramos del puente, y el invariante que descarga el empate de slots, contra el modelo en Lean de
 la especificación, `NyxFoundation/formal-leanSpec`, que entra al build como
 dependencia fijada a un commit y vive en `teoremas/ContraLeanSpec.lean`). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
