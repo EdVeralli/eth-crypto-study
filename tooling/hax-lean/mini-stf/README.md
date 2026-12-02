@@ -3219,5 +3219,36 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta, y va dicho asi en el update: produccion cumple
    >   `DejaA` (depende de ellos); "para todo hash" (pide cambiar el Rust);
    >   SSZ real; los modelos a mano de la std; y el rechazo.
+   > Primera nota del 2 dic 2026: **el chequeo en CI que pedia el hallazgo 3
+   > de la revision**. No hay teoremas nuevos: siguen siendo 277.
+   >
+   > - El hallazgo 3 pedia dos cosas: una lista permitida de axiomas que
+   >   frene el build (hecha el 27 nov, `chequear-axiomas.sh`) y que "ese
+   >   chequeo deberia formar parte de `regenerar.sh` y de CI", con tests de
+   >   Rust, extraccion, build de Lean y axiomas "como una unica operacion
+   >   reproducible". Faltaba lo segundo.
+   > - `verificar.sh`: `cargo test` y despues `regenerar.sh`, con
+   >   `set -euo pipefail`. Nada mas. La logica sigue en los dos de siempre.
+   > - `.github/workflows/mini-stf.yml` (raiz del repo): checkout, liberar
+   >   espacio, `docker build`, `docker run ... bash verificar.sh`, y sube
+   >   `build.log` como artefacto. Las acciones van fijadas por hash, los
+   >   mismos que ya usaba `publish.yml`.
+   > - Por que libera espacio: la imagen pesa 5,4 GB, `.lake` 7,8 GB (casi
+   >   todo Mathlib) y el toolchain de Lean otro tanto. Suma unos 15 GB.
+   > - En CI no hay volumenes con nombre: cada corrida baja el toolchain de
+   >   Lean y la cache de Mathlib. Charon y Aeneas ya vienen en la imagen
+   >   por el precalentado del `Dockerfile`.
+   > - Probado aca sobre un CLON LIMPIO (sin `proofs/`): 18 tests, 1759
+   >   jobs (uno mas que con el arbol ya armado, como dice la propuesta),
+   >   277 resultados, salida 0. De paso queda re-verificado el camino de
+   >   checkout limpio de `regenerar.sh`, que no se corria desde que entro
+   >   la dependencia de `formal-leanSpec`.
+   > - Control: con un `assert_eq!` de un test cambiado, `verificar.sh` sale
+   >   con 101 y no llega a `regenerar.sh`.
+   > - Lo que NO se pudo probar: el workflow en los servidores de GitHub.
+   >   El YAML se valido solo de sintaxis. Si falla alla, lo primero a
+   >   mirar es el espacio en disco y el tiempo (`timeout-minutes: 180`).
+   > - Tropiezo: la sesion se corto a mitad de la primera prueba y se
+   >   perdieron `$TMPDIR` y el clon. Se rehizo entera.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

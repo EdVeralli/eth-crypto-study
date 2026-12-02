@@ -359,6 +359,37 @@ cargo test
 
 Pasan dieciocho.
 
+### Todo junto, y en CI
+
+La revisión pidió dos cosas sobre el chequeo de axiomas: que frene el build, y
+que corra en CI junto con lo demás, como una sola operación. Lo primero está
+desde el 27 nov. Lo segundo es esto.
+
+```bash
+bash verificar.sh
+```
+
+Corre los tests de Rust y después `regenerar.sh`, que extrae, compila y
+chequea la base de confianza. Corta en el primer paso que falle y devuelve
+distinto de cero. No hace nada que no hagan esos dos comandos; los junta para
+que "está todo bien" sea un solo código de salida.
+
+El workflow `.github/workflows/mini-stf.yml`, en la raíz del repositorio, arma
+la imagen del `Dockerfile` sobre un checkout limpio y corre ese mismo comando.
+Se dispara con cada push a `master` o pull request que toque el crate, el
+`Dockerfile` o el workflow. Falla si un test de Rust falla, si la extracción o
+el build de Lean fallan, si queda un `sorry`, o si la base de confianza no es
+la de `axiomas-esperados.txt`: un axioma que no estaba, un resultado que
+cambia de qué depende, uno que falta o sobra.
+
+Lo que se comprobó acá, el 2 dic, antes de subirlo: el mismo comando sobre un
+clon limpio del repositorio, sin `proofs/` ni dependencias de Lean bajadas.
+Dio dieciocho tests, `Build completed successfully (1759 jobs).`, el chequeo de
+axiomas en `ok` con 277 resultados, y salida 0. Con un test de Rust roto a
+propósito, el comando sale con error y no llega a compilar Lean. Lo que no se
+pudo comprobar desde acá es la corrida en los servidores de GitHub: eso se ve
+en la pestaña Actions del repositorio.
+
 ### La comparación contra su crate
 
 Es un comando aparte, porque necesita red y mucho más disco. Desde
@@ -399,6 +430,7 @@ Todo, con las líneas tal como se entrega.
 | `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
 | `regenerar.sh` | 81 | nuestro — extraer, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
+| `verificar.sh` | 26 | nuestro — una sola operación: los tests de Rust y `regenerar.sh`. Es lo que corre el CI. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
@@ -409,7 +441,7 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 331 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3223 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3254 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |

@@ -305,7 +305,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    adaptada y no sobre el código de producción, y cuatro cosas concretas.
    Hecho el 27 nov, sin tocar ninguna demostración:
    - el chequeo de axiomas que frena el build (`chequear-axiomas.sh`, que
-     `regenerar.sh` corre al final contra `axiomas-esperados.txt`);
+     `regenerar.sh` corre al final contra `axiomas-esperados.txt`). Desde
+     el 2 dic corre también en CI, junto con los tests y el build, como una
+     sola operación (`verificar.sh`, `.github/workflows/mini-stf.yml`);
    - cinco tests por caminos que ninguno ejercitaba (son 18 en total);
    - los textos de la propuesta: "copia adaptada" en vez de "no es una
      reimplementación", el costo completo de las reescrituras con sus
