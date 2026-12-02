@@ -291,7 +291,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 20.733 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 20.889 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -308,24 +308,63 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 
 ## Lo que queda abierto, todo junto
 
-De nuestro lado:
+Antes de la lista, la cuenta de los siete puntos:
 
-1. El caso cuadrático con raíces pendientes desordenadas, que no se da en
-   estados alcanzables, y `sin` y `filtrado` que copian el mapa (punto 2).
-2. La CI, que decidimos no poner en un producto mínimo (punto 3).
-3. La imagen de Docker por digest (mantenimiento).
-4. Partir `ProofObligations.lean` en módulos (mantenimiento).
-5. Un chequeo automático de los hashes de los archivos copiados
-   (mantenimiento).
-6. Una hipótesis del puente sin demostrar: la raíz cero del checkpoint del
-   génesis (punto 4).
+| Estado | Puntos |
+|---|---|
+| Resueltos por completo | 5, 6 y 7 |
+| Resuelto lo que se pedía, salvo una parte que decidimos no hacer | 3 (la CI) |
+| Resuelto hasta donde el modelo de la especificación permite | 4 |
+| Resueltos en parte | 1 y 2 |
 
-Que no podemos cerrar nosotros:
+Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
+puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
+requisito, para que no falte nada.
 
-1. Que el código de producción cumple lo demostrado. Hace falta ese código en
-   una forma que se pueda traducir, o demostrarlo del lado de ustedes
-   (punto 1).
-2. "Para todo hash". Pide que las funciones reciban el hash como argumento
-   (punto 1).
-3. El refinamiento completo de la transición entera contra la especificación.
-   Pide un modelo de la especificación que calcule hashes (punto 4).
+### Pendiente de nuestro lado
+
+Se puede hacer. No lo hicimos.
+
+| Punto | Qué falta |
+|---|---|
+| 1 | La especificación sin estructuras de datos cubre sólo el bloque aceptado. Para el bloque rechazado no hay una equivalente |
+| 2 | El caso cuadrático con raíces pendientes desordenadas: 38 segundos con 65.536 raíces. Pide cambiar el ordenamiento por inserción y rehacer los teoremas que hablan de él |
+| 2 | `sin` y `filtrado` copian el mapa. No es cuadrático, pero al justificar cuesta el doble que ethlambda |
+| 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
+| 4 | Una hipótesis del puente sin demostrar: que la raíz del checkpoint del génesis es la raíz cero |
+| 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
+| Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |
+| Mantenimiento | Partir `ProofObligations.lean` en módulos |
+| Mantenimiento | Chequear automáticamente los hashes de los siete archivos copiados; hoy es un comando documentado |
+
+### Lo que no se puede cerrar de nuestro lado
+
+| Punto | Qué falta | Qué haría falta |
+|---|---|---|
+| 1 | Que el código de producción cumple lo demostrado | Ese código en una forma que la cadena de herramientas traduzca, o demostrarlo del lado de ustedes |
+| 1 | Un enunciado "para todo hash" | Que las funciones de la STF reciban el hash como argumento |
+| 1 | La serialización y la merkleización SSZ reales | Un modelo de esa serialización en Lean |
+| 1 y 7 | Que los modelos escritos a mano de la biblioteca estándar (`HashMap`, `isqrt`, `mem::take`, `bool::then`, la comparación de arreglos) se comportan como la real, y la relación con el recorrido del `HashMap` original | Que los modelos de la biblioteca estándar que trae la cadena de herramientas cubran esas operaciones |
+| 2 | Cuánto tardan las funciones, demostrado | Un modelo de costo en Lean. Hoy los tiempos salen de mediciones |
+| 4 | "Válido según la especificación, entonces aceptado" para la transición entera | Un modelo de la especificación que calcule hashes. El que usamos no chequea la raíz del padre ni la del estado |
+| 4 | Que el modelo en Lean es fiel al leanSpec en Python | Es de quienes mantienen ese modelo |
+| 5 | Que la comparación ejecutada valga para otra versión del código | Volver a correrla. Está hecha contra el commit `35c074b` |
+
+En el punto 4 quedan además tres condiciones del resultado, que no son tareas:
+vale con `usize` de 64 bits; vale con los targets del bloque en slots menores
+que `2^62`, y por encima el código y la especificación difieren de verdad; y
+compara aceptar contra rechazar, no el tipo de error.
+
+### Lo que es de ustedes
+
+Las cinco mejoras que la revisión sugiere para el código de ethlambda, y una
+más que apareció al comparar con el modelo de la especificación.
+
+| # | Mejora |
+|---|---|
+| 1 | Alinear el empate de checkpoints con la especificación |
+| 2 | No modificar checkpoints antes de terminar las validaciones del header |
+| 3 | Usar aritmética chequeada antes de calcular capacidades |
+| 4 | Eliminar la dependencia implícita de `usize` de 64 bits |
+| 5 | Llevar los tests nuevos al crate real |
+| — | Al anclar los checkpoints en el primer bloque, el código les deja el slot; la especificación lo pone en 0 |
