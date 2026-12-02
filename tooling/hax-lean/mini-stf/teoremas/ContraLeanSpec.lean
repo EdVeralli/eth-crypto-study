@@ -3752,6 +3752,140 @@ theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
 
 end MOD
 
+/- ===========================================================================
+   Teorema 61 — desde el genesis: una secuencia de bloques contra el modelo
+
+   Ultimo tramo del puente. Con esto el enunciado deja de partir de "dos
+   estados que se corresponden".
+
+   Que se prueba:
+
+   - `genesis_modelo`: el estado que arma `from_genesis` en el crate
+     corresponde (`CorrespondeH`) al que arma `generateGenesis` en el
+     modelo, con la misma cantidad de validadores.
+   - `Acepta st blks st'`: el crate acepta los bloques de la lista, uno
+     atras del otro.
+   - `secuencia_modelo`: desde un estado alcanzable, toda secuencia de
+     bloques que el crate acepta, el modelo la acepta, y los estados finales
+     se corresponden.
+   - `desde_genesis_modelo`: lo mismo arrancando del genesis de cada lado.
+
+   Hipotesis: `usize` de 64 bits; los targets de todos los bloques con slot
+   menor que `2^62`; y `hraiz`, de la que habla el punto que sigue.
+
+   Lo que NO esta: `hraiz`. `genesis_modelo` pide que la raiz del checkpoint
+   con que arranca el crate sea la raiz cero. Es lo que da
+   `Checkpoint::default()` en Rust, pero la descripcion del genesis que
+   tiene el paquete (`GEN.EsGenesis`, teorema 23) solo dice el slot, no la
+   raiz, y la traduccion del arreglo por defecto no se reduce sola. Va como
+   hipotesis explicita. Y sigue valiendo lo del teorema 59: es una
+   direccion, y la correspondencia mira los campos que usan las funciones.
+   =========================================================================== -/
+
+namespace MOD
+open mini_stf
+open Std.Tactic
+open ST3 NP EX FIN SER VOT ESP DIC
+
+/- ====================================================================
+   El genesis.
+   ==================================================================== -/
+
+/-- **El genesis del crate corresponde al del modelo.** Pide un dato que la
+    descripcion del genesis del crate (`GEN.EsGenesis`) no trae: que la raiz
+    del checkpoint por defecto es la raiz cero. -/
+theorem genesis_modelo (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator)
+    (st : tipos.State) (vsm : LeanSpec.Forks.Lstar.Validators)
+    (hvs : vsm.size = vs.val.length)
+    (hraiz : st.latest_justified.root = tipos.H256.ZERO)
+    (h : tipos.State.from_genesis t vs = ok st) :
+    CorrespondeH st
+      (LeanSpec.Forks.Lstar.State.generateGenesis (UInt64.ofNat t.val) vsm) := by
+  obtain ⟨hs, hhs, hhist, hjs, hlj, hlf, hval, hroots, hjv, -⟩ :=
+    of_triple_mayThrow (GEN.from_genesis_spec t vs) h
+  have hck : aCheckpoint st.latest_justified =
+      ({ root := LeanSpec.SSZ.Bytes32.zero, slot := 0 } :
+        LeanSpec.Forks.Lstar.Checkpoint) := by
+    show ({ root := aRaiz st.latest_justified.root, slot := aSlot st.latest_justified.slot } :
+      LeanSpec.Forks.Lstar.Checkpoint) = _
+    rw [hraiz, aRaiz_zero, (aSlot_cero _).mpr (by rw [hlj]; rfl)]
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · show vsm.size = _
+    rw [hval]
+    exact hvs
+  · show (#[] : Array LeanSpec.Root) = aHist st.historical_block_hashes.items.val
+    rw [hhist]
+    rfl
+  · show (#[] : Array Bool) = st.justified_slots.bits.val.toArray
+    rw [hjs]
+  · exact hck.symm
+  · rw [hlf]
+    exact hck.symm
+  · show (#[] : Array LeanSpec.Root) = aHist st.justifications_roots.items.val
+    rw [hroots]
+    rfl
+  · show (#[] : Array Bool) = st.justifications_validators.bits.val.toArray
+    rw [hjv]
+  · show (0 : LeanSpec.Slot) = aSlot st.slot
+    exact ((aSlot_cero _).mpr (by rw [hs]; rfl)).symm
+  · show (0 : LeanSpec.Slot) = aSlot st.latest_block_header.slot
+    exact ((aSlot_cero _).mpr (by rw [hhs]; rfl)).symm
+
+/- ====================================================================
+   Una secuencia de bloques.
+   ==================================================================== -/
+
+/-- El crate acepta los bloques de la lista, uno atras del otro, y queda en
+    el ultimo estado. -/
+inductive Acepta : tipos.State → List tipos.Block → tipos.State → Prop
+  | nada (st : tipos.State) : Acepta st [] st
+  | mas (st st1 st' : tipos.State) (blk : tipos.Block) (resto : List tipos.Block) :
+      stf.state_transition st blk = ok (.Ok (), st1) → Acepta st1 resto st' →
+      Acepta st (blk :: resto) st'
+
+/-- **Una secuencia de bloques.** Desde un estado alcanzable, toda secuencia
+    de bloques que el crate acepta, el modelo la acepta, y los estados
+    finales se corresponden. -/
+theorem secuencia_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    {st st' : tipos.State} {blks : List tipos.Block} (hac : Acepta st blks st')
+    (s : LeanSpec.Forks.Lstar.State) (halc : GEN.Alcanzable st) (hco : CorrespondeH st s)
+    (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
+      d.target.slot.val < 2 ^ 62) :
+    ∃ s', (blks.map aBloque).foldlM LeanSpec.Forks.Lstar.State.transition s = .ok s' ∧
+      CorrespondeH st' s' ∧ GEN.Alcanzable st' := by
+  induction hac generalizing s with
+  | nada st => exact ⟨s, rfl, hco, halc⟩
+  | mas st st1 st' blk resto h hresto ih =>
+    obtain ⟨s1, hs1, hco1⟩ := transicion_modelo_desde_genesis h64 st st1 s blk halc hco
+      (hcota blk (by simp)) h
+    have halc1 : GEN.Alcanzable st1 := GEN.Alcanzable.paso st st1 blk _ halc h
+    obtain ⟨s', hs', hco', halc'⟩ := ih s1 halc1 hco1
+      (fun b hb => hcota b (List.mem_cons_of_mem _ hb))
+    refine ⟨s', ?_, hco', halc'⟩
+    rw [List.map_cons, List.foldlM_cons, hs1]
+    exact hs'
+
+/-- **Desde el genesis.** Toda secuencia de bloques que el crate acepta desde
+    el genesis, el modelo la acepta desde el suyo, y los estados finales se
+    corresponden. -/
+theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
+    (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
+    (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
+    (hvs : vsm.size = vs.val.length)
+    (hraiz : st0.latest_justified.root = tipos.H256.ZERO)
+    (hg : tipos.State.from_genesis t vs = ok st0)
+    (hac : Acepta st0 blks st')
+    (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
+      d.target.slot.val < 2 ^ 62) :
+    ∃ s', (blks.map aBloque).foldlM LeanSpec.Forks.Lstar.State.transition
+        (LeanSpec.Forks.Lstar.State.generateGenesis (UInt64.ofNat t.val) vsm) = .ok s' ∧
+      CorrespondeH st' s' := by
+  obtain ⟨s', hs', hco', -⟩ := secuencia_modelo h64 hac _
+    (GEN.Alcanzable.genesis t vs st0 hg) (genesis_modelo t vs st0 vsm hvs hraiz hg) hcota
+  exact ⟨s', hs', hco'⟩
+
+end MOD
+
 #print axioms MOD.indice_modelo
 #print axioms MOD.consulta_modelo
 #print axioms MOD.justificado_modelo
@@ -3823,3 +3957,6 @@ end MOD
 #print axioms MOD.transicion_ancla
 #print axioms MOD.alcanzable_ancla
 #print axioms MOD.transicion_modelo_desde_genesis
+#print axioms MOD.genesis_modelo
+#print axioms MOD.secuencia_modelo
+#print axioms MOD.desde_genesis_modelo

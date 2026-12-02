@@ -3144,5 +3144,36 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: que `from_genesis` del crate y `generateGenesis` del
    >   modelo se corresponden (`CorrespondeH`). Con eso, y una induccion
    >   sobre la lista de bloques, el enunciado arranca del genesis.
+   > Decimoquinta nota del 1 dic 2026: **teorema 61: desde el genesis, una
+   > secuencia de bloques contra el modelo**. Tres resultados; el paquete
+   > pasa de 267 a 270. La base de confianza no cambia. EL PUENTE SE CIERRA
+   > ACA.
+   >
+   > - `genesis_modelo`: de `GEN.from_genesis_spec` (teorema 23), campo por
+   >   campo. `GEN.EsGenesis` dice `latest_justified.slot = 0` y
+   >   `latest_finalized = latest_justified`, pero NO la raiz.
+   > - `hraiz` (la raiz del checkpoint del genesis es `H256.ZERO`) va como
+   >   hipotesis. Se intento demostrar y no salio:
+   >   `tipos.H256.Insts.CoreDefaultDefault.default = ok tipos.H256.ZERO`
+   >   no cierra con `rfl`, ni con `decide`, y `simp` desplegando
+   >   `array_from_fn` y `array_from_fn_go` se queda sin heartbeats. El
+   >   camino que queda es `rust_primitives.slice.array_from_fn_spec` de la
+   >   biblioteca de hax (da cada elemento como resultado de `call_mut`),
+   >   con ternas anidadas. No se hizo.
+   > - `Acepta`: inductivo, del lado del crate. Del lado del modelo es
+   >   `(blks.map aBloque).foldlM State.transition`.
+   > - `secuencia_modelo`: induccion sobre `Acepta` generalizando el estado
+   >   del modelo; devuelve tambien `Alcanzable` del estado final, que es lo
+   >   que hace andar la induccion (`GEN.Alcanzable.paso`). Paso:
+   >   `rw [List.map_cons, List.foldlM_cons, hs1]; exact hs'`.
+   > - Controles negativos, cinco: sin `hraiz`; sin `hvs`; sin `Alcanzable`;
+   >   los bloques al reves; y el estado final contra el genesis.
+   > - Axiomas: `genesis_modelo` cuatro; los otros dos dieciseis.
+   > - Por que se cierra aca: el puente responde al hallazgo 4 de la
+   >   revision, y contra este modelo no hay mas que sacar (no calcula
+   >   hashes). Lo que sigue va por los hallazgos de la revision que estan
+   >   abiertos: el 1 (refinamiento hacia el Rust real: hash, mapas, SSZ),
+   >   lo que queda del 2 (raices desordenadas; `sin` y `filtrado` copian) y
+   >   mantenimiento (digest de Docker, partir `ProofObligations.lean`, CI).
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
