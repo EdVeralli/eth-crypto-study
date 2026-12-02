@@ -317,6 +317,24 @@ Antes de la lista, la cuenta de los siete puntos:
 | Resuelto hasta donde el modelo de la especificación permite | 4 |
 | Resueltos en parte | 1 y 2 |
 
+Por qué cada uno está donde está:
+
+- **5, 6 y 7.** Se hizo lo que pedían. En el 5 la revisión sumaba, como
+  complemento ideal, generación property-based; eso no está.
+- **3.** El chequeo que frena el build cubre las cuatro cosas pedidas, y hay
+  un comando único que lo corre junto con los tests y el build. La CI
+  decidimos no ponerla.
+- **4.** Las ocho especificaciones exactas están todas. El teorema de
+  refinamiento está completo para `process_attestations`. Para la transición
+  entera va en una sola dirección, porque el modelo de la especificación no
+  calcula hashes; ese límite no es de este paquete.
+- **1.** Es el único que no se puede cerrar de nuestro lado: el código de
+  producción no está en Lean. Está hecho lo que sí se podía, que es la
+  especificación sin estructuras de datos y su unicidad.
+- **2.** El costo se midió y se arregló en lo principal, y está demostrado
+  que el camino cuadrático de armar el mapa no corre en estados alcanzables.
+  Queda el caso con raíces desordenadas, que no reescribimos.
+
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
 requisito, para que no falte nada.
