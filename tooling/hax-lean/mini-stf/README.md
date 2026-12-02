@@ -3263,5 +3263,47 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   un clon limpio da 18 tests, 1759 jobs, 277 resultados y salida 0.
    > - En la respuesta a la revision el punto 3 queda asi: el chequeo que
    >   frena el build esta, el comando unico esta, la CI no.
+   > Tercera nota del 2 dic 2026: **teorema 63: en todo estado alcanzable
+   > se toma el camino rapido**. Cuatro resultados; el paquete pasa de 277
+   > a 281. La base de confianza no cambia. Es lo que quedaba del HALLAZGO
+   > 2 de la revision, en la parte demostrable.
+   >
+   > - De que se trata. El caso cuadratico que queda sale de tres funciones
+   >   y solo con raices pendientes desordenadas. Reescribir el
+   >   ordenamiento era lo grande (ver mas abajo); se eligio lo chico:
+   >   demostrar que en estados alcanzables el camino cuadratico de
+   >   `construir_mapa_de_votos` no corre.
+   > - Vive en `ProofObligations.lean`, namespace `RAP`.
+   > - `raices_en_orden_loop_si`: el reciproco de
+   >   `RZ.raices_en_orden_loop_spec` (teorema 26). Invariante: `1 <= i` y
+   >   la bandera en `true`. Mismas `local spec` que el original. La rama
+   >   donde la bandera se apaga se cierra por contradiccion con la
+   >   hipotesis de que cada raiz es menor que la siguiente.
+   > - OJO: `raices_en_orden` pide orden ESTRICTO (`anterior < actual`).
+   >   El invariante `IDA.RaicesOrdenadas` es con menor o igual. Hace falta
+   >   ademas `Nodup` (`RZ.alcanzable_raices`) para pasar de uno a otro:
+   >   `menor_de_menorIgual`, por `ORD.menorIgual_antisimetrica`, y
+   >   `consecutivas_en_orden` con `List.pairwise_iff_getElem` y
+   >   `List.Nodup.getElem_inj_iff`.
+   > - `raices_en_orden_exacta`: sii. La vuelta junta la terna parcial
+   >   nueva con `NP6.raices_en_orden_total` (la funcion devuelve).
+   > - `camino_rapido`: `unfold`, `rw [bind_de_ok hb]`, `simp only
+   >   [reduceIte]`.
+   > - Axiomas: los dos primeros, tres; los dos sobre alcanzables,
+   >   dieciseis.
+   > - Controles negativos, seis: sin `hnd`; sin `ho`; el orden al reves; el
+   >   camino que busca en un alcanzable; `ok true` en vez de `ok false`; y
+   >   menor o igual en vez de menor.
+   > - Lo que NO se hizo, y por que. Cambiar el ordenamiento por insercion
+   >   por uno `n log n` y reestructurar `construir_mapa_buscando`,
+   >   `claves_ordenadas` y `posiciones_de`. `claves_ordenadas` aparece en
+   >   26 lugares del archivo de teoremas, 18 abriendo su definicion;
+   >   arrastra los teoremas 25, 27, 33, 36 y los de ausencia de panico de
+   >   esas funciones, obliga a volver a correr la comparacion diferencial
+   >   y las mediciones, y cambia nombres de axiomas nativos. Queda dicho
+   >   en la respuesta a la revision como trabajo previo a cualquier uso en
+   >   produccion.
+   > - `sin` y `filtrado` no son cuadraticas: copian el mapa, lineal, unas
+   >   pocas veces por bloque. En las mediciones es el doble al justificar.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

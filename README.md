@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos setenta y siete resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos ochenta y un resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -523,7 +523,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      checkpoint-sync puede traer (38 segundos con 65.536 raíces, casi once
      minutos con 262.100); haría falta
      un ordenamiento que no sea por inserción. Y `sin` y `filtrado` siguen
-     copiando el mapa;
+     copiando el mapa. Lo que sí quedó demostrado (2 dic, teorema 63, cuatro
+     resultados) es que en todo estado alcanzable el mapa de votos se arma
+     por el camino de una pasada: el camino cuadrático de esa función no
+     corre;
    - el refinamiento hacia producción. Para el mapa de votos está la
      especificación sin estructuras de datos y su unicidad (1 dic, teorema
      62, siete resultados): cualquier implementación que la cumpla deja el

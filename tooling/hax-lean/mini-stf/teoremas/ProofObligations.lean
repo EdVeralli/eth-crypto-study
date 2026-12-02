@@ -20530,6 +20530,158 @@ theorem acepta_dejaA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
 
 end ABS
 
+/- ===========================================================================
+   Teorema 63 — en todo estado alcanzable se toma el camino rapido
+
+   Responde a lo que quedaba del hallazgo 2 de la revision de ethlambda (el
+   costo), en la parte que se puede demostrar.
+
+   `construir_mapa_de_votos` tiene dos caminos. Si las raices pendientes
+   vienen en orden estricto arma el mapa de una pasada
+   (`construir_mapa_directo`). Si no, busca cada raiz antes de ponerla
+   (`construir_mapa_buscando`), que es cuadratico. El teorema 36 probo que los
+   dos dan lo mismo. Faltaba decir CUANDO corre cada uno.
+
+   Que se prueba:
+
+   - `raices_en_orden_exacta`: la funcion que elige el camino responde que
+     si exactamente cuando cada raiz es menor que la que le sigue. La mitad
+     "si dice que si, estan en orden" ya estaba (teorema 26); aca esta la
+     otra, con un invariante de lazo nuevo.
+   - `camino_rapido`: con las raices pendientes en orden y sin repetir, armar
+     el mapa es la version de una pasada.
+   - `camino_rapido_alcanzable`: en todo estado alcanzable desde el genesis
+     se toma el camino rapido.
+   - `camino_lento_no_alcanzable`: y si se toma el que busca, el estado no es
+     alcanzable.
+
+   Que es y que no es. Dice que camino corre, no cuanto tarda: el costo no
+   esta modelado en Lean, y los tiempos siguen saliendo de las mediciones
+   contra el crate de ethlambda. Lo que queda demostrado es que el camino
+   cuadratico de esta funcion esta confinado a estados que la transicion
+   nunca escribe, como un ancla de checkpoint-sync mal formada.
+
+   Lo que NO esta: lo mismo para `claves_ordenadas` (el ordenamiento por
+   insercion) y `posiciones_de`, que no tienen dos caminos sino un costo que
+   depende de la entrada. Y el caso desordenado sigue siendo cuadratico:
+   sacarlo pide otro ordenamiento.
+   =========================================================================== -/
+
+namespace RAP
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP DIC RZ ATA
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+section
+attribute [local spec] RZ.raiz_just_contenido ORD.lt_default_orden ssz_len_total
+
+theorem raices_en_orden_loop_si (roots : ssz.SszList tipos.H256 262144#usize)
+    (hcad : ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+      ORD.Menor a b) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden_loop roots true 1#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ⌝) ⦄ := by
+  unfold stf.raices_en_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize => 1 ≤ x.2.val ∧ x.1 = true)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨by simp, rfl⟩
+  · intro x hinv
+    obtain ⟨eo, i⟩ := x
+    obtain ⟨h1, heo'⟩ := hinv
+    simp only at h1 heo'
+    subst heo'
+    unfold stf.raices_en_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp
+    -- 1. El par esta en orden: el indice avanza.
+    · scalar_tac
+    -- 2. El par no esta en orden: no puede pasar, por `hcad`.
+    · rename_i n hlt hn i2 hi2 h1' ra hra rb hrb bb hb hbf i3 hi3 ht
+      have hil : i.val < roots.items.val.length := by scalar_tac
+      have hi2l : i2.val < roots.items.val.length := by scalar_tac
+      have e : i2.val + 1 = i.val := by scalar_tac
+      have ha : roots.items.val[i2.val]? = some (roots.items.val[i2.val]) :=
+        List.getElem?_eq_getElem hi2l
+      have hbx : roots.items.val[i.val]? = some (roots.items.val[i.val]) :=
+        List.getElem?_eq_getElem hil
+      have hm := hcad i2.val _ _ ha (by rw [e]; exact hbx)
+      rw [← hra _ ha, ← hrb _ hbx] at hm
+      exact hbf (hb.mpr hm)
+end
+
+/-- Una raiz que no es mayor que otra y es distinta, es menor. -/
+theorem menor_de_menorIgual {a b : tipos.H256} (h : ORD.MenorIgual a b) (hne : a ≠ b) :
+    ORD.Menor a b := by
+  by_contra hno
+  exact hne (ORD.menorIgual_antisimetrica h hno)
+
+/-- Raices en orden y sin repetir: cada una es menor que la que le sigue. -/
+theorem consecutivas_en_orden (l : List tipos.H256) (ho : l.Pairwise ORD.MenorIgual)
+    (hnd : l.Nodup) :
+    ∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b := by
+  intro j a b ha hb
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hj1, rfl⟩ := List.getElem?_eq_some_iff.mp hb
+  have hle : ORD.MenorIgual l[j] l[j + 1] :=
+    (List.pairwise_iff_getElem.mp ho) j (j + 1) hj hj1 (by omega)
+  have hne : l[j] ≠ l[j + 1] := fun e => by
+    have := (List.Nodup.getElem_inj_iff hnd).mp e
+    omega
+  exact menor_de_menorIgual hle hne
+
+/-- **`raices_en_orden`, exacta.** Responde que si exactamente cuando cada
+    raiz es menor que la que le sigue. -/
+theorem raices_en_orden_exacta (roots : ssz.SszList tipos.H256 262144#usize) :
+    stf.raices_en_orden roots = ok true ↔
+      ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+        ORD.Menor a b := by
+  constructor
+  · intro h
+    exact of_triple_mayThrow (RZ.raices_en_orden_cadena_spec roots) h rfl
+  · intro hcad
+    obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total roots)
+    have hb' : stf.raices_en_orden_loop roots true 1#usize = ok b := hb
+    have e : b = true := of_triple_mayThrow (raices_en_orden_loop_si roots hcad) hb'
+    rw [hb, e]
+
+/-- **El camino rapido.** Con las raices pendientes en orden y sin repetir,
+    armar el mapa de votos es la version de una pasada, la que no busca. -/
+theorem camino_rapido (st : tipos.State) (vc : Std.Usize)
+    (ho : IDA.RaicesOrdenadas st) (hnd : st.justifications_roots.items.val.Nodup) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_directo st vc := by
+  have hb := (raices_en_orden_exacta st.justifications_roots).mpr (consecutivas_en_orden _ ho hnd)
+  unfold stf.construir_mapa_de_votos
+  rw [bind_de_ok hb]
+  simp only [↓reduceIte]
+
+/-- **En todo estado alcanzable desde el genesis se toma el camino rapido.**
+    El camino que busca, que es el cuadratico, no corre. -/
+theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
+    (halc : GEN.Alcanzable st) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_directo st vc :=
+  camino_rapido st vc (IDA.alcanzable_orden st halc) (RZ.alcanzable_raices st halc).1
+
+/-- Y al reves: si se toma el camino que busca, las raices pendientes no
+    estaban en orden estricto. Ese estado no es alcanzable. -/
+theorem camino_lento_no_alcanzable (st : tipos.State)
+    (h : stf.raices_en_orden st.justifications_roots = ok false) :
+    ¬ GEN.Alcanzable st := by
+  intro halc
+  have hb := (raices_en_orden_exacta st.justifications_roots).mpr
+    (consecutivas_en_orden _ (IDA.alcanzable_orden st halc) (RZ.alcanzable_raices st halc).1)
+  rw [hb] at h
+  cases h
+
+end RAP
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -20731,3 +20883,7 @@ end ABS
 #print axioms ABS.dejaA_unico
 #print axioms ABS.acepta_dejaA
 #print axioms ABS.acepta_dejaA_alcanzable
+#print axioms RAP.raices_en_orden_exacta
+#print axioms RAP.camino_rapido
+#print axioms RAP.camino_rapido_alcanzable
+#print axioms RAP.camino_lento_no_alcanzable

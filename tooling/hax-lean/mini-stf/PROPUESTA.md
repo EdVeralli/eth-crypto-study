@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-setenta y siete, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+ochenta y una, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (277 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `277` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (281 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `281` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas setenta y siete demostraciones. Al final imprime de
+Lean aceptó las doscientas ochenta y una demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -429,14 +429,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 20733 | nuestro — los teoremas. |
+| `teoremas/ProofObligations.lean` | 20889 | nuestro — los teoremas. |
 | `teoremas/ContraLeanSpec.lean` | 3962 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 3612 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `axiomas.txt` | 3671 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 331 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 335 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3267 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3309 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -685,7 +685,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos setenta y siete resultados con nombre:
+doscientos ochenta y un resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -965,6 +965,10 @@ doscientos setenta y siete resultados con nombre:
 | `ABS.dejaA_unico` | **la especificación de un bloque aceptado determina el estado: a lo sumo uno la cumple** |
 | `ABS.acepta_dejaA` | **el crate cumple la especificación sin estructuras de datos, y cualquier otra implementación que la cumpla deja el mismo estado** |
 | `ABS.acepta_dejaA_alcanzable` | lo mismo en todo estado alcanzable |
+| `RAP.raices_en_orden_exacta` | la función que elige el camino responde que sí exactamente cuando cada raíz pendiente es menor que la que le sigue |
+| `RAP.camino_rapido` | con las raíces pendientes en orden y sin repetir, armar el mapa de votos es la versión de una pasada |
+| `RAP.camino_rapido_alcanzable` | **en todo estado alcanzable desde el génesis se toma el camino de una pasada: el cuadrático no corre** |
+| `RAP.camino_lento_no_alcanzable` | si se toma el camino que busca, el estado no es alcanzable |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2631,6 +2635,49 @@ repiten, en las dos igualdades queda abierta exactamente esa.
 
 Los cuatro resultados dependen sólo de los tres axiomas de Lean.
 
+### En un estado alcanzable se toma el camino rápido
+
+Esto responde a lo que quedaba del segundo hallazgo de la revisión, el costo,
+en la parte que se puede demostrar.
+
+`construir_mapa_de_votos` tiene dos caminos. Si las raíces pendientes del
+estado vienen en orden estricto, arma el mapa de una pasada. Si no, busca cada
+raíz antes de ponerla, que es cuadrático. La sección anterior dice que los dos
+dan lo mismo. Faltaba decir cuándo corre cada uno.
+
+```lean
+theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
+    (halc : GEN.Alcanzable st) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_directo st vc
+```
+
+| Resultado | Qué dice |
+|---|---|
+| `RAP.camino_rapido_alcanzable` | **en todo estado alcanzable desde el génesis se toma el camino de una pasada** |
+| `RAP.camino_lento_no_alcanzable` | si se toma el camino que busca, el estado no es alcanzable |
+| `RAP.camino_rapido` | con las raíces pendientes en orden y sin repetir, armar el mapa es la versión de una pasada |
+| `RAP.raices_en_orden_exacta` | la función que elige el camino responde que sí exactamente cuando cada raíz es menor que la que le sigue |
+
+Dice qué camino corre, no cuánto tarda. El costo no está modelado en Lean, y
+los tiempos siguen saliendo de las mediciones contra el crate de ustedes. Lo
+que queda demostrado es que el camino cuadrático de esta función está
+confinado a estados que la transición nunca escribe, como un ancla de
+checkpoint-sync mal formada.
+
+Controles negativos, seis. Sin pedir que las raíces no se repitan, o sin pedir
+que estén en orden, el camino rápido no sale. Con el orden al revés, la
+relación entre raíces consecutivas no sale. Decir que en un estado alcanzable
+se toma el camino que busca no sale. Y la función que elige no responde que sí
+con raíces en orden no estricto.
+
+`raices_en_orden_exacta` y `camino_rapido` dependen sólo de los tres axiomas de
+Lean; los otros dos, de dieciséis.
+
+**Lo que no está.** Lo mismo para el ordenamiento por inserción y para la
+búsqueda de posiciones al serializar: no tienen dos caminos, sino un costo que
+depende de la entrada. Y el caso desordenado sigue siendo cuadrático; sacarlo
+pide otro ordenamiento, y rehacer los teoremas que hablan de él.
+
 ### `poner_si_falta` y `sin`, exactas
 
 Son las dos operaciones del mapa de votos que usa una vuelta del lazo cuando
@@ -4136,6 +4183,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | la especificación sin estructuras de datos determina el estado, cuatro resultados | 3 | 3 | — | — |
 | el crate cumple esa especificación, y es la única | 14 | 3 | 7 | 4 |
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
+| cuándo se elige el camino de una pasada, y que con raíces en orden se toma, dos resultados | 3 | 3 | — | — |
+| en todo estado alcanzable se toma el camino de una pasada, dos resultados | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -4229,7 +4278,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-setenta y siete y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+ochenta y uno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

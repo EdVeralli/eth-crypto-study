@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and seventy-seven here, listed under **What
+about it are. There are two hundred and eighty-one here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (277 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `277` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (281 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `281` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and seventy-seven proofs. At the end it prints which axioms each one depends
+two hundred and eighty-one proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -423,14 +423,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 20733 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 20889 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3962 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3612 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 3671 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 331 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 335 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3267 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3309 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -676,7 +676,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and seventy-seven named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and eighty-one named results:
 
 | Result | What it is |
 |---|---|
@@ -956,6 +956,10 @@ Between them, `teoremas/ProofObligations.lean` and
 | `ABS.dejaA_unico` | **the specification of an accepted block determines the state: at most one meets it** |
 | `ABS.acepta_dejaA` | **the crate meets the specification with no data structures, and any other implementation that meets it leaves the same state** |
 | `ABS.acepta_dejaA_alcanzable` | the same on every reachable state |
+| `RAP.raices_en_orden_exacta` | the function that picks the path answers yes exactly when each pending root is less than the next |
+| `RAP.camino_rapido` | with the pending roots in order and with no repeats, building the vote map is the one-pass version |
+| `RAP.camino_rapido_alcanzable` | **on every state reachable from genesis the one-pass path is taken: the quadratic one does not run** |
+| `RAP.camino_lento_no_alcanzable` | if the searching path is taken, the state is not reachable |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2629,6 +2633,49 @@ both equalities exactly that one is left open.
 
 The four results depend only on Lean's three axioms.
 
+### On a reachable state the fast path is taken
+
+This answers what was left of the second finding of the review, the cost, in
+the part that can be proved.
+
+`construir_mapa_de_votos` has two paths. If the state's pending roots come in
+strict order, it builds the map in one pass. If not, it searches for each root
+before putting it, which is quadratic. The previous section says both give the
+same. What was missing is when each one runs.
+
+```lean
+theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
+    (halc : GEN.Alcanzable st) :
+    stf.construir_mapa_de_votos st vc = stf.construir_mapa_directo st vc
+```
+
+| Result | What it says |
+|---|---|
+| `RAP.camino_rapido_alcanzable` | **on every state reachable from genesis the one-pass path is taken** |
+| `RAP.camino_lento_no_alcanzable` | if the searching path is taken, the state is not reachable |
+| `RAP.camino_rapido` | with the pending roots in order and with no repeats, building the map is the one-pass version |
+| `RAP.raices_en_orden_exacta` | the function that picks the path answers yes exactly when each root is less than the next |
+
+It says which path runs, not how long it takes. Cost is not modelled in Lean,
+and the timings still come from the measurements against your crate. What is
+proved is that this function's quadratic path is confined to states the
+transition never writes, such as a malformed checkpoint-sync anchor.
+
+Negative controls, six. Without asking that the roots not repeat, or without
+asking that they be in order, the fast path does not go through. With the
+order reversed, the relation between consecutive roots does not go through.
+Saying that on a reachable state the searching path is taken does not go
+through. And the function that picks does not answer yes with roots in
+non-strict order.
+
+`raices_en_orden_exacta` and `camino_rapido` depend only on Lean's three
+axioms; the other two, on sixteen.
+
+**What is not there.** The same for the insertion sort and for the search for
+positions when serializing: they do not have two paths, but a cost that
+depends on the input. And the unordered case is still quadratic; removing it
+asks for another sort, and redoing the theorems that speak of it.
+
 ### `poner_si_falta` and `sin`, exact
 
 These are the two vote-map operations an iteration of the loop uses when the
@@ -4143,6 +4190,8 @@ own properties makes the exercise circular.
 | the specification with no data structures determines the state, four results | 3 | 3 | — | — |
 | the crate meets that specification, and it is the only one | 14 | 3 | 7 | 4 |
 | the same on every reachable state | 16 | 3 | 9 | 4 |
+| when the one-pass path is picked, and that with roots in order it is taken, two results | 3 | 3 | — | — |
+| on every reachable state the one-pass path is taken, two results | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -4235,7 +4284,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and seventy-seven and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and eighty-one and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

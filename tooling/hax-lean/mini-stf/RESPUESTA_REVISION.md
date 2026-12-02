@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 18 tests de Rust, 277 resultados demostrados en Lean, cero
+El paquete hoy: 18 tests de Rust, 281 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -17,7 +17,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | # | Punto de la revisión | Estado |
 |---|---|---|
 | 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
-| 2 | La regresión de rendimiento estaba subestimada | **Resuelto en parte.** Queda un caso cuadrático |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto en parte.** Queda un caso cuadrático, que está demostrado que no se da en estados alcanzables |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
@@ -94,16 +94,26 @@ copian, y cuatro búsquedas sin corte temprano.
   serialización averigua las posiciones de una vez. El mismo caso tarda 15 ms.
 - Demostrar que los atajos no cambian lo que se calcula (teorema 36,
   namespace `ATA`).
+- Demostrar cuándo corre el camino cuadrático de `construir_mapa_de_votos`
+  (teorema 63, namespace `RAP`). `RAP.camino_rapido_alcanzable`: en todo
+  estado alcanzable desde el génesis el mapa de votos se arma por el camino de
+  una pasada. `RAP.camino_lento_no_alcanzable`: si se toma el camino que
+  busca, el estado no es alcanzable.
 - Escribir el costo completo en la propuesta, con los números.
 
 **Qué quedó sin resolver.**
 
 - Un estado con las raíces pendientes **desordenadas** sigue siendo
   cuadrático: 38 segundos con 65.536 raíces, casi once minutos con 262.100.
-  La STF nunca escribe un estado así, pero un ancla de checkpoint-sync puede
-  traerlo. Haría falta un ordenamiento que no sea por inserción, y rehacer
-  los teoremas que hablan de él.
-- `sin` y `filtrado` siguen copiando el mapa.
+  La STF nunca escribe un estado así, y ahora está demostrado para la función
+  que arma el mapa; pero un ancla de checkpoint-sync mal formada puede
+  traerlo. Sacarlo pide un ordenamiento que no sea por inserción y rehacer los
+  teoremas que hablan de él. No lo hicimos.
+- El teorema 63 dice qué camino corre, no cuánto tarda. El costo no está
+  modelado en Lean: los tiempos salen de las mediciones.
+- `sin` y `filtrado` siguen copiando el mapa. No es cuadrático: es una copia
+  lineal, unas pocas veces por bloque, y en las mediciones cuesta el doble que
+  ethlambda al justificar.
 
 La recomendación de la revisión sigue en pie: estas implementaciones no van a
 producción sin eso resuelto.
@@ -294,14 +304,14 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho en parte: queda el caso de raíces desordenadas |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho en parte: queda el caso de raíces desordenadas, fuera de los estados alcanzables |
 
 ## Lo que queda abierto, todo junto
 
 De nuestro lado:
 
-1. El caso cuadrático con raíces pendientes desordenadas, y `sin` y `filtrado`
-   que copian el mapa (punto 2).
+1. El caso cuadrático con raíces pendientes desordenadas, que no se da en
+   estados alcanzables, y `sin` y `filtrado` que copian el mapa (punto 2).
 2. La CI, que decidimos no poner en un producto mínimo (punto 3).
 3. La imagen de Docker por digest (mantenimiento).
 4. Partir `ProofObligations.lean` en módulos (mantenimiento).
