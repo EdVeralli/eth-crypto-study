@@ -3175,5 +3175,49 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   abiertos: el 1 (refinamiento hacia el Rust real: hash, mapas, SSZ),
    >   lo que queda del 2 (raices desordenadas; `sin` y `filtrado` copian) y
    >   mantenimiento (digest de Docker, partir `ProofObligations.lean`, CI).
+   > Decimosexta nota del 1 dic 2026: **teorema 62: un bloque aceptado,
+   > especificado sin ninguna estructura de datos**. Siete resultados; el
+   > paquete pasa de 270 a 277. La base de confianza no cambia. Es la
+   > respuesta al HALLAZGO 1 de la revision, en la parte que se puede
+   > responder desde aca.
+   >
+   > - Que pedia el hallazgo 1: interfaz abstracta para hash, colecciones y
+   >   mapas, y refinamiento entre Rust de produccion, Rust adaptado y Lean.
+   > - Que se puede y que no. El eslabon produccion <-> adaptado NO se
+   >   puede demostrar: ese codigo no esta en Lean. El eslabon adaptado <->
+   >   Lean es la traduccion (confianza en hax/Charon/Aeneas). Lo que se
+   >   puede: una especificacion que no nombre ninguna estructura de datos,
+   >   y que determine el resultado. Cualquier implementacion que la cumpla
+   >   deja el mismo estado.
+   > - Vive en `ProofObligations.lean`, namespace `ABS`, no en
+   >   `ContraLeanSpec.lean`: es un hecho del crate solo.
+   > - `PasoA` es `DIC.PasoD` con el `HashMap` de raices a slots cambiado
+   >   por `RTS.QuedaPura st0`, donde `st0` es el estado con que arranca el
+   >   bloque. Lleva `open Classical in` por los `if` sobre raices y sobre
+   >   `QuedaPura`.
+   > - `pasoA_unico`: copia de `UNI.paso_unico` (teorema 44). Mas corta: en
+   >   los casos que suman no hay que pasar por `cuenta_comun`, porque
+   >   `votosNuevos D vc d bits` ya es una funcion del diccionario. La
+   >   igualdad de diccionarios sale con `funext` y las dos ecuaciones
+   >   punto a punto.
+   > - `escribeD_unico`: las raices, con `List.Perm.eq_of_pairwise` +
+   >   `List.perm_ext_iff_of_nodup` + `ORD.menorIgual_antisimetrica`. Los
+   >   bits, posicion por posicion: `p = p / vc * vc + p % vc`, y la raiz
+   >   de la posicion `p / vc` tiene entrada. `IDA.sszlist_ext` y
+   >   `IDA.bitlist_ext` para pasar de listas iguales a campos iguales.
+   > - `dejaA_unico`: `vc` por su valor, `D0` por `funext`, despues
+   >   `correA_unico` y `escribeD_unico`.
+   > - Axiomas: los cuatro de unicidad, SOLO los tres de Lean. Es el dato
+   >   que importa: la especificacion no pasa por el modelo del `HashMap`.
+   >   `acepta_dejaA` catorce, la version alcanzable dieciseis.
+   > - Controles negativos, seis: otro diccionario; otros bits; una
+   >   attestation mas; otra lista de attestations; sin `hnd`; sin `hq`.
+   > - Tropiezo: un chequeo propio del script de integracion rechazo un
+   >   caracter valido y el archivo de trabajo se borro antes de escribir.
+   >   Se recupero del registro de la sesion. El borrado ahora va
+   >   encadenado con `&&` detras de la escritura.
+   > - Lo que NO esta, y va dicho asi en el update: produccion cumple
+   >   `DejaA` (depende de ellos); "para todo hash" (pide cambiar el Rust);
+   >   SSZ real; los modelos a mano de la std; y el rechazo.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

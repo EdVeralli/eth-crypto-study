@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos setenta resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos setenta y siete resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -521,10 +521,13 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      minutos con 262.100); haría falta
      un ordenamiento que no sea por inserción. Y `sin` y `filtrado` siguen
      copiando el mapa;
-   - abstraer mapas y SSZ, y demostrar refinamiento hacia producción. Del
-     hash queda lo que no se puede hacer sin cambiar el Rust: que las
-     funciones lo reciban como argumento, para poder enunciar "para todo
-     hash";
+   - el refinamiento hacia producción. Para el mapa de votos está la
+     especificación sin estructuras de datos y su unicidad (1 dic, teorema
+     62, siete resultados): cualquier implementación que la cumpla deja el
+     mismo estado. Que el `HashMap` de producción la cumple no se puede
+     demostrar desde acá, porque ese código no está en Lean. Del hash
+     queda lo que no se puede hacer sin cambiar el Rust: que las funciones
+     lo reciban como argumento, para poder enunciar "para todo hash";
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

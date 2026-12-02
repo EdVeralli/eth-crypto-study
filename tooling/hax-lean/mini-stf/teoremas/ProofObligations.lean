@@ -20145,6 +20145,391 @@ theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.S
 
 end JB
 
+/- ===========================================================================
+   Teorema 62 — un bloque aceptado, especificado sin ninguna estructura de datos
+
+   Responde al hallazgo 1 de la revision de ethlambda, en la parte que se
+   puede responder desde aca: "definir una interfaz abstracta para ...
+   mapas, y demostrar una relacion de refinamiento".
+
+   El crate reemplaza el `HashMap` de votos de produccion por `MapaVotos`.
+   Los teoremas 45 y 46 ya decian lo que hace un bloque aceptado sobre un
+   diccionario matematico (`DIC.PasoD`, `EscribeD`), pero quedaba un testigo
+   de tipo `HashMap` (el de raices a slots) y, sobre todo, no estaba probado
+   que esa descripcion dejara UN solo estado posible.
+
+   Que se prueba:
+
+   - `PasoA`, `CorreA`, `DejaA`: la misma descripcion sin nombrar ninguna
+     estructura de datos, ni del crate ni de la biblioteca estandar. El mapa
+     de votos es una funcion de raices a votos; que raices sobreviven a una
+     finalizacion se dice sobre el historial del estado.
+   - `pasoD_a_abstracto`: lo que el teorema 45 decia con el `HashMap` de
+     testigo cumple la version sin el.
+   - `pasoA_unico`, `correA_unico`, `escribeD_unico`: cada parte determina
+     lo que deja.
+   - `dejaA_unico`: la especificacion determina el estado. A lo sumo un
+     estado la cumple.
+   - `acepta_dejaA`: el crate cumple la especificacion, y por lo anterior
+     cualquier otra implementacion que la cumpla, con la estructura de datos
+     que sea, deja exactamente el mismo estado.
+   - `acepta_dejaA_alcanzable`: lo mismo en todo estado alcanzable.
+
+   Que es y que no es. Es el refinamiento del crate adaptado hacia una
+   especificacion abstracta, con la unicidad que hace que esa especificacion
+   sirva de punto de comparacion. NO es un teorema sobre el Rust de
+   produccion: que el `HashMap` de ethlambda cumple `DejaA` no se puede
+   enunciar aca, porque ese codigo no esta en Lean. Para ese eslabon lo que
+   hay es la comparacion ejecutada (`mini-stf-diferencial`).
+
+   Lo que NO esta: lo mismo para el rechazo (aca solo el bloque aceptado), y
+   nada sobre el hash, que sigue opaco.
+   =========================================================================== -/
+
+namespace ABS
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP DIC RTS UNI
+
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   El paso, sin ninguna estructura de mapa.
+   ==================================================================== -/
+
+open Classical in
+/-- Lo que hace UNA attestation, sin nombrar ninguna estructura de datos. El
+    mapa de votos es una funcion de raices a votos; y que raices sobreviven a
+    una finalizacion se dice sobre el historial del estado `st0` con que
+    arranco el bloque. Son los ocho casos de `DIC.PasoD`. -/
+inductive PasoA (st0 : tipos.State)
+    (vc : Std.Usize) (d : tipos.AttestationData) (bits : List Bool) : EstD → EstD → Prop
+  | ya_fallo (st : tipos.State) (D : Dic) (e : stf.Error) :
+      PasoA st0 vc d bits (st, D, some e) (st, D, some e)
+  | descartado (st : tipos.State) (D : Dic) :
+      ¬ VotoCuenta st d → ¬ VotoInvalidaElBloque st d →
+      PasoA st0 vc d bits (st, D, none) (st, D, none)
+  | invalida (st : tipos.State) (D : Dic) (e : stf.Error) :
+      ErrorDeVoto st d e →
+      PasoA st0 vc d bits (st, D, none) (st, D, some e)
+  | sin_participantes (st : tipos.State) (D : Dic) :
+      VotoCuenta st d → true ∉ bits →
+      PasoA st0 vc d bits (st, D, none) (st, D, some stf.Error.EmptyAggregationBits)
+  | bit_fuera (st : tipos.State) (D : Dic) (ix : Std.Usize) :
+      VotoCuenta st d → true ∈ bits →
+      vc.val ≤ ix.val → bits[ix.val]? = some true →
+      (∀ k, vc.val ≤ k → k < ix.val → bits[k]? ≠ some true) →
+      PasoA st0 vc d bits (st, D, none)
+        (st, D, some (stf.Error.AggregationBitsOutOfBounds ix vc))
+  | suma (st : tipos.State) (D D' : Dic) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      (∀ r, D' r = if r = d.target.root then some (votosNuevos D vc d bits) else D r) →
+      3 * (votosNuevos D vc d bits).count true < 2 * vc.val →
+      PasoA st0 vc d bits (st, D, none) (st, D', none)
+  | justifica (st : tipos.State) (D D' : Dic) (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      (∀ r, D' r = if r = d.target.root then none else D r) →
+      ¬ Finaliza (conJustificado st d sb) d.source d.target →
+      PasoA st0 vc d bits (st, D, none) (conJustificado st d sb, D', none)
+  | finaliza (st st4 : tipos.State) (D D' : Dic) (sb : ssz.SszBitlist 262144#usize) :
+      VotoCuenta st d → true ∈ bits →
+      (∀ k, vc.val ≤ k → bits[k]? ≠ some true) →
+      2 * vc.val ≤ 3 * (votosNuevos D vc d bits).count true →
+      sb.bits.val = st.justified_slots.bits.val.set
+        (d.target.slot.val - st.latest_finalized.slot.val - 1) true →
+      Finaliza (conJustificado st d sb) d.source d.target →
+      st4 = { conJustificado st d sb with latest_finalized := d.source,
+                                           justified_slots := st4.justified_slots } →
+      st4.justified_slots.bits.val = sb.bits.val.drop
+        (d.source.slot.val - st.latest_finalized.slot.val) →
+      (∀ r, D' r = if r = d.target.root then none
+                   else if QuedaPura st0 d.source.slot.val r then D r else none) →
+      PasoA st0 vc d bits (st, D, none) (st4, D', none)
+
+open Classical in
+/-- Un `PasoD`, que nombra el `HashMap` de raices a slots, es un `PasoA`,
+    que no lo nombra. -/
+theorem pasoD_a_abstracto
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {st0 : tipos.State} {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
+    {s s' : EstD}
+    (hq : ∀ fs root, quedaB rts fs root = true ↔ QuedaPura st0 fs.val root)
+    (h : PasoD rts vc d bits s s') : PasoA st0 vc d bits s s' := by
+  cases h with
+  | ya_fallo st D e => exact PasoA.ya_fallo st D e
+  | descartado st D h1 h2 => exact PasoA.descartado st D h1 h2
+  | invalida st D e he => exact PasoA.invalida st D e he
+  | sin_participantes st D hc hno => exact PasoA.sin_participantes st D hc hno
+  | bit_fuera st D ix hc hsi g1 g2 g3 => exact PasoA.bit_fuera st D ix hc hsi g1 g2 g3
+  | suma st D D' hc hsi hd hD hm => exact PasoA.suma st D D' hc hsi hd hD hm
+  | justifica st D D' sb hc hsi hd hm hb hD hnf =>
+    exact PasoA.justifica st D D' sb hc hsi hd hm hb hD hnf
+  | finaliza st st4 D D' sb hc hsi hd hm hb hf h4 hdrop hD =>
+    refine PasoA.finaliza st st4 D D' sb hc hsi hd hm hb hf h4 hdrop (fun r => ?_)
+    rw [hD r]
+    by_cases hr : r = d.target.root
+    · rw [if_pos hr, if_pos hr]
+    · rw [if_neg hr, if_neg hr]
+      by_cases hk : QuedaPura st0 d.source.slot.val r
+      · rw [if_pos hk, if_pos ((hq _ _).mpr hk)]
+      · rw [if_neg hk, if_neg (fun hx => hk ((hq _ _).mp hx))]
+
+open Classical in
+/-- Lo que deja una attestation esta determinado, dicho sin estructuras de
+    datos: dos `PasoA` desde lo mismo llegan a lo mismo. -/
+theorem pasoA_unico {st0 : tipos.State} {vc : Std.Usize} {d : tipos.AttestationData}
+    {bits : List Bool} {s s1 s2 : EstD}
+    (h1 : PasoA st0 vc d bits s s1) (h2 : PasoA st0 vc d bits s s2) : s1 = s2 := by
+  cases h1 with
+  | ya_fallo st D e =>
+    cases h2
+    rfl
+  | descartado st D hnc hni =>
+    cases h2 with
+    | descartado => rfl
+    | _ => first
+      | exact absurd ‹VotoCuenta _ _› hnc
+      | exact absurd (error_invalida ‹ErrorDeVoto _ _ _›) hni
+  | invalida st D e he =>
+    cases h2 with
+    | invalida _ _ e' he' => rw [error_unico he he']
+    | _ => first
+      | exact absurd (error_invalida he) ‹¬ VotoInvalidaElBloque _ _›
+      | exact absurd ‹VotoCuenta _ _› (error_no_cuenta he)
+  | sin_participantes st D hc hno =>
+    cases h2 with
+    | sin_participantes => rfl
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd ‹true ∈ bits› hno
+  | bit_fuera st D ix hc hsi g1 g2 g3 =>
+    cases h2 with
+    | bit_fuera _ _ ix' _ _ k1 k2 k3 =>
+      have e : ix = ix' := UScalar.eq_of_val_eq (by
+        rcases Nat.lt_trichotomy ix.val ix'.val with hlt | heq | hgt
+        · exact absurd g2 (k3 ix.val g1 hlt)
+        · exact heq
+        · exact absurd k2 (g3 ix'.val k1 hgt))
+      rw [e]
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd g2 (‹∀ k, vc.val ≤ k → bits[k]? ≠ some true› ix.val g1)
+  | suma st D D' hc hsi hd hD hm =>
+    cases h2 with
+    | suma _ _ D'' _ _ _ hD' hm' =>
+      have e : D' = D'' := funext (fun r => by rw [hD r, hD' r])
+      rw [e]
+    | justifica _ _ D'' sb' _ _ _ hm' _ _ _ => omega
+    | finaliza _ st4' _ D'' sb' _ _ _ hm' _ _ _ _ _ => omega
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+  | justifica st D D' sb hc hsi hd hm hb hD hnf =>
+    cases h2 with
+    | suma _ _ D'' _ _ _ hD' hm' => omega
+    | justifica _ _ D'' sb' _ _ _ hm' hb' hD' hnf' =>
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      have e : D' = D'' := funext (fun r => by rw [hD r, hD' r])
+      rw [e]
+    | finaliza _ st4' _ D'' sb' _ _ _ hm' hb' hf' _ _ _ =>
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      exact absurd hf' hnf
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+  | finaliza st st4 D D' sb hc hsi hd hm hb hf h4 hdrop hD =>
+    cases h2 with
+    | suma _ _ D'' _ _ _ hD' hm' => omega
+    | justifica _ _ D'' sb' _ _ _ hm' hb' hD' hnf' =>
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      exact absurd hf hnf'
+    | finaliza _ st4' _ D'' sb' _ _ _ hm' hb' hf' h4' hdrop' hD' =>
+      have esb : sb = sb' := IDA.bitlist_ext _ _ (by rw [hb, hb'])
+      subst esb
+      have eb : st4.justified_slots = st4'.justified_slots :=
+        IDA.bitlist_ext _ _ (by rw [hdrop, hdrop'])
+      have est : st4 = st4' := by rw [h4, h4', eb]
+      subst est
+      have e : D' = D'' := funext (fun r => by rw [hD r, hD' r])
+      rw [e]
+    | _ => first
+      | exact absurd hc ‹¬ VotoCuenta _ _›
+      | exact absurd hc (error_no_cuenta ‹ErrorDeVoto _ _ _›)
+      | exact absurd hsi ‹true ∉ bits›
+      | exact absurd ‹bits[_]? = some true› (hd _ ‹vc.val ≤ _›)
+
+/- ====================================================================
+   El lazo.
+   ==================================================================== -/
+
+/-- Correr las primeras `i` attestations, sin estructuras de datos. -/
+inductive CorreA (st0 : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
+    (s0 : EstD) : ℕ → EstD → Prop
+  | cero : CorreA st0 atts vc s0 0 s0
+  | mas (i : ℕ) (d : tipos.AttestationData) (s s' : EstD) :
+      CorreA st0 atts vc s0 i s →
+      (DAT.datosDe atts)[i]? = some d →
+      PasoA st0 vc d (bitsDe atts i) s s' →
+      CorreA st0 atts vc s0 (i + 1) s'
+
+theorem correD_a_abstracto
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
+             std.hash.random.RandomState alloc.alloc.Global}
+    {st0 : tipos.State} {s0 s : EstD} {n : ℕ}
+    (hq : ∀ fs root, quedaB rts fs root = true ↔ QuedaPura st0 fs.val root)
+    (h : CorreD atts vc rts s0 n s) : CorreA st0 atts vc s0 n s := by
+  induction h with
+  | cero => exact CorreA.cero
+  | mas i d s s' hc hd hp ih => exact CorreA.mas i d s s' ih hd (pasoD_a_abstracto hq hp)
+
+theorem correA_unico {st0 : tipos.State}
+    {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
+    {s0 : EstD} {n : ℕ} {s1 s2 : EstD}
+    (h1 : CorreA st0 atts vc s0 n s1) (h2 : CorreA st0 atts vc s0 n s2) : s1 = s2 := by
+  induction h1 generalizing s2 with
+  | cero =>
+    cases h2
+    rfl
+  | mas i d s s' hc hd hp ih =>
+    cases h2 with
+    | mas _ d' t _ hc' hd' hp' =>
+      have es := ih hc'
+      subst es
+      rw [hd] at hd'
+      cases hd'
+      exact pasoA_unico hp hp'
+
+/- ====================================================================
+   Lo que se escribe esta determinado.
+   ==================================================================== -/
+
+/-- Dado el estado y el diccionario con que se sale del lazo, lo que se
+    escribe es uno solo. -/
+theorem escribeD_unico {stL st1 st2 : tipos.State} {D : Dic} {vc : ℕ}
+    (h1 : EscribeD stL D vc st1) (h2 : EscribeD stL D vc st2) : st1 = st2 := by
+  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h1
+  obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h2
+  have er : st1.justifications_roots.items.val = st2.justifications_roots.items.val := by
+    apply List.Perm.eq_of_pairwise (le := ORD.MenorIgual)
+      (fun a b _ _ h h' => ORD.menorIgual_antisimetrica h h') a2 b2
+    exact (List.perm_ext_iff_of_nodup a3 b3).mpr (fun r => (a4 r).trans (b4 r).symm)
+  have eroots : st1.justifications_roots = st2.justifications_roots :=
+    IDA.sszlist_ext _ _ er
+  have eb : st1.justifications_validators.bits.val =
+      st2.justifications_validators.bits.val := by
+    apply List.ext_getElem?
+    intro p
+    by_cases hp : p < st1.justifications_roots.items.val.length * vc
+    · have hvc : 0 < vc := by
+        rcases Nat.eq_zero_or_pos vc with h0 | h0
+        · rw [h0] at hp
+          simp at hp
+        · exact h0
+      have hi : p / vc < st1.justifications_roots.items.val.length :=
+        (Nat.div_lt_iff_lt_mul hvc).mpr hp
+      have hk : p % vc < vc := Nat.mod_lt _ hvc
+      have hpe : p = p / vc * vc + p % vc := by
+        rw [Nat.mul_comm]
+        exact (Nat.div_add_mod p vc).symm
+      have hr1 : st1.justifications_roots.items.val[p / vc]? =
+          some (st1.justifications_roots.items.val[p / vc]) := List.getElem?_eq_getElem hi
+      have hmem : st1.justifications_roots.items.val[p / vc] ∈
+          st1.justifications_roots.items.val := List.getElem_mem hi
+      cases hD : D (st1.justifications_roots.items.val[p / vc]) with
+      | none => exact absurd hD ((a4 _).mp hmem)
+      | some v =>
+        have e1 := a6 (p / vc) _ v hr1 hD (p % vc) hk
+        have e2 := b6 (p / vc) _ v (by rw [← er]; exact hr1) hD (p % vc) hk
+        rw [hpe, e1, e2]
+    · rw [List.getElem?_eq_none (by rw [a5]; omega),
+        List.getElem?_eq_none (by rw [b5, ← er]; omega)]
+  have ebits : st1.justifications_validators = st2.justifications_validators :=
+    IDA.bitlist_ext _ _ eb
+  rw [a1, b1, eroots, ebits]
+
+/- ====================================================================
+   La especificacion de un bloque aceptado, y su unicidad.
+   ==================================================================== -/
+
+/-- **La especificacion abstracta de un bloque aceptado.** No nombra ninguna
+    estructura de datos del crate ni de la biblioteca estandar: ni el mapa
+    de votos, ni el `HashMap`. El mapa de votos es una funcion de raices a
+    votos. Se parte del diccionario que tiene, para cada raiz pendiente, su
+    tramo de la lista plana; se corren las attestations; y se escribe. -/
+def DejaA (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (st' : tipos.State) : Prop :=
+  ∃ (vc : Std.Usize) (D0 DL : Dic) (stL : tipos.State),
+    vc.val = state.validators.items.val.length ∧
+    (∀ i r, state.justifications_roots.items.val[i]? = some r →
+       D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+    (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+    CorreA state atts vc (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+    EscribeD stL DL vc.val st'
+
+/-- **La especificacion determina el estado.** A lo sumo un estado la
+    cumple. -/
+theorem dejaA_unico (state st1 st2 : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h1 : DejaA state atts st1) (h2 : DejaA state atts st2) : st1 = st2 := by
+  obtain ⟨vc, D0, DL, stL, a1, a2, a3, a4, a5⟩ := h1
+  obtain ⟨vc', D0', DL', stL', b1, b2, b3, b4, b5⟩ := h2
+  have evc : vc = vc' := UScalar.eq_of_val_eq (by rw [a1, b1])
+  subst evc
+  have eD : D0 = D0' := by
+    funext r
+    by_cases hr : r ∈ state.justifications_roots.items.val
+    · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hr
+      rw [a2 i r hi, b2 i r hi]
+    · rw [a3 r hr, b3 r hr]
+  subst eD
+  have es := correA_unico a4 b4
+  cases es
+  exact escribeD_unico a5 b5
+
+/-- **El crate cumple la especificacion, y la especificacion deja un unico
+    estado.** Cualquier otra implementacion que la cumpla, con la estructura
+    de datos que sea, deja exactamente el mismo estado. -/
+theorem acepta_dejaA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    DejaA state atts st' ∧ ∀ st'', DejaA state atts st'' → st'' = st' := by
+  obtain ⟨vc, rts, D0, DL, stL, h1, hq, h3, h4, h5, h6⟩ :=
+    acepta_deja_puro h64 state st' atts h hnd
+  have hd : DejaA state atts st' :=
+    ⟨vc, D0, DL, stL, h1, h3, h4, correD_a_abstracto hq h5, h6⟩
+  exact ⟨hd, fun st'' h2 => dejaA_unico state st'' st' atts h2 hd⟩
+
+/-- Lo mismo en todo estado alcanzable desde el genesis. -/
+theorem acepta_dejaA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (halc : GEN.Alcanzable state)
+    (h : stf.process_attestations state atts = ok (.Ok (), st')) :
+    DejaA state atts st' ∧ ∀ st'', DejaA state atts st'' → st'' = st' :=
+  acepta_dejaA h64 state st' atts h (RZ.alcanzable_raices state halc).1
+
+end ABS
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -20339,3 +20724,10 @@ end JB
 #print axioms JB.state_transition_conserva_just
 #print axioms JB.alcanzable_just
 #print axioms JB.sin_empate_alcanzable
+#print axioms ABS.pasoD_a_abstracto
+#print axioms ABS.pasoA_unico
+#print axioms ABS.correA_unico
+#print axioms ABS.escribeD_unico
+#print axioms ABS.dejaA_unico
+#print axioms ABS.acepta_dejaA
+#print axioms ABS.acepta_dejaA_alcanzable

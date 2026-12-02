@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and seventy here, listed under **What
+about it are. There are two hundred and seventy-seven here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (270 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `270` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (277 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `277` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and seventy proofs. At the end it prints which axioms each one depends
+two hundred and seventy-seven proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -395,14 +395,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 20341 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 20733 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3962 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3539 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 3612 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 324 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 331 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3179 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3223 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -648,7 +648,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and seventy named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and seventy-seven named results:
 
 | Result | What it is |
 |---|---|
@@ -921,6 +921,13 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MOD.genesis_modelo` | the crate's genesis corresponds to the model's, if the root of its checkpoint is the zero root |
 | `MOD.secuencia_modelo` | from a reachable state, every sequence of blocks the crate accepts, the model accepts, and the final states correspond |
 | `MOD.desde_genesis_modelo` | **every sequence of blocks the crate accepts from genesis, the model accepts from its own, and the final states correspond** |
+| `ABS.pasoD_a_abstracto` | the description of one attestation that had a `HashMap` as a witness meets the one that names no data structure |
+| `ABS.pasoA_unico` | what one attestation leaves is determined, said with no data structures |
+| `ABS.correA_unico` | what the attestation loop leaves is determined, said with no data structures |
+| `ABS.escribeD_unico` | given the state and the dictionary the loop ends with, what gets written is a single thing |
+| `ABS.dejaA_unico` | **the specification of an accepted block determines the state: at most one meets it** |
+| `ABS.acepta_dejaA` | **the crate meets the specification with no data structures, and any other implementation that meets it leaves the same state** |
+| `ABS.acepta_dejaA_alcanzable` | the same on every reachable state |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3148,6 +3155,89 @@ this is over the model of the `HashMap` as a list of pairs, which is a
 hand-written assumption: that Rust's `HashMap` behaves that way is not
 proved. It asks for a 64-bit `usize`.
 
+### An accepted block, specified with no data structures
+
+This answers the first finding of the review: the gap between what is proved
+and the production Rust, and the request for an abstract interface for maps
+with a proved refinement. It answers it as far as can be done from here, and
+it is worth saying first where that limit is.
+
+The review names three levels. Between them there are two links, and this
+section adds a third.
+
+| Link | What it rests on |
+|---|---|
+| production Rust ↔ adapted Rust | on the executed comparison (`mini-stf-diferencial`): the same states and blocks through both implementations. It is evidence, not proof |
+| adapted Rust ↔ definitions in Lean | on hax, Charon and Aeneas. It is not proved inside Lean; it is trust in the tools |
+| definitions in Lean ↔ abstract specification | on proof: it is what follows |
+
+The first link cannot be closed by a theorem of ours: the production code is
+not in Lean. Four of its functions do not translate, and that is why they
+were rewritten. What can be done is to leave a specification that depends on
+no data structure, and prove that it determines the result. Then any
+implementation that meets it, with the production `HashMap` or with anything
+else, leaves the same state as the adapted crate.
+
+```lean
+def DejaA (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (st' : tipos.State) : Prop :=
+  ∃ (vc : Std.Usize) (D0 DL : Dic) (stL : tipos.State),
+    vc.val = state.validators.items.val.length ∧
+    (∀ i r, state.justifications_roots.items.val[i]? = some r →
+       D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+    (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+    CorreA state atts vc (state, D0, none) atts.items.val.length (stL, DL, none) ∧
+    EscribeD stL DL vc.val st'
+
+theorem acepta_dejaA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (h : stf.process_attestations state atts = ok (.Ok (), st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    DejaA state atts st' ∧ ∀ st'', DejaA state atts st'' → st'' = st'
+```
+
+`DejaA` names neither the crate's vote map nor the standard library's
+`HashMap`. The vote map is a function from roots to votes. `CorreA` is the
+attestation loop said that way, and which roots survive a finalization is
+said over the state's history.
+
+| Result | What it says |
+|---|---|
+| `ABS.acepta_dejaA` | **the crate meets the specification, and the specification leaves a single state** |
+| `ABS.acepta_dejaA_alcanzable` | the same on every reachable state, with no hypothesis on the roots |
+| `ABS.dejaA_unico` | **the specification determines the state: at most one meets it** |
+| `ABS.pasoA_unico` | what one attestation leaves is determined |
+| `ABS.correA_unico` | what the loop leaves is determined |
+| `ABS.escribeD_unico` | given the dictionary the loop ends with, what gets written is a single thing |
+| `ABS.pasoD_a_abstracto` | the description that still had a `HashMap` as a witness meets the one that does not |
+
+The four uniqueness results depend only on Lean's three axioms: they do not
+go through any declaration of the `HashMap`.
+
+Negative controls, six. With another dictionary, what gets written is not
+the same. With other participation bits, the step does not leave the same.
+Running one more attestation, the loop does not leave the same. With another
+list of attestations, the specification does not give the same state.
+Without asking that the pending roots not repeat, or without the property
+that replaces the `HashMap`, the proofs do not go through.
+
+**What is not there, and who it depends on.**
+
+- That the production code meets `DejaA`. It would take that code in a form
+  that can be translated.
+- "For every hash". The STF's functions do not take the hash as an argument,
+  so in Lean there is nothing to quantify over; here the hash is opaque and
+  no theorem uses its value. Stating it asks for changing the Rust.
+- The SSZ lists. The theorems speak of the lists inside, not of the
+  representation; they say nothing about the real serialization and
+  merkleization.
+- The hand-written models of the standard library (`HashMap`, `isqrt`,
+  `mem::take`, `bool::then`, the comparison of arrays). They are our
+  definitions of what std does; that the real std behaves that way is not
+  proved.
+- The specification covers the accepted block. Rejection it does not.
+
 ### The bridge against the Lean model of the spec
 
 Everything above says what the code does. That this is what leanSpec asks for
@@ -4021,6 +4111,10 @@ own properties makes the exercise circular.
 | `AnclaBien` along the transition and on every reachable state, and the transition against the model with no hypothesis on the state, three results | 16 | 3 | 9 | 4 |
 | the bridge: the genesis | 4 | 3 | — | 1 |
 | the bridge: a sequence of blocks, from a reachable state and from genesis, two results | 16 | 3 | 9 | 4 |
+| the description with a `HashMap` as a witness meets the one that names no data structure | 6 | 3 | — | 3 |
+| the specification with no data structures determines the state, four results | 3 | 3 | — | — |
+| the crate meets that specification, and it is the only one | 14 | 3 | 7 | 4 |
+| the same on every reachable state | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -4113,7 +4207,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and seventy and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and seventy-seven and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
