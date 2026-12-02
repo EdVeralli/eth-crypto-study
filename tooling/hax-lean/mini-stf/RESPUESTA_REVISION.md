@@ -1,0 +1,322 @@
+# Respuesta a la revisión de `mini-stf`, punto por punto
+
+Estado al **2 dic 2026**, commit `4abaabb` de `master`.
+
+Este documento recorre la revisión que nos devolvieron el 26 nov 2026, en el
+mismo orden y con los mismos números, y dice para cada punto qué objetaba, qué
+hicimos y qué quedó sin resolver. El detalle de cada cosa está en
+[`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
+sólo lo necesario para ubicarlo.
+
+El paquete hoy: 18 tests de Rust, 277 resultados demostrados en Lean, cero
+`sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
+en cada build. Cuando se entregó eran 13 tests y 102 resultados.
+
+## Resumen
+
+| # | Punto de la revisión | Estado |
+|---|---|---|
+| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto en parte.** Queda un caso cuadrático |
+| 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto.** Falta ver en verde la primera corrida en GitHub |
+| 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
+| 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
+| 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto** (texto) |
+| 7 | `ST-5` no debía contarse como transferida | **Resuelto** (texto) |
+| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Tres tienen ahora un teorema que las respalda |
+| — | Mantenimiento y reproducibilidad | Cuatro de seis hechas. Faltan el digest de Docker y partir el archivo de teoremas |
+
+## Hallazgos principales
+
+### 1. La brecha entre el modelo verificado y el Rust real
+
+**Qué objetaba.** Tres cosas. Que "no es un fork ni una reimplementación" era
+demasiado fuerte. Que la hipótesis sobre el hash hablaba del sustituto de este
+crate, sin una generalización enunciada. Y que faltaba una interfaz abstracta
+para hash, colecciones y mapas, con un refinamiento demostrado entre el Rust de
+producción, el Rust adaptado y lo extraído a Lean.
+
+**Qué hicimos.**
+
+- El texto. La propuesta dice "copia adaptada de la STF, hecha para poder
+  traducirla; no es el código de producción", y lista los sustitutos.
+- El hash. Del lado de Lean ya no tiene definición: las cinco implementaciones
+  se extraen con `--opaque` y quedan declaradas con `opaque`. Lean conoce su
+  tipo y nada más, así que ningún teorema puede depender de qué hash es.
+- La comparación ejecutada contra su crate
+  ([`../mini-stf-diferencial/`](../mini-stf-diferencial/)): los fuentes de
+  `mini-stf` al lado de `ethlambda-state-transition` en `35c074b`, con el hash
+  de ustedes enchufado. Son 16.008 transiciones, sobre estados alcanzables y
+  mal formados, comparando resultado y estado final, sin ninguna diferencia.
+- Una especificación sin estructuras de datos (teorema 62, namespace `ABS`).
+  `ABS.DejaA` dice qué deja un bloque que `process_attestations` acepta sin
+  nombrar el mapa de votos del crate ni el `HashMap` de la biblioteca estándar.
+  `ABS.acepta_dejaA` prueba que el crate la cumple y que deja **un único
+  estado posible**. Cualquier otra implementación que la cumpla deja ese mismo
+  estado.
+- La propuesta dice ahora en qué se apoya cada eslabón:
+
+  | Eslabón | En qué se apoya |
+  |---|---|
+  | Rust de producción ↔ Rust adaptado | la comparación ejecutada: evidencia, no demostración |
+  | Rust adaptado ↔ definiciones en Lean | hax, Charon y Aeneas: confianza en las herramientas |
+  | definiciones en Lean ↔ especificación abstracta | demostración |
+
+**Qué quedó sin resolver, y por qué.**
+
+- Que el código de producción cumple la especificación abstracta. No se puede
+  enunciar desde acá: ese código no está en Lean. Cuatro de sus funciones no
+  se traducen, y por eso se reescribieron.
+- "Para todo hash". Las funciones de la STF no reciben el hash como argumento,
+  así que en Lean no hay sobre qué cuantificar. Pide cambiar el Rust.
+- La serialización y la merkleización SSZ reales. Los teoremas hablan de las
+  listas, no de la representación.
+- Los modelos escritos a mano de la biblioteca estándar (`HashMap`, `isqrt`,
+  `mem::take`, `bool::then`, la comparación de arreglos). Son definiciones
+  nuestras de lo que hace la std.
+- La especificación abstracta cubre el bloque aceptado. El rechazo, no.
+
+### 2. La regresión de rendimiento estaba subestimada
+
+**Qué objetaba.** Que la propuesta nombraba un solo costo y había más:
+`contar_datos_distintos` cuadrática, `construir_mapa_de_votos` cuadrática,
+`claves_ordenadas` con ordenamiento por inserción, `sin` y `filtrado` que
+copian, y cuatro búsquedas sin corte temprano.
+
+**Qué hicimos.**
+
+- Medirlo contra su crate (`medir.sh` en `mini-stf-diferencial`). Con 65.536
+  raíces pendientes y un bloque vacío, `mini-stf` tardaba 8 segundos contra
+  32 ms de ethlambda, y crecía con el cuadrado.
+- Arreglar lo que se podía sin cambiar lo demostrado. Las cuatro búsquedas
+  cortan al encontrar. Los datos distintos se cuentan contra los ya vistos. El
+  mapa de votos se arma sin buscar cuando las raíces vienen en orden. La
+  serialización averigua las posiciones de una vez. El mismo caso tarda 15 ms.
+- Demostrar que los atajos no cambian lo que se calcula (teorema 36,
+  namespace `ATA`).
+- Escribir el costo completo en la propuesta, con los números.
+
+**Qué quedó sin resolver.**
+
+- Un estado con las raíces pendientes **desordenadas** sigue siendo
+  cuadrático: 38 segundos con 65.536 raíces, casi once minutos con 262.100.
+  La STF nunca escribe un estado así, pero un ancla de checkpoint-sync puede
+  traerlo. Haría falta un ordenamiento que no sea por inserción, y rehacer
+  los teoremas que hablan de él.
+- `sin` y `filtrado` siguen copiando el mapa.
+
+La recomendación de la revisión sigue en pie: estas implementaciones no van a
+producción sin eso resuelto.
+
+### 3. El chequeo de axiomas no impedía agujeros nuevos
+
+**Qué objetaba.** Que `axiomas.py` clasificaba todo axioma desconocido como
+"modelo" y sólo fallaba ante `sorryAx`, que `regenerar.sh` no lo corría, y que
+hacía falta un chequeo que fallara ante cuatro cosas, dentro de
+`regenerar.sh` y en CI.
+
+**Qué hicimos.**
+
+- `chequear-axiomas.sh`, que `regenerar.sh` corre al final contra
+  `axiomas-esperados.txt`. Falla ante cada una de las cuatro cosas pedidas:
+
+  | Pedido | Cubierto |
+  |---|---|
+  | cualquier axioma fuera de una lista exacta | sí |
+  | cambios en las dependencias de cada teorema | sí |
+  | teoremas faltantes, duplicados o adicionales | sí |
+  | referencias no completamente calificadas a funciones extraídas | sí |
+
+  Falla también ante un `sorry` y ante una declaración `axiom` u `opaque`
+  nueva en los archivos escritos a mano.
+- `verificar.sh`: tests de Rust, extracción, build de Lean y chequeo de
+  axiomas en un solo comando, con un solo código de salida.
+- El workflow `.github/workflows/mini-stf.yml`, que corre ese comando sobre un
+  checkout limpio en cada push o pull request que toque el crate.
+
+**Qué quedó sin resolver.** El comando está probado sobre un clon limpio del
+repositorio (18 tests, build de 1759 jobs, 277 resultados, salida 0; con un
+test roto a propósito, sale con error). El workflow se subió el 2 dic y su
+primera corrida en GitHub estaba en curso al escribir esto: hasta verla en
+verde, la parte de CI está hecha pero no confirmada.
+
+### 4. Cobertura de seguridad y terminación, no de corrección funcional
+
+**Qué objetaba.** Que una implementación que rechace todos los bloques cumple
+buena parte de lo demostrado. Pedía un teorema de refinamiento —"si el bloque
+cumple las condiciones de validez de la especificación, la transición lo
+acepta y produce exactamente el estado especificado"— y, como pasos
+intermedios, ocho especificaciones exactas.
+
+**Qué hicimos: las ocho especificaciones.**
+
+| Pedido | Teorema | Namespace |
+|---|---|---|
+| `slot_is_justifiable_after`, incluido el overflow | 28 | `EX` |
+| `attestation_data_matches_chain`, caracterización completa | 29 | `EX` |
+| `is_valid_vote`, en función de sus cinco guardas | 30 | `EX` |
+| conteo y agregación de votos | 34 | `VOT` |
+| justificación al alcanzar la supermayoría | 35 | `VOT` |
+| finalización sin slots justificables intermedios | 31 | `FIN` |
+| serialización completa del estado | 33 | `SER` |
+| `process_slots` contra el lazo de la especificación | 32 | `PS` |
+
+Después se sumaron las que no estaban en la lista: `process_block_header` y
+`process_attestations` enteras, rama por rama, y el lazo de attestations
+attestation por attestation (teoremas 37 a 46).
+
+**Qué hicimos: el refinamiento.** Lo demostramos contra un objeto formal: el
+modelo en Lean de leanSpec que mantiene NyxFoundation (`formal-leanSpec`),
+importado sin tocarlo y fijado a un commit. Está en
+[`teoremas/ContraLeanSpec.lean`](teoremas/ContraLeanSpec.lean), teoremas 47
+a 61.
+
+- **`process_attestations`.** Es la frase de la revisión, para esta función.
+  `MOD.modelo_acepta_crate_acepta`: si el modelo de la especificación acepta
+  las attestations de un bloque, el crate las acepta y deja el estado
+  correspondiente. `MOD.acepta_sii_modelo`: el crate acepta exactamente lo
+  que acepta el modelo.
+- **La transición entera.** `MOD.transicion_modelo_desde_genesis` y
+  `MOD.desde_genesis_modelo`: todo bloque, y toda secuencia de bloques desde
+  el génesis, que el crate acepta, el modelo lo acepta, y los estados finales
+  se corresponden.
+
+**Qué quedó sin resolver.**
+
+- Para la transición entera la frase de la revisión **no se puede demostrar
+  contra ese modelo**, y lo que hay es la dirección contraria. El modelo no
+  calcula hashes: no chequea la raíz del padre, ni la raíz del estado final,
+  ni tiene el límite del historial. Acepta bloques que el crate rechaza. Lo
+  demostrado es que el crate es por lo menos tan estricto, y que cuando
+  acepta deja lo mismo.
+- Las hipótesis que quedan: `usize` de 64 bits; los targets del bloque con
+  slot menor que `2^62`; y, sólo para arrancar del génesis, que la raíz del
+  checkpoint inicial es la raíz cero, que no pudimos demostrar.
+- La correspondencia entre estados mira los campos que usan las funciones.
+  Quedan afuera la config, el contenido de los validadores, y las raíces y el
+  proponente del último header.
+- Se compara aceptar contra rechazar, no el tipo de error.
+- El modelo es de terceros. Que sea fiel al leanSpec en Python no se prueba
+  acá.
+
+### 5. Los tests no comparaban las dos implementaciones
+
+**Qué objetaba.** Que los 13 tests corrían sólo la versión adaptada, que
+faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
+
+**Qué hicimos.**
+
+- Cinco tests nuevos por caminos que ninguno ejercitaba; son 18. Entre ellos
+  los dos que nombraba la revisión: el error que propaga `is_valid_vote`
+  (`JustifiedSlotOutOfRange`), y `TooManyAttestationData` con duplicados, con
+  ocho datos distintos y con nueve.
+- El arnés diferencial, que era la primera prioridad de la revisión. Contra
+  cada cosa pedida:
+
+  | Pedido | Cubierto |
+  |---|---|
+  | `Ok`/`Err` y la variante exacta del error | sí: 13 de los 14 errores; el que falta, `SlotMismatch`, no se alcanza desde `state_transition` |
+  | el estado completo, también al rechazar | sí: de 6.430 rechazos, 5.116 dejan el estado modificado, y se compara |
+  | raíces duplicadas | sí, entre los estados mal formados |
+  | targets en el mismo slot | sí: el empate se ejercita sobre estados mal formados, que es donde puede darse |
+  | ventanas cortas | sí |
+  | bits vacíos y fuera de rango | sí |
+  | límites de capacidad | sí: un bloque que llena el historial justo y dos que lo pasarían |
+  | finalización y poda | sí, con un caso armado a mano en el borde |
+
+**Qué quedó sin resolver.** La generación es al azar con semilla fija, sobre
+estados de hasta 9 validadores y unas decenas de slots; no es un framework
+property-based con reducción de casos. Y es una comparación ejecutada contra
+un commit, `35c074b`: no es una demostración.
+
+### 6. "No entra en pánico ni se cuelga" necesitaba una formulación más precisa
+
+**Qué objetaba.** Que el teorema dice que la traducción no produce `fail` ni
+`div` bajo sus hipótesis, y el titular sonaba a una afirmación sobre el nodo.
+
+**Qué hicimos.** El texto. La propuesta dice que el resultado es sobre el
+programa traducido, bajo sus hipótesis, y que no cubre quedarse sin memoria,
+ni el tiempo, ni el logging y las métricas reales, ni el hash real, ni un
+error de la cadena de herramientas al traducir. Sí cubre el desborde
+aritmético, y explica por qué ahí un build de debug y uno de release hacen lo
+mismo.
+
+**Qué quedó sin resolver.** Nada del texto. Los límites son los que son.
+
+### 7. `ST-5` no debía contarse como transferida
+
+**Qué objetaba.** Que `ST-5` es `rfl` en Lean y no dice nada del determinismo
+del Rust real; y que al teorema de canonicalidad le faltaba la relación con
+los recorridos concretos del `HashMap` original.
+
+**Qué hicimos.** La matriz por proposición tiene una columna "sobre el código
+de producción". `ST-5` figura como no enunciada y no demostrada, y todas las
+filas dicen "no transferida". Sobre la canonicalidad: está demostrado que la
+serialización no depende del orden del mapa (teorema 27), y ahora que el
+resultado no depende de la estructura de datos (teorema 62).
+
+**Qué quedó sin resolver.** La relación con el `HashMap` original, por lo
+mismo que en el punto 1: ese código no está en Lean.
+
+## Mejoras que la revisión sugiere para `ethlambda`
+
+Las cinco son sobre su código y son de ustedes. Lo que sumamos de nuestro lado:
+
+| # | Mejora | Lo que aportamos |
+|---|---|---|
+| 1 | Alinear el empate de checkpoints con la especificación | Demostrado que en todo estado alcanzable el empate no se da (teorema 51, `JB.sin_empate_alcanzable`). La diferencia existe sólo sobre estados mal formados |
+| 2 | No modificar checkpoints antes de terminar las validaciones del header | Demostrado que `SlotGapTooLarge` es el **único** rechazo del header que modifica el estado (teorema 38) |
+| 3 | Aritmética chequeada antes de calcular capacidades | Nada nuevo. La propuesta ya señalaba el desborde de `source.slot + 1` |
+| 4 | Eliminar la dependencia implícita de `usize` de 64 bits | Nada que cambie su código. En nuestros teoremas esa dependencia va como hipótesis explícita |
+| 5 | Llevar los tests nuevos al crate real | Los tests están en `mini-stf` y la comparación diferencial los corre con el hash de ustedes. Portarlos es de ustedes |
+
+Al comparar con el modelo de la especificación apareció un punto más del mismo
+tipo que el 1. Al anclar los checkpoints en el primer bloque, el código les
+cambia la raíz y les deja el slot; la especificación les pone el slot en 0.
+Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
+
+## Mejoras de mantenimiento y reproducibilidad
+
+| Pedido | Estado |
+|---|---|
+| Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
+| Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
+| Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 20.733 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Una matriz con columnas separadas | **Hecho** |
+| Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho** el 2 dic. Ver el punto 3 |
+
+## El orden de trabajo que recomendaba la revisión
+
+| # | Paso | Estado |
+|---|---|---|
+| 1 | Equivalencia diferencial y tests faltantes | Hecho |
+| 2 | Lista permitida de axiomas en CI | Hecho; falta ver la primera corrida en GitHub |
+| 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
+| 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
+| 5 | Especificaciones funcionales contra leanSpec | Hecho |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho en parte: queda el caso de raíces desordenadas |
+
+## Lo que queda abierto, todo junto
+
+De nuestro lado:
+
+1. El caso cuadrático con raíces pendientes desordenadas, y `sin` y `filtrado`
+   que copian el mapa (punto 2).
+2. Ver en verde la primera corrida del workflow en GitHub (punto 3).
+3. La imagen de Docker por digest (mantenimiento).
+4. Partir `ProofObligations.lean` en módulos (mantenimiento).
+5. Un chequeo automático de los hashes de los archivos copiados
+   (mantenimiento).
+6. Una hipótesis del puente sin demostrar: la raíz cero del checkpoint del
+   génesis (punto 4).
+
+Que no podemos cerrar nosotros:
+
+1. Que el código de producción cumple lo demostrado. Hace falta ese código en
+   una forma que se pueda traducir, o demostrarlo del lado de ustedes
+   (punto 1).
+2. "Para todo hash". Pide que las funciones reciban el hash como argumento
+   (punto 1).
+3. El refinamiento completo de la transición entera contra la especificación.
+   Pide un modelo de la especificación que calcule hashes (punto 4).
