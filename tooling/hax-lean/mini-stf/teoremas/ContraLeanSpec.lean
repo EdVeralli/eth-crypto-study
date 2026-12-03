@@ -3770,16 +3770,15 @@ end MOD
      se corresponden.
    - `desde_genesis_modelo`: lo mismo arrancando del genesis de cada lado.
 
-   Hipotesis: `usize` de 64 bits; los targets de todos los bloques con slot
-   menor que `2^62`; y `hraiz`, de la que habla el punto que sigue.
+   Hipotesis: `usize` de 64 bits, y los targets de todos los bloques con
+   slot menor que `2^62`. Nada mas.
 
-   Lo que NO esta: `hraiz`. `genesis_modelo` pide que la raiz del checkpoint
-   con que arranca el crate sea la raiz cero. Es lo que da
-   `Checkpoint::default()` en Rust, pero la descripcion del genesis que
-   tiene el paquete (`GEN.EsGenesis`, teorema 23) solo dice el slot, no la
-   raiz, y la traduccion del arreglo por defecto no se reduce sola. Va como
-   hipotesis explicita. Y sigue valiendo lo del teorema 59: es una
-   direccion, y la correspondencia mira los campos que usan las funciones.
+   Hasta el teorema 64 de `ProofObligations.lean` habia una tercera,
+   `hraiz`: que la raiz del checkpoint con que arranca el crate es la raiz
+   cero. Ahora esta demostrada (`GZ.genesis_raiz`) y ya no se pide.
+
+   Lo que NO esta: sigue valiendo lo del teorema 59. Es una direccion, y la
+   correspondencia mira los campos que usan las funciones.
    =========================================================================== -/
 
 namespace MOD
@@ -3791,18 +3790,18 @@ open ST3 NP EX FIN SER VOT ESP DIC
    El genesis.
    ==================================================================== -/
 
-/-- **El genesis del crate corresponde al del modelo.** Pide un dato que la
-    descripcion del genesis del crate (`GEN.EsGenesis`) no trae: que la raiz
-    del checkpoint por defecto es la raiz cero. -/
+/-- **El genesis del crate corresponde al del modelo.** La raiz de los
+    checkpoints, que la descripcion del genesis (`GEN.EsGenesis`) no trae,
+    sale de `GZ.genesis_raiz`. -/
 theorem genesis_modelo (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator)
     (st : tipos.State) (vsm : LeanSpec.Forks.Lstar.Validators)
     (hvs : vsm.size = vs.val.length)
-    (hraiz : st.latest_justified.root = tipos.H256.ZERO)
     (h : tipos.State.from_genesis t vs = ok st) :
     CorrespondeH st
       (LeanSpec.Forks.Lstar.State.generateGenesis (UInt64.ofNat t.val) vsm) := by
   obtain ⟨hs, hhs, hhist, hjs, hlj, hlf, hval, hroots, hjv, -⟩ :=
     of_triple_mayThrow (GEN.from_genesis_spec t vs) h
+  have hraiz := (GZ.genesis_raiz t vs st h).1
   have hck : aCheckpoint st.latest_justified =
       ({ root := LeanSpec.SSZ.Bytes32.zero, slot := 0 } :
         LeanSpec.Forks.Lstar.Checkpoint) := by
@@ -3872,7 +3871,6 @@ theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
     (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
     (hvs : vsm.size = vs.val.length)
-    (hraiz : st0.latest_justified.root = tipos.H256.ZERO)
     (hg : tipos.State.from_genesis t vs = ok st0)
     (hac : Acepta st0 blks st')
     (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
@@ -3881,7 +3879,7 @@ theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
         (LeanSpec.Forks.Lstar.State.generateGenesis (UInt64.ofNat t.val) vsm) = .ok s' ∧
       CorrespondeH st' s' := by
   obtain ⟨s', hs', hco', -⟩ := secuencia_modelo h64 hac _
-    (GEN.Alcanzable.genesis t vs st0 hg) (genesis_modelo t vs st0 vsm hvs hraiz hg) hcota
+    (GEN.Alcanzable.genesis t vs st0 hg) (genesis_modelo t vs st0 vsm hvs hg) hcota
   exact ⟨s', hs', hco'⟩
 
 end MOD

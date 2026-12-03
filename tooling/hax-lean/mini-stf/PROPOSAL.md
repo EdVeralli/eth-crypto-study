@@ -59,7 +59,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and eighty-one here, listed under **What
+about it are. There are two hundred and eighty-four here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -226,14 +226,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (281 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `281` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (284 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `284` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and eighty-one proofs. At the end it prints which axioms each one depends
+two hundred and eighty-four proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -423,14 +423,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 20889 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 3962 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3671 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `teoremas/ProofObligations.lean` | 21015 | ours — the theorems. |
+| `teoremas/ContraLeanSpec.lean` | 3960 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `axiomas.txt` | 3687 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 335 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 338 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3309 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3345 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
@@ -676,7 +676,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and eighty-one named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and eighty-four named results:
 
 | Result | What it is |
 |---|---|
@@ -946,7 +946,7 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MOD.transicion_ancla` | a block's transition keeps `AnclaBien`, whether it accepts the block or rejects it |
 | `MOD.alcanzable_ancla` | **on every reachable state, if the latest header is at slot 0, the two checkpoints are at slot 0** |
 | `MOD.transicion_modelo_desde_genesis` | **the whole transition against the model, over a reachable state, with no hypothesis on the state** |
-| `MOD.genesis_modelo` | the crate's genesis corresponds to the model's, if the root of its checkpoint is the zero root |
+| `MOD.genesis_modelo` | the crate's genesis corresponds to the model's |
 | `MOD.secuencia_modelo` | from a reachable state, every sequence of blocks the crate accepts, the model accepts, and the final states correspond |
 | `MOD.desde_genesis_modelo` | **every sequence of blocks the crate accepts from genesis, the model accepts from its own, and the final states correspond** |
 | `ABS.pasoD_a_abstracto` | the description of one attestation that had a `HashMap` as a witness meets the one that names no data structure |
@@ -960,6 +960,9 @@ Between them, `teoremas/ProofObligations.lean` and
 | `RAP.camino_rapido` | with the pending roots in order and with no repeats, building the vote map is the one-pass version |
 | `RAP.camino_rapido_alcanzable` | **on every state reachable from genesis the one-pass path is taken: the quadratic one does not run** |
 | `RAP.camino_lento_no_alcanzable` | if the searching path is taken, the state is not reachable |
+| `GZ.h256_default_cero` | what `H256::default()` gives, translated, is `H256::ZERO`: thirty-two zero bytes |
+| `GZ.checkpoint_default_cero` | the default checkpoint has the zero root and slot 0 |
+| `GZ.genesis_raiz` | **in the genesis state, the justified and the finalized checkpoints have the zero root** |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3891,7 +3894,6 @@ theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
     (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
     (hvs : vsm.size = vs.val.length)
-    (hraiz : st0.latest_justified.root = tipos.H256.ZERO)
     (hg : tipos.State.from_genesis t vs = ok st0)
     (hac : Acepta st0 blks st')
     (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
@@ -3910,13 +3912,25 @@ the other, and ends in `st'`.
 | `MOD.secuencia_modelo` | the same from any reachable state |
 | `MOD.genesis_modelo` | the crate's genesis corresponds to the model's |
 
-One new hypothesis remains, `hraiz`: that the root of the checkpoint the
-crate starts with is the zero root. It is what `Checkpoint::default()` gives
-in Rust. The description of the genesis the package has states the slot and
-not the root, and the translation of the default array does not reduce by
-itself in Lean; we did not prove it.
+In the first version of this stretch one hypothesis remained: that the root of
+the checkpoint the crate starts with is the zero root. It is now proved, and
+the statement above does not ask for it.
 
-Negative controls, five more. Without `hraiz` or without asking for the same
+| Result | What it says |
+|---|---|
+| `GZ.genesis_raiz` | **in the genesis state, the justified and the finalized checkpoints have the zero root** |
+| `GZ.checkpoint_default_cero` | the default checkpoint has the zero root and slot 0 |
+| `GZ.h256_default_cero` | what `H256::default()` gives, translated, is `H256::ZERO` |
+
+The description of the genesis the package had stated the slot and not the
+root. The root comes from the default array of 32 bytes, which in the
+translation the hax library builds by calling a closure 32 times. Evaluating
+it does not terminate, and the specification the library ships for that
+function does not finish applying either. What goes through is an induction on
+the number of elements: with that closure, the helper function gives `n`
+zeros, and it is used with `n` equal to 32 without unfolding it.
+
+Negative controls, five more. Without the zero root or without asking for the same
 number of validators, the genesis does not correspond. Without asking that
 the starting state be reachable, the sequence does not go through. Neither
 with the blocks in reverse order, nor saying the model's final state
@@ -3928,9 +3942,7 @@ The bridge ends here. It answers finding 4 of the review as far as the model
 reaches: for `process_attestations`, what the spec accepts the crate accepts;
 for the whole transition, what the crate accepts is a transition of the spec.
 
-**What is not there.** That the root of the checkpoint of the crate's genesis
-is the zero root: it goes as a hypothesis.
-`Corresponde` and `CorrespondeH` speak of the fields the
+**What is not there.** `Corresponde` and `CorrespondeH` speak of the fields the
 functions look at, they are not an equality of whole states: the config, the
 contents of the validators, and the roots and the proposer of the latest
 header are left out. The model is the one in `formal-leanSpec`: that it is
@@ -4192,6 +4204,8 @@ own properties makes the exercise circular.
 | the same on every reachable state | 16 | 3 | 9 | 4 |
 | when the one-pass path is picked, and that with roots in order it is taken, two results | 3 | 3 | — | — |
 | on every reachable state the one-pass path is taken, two results | 16 | 3 | 9 | 4 |
+| the default root and the default checkpoint, two results | 3 | 3 | — | — |
+| in the genesis the checkpoints have the zero root | 4 | 3 | — | 1 |
 
 Three categories, with three different weights.
 
@@ -4284,7 +4298,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and eighty-one and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and eighty-four and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

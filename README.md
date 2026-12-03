@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos ochenta y un resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos ochenta y cuatro resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -506,9 +506,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    Con esto están las ocho especificaciones funcionales que listaba la
    revisión, las que habían quedado afuera, y una descripción del lazo de
    attestations que determina un único estado final, dicha sobre un
-   diccionario y sin nombrar ninguna llamada. De la meta de fondo falta el
-   último dato del puente contra el modelo de la especificación (que la
-   raíz del checkpoint del génesis es la raíz cero, hoy una hipótesis). El
+   diccionario y sin nombrar ninguna llamada. Del puente contra el
+   modelo de la especificación no queda ninguna hipótesis sin demostrar: la
+   raíz cero del checkpoint del génesis se probó el 3 dic (teorema 64). El
    teorema de que si el bloque es válido según la especificación se acepta
    está para
    `process_attestations`. Para la transición entera no se puede enunciar

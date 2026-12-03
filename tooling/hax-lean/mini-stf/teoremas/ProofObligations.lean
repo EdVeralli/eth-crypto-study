@@ -20682,6 +20682,129 @@ theorem camino_lento_no_alcanzable (st : tipos.State)
 
 end RAP
 
+/- ===========================================================================
+   Teorema 64 — en el genesis, los checkpoints tienen la raiz cero
+
+   Cierra la hipotesis que le habia quedado al puente contra el modelo de la
+   especificacion (teorema 61 de `ContraLeanSpec.lean`), y con eso lo ultimo
+   que faltaba del hallazgo 4 de la revision de ethlambda de nuestro lado.
+
+   La descripcion del estado de genesis (`GEN.EsGenesis`, teorema 23) decia el
+   slot de los checkpoints y no su raiz. La raiz sale de
+   `Checkpoint::default()`, que pide `H256::default()`, que es el arreglo por
+   defecto de 32 bytes. En la traduccion ese arreglo lo arma la biblioteca de
+   hax llamando 32 veces a una clausura.
+
+   Que se prueba:
+
+   - `h256_default_cero`: lo que da `H256::default()`, traducido, es
+     `H256::ZERO`.
+   - `checkpoint_default_cero`: el checkpoint por defecto tiene la raiz cero y
+     el slot 0.
+   - `genesis_raiz`: en el estado que arma `from_genesis`, el justificado y
+     el finalizado tienen la raiz cero.
+
+   Como. No se evalua el arreglo de 32 elementos, que es lo que no terminaba,
+   ni se usa la especificacion que trae la biblioteca para `array_from_fn`,
+   que tampoco termina de aplicarse. Se prueba por induccion sobre la
+   cantidad de elementos que la funcion auxiliar de la biblioteca, con esa
+   clausura, da `n` ceros (`go_cero`), y se la usa con `n` igual a 32 sin
+   desplegarla.
+   =========================================================================== -/
+
+namespace GZ
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV GEN
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 400000
+
+/-- La clausura con que la biblioteca arma el arreglo por defecto: devuelve
+    el byte por defecto, que es 0, y queda como estaba. -/
+theorem clausura_u8 {N : Std.Usize} (c : core.array.DefaultArray.default.closure Std.U8 N)
+    (k : Std.Usize) :
+    (core.array.DefaultArray.default.closure.Insts.CoreOpsFunctionFnMutTupleUsizeT
+      N core.U8.Insts.CoreDefaultDefault).call_mut c k = ok (0#u8, c) := by
+  rfl
+
+/-- Armar `n` elementos con esa clausura da `n` ceros. -/
+theorem go_cero {N : Std.Usize} (c : core.array.DefaultArray.default.closure Std.U8 N) :
+    ∀ n : Nat,
+      rust_primitives.slice.array_from_fn_go
+        (core.array.DefaultArray.default.closure.Insts.CoreOpsFunctionFnMutTupleUsizeT
+          N core.U8.Insts.CoreDefaultDefault) c n = ok (List.replicate n 0#u8, c)
+  | 0 => rfl
+  | n + 1 => by
+    rw [rust_primitives.slice.array_from_fn_go, bind_de_ok (go_cero c n)]
+    show (do
+      let q ← (core.array.DefaultArray.default.closure.Insts.CoreOpsFunctionFnMutTupleUsizeT
+        N core.U8.Insts.CoreDefaultDefault).call_mut c ⟨BitVec.ofNat _ n⟩
+      ok (List.replicate n 0#u8 ++ [q.1], q.2)) = _
+    rw [bind_de_ok (clausura_u8 c _)]
+    show ok (List.replicate n 0#u8 ++ [0#u8], c) = _
+    rw [List.replicate_succ']
+
+/-- El arreglo por defecto de 32 bytes es el arreglo de 32 ceros. -/
+theorem arreglo_default_cero :
+    rust_primitives.slice.array_from_fn 32#usize
+      (core.array.DefaultArray.default.closure.Insts.CoreOpsFunctionFnMutTupleUsizeT
+        32#usize core.U8.Insts.CoreDefaultDefault) () = ok tipos.H256.ZERO := by
+  have hgo := go_cero (N := 32#usize) () (32#usize).val
+  simp only [rust_primitives.slice.array_from_fn]
+  rw [bind_de_ok hgo]
+  have hl : (List.replicate (32#usize).val (0#u8 : Std.U8), ()).1.length = (32#usize).val :=
+    List.length_replicate
+  rw [dif_pos hl]
+  have e : (⟨(List.replicate (32#usize).val (0#u8 : Std.U8), ()).1, hl⟩ :
+      Array Std.U8 32#usize) = tipos.H256.ZERO := by
+    apply Subtype.ext
+    simp [tipos.H256.ZERO]
+  exact congrArg _ e
+
+/-- **La raiz por defecto es la raiz cero.** Lo que da `H256::default()`,
+    traducido, es `H256::ZERO`: treinta y dos bytes en cero. -/
+theorem h256_default_cero :
+    tipos.H256.Insts.CoreDefaultDefault.default = ok tipos.H256.ZERO := by
+  unfold tipos.H256.Insts.CoreDefaultDefault.default
+    core.Array.Insts.CoreDefaultDefault.default
+  rw [bind_de_ok arreglo_default_cero]
+
+/-- El checkpoint por defecto: la raiz cero y el slot 0. -/
+theorem checkpoint_default_cero :
+    tipos.Checkpoint.Insts.CoreDefaultDefault.default =
+      ok { root := tipos.H256.ZERO, slot := 0#u64 } := by
+  unfold tipos.Checkpoint.Insts.CoreDefaultDefault.default
+  rw [bind_de_ok h256_default_cero]
+  rfl
+
+theorem checkpoint_default_exacta :
+    ⦃ ⌜ True ⌝ ⦄ tipos.Checkpoint.Insts.CoreDefaultDefault.default
+    ⦃ ⇓ r => ⌜ r = { root := tipos.H256.ZERO, slot := 0#u64 } ⌝ ⦄ :=
+  triple_total_of ⟨_, checkpoint_default_cero, rfl⟩
+
+section
+attribute [local spec] GEN.body_default_total GEN.body_hash_trivial GEN.try_from_cota_spec
+  JS.unwrap_modelo_spec NP.bl_new_total checkpoint_default_exacta GEN.ssz_default_total
+
+theorem from_genesis_raiz_spec (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) :
+    ⦃ ⌜ True ⌝ ⦄ tipos.State.from_genesis t vs
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.latest_justified.root = tipos.H256.ZERO ∧
+        r.latest_finalized.root = tipos.H256.ZERO ⌝) ⦄ := by
+  unfold tipos.State.from_genesis
+  hax_mvcgen
+  all_goals simp_all
+end
+
+/-- **En el estado de genesis, los dos checkpoints tienen la raiz cero.** -/
+theorem genesis_raiz (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st : tipos.State)
+    (h : tipos.State.from_genesis t vs = ok st) :
+    st.latest_justified.root = tipos.H256.ZERO ∧
+    st.latest_finalized.root = tipos.H256.ZERO :=
+  of_triple_mayThrow (from_genesis_raiz_spec t vs) h
+
+end GZ
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -20887,3 +21010,6 @@ end RAP
 #print axioms RAP.camino_rapido
 #print axioms RAP.camino_rapido_alcanzable
 #print axioms RAP.camino_lento_no_alcanzable
+#print axioms GZ.h256_default_cero
+#print axioms GZ.checkpoint_default_cero
+#print axioms GZ.genesis_raiz

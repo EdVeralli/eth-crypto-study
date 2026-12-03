@@ -3305,5 +3305,41 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   produccion.
    > - `sin` y `filtrado` no son cuadraticas: copian el mapa, lineal, unas
    >   pocas veces por bloque. En las mediciones es el doble al justificar.
+   > Nota del 3 dic 2026: **teorema 64: en el genesis, los checkpoints
+   > tienen la raiz cero**. Tres resultados; el paquete pasa de 281 a 284.
+   > La base de confianza no cambia. Cierra la hipotesis `hraiz` del
+   > teorema 61: lo ultimo del hallazgo 4 que quedaba de nuestro lado.
+   >
+   > - Vive en `ProofObligations.lean`, namespace `GZ`. Y en
+   >   `ContraLeanSpec.lean`, `genesis_modelo` y `desde_genesis_modelo`
+   >   pierden el parametro `hraiz`.
+   > - Que NO anduvo, en orden. (1) `rfl` y `decide` sobre
+   >   `H256.Insts.CoreDefaultDefault.default = ok H256.ZERO`. (2) `simp`
+   >   desplegando `array_from_fn`: sin heartbeats. (3) La especificacion de
+   >   la biblioteca, `rust_primitives.slice.array_from_fn_spec`: aplicarla
+   >   con `N := 32#usize` y la clausura concreta se queda en `whnf` hasta
+   >   agotar los heartbeats, aun con las piezas ya probadas aparte.
+   > - OJO con (3): con `maxHeartbeats 8000000` una tactica asi no falla,
+   >   se cuelga diez minutos. Para ubicarla hubo que bajar el tope a
+   >   400000 y partir la prueba en declaraciones chicas.
+   > - Que SI anduvo: no usar la especificacion. `array_from_fn_go` es
+   >   recursion estructural sobre un natural; `go_cero` prueba por
+   >   induccion que con la clausura del arreglo por defecto de `u8` da
+   >   `(List.replicate n 0, c)`, para todo `n` y todo `N`. Cada paso:
+   >   `rw [array_from_fn_go, bind_de_ok (go_cero c n)]`, `show`, `rw
+   >   [bind_de_ok (clausura_u8 c _)]`, `show`, `rw
+   >   [List.replicate_succ']`.
+   > - `clausura_u8`: la clausura devuelve `(0, c)`. Es `rfl`.
+   > - `arreglo_default_cero`: `simp only [array_from_fn]`, `rw [bind_de_ok
+   >   hgo]` con `hgo` instanciado en `(32#usize).val` SIN reducirlo, `rw
+   >   [dif_pos hl]`. El ultimo paso no es `rfl`: hace falta `Subtype.ext`
+   >   y `simp [tipos.H256.ZERO]` (usa `Array.repeat_val`).
+   > - `from_genesis_raiz_spec`: `hax_mvcgen` con las mismas `local spec`
+   >   que `GEN.from_genesis_spec` y `checkpoint_default_exacta` en lugar
+   >   de `checkpoint_default_total`. Cierra con `all_goals simp_all`.
+   > - Controles negativos, cinco: el arreglo de unos; `n + 1` ceros; el
+   >   slot 1; la raiz distinta de cero; y `genesis_modelo` sin el lema.
+   > - Axiomas: `h256_default_cero` y `checkpoint_default_cero`, tres;
+   >   `genesis_raiz`, cuatro.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

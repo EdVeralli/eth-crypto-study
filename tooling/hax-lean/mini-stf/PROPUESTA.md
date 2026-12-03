@@ -61,7 +61,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-ochenta y una, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+ochenta y cuatro, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -232,14 +232,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (281 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `281` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (284 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `284` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas ochenta y una demostraciones. Al final imprime de
+Lean aceptó las doscientas ochenta y cuatro demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -429,14 +429,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 20889 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 3962 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 3671 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `teoremas/ProofObligations.lean` | 21015 | nuestro — los teoremas. |
+| `teoremas/ContraLeanSpec.lean` | 3960 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `axiomas.txt` | 3687 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 335 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 338 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3309 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3345 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
@@ -685,7 +685,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos ochenta y un resultados con nombre:
+doscientos ochenta y cuatro resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -955,7 +955,7 @@ doscientos ochenta y un resultados con nombre:
 | `MOD.transicion_ancla` | la transición de un bloque conserva `AnclaBien`, acepte el bloque o lo rechace |
 | `MOD.alcanzable_ancla` | **en todo estado alcanzable, si el último header está en el slot 0, los dos checkpoints están en el slot 0** |
 | `MOD.transicion_modelo_desde_genesis` | **la transición entera contra el modelo, sobre un estado alcanzable, sin hipótesis sobre el estado** |
-| `MOD.genesis_modelo` | el génesis del crate corresponde al del modelo, si la raíz de su checkpoint es la raíz cero |
+| `MOD.genesis_modelo` | el génesis del crate corresponde al del modelo |
 | `MOD.secuencia_modelo` | desde un estado alcanzable, toda secuencia de bloques que el crate acepta, el modelo la acepta, y los estados finales se corresponden |
 | `MOD.desde_genesis_modelo` | **toda secuencia de bloques que el crate acepta desde el génesis, el modelo la acepta desde el suyo, y los estados finales se corresponden** |
 | `ABS.pasoD_a_abstracto` | la descripción de una attestation que tenía un `HashMap` de testigo cumple la que no nombra ninguna estructura de datos |
@@ -969,6 +969,9 @@ doscientos ochenta y un resultados con nombre:
 | `RAP.camino_rapido` | con las raíces pendientes en orden y sin repetir, armar el mapa de votos es la versión de una pasada |
 | `RAP.camino_rapido_alcanzable` | **en todo estado alcanzable desde el génesis se toma el camino de una pasada: el cuadrático no corre** |
 | `RAP.camino_lento_no_alcanzable` | si se toma el camino que busca, el estado no es alcanzable |
+| `GZ.h256_default_cero` | lo que da `H256::default()`, traducido, es `H256::ZERO`: treinta y dos bytes en cero |
+| `GZ.checkpoint_default_cero` | el checkpoint por defecto tiene la raíz cero y el slot 0 |
+| `GZ.genesis_raiz` | **en el estado de génesis, el justificado y el finalizado tienen la raíz cero** |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3888,7 +3891,6 @@ theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
     (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
     (hvs : vsm.size = vs.val.length)
-    (hraiz : st0.latest_justified.root = tipos.H256.ZERO)
     (hg : tipos.State.from_genesis t vs = ok st0)
     (hac : Acepta st0 blks st')
     (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
@@ -3907,13 +3909,25 @@ atrás del otro, y queda en `st'`.
 | `MOD.secuencia_modelo` | lo mismo desde cualquier estado alcanzable |
 | `MOD.genesis_modelo` | el génesis del crate corresponde al del modelo |
 
-Queda una hipótesis nueva, `hraiz`: que la raíz del checkpoint con que
-arranca el crate es la raíz cero. Es lo que da `Checkpoint::default()` en
-Rust. La descripción del génesis que tiene el paquete dice el slot y no la
-raíz, y la traducción del arreglo por defecto no se reduce sola en Lean; no la
-demostramos.
+En la primera versión de este tramo quedaba una hipótesis: que la raíz del
+checkpoint con que arranca el crate es la raíz cero. Ya está demostrada, y el
+enunciado de arriba no la pide.
 
-Controles negativos, cinco más. Sin `hraiz` o sin pedir la misma cantidad de
+| Resultado | Qué dice |
+|---|---|
+| `GZ.genesis_raiz` | **en el estado de génesis, el justificado y el finalizado tienen la raíz cero** |
+| `GZ.checkpoint_default_cero` | el checkpoint por defecto tiene la raíz cero y el slot 0 |
+| `GZ.h256_default_cero` | lo que da `H256::default()`, traducido, es `H256::ZERO` |
+
+La descripción del génesis que tenía el paquete decía el slot y no la raíz. La
+raíz sale del arreglo por defecto de 32 bytes, que en la traducción arma la
+biblioteca de hax llamando 32 veces a una clausura. Evaluarlo no termina, y la
+especificación que trae la biblioteca para esa función tampoco termina de
+aplicarse. Lo que sale es una inducción sobre la cantidad de elementos: con
+esa clausura, la función auxiliar da `n` ceros, y se la usa con `n` igual a 32
+sin desplegarla.
+
+Controles negativos, cinco más. Sin la raíz cero o sin pedir la misma cantidad de
 validadores, el génesis no corresponde. Sin pedir que el estado de partida sea
 alcanzable, la secuencia no sale. Tampoco con los bloques en el orden inverso,
 ni diciendo que el estado final del modelo corresponde al génesis.
@@ -3925,9 +3939,7 @@ modelo llega: para `process_attestations`, lo que la especificación acepta el
 crate lo acepta; para la transición entera, lo que el crate acepta es una
 transición de la especificación.
 
-**Lo que no está.** Que la raíz del checkpoint del génesis del crate es la
-raíz cero: va como hipótesis.
-`Corresponde` y `CorrespondeH` hablan de los campos que miran
+**Lo que no está.** `Corresponde` y `CorrespondeH` hablan de los campos que miran
 las funciones, no son una igualdad de estados enteros: quedan afuera la
 config, el contenido de los validadores, y las raíces y el proponente del
 último header. El modelo es el de `formal-leanSpec`: que sea fiel al leanSpec
@@ -4185,6 +4197,8 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | lo mismo en todo estado alcanzable | 16 | 3 | 9 | 4 |
 | cuándo se elige el camino de una pasada, y que con raíces en orden se toma, dos resultados | 3 | 3 | — | — |
 | en todo estado alcanzable se toma el camino de una pasada, dos resultados | 16 | 3 | 9 | 4 |
+| la raíz por defecto y el checkpoint por defecto, dos resultados | 3 | 3 | — | — |
+| en el génesis los checkpoints tienen la raíz cero | 4 | 3 | — | 1 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -4278,7 +4292,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-ochenta y uno y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+ochenta y cuatro y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

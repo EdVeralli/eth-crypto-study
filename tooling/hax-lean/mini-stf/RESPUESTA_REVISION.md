@@ -1,6 +1,6 @@
 # Respuesta a la revisión de `mini-stf`, punto por punto
 
-Estado al **2 dic 2026**.
+Estado al **3 dic 2026**.
 
 Este documento recorre la revisión que nos devolvieron el 26 nov 2026, en el
 mismo orden y con los mismos números, y dice para cada punto qué objetaba, qué
@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 18 tests de Rust, 281 resultados demostrados en Lean, cero
+El paquete hoy: 18 tests de Rust, 284 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -198,9 +198,10 @@ a 61.
   ni tiene el límite del historial. Acepta bloques que el crate rechaza. Lo
   demostrado es que el crate es por lo menos tan estricto, y que cuando
   acepta deja lo mismo.
-- Las hipótesis que quedan: `usize` de 64 bits; los targets del bloque con
-  slot menor que `2^62`; y, sólo para arrancar del génesis, que la raíz del
-  checkpoint inicial es la raíz cero, que no pudimos demostrar.
+- Las hipótesis que quedan son dos: `usize` de 64 bits, y los targets del
+  bloque con slot menor que `2^62`. Había una tercera, sólo para arrancar del
+  génesis: que la raíz del checkpoint inicial es la raíz cero. Está
+  demostrada (teorema 64, `GZ.genesis_raiz`) y ya no se pide.
 - La correspondencia entre estados mira los campos que usan las funciones.
   Quedan afuera la config, el contenido de los validadores, y las raíces y el
   proponente del último header.
@@ -291,7 +292,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 20.889 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 21.015 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -349,7 +350,6 @@ Se puede hacer. No lo hicimos.
 | 2 | El caso cuadrático con raíces pendientes desordenadas: 38 segundos con 65.536 raíces. Pide cambiar el ordenamiento por inserción y rehacer los teoremas que hablan de él |
 | 2 | `sin` y `filtrado` copian el mapa. No es cuadrático, pero al justificar cuesta el doble que ethlambda |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
-| 4 | Una hipótesis del puente sin demostrar: que la raíz del checkpoint del génesis es la raíz cero |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 | Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |
 | Mantenimiento | Partir `ProofObligations.lean` en módulos |
