@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 18 tests de Rust, 284 resultados demostrados en Lean, cero
+El paquete hoy: 18 tests de Rust, 288 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -54,6 +54,12 @@ producción, el Rust adaptado y lo extraído a Lean.
   `ABS.acepta_dejaA` prueba que el crate la cumple y que deja **un único
   estado posible**. Cualquier otra implementación que la cumpla deja ese mismo
   estado.
+- La misma especificación para la función entera, con el rechazo (teorema
+  65). `ABS.HaceA` dice todo lo que `process_attestations` puede devolver y
+  el estado que deja, acepte o rechace. `ABS.process_attestations_haceA`
+  prueba que el crate la cumple y que determina **un único resultado y un
+  único estado**: cualquier otra implementación que la cumpla acepta y rechaza
+  lo mismo, con el mismo error, y deja el mismo estado.
 - La propuesta dice ahora en qué se apoya cada eslabón:
 
   | Eslabón | En qué se apoya |
@@ -74,7 +80,8 @@ producción, el Rust adaptado y lo extraído a Lean.
 - Los modelos escritos a mano de la biblioteca estándar (`HashMap`, `isqrt`,
   `mem::take`, `bool::then`, la comparación de arreglos). Son definiciones
   nuestras de lo que hace la std.
-- La especificación abstracta cubre el bloque aceptado. El rechazo, no.
+- Una especificación así para la transición entera. Está para
+  `process_attestations`.
 
 ### 2. La regresión de rendimiento estaba subestimada
 
@@ -292,7 +299,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 21.015 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 21.231 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -346,7 +353,7 @@ Se puede hacer. No lo hicimos.
 
 | Punto | Qué falta |
 |---|---|
-| 1 | La especificación sin estructuras de datos cubre sólo el bloque aceptado. Para el bloque rechazado no hay una equivalente |
+| 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
 | 2 | El caso cuadrático con raíces pendientes desordenadas: 38 segundos con 65.536 raíces. Pide cambiar el ordenamiento por inserción y rehacer los teoremas que hablan de él |
 | 2 | `sin` y `filtrado` copian el mapa. No es cuadrático, pero al justificar cuesta el doble que ethlambda |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |

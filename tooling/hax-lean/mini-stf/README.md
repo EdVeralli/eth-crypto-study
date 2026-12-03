@@ -3341,5 +3341,36 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   slot 1; la raiz distinta de cero; y `genesis_modelo` sin el lema.
    > - Axiomas: `h256_default_cero` y `checkpoint_default_cero`, tres;
    >   `genesis_raiz`, cuatro.
+   > Segunda nota del 3 dic 2026: **teorema 65: `process_attestations`
+   > entera, especificada sin estructuras de datos, tambien el rechazo**.
+   > Cuatro resultados; el paquete pasa de 284 a 288. La base de confianza
+   > no cambia. Completa la respuesta al HALLAZGO 1 (teorema 62).
+   >
+   > - `HaceA state atts res st'`: cinco ramas, copia de `CMP.AttHizo`
+   >   (teorema 39) con dos cambios. La cuenta de datos distintos no es "lo
+   >   que devuelve `contar_datos_distintos`" sino el largo de cualquier
+   >   lista sin repetidos con los datos del bloque (teorema 40). Y la
+   >   quinta rama no nombra el lazo traducido sino `CorreA` (teorema 62),
+   >   con el error anotado `f` como testigo: `some e` devuelve `Err e` y
+   >   el estado del lazo; `none` devuelve `Ok` y `EscribeD`.
+   > - `cumple_haceA`: de `CMP.process_attestations_exacta` +
+   >   `DAT.contar_datos_exacta`. La rama del lazo con error:
+   >   `lazo_corre` -> `dic_inicial` -> `corre_a_dic` ->
+   >   `correD_a_abstracto`. La que acepta reusa `acepta_dejaA` entero.
+   > - `haceA_unico`: 25 casos (5 x 5). Los 20 cruzados se cierran con un
+   >   `all_goals try first | omega | exact absurd ...` porque las ramas
+   >   son excluyentes por sus condiciones; para el `omega` hace falta
+   >   tener en contexto que las dos listas miden lo mismo
+   >   (`List.perm_ext_iff_of_nodup` + `Perm.length_eq`). Los 5 de la
+   >   diagonal van a mano; el del lazo es `dejaA_unico` con un caso mas
+   >   por el error.
+   > - OJO: el `rcases ... <;> rcases ...` con los mismos nombres en los
+   >   25 casos es lo que deja escribir un solo bloque de tacticas para los
+   >   cruzados.
+   > - Axiomas: `haceA_unico`, solo los tres de Lean. `cumple_haceA` y el
+   >   conjunto, catorce; la version alcanzable, dieciseis.
+   > - Controles negativos, cinco: el estado final siempre el de antes;
+   >   otra lista de attestations; sin `hnd`; el crate siempre acepta; y la
+   >   unicidad con el estado de antes.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

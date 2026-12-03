@@ -20805,6 +20805,218 @@ theorem genesis_raiz (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st : ti
 
 end GZ
 
+/- ===========================================================================
+   Teorema 65 — `process_attestations` entera, especificada sin estructuras
+   de datos: tambien el rechazo
+
+   Completa el teorema 62, que respondia al hallazgo 1 de la revision de
+   ethlambda. Aquel especificaba el bloque ACEPTADO. Este suma el rechazado.
+
+   Que se prueba:
+
+   - `HaceA`: todo lo que `process_attestations` puede devolver y el estado
+     que deja, sin nombrar el mapa de votos del crate ni el `HashMap`. Los
+     cuatro rechazos previos, con su condicion exacta y su error, y el lazo:
+     si una attestation anota un error se devuelve ese error con el estado
+     como quedo en ese punto; si ninguna lo anota, se escribe. La cantidad
+     de datos distintos del bloque esta dicha como el largo de cualquier
+     lista sin repetidos con esos datos.
+   - `cumple_haceA`: el crate cumple esa especificacion, acepte o rechace.
+   - `haceA_unico`: la especificacion determina el resultado y el estado. A
+     lo sumo un par la cumple.
+   - `process_attestations_haceA`: las dos cosas juntas. Cualquier otra
+     implementacion que la cumpla acepta y rechaza lo mismo, con el mismo
+     error, y deja el mismo estado, tambien cuando rechaza a mitad de
+     camino.
+   - `process_attestations_haceA_alcanzable`: lo mismo en todo estado
+     alcanzable.
+
+   Sigue valiendo lo dicho en el teorema 62: no es un teorema sobre el Rust
+   de produccion, que no esta en Lean.
+
+   Lo que NO esta: lo mismo para `process_block_header` y para la transicion
+   entera. El header ya tiene su especificacion exacta (teorema 38), que no
+   nombra estructuras de datos pero si el hash.
+   =========================================================================== -/
+
+namespace ABS
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP DIC RTS UNI
+
+set_option maxHeartbeats 8000000
+
+/-- **La especificacion abstracta de `process_attestations`, entera.** Todo
+    lo que la funcion puede devolver y el estado que deja, acepte o rechace,
+    sin nombrar ninguna estructura de datos. `l` es cualquier lista sin
+    repetidos con los datos de attestation del bloque: su largo es la
+    cantidad de datos distintos. Son los cuatro rechazos previos, en el
+    orden en que se chequean, y despues el lazo: si una attestation anota un
+    error se devuelve ese error con el estado como quedo en ese punto, y si
+    ninguna lo anota se escribe. -/
+def HaceA (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error) (st' : tipos.State) : Prop :=
+  ∃ l : List tipos.AttestationData, l.Nodup ∧ (∀ d, d ∈ l ↔ d ∈ DAT.datosDe atts) ∧
+  ((8 < l.length ∧
+      (∃ dist : Std.Usize, dist.val = l.length ∧
+         res = .Err (.TooManyAttestationData dist tipos.MAX_ATTESTATIONS_DATA)) ∧
+      st' = state) ∨
+   (l.length ≤ 8 ∧ state.validators.items.val.length = 0 ∧
+      res = .Err .NoValidators ∧ st' = state) ∨
+   (l.length ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length ≠
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      (∃ ex ac : Std.Usize,
+         ex.val = state.justifications_roots.items.val.length *
+           state.validators.items.val.length ∧
+         ac.val = state.justifications_validators.bits.val.length ∧
+         res = .Err (.JustificationVotesLengthMismatch ex ac)) ∧
+      st' = state) ∨
+   (l.length ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length =
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      tipos.H256.ZERO ∈ state.justifications_roots.items.val ∧
+      res = .Err .ZeroHashInJustificationRoots ∧ st' = state) ∨
+   (l.length ≤ 8 ∧ state.validators.items.val.length ≠ 0 ∧
+      state.justifications_validators.bits.val.length =
+        state.justifications_roots.items.val.length *
+          state.validators.items.val.length ∧
+      tipos.H256.ZERO ∉ state.justifications_roots.items.val ∧
+      ∃ (vc : Std.Usize) (D0 DL : Dic) (stL : tipos.State)
+        (f : core.option.Option stf.Error),
+        vc.val = state.validators.items.val.length ∧
+        (∀ i r, state.justifications_roots.items.val[i]? = some r →
+           D0 r = some (SEG.segmento state.justifications_validators.bits.val i vc.val)) ∧
+        (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
+        CorreA state atts vc (state, D0, none) atts.items.val.length (stL, DL, f) ∧
+        ((∃ e, f = some e ∧ res = .Err e ∧ st' = stL) ∨
+         (f = none ∧ res = .Ok () ∧ EscribeD stL DL vc.val st'))))
+
+/-- El crate cumple la especificacion entera, acepte o rechace. -/
+theorem cumple_haceA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_attestations state atts = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    HaceA state atts res st' := by
+  obtain ⟨dist, hdist, hcasos⟩ := CMP.process_attestations_exacta state st' atts res h
+  obtain ⟨l, hl, hm, ec⟩ := DAT.contar_datos_exacta atts dist hdist
+  refine ⟨l, hl, hm, ?_⟩
+  rcases hcasos with ⟨hgt, hres, hst⟩ | ⟨hle, hv0, hres, hst⟩ |
+    ⟨hle, hv0, hne, hx, hst⟩ | ⟨hle, hv0, hlen, hz, hres, hst⟩ |
+    ⟨hle, hv0, hlen, hz, vc, j0, rts, i1, r, hvc, hj0, hrts, hi1, hloop, hfin⟩
+  · exact Or.inl ⟨by omega, ⟨dist, ec, hres⟩, hst⟩
+  · exact Or.inr (Or.inl ⟨by omega, hv0, hres, hst⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨by omega, hv0, hne, hx, hst⟩))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, hv0, hlen, hz, hres, hst⟩)))
+  · refine Or.inr (Or.inr (Or.inr (Or.inr ⟨by omega, hv0, hlen, hz, ?_⟩)))
+    rcases hfin with ⟨e, hfe, hres, hst⟩ | ⟨hnone, hres, hser⟩
+    · have hcorre := lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+      obtain ⟨hb0, hd1, hd2⟩ := dic_inicial state vc j0 hj0 hnd
+      obtain ⟨hbL, hcd⟩ := corre_a_dic hcorre hb0
+      have hq : ∀ fs root, quedaB rts fs root = true ↔ QuedaPura state fs.val root :=
+        fun fs root => quedaB_pura h64 state rts hrts fs root
+      have hca := correD_a_abstracto hq hcd
+      exact ⟨vc, dic j0, dic r.2.2.1, r.1, r.2.2.2, hvc, hd1, hd2, hca,
+        Or.inl ⟨e, hfe, hres, hst⟩⟩
+    · rw [hres] at h
+      obtain ⟨hd, -⟩ := acepta_dejaA h64 state st' atts h hnd
+      obtain ⟨vc', D0', DL', stL', a1, a2, a3, a4, a5⟩ := hd
+      exact ⟨vc', D0', DL', stL', none, a1, a2, a3, a4, Or.inr ⟨rfl, hres, a5⟩⟩
+
+/-- **La especificacion entera determina el resultado y el estado.** -/
+theorem haceA_unico (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res1 res2 : core.result.Result Unit stf.Error) (st1 st2 : tipos.State)
+    (h1 : HaceA state atts res1 st1) (h2 : HaceA state atts res2 st2) :
+    res1 = res2 ∧ st1 = st2 := by
+  obtain ⟨l, hl, hm, c1⟩ := h1
+  obtain ⟨l', hl', hm', c2⟩ := h2
+  have el : l.length = l'.length :=
+    ((List.perm_ext_iff_of_nodup hl hl').mpr (fun d => by rw [hm d, hm' d])).length_eq
+  rcases c1 with ⟨g1, ⟨d1, e1, r1⟩, s1⟩ | ⟨g1, v1, r1, s1⟩ |
+    ⟨g1, v1, n1, ⟨ex1, ac1, x1, y1, r1⟩, s1⟩ | ⟨g1, v1, n1, z1, r1, s1⟩ |
+    ⟨g1, v1, n1, z1, vc, D0, DL, stL, f, a1, a2, a3, a4, a5⟩ <;>
+  rcases c2 with ⟨g2, ⟨d2, e2, r2⟩, s2⟩ | ⟨g2, v2, r2, s2⟩ |
+    ⟨g2, v2, n2, ⟨ex2, ac2, x2, y2, r2⟩, s2⟩ | ⟨g2, v2, n2, z2, r2, s2⟩ |
+    ⟨g2, v2, n2, z2, vc', D0', DL', stL', f', b1, b2, b3, b4, b5⟩
+  all_goals try first
+    | omega
+    | exact absurd v1 v2
+    | exact absurd v2 v1
+    | exact absurd n1 n2
+    | exact absurd n2 n1
+    | exact absurd z1 z2
+    | exact absurd z2 z1
+  -- 1. los dos rechazan por demasiados datos distintos
+  · have ed : d1 = d2 := UScalar.eq_of_val_eq (by rw [e1, e2, el])
+    subst ed
+    exact ⟨by rw [r1, r2], by rw [s1, s2]⟩
+  -- 2. los dos, por no haber validadores
+  · exact ⟨by rw [r1, r2], by rw [s1, s2]⟩
+  -- 3. los dos, por el largo de la lista plana
+  · have ee : ex1 = ex2 := UScalar.eq_of_val_eq (by rw [x1, x2])
+    have ea : ac1 = ac2 := UScalar.eq_of_val_eq (by rw [y1, y2])
+    subst ee
+    subst ea
+    exact ⟨by rw [r1, r2], by rw [s1, s2]⟩
+  -- 4. los dos, por una raiz en cero
+  · exact ⟨by rw [r1, r2], by rw [s1, s2]⟩
+  -- 5. los dos llegan al lazo
+  · have evc : vc = vc' := UScalar.eq_of_val_eq (by rw [a1, b1])
+    subst evc
+    have eD : D0 = D0' := by
+      funext r
+      by_cases hr : r ∈ state.justifications_roots.items.val
+      · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hr
+        rw [a2 i r hi, b2 i r hi]
+      · rw [a3 r hr, b3 r hr]
+    subst eD
+    have es := correA_unico a4 b4
+    cases es
+    rcases a5 with ⟨e, fe, re, se⟩ | ⟨fn, ro, es1⟩ <;>
+    rcases b5 with ⟨e', fe', re', se'⟩ | ⟨fn', ro', es2⟩
+    · rw [fe] at fe'
+      cases fe'
+      exact ⟨by rw [re, re'], by rw [se, se']⟩
+    · rw [fe] at fn'
+      cases fn'
+    · rw [fn] at fe'
+      cases fe'
+    · exact ⟨by rw [ro, ro'], escribeD_unico es1 es2⟩
+
+/-- **El crate cumple la especificacion entera, y la especificacion deja un
+    unico resultado y un unico estado.** Vale para el bloque aceptado y para
+    el rechazado: cualquier otra implementacion que la cumpla acepta y
+    rechaza lo mismo, con el mismo error, y deja el mismo estado. -/
+theorem process_attestations_haceA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_attestations state atts = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    HaceA state atts res st' ∧
+    ∀ res'' st'', HaceA state atts res'' st'' → res'' = res ∧ st'' = st' := by
+  have hd := cumple_haceA h64 state st' atts res h hnd
+  exact ⟨hd, fun res'' st'' h2 => haceA_unico state atts res'' res st'' st' h2 hd⟩
+
+/-- Lo mismo en todo estado alcanzable desde el genesis. -/
+theorem process_attestations_haceA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (res : core.result.Result Unit stf.Error)
+    (halc : GEN.Alcanzable state)
+    (h : stf.process_attestations state atts = ok (res, st')) :
+    HaceA state atts res st' ∧
+    ∀ res'' st'', HaceA state atts res'' st'' → res'' = res ∧ st'' = st' :=
+  process_attestations_haceA h64 state st' atts res h (RZ.alcanzable_raices state halc).1
+
+end ABS
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -21013,3 +21225,7 @@ end GZ
 #print axioms GZ.h256_default_cero
 #print axioms GZ.checkpoint_default_cero
 #print axioms GZ.genesis_raiz
+#print axioms ABS.cumple_haceA
+#print axioms ABS.haceA_unico
+#print axioms ABS.process_attestations_haceA
+#print axioms ABS.process_attestations_haceA_alcanzable
