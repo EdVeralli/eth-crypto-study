@@ -48,6 +48,16 @@ And two results about a comment in your code, the one that explains why
 your `.sort()` with does sort. And what that function writes to the state does
 not depend on the order the vote map held its entries in.
 
+After the review sent back to us on 26 Nov, what it asked for and was missing
+was added. What each function returns or leaves, exactly. A proved comparison
+against the Lean model of the spec: for `process_attestations`, the code
+accepts exactly what the spec accepts and leaves the state it says; for the
+whole transition, everything the code accepts is a transition of the spec. And
+a specification of `process_attestations` that names no data structure and
+determines the result. What was done with each point of the review, and what
+was left open, is in [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md), in
+Spanish.
+
 Every number here came from a run.
 
 ## What this package claims and what it does not
@@ -73,8 +83,13 @@ What is **not** proved, said once:
   has no more than 4096 elements. In Rust the type guarantees it; the
   translation to Lean does not keep it, and it has to be asked.
 - **That the code is equivalent to the spec.** On arbitrary states it is not:
-  we found four points where they behave differently — the third and the
-  fourth unreachable in practice — and they are set out below.
+  we found five points where they behave differently — the third and the
+  fourth unreachable in practice; the fifth, only outside the reachable
+  states — and they are set out below. What is proved, against the Lean model
+  of the spec, is narrower: for `process_attestations`, that they accept the
+  same and leave the corresponding state; for the whole transition, only that
+  what the code accepts the spec accepts. It is under **The bridge against the
+  Lean model of the spec**.
 - **That `ST-7` holds unconditionally.** On the states reachable from genesis
   it holds from the first accepted block onwards, which is how the catalog
   states it: in that first block the root changes at slot 0 on purpose. On an
@@ -97,7 +112,10 @@ What is **not** proved, said once:
   definitions that come out of translating this crate. Between this crate and
   yours there are stand-ins. That they behave the same is backed by the tests
   and by that comparison; there is no proof. The exact wording is "proved over
-  the adapted copy".
+  the adapted copy". What there is on the Lean side is a specification of
+  `process_attestations` that names no data structure and determines the
+  result: any implementation that meets it does the same as the copy. That
+  yours meets it is not proved.
 
 "No `sorry`" means there is no gap in what is claimed. It does not mean
 everything is claimed.
@@ -433,6 +451,7 @@ Everything, with line counts as shipped.
 | `README.md` | 3376 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
+| `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
 | `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
 
 The two files marked **required** are not optional extras; see **Run it**.
@@ -4521,7 +4540,9 @@ That the two shortcuts give the same as the long way round is proved, under
   shortcut when building the map or when writing it back, and the insertion
   sort also becomes quadratic. The STF never writes such a state:
   `serialize_justifications` leaves the roots in increasing order, and that is
-  proved. But a node that loads a state which did not come out of its own STF,
+  proved; and on every state reachable from genesis the map is built by the
+  one-pass path, which is also proved (**On a reachable state the fast path is
+  taken**). But a node that loads a state which did not come out of its own STF,
   such as a checkpoint-sync anchor, can bring one in, and your code processes
   it in milliseconds.
 - **A block rejected for carrying too many distinct data.** The error reports
@@ -4540,8 +4561,8 @@ is not insertion sort and a map that is kept sorted.
 
 **What the measurements do not say.** They are times of one function, on one
 machine, with inputs chosen by us. They are not a bound: the theorems say the
-function returns, not how long it takes, and nothing is proved about the
-cost. Before taking this to production it would have to be measured in your
+function returns and which path it takes, not how long it takes, and nothing
+is proved about the cost. Before taking this to production it would have to be measured in your
 environment and with your own adversarial inputs. The detail of each
 measurement, and how to run them, is in
 [`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
@@ -4593,7 +4614,10 @@ metrics that do nothing, and five hand-written models on the Lean side. What
 backs their behaving the same is the tests, a function-by-function comparison
 done by reading, and the executed comparison against your crate. A refinement
 proof — production, adapted copy,
-translated definitions — does not exist. The theorems do not depend on the
+translated definitions — does not exist. What exists is the link from Lean to
+an abstract specification of `process_attestations`, which determines the
+result; it is under **An accepted block, specified with no data structures**.
+The theorems do not depend on the
 hash, though: on the Lean side it is not defined. The paragraph **The hash is
 not SSZ, and in Lean it is not defined**, further down, tells it.
 
@@ -4628,6 +4652,21 @@ finalized slot of `2^62` slots or more, `slot_is_justifiable_after` stops
 recognizing pronics, and there it departs from the spec. It is proved and set
 out under **What three functions return, exactly**. It is not reached in
 practice.
+
+**When anchoring the checkpoints on the first block, the code leaves their
+slot.** The spec sets it to 0. They agree when both were at slot 0 before the
+first block, which holds on every reachable state and is proved. It is under
+**The bridge against the Lean model of the spec**.
+
+**The bridge is against a model of the spec that computes no hashes.** The
+Lean model of leanSpec checks neither the parent root nor the state root, and
+does not have the limit of the history. That is why for the whole transition
+what is proved goes one way: what the code accepts, the model accepts, and it
+leaves the corresponding state. Both directions are there only for
+`process_attestations`. The model is a third party's and is pinned to a
+commit; that it is faithful to the Python leanSpec is not proved here. It
+holds with a 64-bit `usize` and with the block's targets at slots below
+`2^62`.
 
 **The hash is not SSZ, and in Lean it is not defined.** In Rust,
 `hash_tree_root` here is a hand-written polynomial hash: it mixes the fields
@@ -4682,7 +4721,8 @@ roots sorts leans on the `Ord` of `[u8; 32]` being the lexicographic order,
 which is a definition of ours and not something the toolchain translated.
 Agreement between nodes is proved for what `serialize_justifications` writes,
 between two lists of pairs with the same entries; it is not related to the
-`HashMap` in your code.
+`HashMap` in your code. That the result of `process_attestations` does not
+depend on the data structure is proved, over a specification that names none.
 
 **The translated functions cannot be executed in Lean.** Lean marks them
 `noncomputable`; among other things they depend on the `fmt` axioms that

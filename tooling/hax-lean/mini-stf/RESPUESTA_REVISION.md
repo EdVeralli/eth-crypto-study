@@ -23,7 +23,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
 | 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto** (texto) |
 | 7 | `ST-5` no debía contarse como transferida | **Resuelto** (texto) |
-| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Tres tienen ahora un teorema que las respalda |
+| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta |
 | — | Mantenimiento y reproducibilidad | Dos de seis hechas y dos en parte. Faltan el digest de Docker y partir el archivo de teoremas |
 
 ## Hallazgos principales
@@ -185,7 +185,8 @@ attestation por attestation (teoremas 37 a 46).
 modelo en Lean de leanSpec que mantiene NyxFoundation (`formal-leanSpec`),
 importado sin tocarlo y fijado a un commit. Está en
 [`teoremas/ContraLeanSpec.lean`](teoremas/ContraLeanSpec.lean), teoremas 47
-a 61.
+a 61, más el 64, que cierra la última hipótesis y está en
+`teoremas/ProofObligations.lean`.
 
 - **`process_attestations`.** Es la frase de la revisión, para esta función.
   `MOD.modelo_acepta_crate_acepta`: si el modelo de la especificación acepta
@@ -270,7 +271,7 @@ los recorridos concretos del `HashMap` original.
 de producción". `ST-5` figura como no enunciada y no demostrada, y todas las
 filas dicen "no transferida". Sobre la canonicalidad: está demostrado que la
 serialización no depende del orden del mapa (teorema 27), y ahora que el
-resultado no depende de la estructura de datos (teorema 62).
+resultado no depende de la estructura de datos (teoremas 62 y 65).
 
 **Qué quedó sin resolver.** La relación con el `HashMap` original, por lo
 mismo que en el punto 1: ese código no está en Lean.

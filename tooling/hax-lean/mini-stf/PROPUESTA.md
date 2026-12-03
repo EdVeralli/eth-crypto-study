@@ -49,6 +49,16 @@ Y dos resultados sobre un comentario de su código, el que explica por qué
 con que reemplazamos su `.sort()` ordena. Y lo que esa función escribe en el
 estado no depende del orden en que el mapa de votos tenía sus entradas.
 
+Después de la revisión que nos devolvieron el 26 nov se sumó lo que pedía y
+faltaba. Qué devuelve o qué deja cada función, exacto. Una comparación
+demostrada contra el modelo en Lean de la especificación: para
+`process_attestations`, el código acepta exactamente lo que acepta la
+especificación y deja el estado que ella dice; para la transición entera, todo
+lo que el código acepta es una transición de la especificación. Y una
+especificación de `process_attestations` que no nombra ninguna estructura de
+datos y determina el resultado. Qué se hizo con cada punto de la revisión, y
+qué quedó abierto, está en [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md).
+
 Cada número de acá salió de una corrida.
 
 ## Qué afirma este paquete y qué no
@@ -75,9 +85,14 @@ Lo que **no** está demostrado, dicho de una vez:
   la lista de attestations no tenga más de 4096 elementos. En Rust el tipo lo
   garantiza; la traducción a Lean no lo conserva, y hay que pedirlo.
 - **Que el código sea equivalente a la especificación.** Sobre estados
-  arbitrarios no lo es: encontramos cuatro puntos donde se comportan distinto
-  —el tercero y el cuarto, inalcanzables en la práctica—, y están contados más
-  abajo.
+  arbitrarios no lo es: encontramos cinco puntos donde se comportan distinto
+  —el tercero y el cuarto, inalcanzables en la práctica; el quinto, sólo fuera
+  de los estados alcanzables—, y están contados más abajo. Lo que sí está
+  demostrado, contra el modelo en Lean de la especificación, es más acotado:
+  para `process_attestations`, que aceptan lo mismo y dejan el estado
+  correspondiente; para la transición entera, sólo que lo que el código acepta
+  la especificación lo acepta. Está en **El puente contra el modelo en Lean de
+  la especificación**.
 - **Que `ST-7` valga sin condiciones.** Sobre los estados alcanzables desde el
   génesis vale a partir del primer bloque aceptado, que es como la enuncia el
   catálogo: en ese primer bloque la raíz cambia en el slot 0 a propósito. Sobre
@@ -100,7 +115,10 @@ Lo que **no** está demostrado, dicho de una vez:
   definiciones que salen de traducir este crate. Entre este crate y el de
   ustedes hay sustitutos. Que se comportan igual lo respaldan los tests y esa
   comparación; una demostración no hay. Lo exacto es "demostrado sobre la copia
-  adaptada".
+  adaptada". Lo que hay del lado de Lean es una especificación de
+  `process_attestations` que no nombra ninguna estructura de datos y determina
+  el resultado: cualquier implementación que la cumpla hace lo mismo que la
+  copia. Que la de ustedes la cumple no está demostrado.
 
 "Cero `sorry`" quiere decir que no hay ningún hueco en lo que sí se afirma. No
 quiere decir que esté todo afirmado.
@@ -439,6 +457,7 @@ Todo, con las líneas tal como se entrega.
 | `README.md` | 3376 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
+| `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
 | `../mini-stf-diferencial/` | 1513 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: ocho archivos de Rust, con su propio `README.md`. No se traduce a Lean. |
 
 Los dos archivos marcados **imprescindible** no son extras opcionales; ver
@@ -4516,7 +4535,10 @@ atajos de costo no cambian lo que se calcula**.
   minutos por bloque cerca del tope de 262.144. Sin el orden no hay atajo al armar el mapa ni al
   volver a escribirlo, y el ordenamiento por inserción también pasa a ser
   cuadrático. La STF nunca escribe un estado así: `serialize_justifications`
-  deja las raíces en orden creciente, y está demostrado. Pero un nodo que
+  deja las raíces en orden creciente, y está demostrado; y en todo estado
+  alcanzable desde el génesis el mapa se arma por el camino de una pasada, que
+  también está demostrado (**En un estado alcanzable se toma el camino
+  rápido**). Pero un nodo que
   cargue un estado que no salió de su propia STF, como un ancla de
   checkpoint-sync, lo puede traer, y su código lo procesa en milisegundos.
 - **Un bloque rechazado por traer demasiados datos distintos.** El error
@@ -4534,8 +4556,8 @@ ordenamiento que no sea por inserción y un mapa que se mantenga ordenado.
 
 **Lo que las mediciones no dicen.** Son tiempos de una función, sobre una
 máquina, con entradas elegidas por nosotros. No son una cota: los teoremas
-dicen que la función devuelve, no cuánto tarda, y sobre el costo no hay nada
-demostrado. Antes de llevar esto a producción habría que medirlo en su entorno
+dicen que la función devuelve y qué camino toma, no cuánto tarda, y sobre el
+costo no hay nada demostrado. Antes de llevar esto a producción habría que medirlo en su entorno
 y con sus propias entradas adversarias. El detalle de cada medición, y cómo
 correrlas, está en
 [`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
@@ -4588,6 +4610,9 @@ lado de Lean. Lo que respalda que se comportan igual son los tests, una
 comparación función por función hecha leyendo, y la comparación ejecutada
 contra su crate. Una demostración de
 refinamiento —producción, copia adaptada, definiciones traducidas— no existe.
+Lo que existe es el eslabón de Lean hacia una especificación abstracta de
+`process_attestations`, que determina el resultado; está en **Un bloque
+aceptado, especificado sin estructuras de datos**.
 Del hash, en cambio, los teoremas no dependen: del lado de Lean no está
 definido. Lo cuenta el párrafo **El hash no es SSZ, y en Lean no está
 definido**, más abajo.
@@ -4622,6 +4647,21 @@ es el lazo de la especificación**.
 finalizado de `2^62` slots o más, `slot_is_justifiable_after` deja de reconocer
 los pronics, y ahí se aparta de la especificación. Está demostrado y contado en
 **Qué devuelven tres funciones, exacto**. No se alcanza en la práctica.
+
+**Al anclar los checkpoints en el primer bloque, el código les deja el slot.**
+La especificación lo pone en 0. Coinciden cuando antes del primer bloque los
+dos estaban en el slot 0, que vale en todo estado alcanzable y está
+demostrado. Está en **El puente contra el modelo en Lean de la
+especificación**.
+
+**El puente es contra un modelo de la especificación que no calcula hashes.**
+El modelo en Lean de leanSpec no chequea la raíz del padre ni la del estado, y
+no tiene el límite del historial. Por eso para la transición entera lo
+demostrado va en una dirección: lo que el código acepta, el modelo lo acepta,
+y deja el estado correspondiente. Las dos direcciones están sólo para
+`process_attestations`. El modelo es de terceros y está fijado a un commit;
+que sea fiel al leanSpec en Python no se demuestra acá. Vale con `usize` de 64
+bits y con los targets del bloque en slots menores que `2^62`.
 
 **El hash no es SSZ, y en Lean no está definido.** En Rust, `hash_tree_root`
 acá es un hash polinomial escrito a mano: mezcla los campos en un acumulador
@@ -4678,7 +4718,9 @@ de raíces ordena se apoya en que el `Ord` de `[u8; 32]` sea el orden
 lexicográfico, que es una definición nuestra y no algo traducido por la
 cadena de herramientas. La igualdad entre nodos está demostrada para lo que
 escribe `serialize_justifications`, entre dos listas de pares con las mismas
-entradas; no está relacionada con el `HashMap` de su código.
+entradas; no está relacionada con el `HashMap` de su código. Que el resultado
+de `process_attestations` no depende de la estructura de datos sí está
+demostrado, sobre una especificación que no nombra ninguna.
 
 **Las funciones traducidas no se pueden ejecutar en Lean.** Lean las marca
 `noncomputable`; entre otras cosas dependen de los axiomas de `fmt` que usa
