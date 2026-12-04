@@ -230,7 +230,8 @@ intermedios, ocho especificaciones exactas.
 
 Después se sumaron las que no estaban en la lista: `process_block_header` y
 `process_attestations` enteras, rama por rama, y el lazo de attestations
-attestation por attestation (teoremas 37 a 46).
+attestation por attestation (teoremas 37 a 46); y `process_block` y
+`state_transition`, qué devuelven en cada una de sus ramas (teorema 68).
 
 **Qué hicimos: el refinamiento.** Lo demostramos contra un objeto formal: el
 modelo en Lean de leanSpec que mantiene NyxFoundation (`formal-leanSpec`),
@@ -331,7 +332,7 @@ los recorridos concretos del `HashMap` original.
 de producción". `ST-5` figura como no enunciada y no demostrada, y todas las
 filas dicen "no transferida". Sobre la canonicalidad: está demostrado que la
 serialización no depende del orden del mapa (teorema 27), y ahora que el
-resultado no depende de la estructura de datos (teoremas 62 y 65).
+resultado no depende de la estructura de datos (teoremas 62, 65 y 68).
 
 **Qué quedó sin resolver.** La relación con el `HashMap` original, por lo
 mismo que en el punto 1: ese código no está en Lean.
@@ -371,7 +372,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 1 | Equivalencia diferencial y tests faltantes | Hecho |
 | 2 | Lista permitida de axiomas en CI | La lista permitida, hecha, y frena el build. En CI no está |
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
-| 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
+| 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para los mapas: la especificación de la transición entera no nombra ninguno, y el Rust adaptado la cumple. El hash quedó sin definición del lado de Lean; "para todo hash", SSZ y el eslabón hacia producción no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
 | 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. Sigue costando el doble el bloque rechazado por demasiados datos distintos. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
 
