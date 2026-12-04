@@ -319,7 +319,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 22.636 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 22.787 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -332,7 +332,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático. No hay cota demostrada |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. No hay cota demostrada |
 
 ## Lo que queda abierto, todo junto
 

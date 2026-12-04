@@ -186,10 +186,10 @@ diff -u ethlambda/crates/blockchain/state_transition/src/lib.rs \
 De ahí salen cuatro clases de diferencia:
 
 1. el bloque de `use` — nuestros tipos vienen de este crate y no del de ustedes;
-2. diecinueve funciones auxiliares, nuevas y nuestras, que las funciones
-   reescritas llaman;
+2. treinta y dos funciones auxiliares, nuevas y nuestras, que las funciones
+   reescritas llaman, directamente o a través de otra auxiliar;
 3. las cuatro funciones de la tabla de **Qué cambió de su código**;
-4. diez tests nuestros, con tres funciones de apoyo, agregados a su módulo de
+4. once tests nuestros, con tres funciones de apoyo, agregados a su módulo de
    tests, que vive en este archivo.
 
 Los comentarios difieren en todo el archivo, así que para chequear
@@ -433,11 +433,11 @@ Todo, con las líneas tal como se entrega.
 
 | Archivo | Líneas | Origen |
 |---|---|---|
-| `src/stf.rs` | 2131 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, veintitrés auxiliares nuestras, y su módulo de tests de 437 líneas con diez tests agregados. |
+| `src/stf.rs` | 2348 | **de ustedes** — `state_transition/src/lib.rs`: ocho de doce funciones sin cambios, cuatro reescritas, treinta y dos auxiliares nuestras, y su módulo de tests de 437 líneas con once tests agregados. |
 | `src/justified_slots_ops.rs` | 90 | **de ustedes** — sin cambios salvo las líneas de `use`. |
 | `src/tipos.rs` | 529 | **sus definiciones de tipos**, sin los derives de serialización, más nuestro `hash_tree_root` sustituto, que corre en los tests y no se traduce a Lean, y `State::from_genesis`, copiada sin cambios. Las cinco implementaciones del sustituto llevan un `#[cfg(not(hash_real))]`, que es por donde la comparación enchufa el hash de ustedes. |
 | `src/ssz.rs` | 154 | nuestro — sustitutos de `SszList` y `SszBitlist`. |
-| `src/mapa.rs` | 310 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
+| `src/mapa.rs` | 362 | nuestro — una lista de asociación que reemplaza un `HashMap`. |
 | `src/stubs.rs` | 49 | nuestro — `tracing` y métricas que no hacen nada. |
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
@@ -447,14 +447,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 22636 | nuestro — los teoremas. |
+| `teoremas/ProofObligations.lean` | 22787 | nuestro — los teoremas. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 3775 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `axiomas.txt` | 3809 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 342 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 349 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3376 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3492 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
@@ -480,12 +480,12 @@ Contado sobre las doce funciones, sin comentarios ni líneas en blanco;
 | `is_proposer` | 3 | 3 | — | — |
 | `current_proposer` | 3 | 3 | — | — |
 | `process_block_header` | 68 | 70 | 1 | 3 |
-| `try_finalize` | 43 | 48 | 15 | 20 |
+| `try_finalize` | 43 | 47 | 15 | 19 |
 | `serialize_justifications` | 28 | 21 | 16 | 9 |
 | `process_attestations` | 110 | 96 | 79 | 65 |
-| **total** | **352** | **338** | **111** | **97** |
+| **total** | **352** | **337** | **111** | **96** |
 
-Más veintitrés funciones auxiliares nuestras, 213 líneas en total.
+Más treinta y dos funciones auxiliares nuestras, 340 líneas en total.
 
 Fuera de la STF hay una función más de ustedes: `State::from_genesis`, de
 `crates/common/types/src/state.rs`, copiada sin cambios. Es el estado del que

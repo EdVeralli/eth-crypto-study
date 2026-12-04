@@ -3474,5 +3474,19 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Lo que NO esta: el costo sigue medido, no demostrado. Y quedan sin uso
    >   en el codigo de produccion `votos` y sus lemas (`votos_exacta_spec`,
    >   `clone_exacta`), que siguen siendo ciertos.
+   > - OJO, al actualizar los documentos: dos tablas de la propuesta llevan
+   >   cifras que NO salen del build y hay que recontar a mano cuando cambia
+   >   el Rust o crece un archivo. "Que contiene el crate" (lineas por
+   >   archivo, cuantas auxiliares, cuantos tests agregados) y "Que cambio de
+   >   su codigo" (lineas por funcion y diff contra `35c074b`). Estaban
+   >   viejas desde el teorema 66 (decian 23 auxiliares y 213 lineas; son 32
+   >   y 340), y una frase desde antes (decia diecinueve auxiliares).
+   > - Como se cuentan: de cada funcion de `stf.rs` fuera del modulo de
+   >   tests, las lineas desde `fn` hasta la llave que cierra, sin
+   >   comentarios ni lineas en blanco y SIN sacar la sangria; quitadas y
+   >   agregadas, con `diff -u` de eso contra lo mismo del original. Con la
+   >   sangria sacada dan menos (56 y 42 en vez de 79 y 65 en
+   >   `process_attestations`). Hoy: `try_finalize` 43/47/15/19 y el total
+   >   352/337/111/96. Asi contado reproduce la tabla que habia.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

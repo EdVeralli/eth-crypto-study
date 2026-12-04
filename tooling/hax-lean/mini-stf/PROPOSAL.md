@@ -183,9 +183,10 @@ diff -u ethlambda/crates/blockchain/state_transition/src/lib.rs \
 Four kinds of difference come out of it:
 
 1. the `use` block — our types come from this crate instead of yours;
-2. nineteen helper functions, new and ours, which the rewritten functions call;
+2. thirty-two helper functions, new and ours, which the rewritten functions
+   call, directly or through another helper;
 3. the four functions in the table under **What changed in your code**;
-4. ten tests of ours, with three support functions, appended to your test
+4. eleven tests of ours, with three support functions, appended to your test
    module, which lives in this file.
 
 Comments differ throughout, so to check the "eight of twelve unchanged" claim
@@ -427,11 +428,11 @@ Everything, with line counts as shipped.
 
 | File | Lines | Origin |
 |---|---|---|
-| `src/stf.rs` | 2131 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, twenty-three helpers of ours, and your 437-line test module with ten tests appended. |
+| `src/stf.rs` | 2348 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, thirty-two helpers of ours, and your 437-line test module with eleven tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
 | `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root`, which runs in the tests and is not translated to Lean, and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
-| `src/mapa.rs` | 310 | ours — an association list replacing one `HashMap`. |
+| `src/mapa.rs` | 362 | ours — an association list replacing one `HashMap`. |
 | `src/stubs.rs` | 49 | ours — no-op `tracing` and metrics. |
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
@@ -441,14 +442,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 22636 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 22787 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3775 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 3809 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 342 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 349 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3376 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3492 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -472,12 +473,12 @@ Counted on the twelve functions with comments and blank lines removed;
 | `is_proposer` | 3 | 3 | — | — |
 | `current_proposer` | 3 | 3 | — | — |
 | `process_block_header` | 68 | 70 | 1 | 3 |
-| `try_finalize` | 43 | 48 | 15 | 20 |
+| `try_finalize` | 43 | 47 | 15 | 19 |
 | `serialize_justifications` | 28 | 21 | 16 | 9 |
 | `process_attestations` | 110 | 96 | 79 | 65 |
-| **total** | **352** | **338** | **111** | **97** |
+| **total** | **352** | **337** | **111** | **96** |
 
-Plus twenty-three helper functions of ours, 213 lines in all.
+Plus thirty-two helper functions of ours, 340 lines in all.
 
 Outside the STF there is one more function of yours: `State::from_genesis`,
 from `crates/common/types/src/state.rs`, copied unchanged. It is the state the
