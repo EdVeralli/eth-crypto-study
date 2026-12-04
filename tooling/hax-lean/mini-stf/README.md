@@ -3602,5 +3602,42 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   cantidad de raices pendientes. El README de la raiz lleva los dos
    >   pendientes nuevos, y su lista de lo que queda va en el orden de la
    >   revision.
+   >
+   > Tercera nota del 4 dic 2026: **teorema 68: la transicion entera,
+   > especificada sin estructuras de datos**
+   >
+   > - Responde a lo que quedaba de nuestro lado del HALLAZGO 1. La
+   >   especificacion sin estructuras de datos estaba para
+   >   `process_attestations` (teoremas 62 y 65); faltaba para la
+   >   transicion entera.
+   > - `TRA.TransicionA`: todo lo que `state_transition` puede devolver y el
+   >   estado que deja, acepte o rechace. El slot, la raiz que se guarda en
+   >   el header, el header (`HeaderHaceA`), las attestations (`ABS.HaceA`)
+   >   y el chequeo de la raiz del estado, en el orden del codigo.
+   > - No nombra el mapa de votos, ni el `HashMap`, ni funciones del crate.
+   >   Para eso la ventana que deja el header se dice como lista
+   >   (`ventanaTras`) y no nombrando `extend_to_slot`; `extiende_pura`
+   >   prueba que es lo mismo, juntando los teoremas 9 y 11.
+   > - Hizo falta lo que no estaba: que devuelven `process_block` y
+   >   `state_transition` en TODAS sus ramas. Lo que habia
+   >   (`MOD.state_transition_acepta`) era solo la que acepta. Y la
+   >   comparacion por distinto de dos raices, exacta.
+   > - `state_transition_transicionA`: el crate la cumple y determina un
+   >   unico resultado y un unico estado. Hipotesis: `usize` de 64 bits y
+   >   raices pendientes sin repetir; la version `_alcanzable` no pide lo
+   >   segundo. Las dos unicidades no piden nada y dependen solo de los
+   >   tres axiomas de Lean.
+   > - Nueve resultados, namespace `TRA`. El Rust no cambio: no se volvio a
+   >   correr la comparacion diferencial.
+   > - Build: `Build completed successfully (1758 jobs).` 311 resultados,
+   >   16 axiomas, ninguno nuevo. `ProofObligations.lean` 24542 lineas.
+   > - Controles negativos, diez, todos fallan; el positivo pasa.
+   > - Lo que NO esta: que el Rust de produccion la cumpla (no esta en
+   >   Lean). Y la especificacion sigue el codigo rama por rama: no esta
+   >   comparada con el modelo de leanSpec.
+   > - La primera corrida del borrador cerro casi entera; lo unico que hubo
+   >   que rehacer fue la unicidad del header, donde un `exact` con `by`
+   >   adentro de un `first` dejaba pasar el error en vez de probar la
+   >   alternativa siguiente.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

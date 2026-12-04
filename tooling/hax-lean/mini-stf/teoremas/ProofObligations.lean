@@ -23692,6 +23692,619 @@ theorem construir_mapa_sin_buscar (st : tipos.State) (vc : Std.Usize) :
 
 end MZ
 
+/- ===========================================================================
+   Teorema 68 — la transicion entera, especificada sin estructuras de datos
+
+   Responde a lo que quedaba de nuestro lado del hallazgo 1 de la revision de
+   ethlambda. El teorema 65 daba, para `process_attestations` sola, una
+   descripcion de que tiene que hacer que no nombra ninguna estructura de
+   datos. Aca esta para `state_transition` entera: `process_slots`, el
+   header, las attestations y el chequeo de la raiz del estado, uno atras
+   del otro, para el bloque aceptado y para el rechazado.
+
+   Que se prueba:
+
+   - `extiende_pura`: la ventana de slots justificados que deja
+     `extend_to_slot` es la de entrada con ceros al final hasta el largo que
+     hace falta (`ventanaTras`). Junta la forma (teorema 9) y el largo
+     (teorema 11) en una sola ecuacion sobre listas.
+   - `header_haceA`: `process_block_header` cumple `HeaderHaceA`, que es
+     `HDR.HeaderHizo` con la ventana dicha como lista en vez de nombrar
+     `extend_to_slot`.
+   - `headerHaceA_unico`: `HeaderHaceA` determina el resultado y el estado.
+   - `process_block_exacta` y `state_transition_exacta`: que devuelve cada
+     una en terminos de las funciones que llama, en todas sus ramas. Lo que
+     habia (`MOD.state_transition_acepta`) era solo la rama que acepta.
+   - `cumple_transicionA`: `state_transition` cumple `TransicionA`.
+   - `transicionA_unico`: `TransicionA` determina el resultado y el estado.
+   - `state_transition_transicionA`: las dos cosas juntas.
+   - `state_transition_transicionA_alcanzable`: lo mismo en todo estado
+     alcanzable, sin hipotesis sobre las raices.
+
+   `TransicionA` no nombra el mapa de votos, ni el `HashMap`, ni ninguna
+   funcion del crate: habla de los campos del estado y del bloque como
+   listas, y de las tres funciones de hash, de las que no se supone nada
+   (estan declaradas sin definicion).
+
+   Que es y que no es. Es la mitad del refinamiento que se puede hacer de
+   nuestro lado: una especificacion, el teorema de que nuestro Rust
+   traducido la cumple, y el de que ninguna otra cosa la cumple con otro
+   resultado. Cualquier implementacion que la cumpla acepta y rechaza los
+   mismos bloques, con el mismo error, y deja el mismo estado.
+
+   Lo que NO esta:
+
+   - Que el Rust de produccion la cumpla. Ese codigo no esta en Lean; lo que
+     hay es la comparacion ejecutada de `mini-stf-diferencial`.
+   - Habla de lo que la funcion devuelve cuando devuelve.
+   - La especificacion sigue el orden de los chequeos del codigo, rama por
+     rama. No esta comparada aca con el modelo de leanSpec: eso es
+     `ContraLeanSpec.lean`, y solo para el bloque aceptado.
+
+   Hipotesis: `usize` de 64 bits, y las raices pendientes sin repetir (vale
+   en todo estado alcanzable). La unicidad no pide ninguna.
+   =========================================================================== -/
+
+namespace TRA
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 JS MV EX FIN SER
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+/- ====================================================================
+   1. La ventana de slots justificados, como lista.
+   ==================================================================== -/
+
+/-- La ventana de slots justificados despues de extenderla hasta el slot
+    `t`, con `f` el slot finalizado: si `t` no esta por encima de `f` queda
+    como estaba; si esta, se completa con ceros hasta tener `t - f` bits. -/
+def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
+  if t ≤ f then w else w ++ List.replicate (max w.length (t - f) - w.length) false
+
+/-- `extend_to_slot` deja exactamente `ventanaTras`. -/
+theorem extiende_pura (h64 : UScalarTy.Usize.numBits = 64)
+    (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
+    (h : justified_slots_ops.extend_to_slot slots f t = ok slots') :
+    slots'.bits.val = ventanaTras slots.bits.val f.val t.val := by
+  obtain ⟨o, ho, hnone, hsome⟩ := JS.relative_index_eq t f
+  obtain ⟨l1, l2⟩ := of_triple_mayThrow (VC.extend_to_slot_largo_spec slots f t) h
+  unfold ventanaTras
+  cases o with
+  | none =>
+    have e := l1 ho
+    rw [if_pos (hnone.mp rfl), e]
+  | some idx =>
+    have hgt : ¬ t.val ≤ f.val := fun hle => by
+      have := hnone.mpr hle
+      cases this
+    have hi := hsome idx rfl
+    rw [h64] at hi
+    have hlen := l2 idx ho
+    have hb : t.val - f.val - 1 < 2 ^ 64 := by scalar_tac
+    rw [Nat.mod_eq_of_lt hb] at hi
+    rw [if_neg hgt, JS.extend_to_slot_eq slots slots' f t h, hlen]
+    congr 2
+    omega
+
+/- ====================================================================
+   2. El header, con la ventana dicha como lista.
+   ==================================================================== -/
+
+/-- Lo que deja `process_block_header` cuando acepta. Es `HDR.HeaderDeja`
+    con la ventana dicha como lista, sin nombrar `extend_to_slot`. -/
+def HeaderDejaA (state : tipos.State) (block : tipos.Block) (pr br : tipos.H256)
+    (st' : tipos.State) : Prop :=
+  st' = { HDR.anclado state pr with
+            latest_block_header :=
+              { slot := block.slot, proposer_index := block.proposer_index,
+                parent_root := block.parent_root, state_root := tipos.H256.ZERO,
+                body_root := br },
+            historical_block_hashes := st'.historical_block_hashes,
+            justified_slots := st'.justified_slots } ∧
+  st'.historical_block_hashes.items.val =
+    state.historical_block_hashes.items.val ++
+      pr :: List.replicate
+        (block.slot.val - state.latest_block_header.slot.val - 1) tipos.H256.ZERO ∧
+  st'.justified_slots.bits.val =
+    ventanaTras state.justified_slots.bits.val state.latest_finalized.slot.val
+      (block.slot.val - 1)
+
+/-- Todo lo que puede hacer `process_block_header`, rama por rama. Es
+    `HDR.HeaderHizo` con `HeaderDejaA` en la rama que acepta. -/
+def HeaderHaceA (state : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (st' : tipos.State) : Prop :=
+  (block.slot ≠ state.slot ∧
+     res = .Err (.SlotMismatch state.slot block.slot) ∧ st' = state) ∨
+  (block.slot = state.slot ∧ block.slot.val ≤ state.latest_block_header.slot.val ∧
+     res = .Err (.ParentSlotIsNewer state.latest_block_header.slot block.slot) ∧
+     st' = state) ∨
+  (block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length = 0 ∧
+     res = .Err .NoValidators ∧ st' = state) ∨
+  (block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length ≠ 0 ∧
+     ∃ x : Std.U64, x.val = block.slot.val % state.validators.items.val.length ∧
+       block.proposer_index ≠ x ∧
+       res = .Err (.InvalidProposer x block.proposer_index) ∧ st' = state) ∨
+  (∃ pr, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+           state.latest_block_header = ok pr ∧
+     block.slot = state.slot ∧ state.latest_block_header.slot.val < block.slot.val ∧
+     state.validators.items.val.length ≠ 0 ∧
+     block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
+     ((block.parent_root ≠ pr ∧
+         res = .Err (.InvalidParent pr block.parent_root) ∧ st' = state) ∨
+      (block.parent_root = pr ∧
+         262144 < state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ∧
+         (∃ g l : Std.Usize,
+            g.val = block.slot.val - state.latest_block_header.slot.val - 1 ∧
+            l.val = state.historical_block_hashes.items.val.length ∧
+            res = .Err (.SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT)) ∧
+         st' = HDR.anclado state pr) ∨
+      (block.parent_root = pr ∧
+         state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+         res = .Ok () ∧
+         ∃ br, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
+                 block.body = ok br ∧ HeaderDejaA state block pr br st')))
+
+/-- El crate cumple `HeaderHaceA`. -/
+theorem header_haceA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (hh : HDR.HeaderHizo state block res st') : HeaderHaceA state block res st' := by
+  unfold HDR.HeaderHizo at hh
+  unfold HeaderHaceA
+  rcases hh with h | h | h | h |
+    ⟨pr, hpr, a, b, c, d, h | h | ⟨e1, e2, e3, br, hbr, hd1, hd2, u, hu, hext⟩⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d, Or.inl h⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d, Or.inr (Or.inl h)⟩)))
+  · refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
+      Or.inr (Or.inr ⟨e1, e2, e3, br, hbr, hd1, hd2, ?_⟩)⟩)))
+    rw [extiende_pura h64 _ _ _ _ hext]
+    have eu : u.val = block.slot.val - 1 := by omega
+    rw [eu]
+
+/-- El header no toca las raices pendientes. -/
+theorem header_raices (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (hh : HeaderHaceA state block res st') :
+    st'.justifications_roots = state.justifications_roots := by
+  unfold HeaderHaceA at hh
+  rcases hh with ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨-, -, -, -, h⟩ | ⟨-, -, -, x, -, -, -, h⟩ |
+    ⟨pr, hpr, a, b, c, d, ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨e1, e2, e3, br, hbr, hd1, -, -⟩⟩
+  · rw [h]
+  · rw [h]
+  · rw [h]
+  · rw [h]
+  · rw [h]
+  · rw [h]
+    unfold HDR.anclado
+    split <;> rfl
+  · rw [hd1]
+    unfold HDR.anclado
+    split <;> rfl
+
+theorem sszlist_ext {T : Type} {N : Std.Usize} (a b : ssz.SszList T N)
+    (h : a.items.val = b.items.val) : a = b := by
+  cases a
+  cases b
+  simp only [ssz.SszList.mk.injEq]
+  exact Subtype.ext h
+
+/-- `HeaderHaceA` determina el resultado y el estado. -/
+theorem headerHaceA_unico (state : tipos.State) (block : tipos.Block)
+    (res1 res2 : core.result.Result Unit stf.Error) (st1 st2 : tipos.State)
+    (h1 : HeaderHaceA state block res1 st1) (h2 : HeaderHaceA state block res2 st2) :
+    res1 = res2 ∧ st1 = st2 := by
+  unfold HeaderHaceA at h1 h2
+  rcases h1 with ⟨a1, r1, s1⟩ | ⟨a1, a2, r1, s1⟩ | ⟨a1, a2, a3, r1, s1⟩ |
+    ⟨a1, a2, a3, x1, hx1, a4, r1, s1⟩ |
+    ⟨pr1, hpr1, a1, a2, a3, a4, ⟨a5, r1, s1⟩ | ⟨a5, a6, ⟨g1, l1, hg1, hl1, r1⟩, s1⟩ |
+      ⟨a5, a6, r1, br1, hbr1, d1, d2, d3⟩⟩ <;>
+  rcases h2 with ⟨b1, r2, s2⟩ | ⟨b1, b2, r2, s2⟩ | ⟨b1, b2, b3, r2, s2⟩ |
+    ⟨b1, b2, b3, x2, hx2, b4, r2, s2⟩ |
+    ⟨pr2, hpr2, b1, b2, b3, b4, ⟨b5, r2, s2⟩ | ⟨b5, b6, ⟨g2, l2, hg2, hl2, r2⟩, s2⟩ |
+      ⟨b5, b6, r2, br2, hbr2, f1, f2, f3⟩⟩
+  all_goals try (have epr : pr1 = pr2 := by
+                   rw [hpr1] at hpr2
+                   cases hpr2
+                   rfl
+                 subst epr)
+  all_goals try (have ex : x1 = x2 := UScalar.eq_of_val_eq (by rw [hx1, hx2])
+                 subst ex)
+  all_goals try (have eg : g1 = g2 := UScalar.eq_of_val_eq (by rw [hg1, hg2])
+                 subst eg)
+  all_goals try (have el : l1 = l2 := UScalar.eq_of_val_eq (by rw [hl1, hl2])
+                 subst el)
+  all_goals try first
+    | exact absurd b1 a1
+    | exact absurd a1 b1
+    | omega
+    | exact absurd a3 b3
+    | exact absurd b3 a3
+    | exact absurd (UScalar.eq_of_val_eq (by rw [hx1, b4])) a4
+    | exact absurd (UScalar.eq_of_val_eq (by rw [hx2, a4])) b4
+    | exact absurd b5 a5
+    | exact absurd a5 b5
+    | exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+  -- los dos aceptan
+  have ebr : br1 = br2 := by
+    rw [hbr1] at hbr2
+    cases hbr2
+    rfl
+  subst ebr
+  have eh : st1.historical_block_hashes = st2.historical_block_hashes :=
+    sszlist_ext _ _ (by rw [d2, f2])
+  have ej : st1.justified_slots = st2.justified_slots :=
+    IDA.bitlist_ext _ _ (by rw [d3, f3])
+  rw [eh, ej] at d1
+  exact ⟨r1.trans r2.symm, d1.trans f1.symm⟩
+
+/- ====================================================================
+   3. `process_block` y `state_transition`, exactas sobre lo que llaman.
+   ==================================================================== -/
+
+theorem header_refleja (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_block_header state block = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem atts_refleja (state : tipos.State)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_attestations state atts = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem slots_refleja (state : tipos.State) (t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_slots state t = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+theorem block_refleja (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ stf.process_block state block = ok r ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ h => h)
+
+/-- La comparacion por distinto de dos raices, exacta. -/
+theorem ne_exacta_spec (a b : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialEq.ne.default tipos.H256.Insts.CoreCmpPartialEqH256 a b
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ a ≠ b ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    obtain ⟨b', hb⟩ := NP5.h256_eq_devuelve a b
+    have hiff := RZ.h256_eq_iff a b b' hb
+    unfold core.cmp.PartialEq.ne.default at hr
+    have hr' : (do let b ← tipos.H256.Insts.CoreCmpPartialEqH256.eq a b
+                   ok (decide (b = false))) = ok r := hr
+    rw [hb] at hr'
+    have e : decide (b' = false) = r := by
+      simpa using hr'
+    rw [← e]
+    cases b' <;> simp_all)
+
+/-- Lo que hace `process_block` en terminos de las dos funciones que llama. -/
+def BloqueHizo (state : tipos.State) (block : tipos.Block)
+    (r : (core.result.Result Unit stf.Error) × tipos.State) : Prop :=
+  ∃ resH st1, stf.process_block_header state block = ok (resH, st1) ∧
+    ((∃ e, resH = .Err e ∧ r = (.Err e, st1)) ∨
+     (resH = .Ok () ∧ ∃ resA st2,
+        stf.process_attestations st1 block.body.attestations = ok (resA, st2) ∧
+        r = (resA, st2)))
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ST3T.time_block_spec header_refleja atts_refleja
+
+theorem process_block_exacta_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ BloqueHizo state block r ⌝) ⦄ := by
+  unfold stf.process_block
+  hax_mvcgen
+  -- el header y las attestations siguieron
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 u2 x2 b1 b2
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Err e => cases b2.2 e rfl
+      | Ok v2 => exact ⟨.Ok (), st1, hh, Or.inr ⟨rfl, .Ok (), st2, ha, rfl⟩⟩
+  -- las attestations cortaron
+  · rename_i g p1 hh cf1 u1 x1 p2 ha cf2 res x2 b2 rr hr b1
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Ok v => cases b2.1 v rfl
+      | Err e =>
+        have e1 := b2.2 e rfl
+        cases e1
+        have e2 := hr e rfl
+        subst e2
+        exact ⟨.Ok (), st1, hh, Or.inr ⟨rfl, .Err e, st2, ha, rfl⟩⟩
+  -- el header corto
+  · rename_i g p1 hh cf1 res x1 b1 rr hr
+    obtain ⟨res1, st1⟩ := p1
+    cases res1 with
+    | Ok v => cases b1.1 v rfl
+    | Err e =>
+      have e1 := b1.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      subst e2
+      exact ⟨.Err e, st1, hh, Or.inl ⟨e, rfl, rfl⟩⟩
+end
+
+/-- `process_block`, exacta sobre lo que llama. -/
+theorem process_block_exacta (state : tipos.State) (block : tipos.Block)
+    (r : (core.result.Result Unit stf.Error) × tipos.State)
+    (h : stf.process_block state block = ok r) : BloqueHizo state block r :=
+  of_triple_mayThrow (process_block_exacta_spec state block) h
+
+/-- Lo que hace `state_transition` en terminos de lo que llama. -/
+def TransicionHizo (state : tipos.State) (block : tipos.Block)
+    (r : (core.result.Result Unit stf.Error) × tipos.State) : Prop :=
+  ∃ resS st1, stf.process_slots state block.slot = ok (resS, st1) ∧
+    ((∃ e, resS = .Err e ∧ r = (.Err e, st1)) ∨
+     (resS = .Ok () ∧ ∃ resB st2, stf.process_block st1 block = ok (resB, st2) ∧
+        ((∃ e, resB = .Err e ∧ r = (.Err e, st2)) ∨
+         (resB = .Ok () ∧
+            ∃ h, tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root st2 = ok h ∧
+              ((block.state_root ≠ h ∧
+                  r = (.Err (.StateRootMismatch block.state_root h), st2)) ∨
+               (block.state_root = h ∧ r = (.Ok (), st2)))))))
+
+section
+attribute [local spec] HDR.branch_exacta_spec HDR.from_residual_exacta_spec
+  ne_exacta_spec ST3T.time_transition_spec PS.state_hash_refleja
+  slots_refleja block_refleja
+
+theorem state_transition_exacta_spec (state : tipos.State) (block : tipos.Block) :
+    ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
+    ⦃ PostCond.mayThrow (fun r => ⌜ TransicionHizo state block r ⌝) ⦄ := by
+  unfold stf.state_transition
+  hax_mvcgen
+  -- la raiz del estado no coincide
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 u2 x2 raiz hraiz bb hbt hiff b1 b2
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Err e => cases b2.2 e rfl
+      | Ok v2 =>
+        exact ⟨.Ok (), st1, hs, Or.inr ⟨rfl, .Ok (), st2, hb,
+          Or.inr ⟨rfl, raiz, hraiz, Or.inl ⟨hiff.mp hbt, rfl⟩⟩⟩⟩
+  -- coincide
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 u2 x2 raiz hraiz bb hbt hiff b1 b2
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Err e => cases b2.2 e rfl
+      | Ok v2 =>
+        exact ⟨.Ok (), st1, hs, Or.inr ⟨rfl, .Ok (), st2, hb,
+          Or.inr ⟨rfl, raiz, hraiz,
+            Or.inr ⟨Classical.byContradiction (fun hne => hbt (hiff.mpr hne)), rfl⟩⟩⟩⟩
+  -- `process_block` corto
+  · rename_i g p1 hs cf1 u1 x1 p2 hb cf2 res x2 b2 rr hr b1
+    obtain ⟨res1, st1⟩ := p1
+    obtain ⟨res2, st2⟩ := p2
+    cases res1 with
+    | Err e => cases b1.2 e rfl
+    | Ok v1 =>
+      cases res2 with
+      | Ok v => cases b2.1 v rfl
+      | Err e =>
+        have e1 := b2.2 e rfl
+        cases e1
+        have e2 := hr e rfl
+        subst e2
+        exact ⟨.Ok (), st1, hs, Or.inr ⟨rfl, .Err e, st2, hb, Or.inl ⟨e, rfl, rfl⟩⟩⟩
+  -- `process_slots` corto
+  · rename_i g p1 hs cf1 res x1 b1 rr hr
+    obtain ⟨res1, st1⟩ := p1
+    cases res1 with
+    | Ok v => cases b1.1 v rfl
+    | Err e =>
+      have e1 := b1.2 e rfl
+      cases e1
+      have e2 := hr e rfl
+      subst e2
+      exact ⟨.Err e, st1, hs, Or.inl ⟨e, rfl, rfl⟩⟩
+end
+
+/-- `state_transition`, exacta sobre lo que llama. -/
+theorem state_transition_exacta (state : tipos.State) (block : tipos.Block)
+    (r : (core.result.Result Unit stf.Error) × tipos.State)
+    (h : stf.state_transition state block = ok r) : TransicionHizo state block r :=
+  of_triple_mayThrow (state_transition_exacta_spec state block) h
+
+/- ====================================================================
+   4. La especificacion de la transicion entera.
+   ==================================================================== -/
+
+/-- **La especificacion abstracta de `state_transition`, entera.** Todo lo
+    que la funcion puede devolver y el estado que deja, acepte o rechace,
+    sin nombrar ninguna estructura de datos auxiliar: ni el mapa de votos,
+    ni el `HashMap`, ni las funciones del crate que manejan la ventana. Son,
+    en el orden en que se chequean: el slot del bloque contra el del estado;
+    la raiz que se guarda en el ultimo header; el header (`HeaderHaceA`);
+    las attestations (`ABS.HaceA`); y la raiz del estado que trae el bloque
+    contra el hash del estado que quedo. El hash es una funcion de la que no
+    se supone nada. -/
+def TransicionA (state : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error) (st' : tipos.State) : Prop :=
+  (block.slot.val ≤ state.slot.val ∧
+     res = .Err (.StateSlotIsNewer block.slot state.slot) ∧ st' = state) ∨
+  (state.slot.val < block.slot.val ∧
+   ∃ (raiz : tipos.H256) (resH : core.result.Result Unit stf.Error) (st2 : tipos.State),
+     (state.latest_block_header.state_root = tipos.H256.ZERO →
+        tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root state = ok raiz) ∧
+     (state.latest_block_header.state_root ≠ tipos.H256.ZERO →
+        raiz = state.latest_block_header.state_root) ∧
+     HeaderHaceA (PS.conRaiz state raiz block.slot) block resH st2 ∧
+     ((∃ e, resH = .Err e ∧ res = .Err e ∧ st' = st2) ∨
+      (resH = .Ok () ∧
+       ∃ (resA : core.result.Result Unit stf.Error) (st3 : tipos.State),
+         ABS.HaceA st2 block.body.attestations resA st3 ∧
+         ((∃ e, resA = .Err e ∧ res = .Err e ∧ st' = st3) ∨
+          (resA = .Ok () ∧
+           ∃ h, tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root st3 = ok h ∧
+             ((block.state_root ≠ h ∧
+                 res = .Err (.StateRootMismatch block.state_root h) ∧ st' = st3) ∨
+              (block.state_root = h ∧ res = .Ok () ∧ st' = st3)))))))
+
+/-- El crate cumple la especificacion entera, acepte o rechace. -/
+theorem cumple_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition state block = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    TransicionA state block res st' := by
+  obtain ⟨resS, st1, hS, hc⟩ :=
+    state_transition_exacta state block (res, st') h
+  obtain ⟨hle, hlt⟩ := PS.process_slots_exacta state block.slot (resS, st1) hS
+  by_cases hcmp : block.slot.val ≤ state.slot.val
+  -- el slot del bloque no esta en el futuro
+  · have e := hle hcmp
+    cases e
+    rcases hc with ⟨e, he, hr⟩ | ⟨hok, -⟩
+    · cases he
+      cases hr
+      exact Or.inl ⟨hcmp, rfl, rfl⟩
+    · cases hok
+  · obtain ⟨raiz, hz, hnz, e⟩ := hlt (by omega)
+    cases e
+    rcases hc with ⟨e, he, -⟩ | ⟨-, resB, st2, hB, hc2⟩
+    · cases he
+    · obtain ⟨resH, sth, hH, hc3⟩ :=
+        process_block_exacta _ block (resB, st2) hB
+      have hhz := header_haceA h64 _ sth block resH
+        (HDR.process_block_header_exacta h64 _ sth block resH hH)
+      refine Or.inr ⟨by omega, raiz, resH, sth, hz, hnz, hhz, ?_⟩
+      rcases hc3 with ⟨e, he, hr⟩ | ⟨hok, resA, st3, hA, hr⟩
+      -- el header rechaza
+      · cases he
+        cases hr
+        rcases hc2 with ⟨e', he', hr'⟩ | ⟨hok', -⟩
+        · cases he'
+          cases hr'
+          exact Or.inl ⟨e, rfl, rfl, rfl⟩
+        · cases hok'
+      · cases hok
+        cases hr
+        have hnd' : sth.justifications_roots.items.val.Nodup := by
+          rw [header_raices _ sth block _ hhz]
+          exact hnd
+        have hha := ABS.cumple_haceA h64 sth st2 block.body.attestations resB hA hnd'
+        refine Or.inr ⟨rfl, resB, st2, hha, ?_⟩
+        rcases hc2 with ⟨e', he', hr'⟩ | ⟨hok', hh, hhash, hfin⟩
+        -- las attestations rechazan
+        · cases he'
+          cases hr'
+          exact Or.inl ⟨e', rfl, rfl, rfl⟩
+        -- se llega al chequeo de la raiz del estado
+        · cases hok'
+          refine Or.inr ⟨rfl, hh, hhash, ?_⟩
+          rcases hfin with ⟨hne, hr'⟩ | ⟨heq, hr'⟩
+          · cases hr'
+            exact Or.inl ⟨hne, rfl, rfl⟩
+          · cases hr'
+            exact Or.inr ⟨heq, rfl, rfl⟩
+
+/-- **La especificacion entera determina el resultado y el estado.** -/
+theorem transicionA_unico (state : tipos.State) (block : tipos.Block)
+    (res1 res2 : core.result.Result Unit stf.Error) (st1 st2 : tipos.State)
+    (h1 : TransicionA state block res1 st1) (h2 : TransicionA state block res2 st2) :
+    res1 = res2 ∧ st1 = st2 := by
+  rcases h1 with ⟨a, r1, s1⟩ | ⟨a, raiz, resH, sh, z1, n1, hh1, c1⟩ <;>
+  rcases h2 with ⟨b, r2, s2⟩ | ⟨b, raiz', resH', sh', z2, n2, hh2, c2⟩
+  · exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+  · omega
+  · omega
+  · have er : raiz = raiz' := by
+      by_cases hz : state.latest_block_header.state_root = tipos.H256.ZERO
+      · have e := z1 hz
+        rw [z2 hz] at e
+        cases e
+        rfl
+      · rw [n1 hz, n2 hz]
+    subst er
+    obtain ⟨e1, e2⟩ := headerHaceA_unico _ block resH resH' sh sh' hh1 hh2
+    subst e1
+    subst e2
+    rcases c1 with ⟨e, he, r1, s1⟩ | ⟨hok, resA, sa, ha1, d1⟩ <;>
+    rcases c2 with ⟨e', he', r2, s2⟩ | ⟨hok', resA', sa', ha2, d2⟩
+    · rw [he] at he'
+      cases he'
+      exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+    · rw [he] at hok'
+      cases hok'
+    · rw [hok] at he'
+      cases he'
+    · obtain ⟨e1, e2⟩ :=
+        ABS.haceA_unico sh block.body.attestations resA resA' sa sa' ha1 ha2
+      subst e1
+      subst e2
+      rcases d1 with ⟨e, he, r1, s1⟩ | ⟨hok1, h, hh, f1⟩ <;>
+      rcases d2 with ⟨e', he', r2, s2⟩ | ⟨hok2, h', hh', f2⟩
+      · rw [he] at he'
+        cases he'
+        exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+      · rw [he] at hok2
+        cases hok2
+      · rw [hok1] at he'
+        cases he'
+      · rw [hh] at hh'
+        cases hh'
+        rcases f1 with ⟨p, r1, s1⟩ | ⟨p, r1, s1⟩ <;>
+        rcases f2 with ⟨q, r2, s2⟩ | ⟨q, r2, s2⟩
+        · exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+        · exact absurd q p
+        · exact absurd p q
+        · exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
+
+/-- **El crate cumple la especificacion de la transicion entera, y la
+    especificacion deja un unico resultado y un unico estado.** Vale para el
+    bloque aceptado y para el rechazado: cualquier otra implementacion que
+    la cumpla acepta y rechaza lo mismo, con el mismo error, y deja el mismo
+    estado. -/
+theorem state_transition_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition state block = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    TransicionA state block res st' ∧
+    ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st' := by
+  have hd := cumple_transicionA h64 state st' block res h hnd
+  exact ⟨hd, fun res'' st'' h2 => transicionA_unico state block res'' res st'' st' h2 hd⟩
+
+/-- Lo mismo en todo estado alcanzable desde el genesis. -/
+theorem state_transition_transicionA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (halc : GEN.Alcanzable state)
+    (h : stf.state_transition state block = ok (res, st')) :
+    TransicionA state block res st' ∧
+    ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st' :=
+  state_transition_transicionA h64 state st' block res h (RZ.alcanzable_raices state halc).1
+
+end TRA
+
 #print axioms bind_da_ok
 #print axioms try_finalize_no_retrocede
 #print axioms try_finalize_no_toca_justified
@@ -23918,3 +24531,12 @@ end MZ
 #print axioms MZ.orden_valido_si
 #print axioms MZ.orden_valido_de_ordenar
 #print axioms MZ.construir_mapa_sin_buscar
+#print axioms TRA.extiende_pura
+#print axioms TRA.header_haceA
+#print axioms TRA.headerHaceA_unico
+#print axioms TRA.process_block_exacta
+#print axioms TRA.state_transition_exacta
+#print axioms TRA.cumple_transicionA
+#print axioms TRA.transicionA_unico
+#print axioms TRA.state_transition_transicionA
+#print axioms TRA.state_transition_transicionA_alcanzable

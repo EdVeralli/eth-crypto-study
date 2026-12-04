@@ -55,9 +55,10 @@ demostrada contra el modelo en Lean de la especificación: para
 `process_attestations`, el código acepta exactamente lo que acepta la
 especificación y deja el estado que ella dice; para la transición entera, todo
 lo que el código acepta es una transición de la especificación. Y una
-especificación de `process_attestations` que no nombra ninguna estructura de
-datos y determina el resultado. Qué se hizo con cada punto de la revisión, y
-qué quedó abierto, está en [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md).
+especificación de la transición entera que no nombra ninguna estructura de
+datos y determina el resultado y el estado, acepte o rechace el bloque. Qué
+se hizo con cada punto de la revisión, y qué quedó abierto, está en
+[`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md).
 
 Cada número de acá salió de una corrida.
 
@@ -71,7 +72,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay trescientas
-dos, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+once, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -115,10 +116,10 @@ Lo que **no** está demostrado, dicho de una vez:
   definiciones que salen de traducir este crate. Entre este crate y el de
   ustedes hay sustitutos. Que se comportan igual lo respaldan los tests y esa
   comparación; una demostración no hay. Lo exacto es "demostrado sobre la copia
-  adaptada". Lo que hay del lado de Lean es una especificación de
-  `process_attestations` que no nombra ninguna estructura de datos y determina
-  el resultado: cualquier implementación que la cumpla hace lo mismo que la
-  copia. Que la de ustedes la cumple no está demostrado.
+  adaptada". Lo que hay del lado de Lean es una especificación de la
+  transición entera que no nombra ninguna estructura de datos y determina el
+  resultado y el estado: cualquier implementación que la cumpla hace lo mismo
+  que la copia. Que la de ustedes la cumple no está demostrado.
 
 "Cero `sorry`" quiere decir que no hay ningún hueco en lo que sí se afirma. No
 quiere decir que esté todo afirmado.
@@ -250,14 +251,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (302 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `302` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (311 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `311` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las trescientas dos demostraciones. Al final imprime de
+Lean aceptó las trescientas once demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -447,14 +448,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 23920 | nuestro — los teoremas. |
+| `teoremas/ProofObligations.lean` | 24542 | nuestro — los teoremas. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 3840 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `axiomas.txt` | 4007 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 356 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 365 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3606 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3643 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
@@ -709,7 +710,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-trescientos dos resultados con nombre:
+trescientos once resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -1014,6 +1015,15 @@ trescientos dos resultados con nombre:
 | `MZ.pasada_exacta` | una pasada del ordenamiento mezcla los bloques de a pares |
 | `MZ.mezclar_exacta` | `mezclar` agrega a la salida la mezcla de los dos tramos, que es `List.merge` |
 | `MZ.mezcla_ordenada` | la mezcla de dos tramos ordenados está ordenada, si los índices del primero son menores que los del segundo |
+| `TRA.state_transition_transicionA` | **la transición entera, especificada sin estructuras de datos**: el crate cumple la especificación, acepte o rechace, y cualquier otra implementación que la cumpla da el mismo resultado y el mismo estado |
+| `TRA.state_transition_transicionA_alcanzable` | lo mismo en todo estado alcanzable, sin hipótesis sobre las raíces |
+| `TRA.cumple_transicionA` | la transición entera cumple la especificación |
+| `TRA.transicionA_unico` | esa especificación determina el resultado y el estado |
+| `TRA.state_transition_exacta` | qué devuelve `state_transition` en términos de lo que llama, en sus cuatro ramas |
+| `TRA.process_block_exacta` | qué devuelve `process_block` en términos de lo que llama, en sus tres ramas |
+| `TRA.headerHaceA_unico` | la especificación del header determina el resultado y el estado |
+| `TRA.header_haceA` | `process_block_header` cumple su especificación con la ventana dicha como lista |
+| `TRA.extiende_pura` | la ventana que deja `extend_to_slot` es la de entrada con ceros al final, hasta el largo que hace falta |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -3399,9 +3409,9 @@ la cumple no sale. Y la unicidad no sale si se afirma con el estado de antes.
   `mem::take`, `bool::then`, la comparación de arreglos). Son definiciones
   nuestras de lo que hace la std; que la std real se comporta así no está
   demostrado.
-- Una especificación así para la transición entera. Está para
-  `process_attestations`; `process_block_header` tiene la suya exacta, que
-  nombra el hash.
+- Una especificación así para la transición entera no estaba cuando se
+  escribió esta sección. Ahora está, en **La transición entera, especificada
+  sin estructuras de datos**.
 
 ### El puente contra el modelo en Lean de la especificación
 
@@ -4280,6 +4290,91 @@ es lectura del código y medición. Y qué contiene el mapa cuando hay raíces
 pendientes repetidas sigue sin enunciado: gana la última aparición, como en el
 `collect` del original, y lo cubren los tests y la comparación ejecutada.
 
+### La transición entera, especificada sin estructuras de datos
+
+**Un bloque aceptado, especificado sin estructuras de datos** daba, para
+`process_attestations`, una descripción de qué tiene que hacer que no nombra
+el mapa de votos ni el `HashMap`. Para la transición entera faltaba. Ahora
+está, para el bloque aceptado y para el rechazado:
+
+```lean
+theorem state_transition_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition state block = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    TransicionA state block res st' ∧
+    ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st'
+```
+
+`TransicionA` dice todo lo que `state_transition` puede devolver y el estado
+que deja. Sigue el orden en que el código chequea. Primero, el slot del bloque
+contra el del estado: si no está en el futuro, rechaza y el estado no cambia.
+Después, la raíz que se guarda en el último header: el hash del estado si el
+header no la tenía, la que tenía si la tenía. Después el header, con sus seis
+rechazos y lo que deja cuando acepta (`HeaderHaceA`). Después las
+attestations, con la especificación que ya estaba (`ABS.HaceA`). Y al final
+la raíz del estado que trae el bloque contra el hash del estado que quedó. En
+cada rechazo dice qué error sale y cómo queda el estado, que a mitad de camino
+ya no es el de antes.
+
+No nombra el mapa de votos, ni el `HashMap`, ni ninguna función del crate.
+Habla de los campos del estado y del bloque como listas, y de las tres
+funciones de hash, que en Lean están declaradas sin definición. Para eso hubo
+que decir como lista la ventana de slots justificados que deja el header, que
+antes se decía nombrando `extend_to_slot`:
+
+```lean
+def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
+  if t ≤ f then w
+  else w ++ List.replicate (max w.length (t - f) - w.length) false
+```
+
+`w` es la ventana, `f` el slot finalizado y `t` el slot anterior al del
+bloque. `extiende_pura` prueba que `extend_to_slot` deja exactamente eso.
+
+La segunda mitad del teorema es la que sirve de puente: cualquier otra
+implementación que cumpla `TransicionA` acepta y rechaza los mismos bloques,
+con el mismo error, y deja el mismo estado.
+`state_transition_transicionA_alcanzable` dice lo mismo en todo estado
+alcanzable, sin pedir nada de las raíces.
+
+| Resultado | Qué dice |
+|---|---|
+| `TRA.state_transition_transicionA` | **la transición entera cumple su especificación, acepte o rechace, y la especificación deja un único resultado y un único estado** |
+| `TRA.state_transition_transicionA_alcanzable` | lo mismo en todo estado alcanzable, sin hipótesis sobre las raíces |
+| `TRA.cumple_transicionA` | la transición entera cumple la especificación |
+| `TRA.transicionA_unico` | la especificación determina el resultado y el estado |
+| `TRA.state_transition_exacta` | qué devuelve `state_transition` en términos de lo que llama, en sus cuatro ramas |
+| `TRA.process_block_exacta` | qué devuelve `process_block` en términos de lo que llama, en sus tres ramas |
+| `TRA.headerHaceA_unico` | la especificación del header determina el resultado y el estado |
+| `TRA.header_haceA` | `process_block_header` cumple su especificación con la ventana dicha como lista |
+| `TRA.extiende_pura` | la ventana que deja `extend_to_slot` es la de entrada con ceros al final, hasta el largo que hace falta |
+
+**El código no cambió.** Son nueve resultados sobre lo que ya estaba
+traducido, y se arman con los enunciados exactos de `process_slots`, del
+header y de las attestations. La comparación contra su crate no se volvió a
+correr, porque corre lo mismo que antes.
+
+Controles negativos, diez. Con un bit de menos en la ventana, o sin pedir
+`usize` de 64 bits, `extiende_pura` no sale. Decir que el header deja siempre
+el estado de antes no sale, y su unicidad con dos bloques distintos tampoco.
+Con la comparación de la raíz del estado al revés, lo que devuelve
+`state_transition` no cierra. Sin pedir que las raíces pendientes no se
+repitan, o sin `usize` de 64 bits, que la transición cumple la especificación
+no sale. Decir que un bloque rechazado deja el estado de antes no sale. Y la
+unicidad no sale con dos bloques distintos, ni afirmada con el estado de
+antes.
+
+Las dos unicidades dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** Que el código de producción cumple `TransicionA`: ese
+código no está en Lean, y lo que hay es la comparación ejecutada. El teorema
+habla de lo que la función devuelve cuando devuelve; que devuelve está en
+**La transición entera no entra en pánico**. Y la especificación sigue el
+código rama por rama: no está comparada con el modelo de leanSpec, que es
+otro resultado y sólo para el bloque aceptado.
+
 ### Qué es esto contra el catálogo, dicho exacto
 
 `ST-3` en
@@ -4487,6 +4582,10 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | el crate la cumple y es la única, en todo estado alcanzable | 16 | 3 | 9 | 4 |
 | el mapa de votos sin el caso cuadrático: el chequeo del orden, el camino que arma desde un orden y qué hay en el mapa por los tres caminos, los ocho resultados | 3 | 3 | — | — |
 | el ordenamiento por mezcla ordena: la mezcla, la pasada, el orden que devuelve, el chequeo que responde que sí y el mapa sin el camino que busca, los siete resultados | 3 | 3 | — | — |
+| la ventana que deja `extend_to_slot`, como lista, y el header con la ventana dicha así, dos resultados | 6 | 3 | 2 | 1 |
+| la especificación del header y la de la transición entera determinan el resultado y el estado, dos resultados | 3 | 3 | — | — |
+| qué devuelven `process_block` y `state_transition` en términos de lo que llaman, en todas sus ramas, dos resultados | 16 | 3 | 9 | 4 |
+| la transición entera cumple su especificación sin estructuras de datos, y es la única, también en todo estado alcanzable, tres resultados | 16 | 3 | 9 | 4 |
 
 Tres categorías, con tres pesos distintos.
 
@@ -4581,7 +4680,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en trescientos
-dos y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+once y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
@@ -4838,9 +4937,9 @@ lado de Lean. Lo que respalda que se comportan igual son los tests, una
 comparación función por función hecha leyendo, y la comparación ejecutada
 contra su crate. Una demostración de
 refinamiento —producción, copia adaptada, definiciones traducidas— no existe.
-Lo que existe es el eslabón de Lean hacia una especificación abstracta de
-`process_attestations`, que determina el resultado; está en **Un bloque
-aceptado, especificado sin estructuras de datos**.
+Lo que existe es el eslabón de Lean hacia una especificación abstracta de la
+transición entera, que determina el resultado y el estado; está en **La
+transición entera, especificada sin estructuras de datos**.
 Del hash, en cambio, los teoremas no dependen: del lado de Lean no está
 definido. Lo cuenta el párrafo **El hash no es SSZ, y en Lean no está
 definido**, más abajo.

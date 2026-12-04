@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 4 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y trescientos dos resultados demostrados encima. Veinte son sobre la
+`sorry` y trescientos once resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -123,7 +123,8 @@ lazo de attestations entero, attestation por attestation, hasta determinar un
 único estado final. Setenta y nueve, del 1 dic, comparan el código con el
 modelo en Lean de la especificación (`formal-leanSpec`, de NyxFoundation).
 Once, del 1 y del 3 dic, especifican `process_attestations` sin nombrar
-ninguna estructura de datos y prueban que eso determina el resultado. Tres,
+ninguna estructura de datos y prueban que eso determina el resultado. Nueve,
+del 4 dic, hacen lo mismo para la transición entera. Tres,
 del 3 dic, cierran la última hipótesis de esa comparación. Y diecinueve, del 2
 al 4 dic, son sobre el costo: qué camino corre al armar el mapa de votos, y
 que el cuadrático que quedó escrito no corre en ningún estado; con ellos se
@@ -544,8 +545,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      especificación sin estructuras de datos y su unicidad (1 dic, teorema
      62, siete resultados): cualquier implementación que la cumpla deja el
      mismo estado. Desde el 3 dic cubre también el rechazo (teorema 65,
-     cuatro resultados): mismo resultado, mismo error y mismo estado. Para
-     la transición entera esa especificación no está hecha. Que el `HashMap`
+     cuatro resultados): mismo resultado, mismo error y mismo estado. Desde
+     el 4 dic está para la transición entera, aceptando y rechazando
+     (teorema 68, nueve resultados). Que el `HashMap`
      de producción la cumple no se puede
      demostrar desde acá, porque ese código no está en Lean. Del hash
      queda lo que no se puede hacer sin cambiar el Rust: que las funciones

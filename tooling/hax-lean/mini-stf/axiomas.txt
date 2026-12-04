@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean y teoremas/Contr
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 302 teoremas. Tiene dos partes:
+Son 311 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -2178,6 +2178,127 @@ TEOREMA MZ.construir_mapa_sin_buscar
   utiliza 3 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
 
+TEOREMA TRA.extiende_pura
+  utiliza 6 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (2):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA TRA.header_haceA
+  utiliza 6 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (2):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA TRA.headerHaceA_unico
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA TRA.process_block_exacta
+  utiliza 16 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (9):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA TRA.state_transition_exacta
+  utiliza 16 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (9):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA TRA.cumple_transicionA
+  utiliza 16 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (9):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA TRA.transicionA_unico
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA TRA.state_transition_transicionA
+  utiliza 16 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (9):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
+TEOREMA TRA.state_transition_transicionA_alcanzable
+  utiliza 16 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (9):
+      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.serialize_justifications._native.decide.ax_1
+      mini_stf.stf.serialize_justifications._native.decide.ax_2
+      mini_stf.stf.try_finalize._native.decide.ax_1
+      mini_stf.stf.try_finalize._native.decide.ax_2
+      mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
+    modelos (4):
+      core.Array.Insts.CoreHashHash.hash
+      core.hash.BuildHasher
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+      std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+
 TEOREMA MOD.indice_modelo
   utiliza 2 axiomas:
     de Lean (2): propext, Quot.sound
@@ -2857,20 +2978,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 302 teoremas
+  aparece en los 311 teoremas
 
 AXIOMA Classical.choice
-  aparece en 296 de 302 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
+  aparece en 305 de 311 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
 
 AXIOMA Quot.sound
-  aparece en 301 de 302 teoremas: todos menos bind_da_ok
+  aparece en 310 de 311 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 141 de 302 teoremas
+  aparece en 148 de 311 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -2944,7 +3065,11 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, GZ.genesis_raiz,
     ABS.cumple_haceA, ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable,
+    ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
+    TRA.header_haceA, TRA.process_block_exacta,
+    TRA.state_transition_exacta, TRA.cumple_transicionA,
+    TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -2961,7 +3086,7 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 119 de 302 teoremas
+  aparece en 124 de 311 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -3016,11 +3141,15 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable, MOD.finalizar_modelo,
-    MOD.paso_finaliza_modelo, MOD.paso_modelo, MOD.paso_historial,
-    MOD.corre_modelo, MOD.arranque_modelo, MOD.corre_exacto,
-    MOD.corre_validadores, MOD.process_attestations_modelo,
-    MOD.acepta_modelo, MOD.rechaza_modelo, MOD.modelo_acepta,
+    ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
+    MOD.finalizar_modelo, MOD.paso_finaliza_modelo, MOD.paso_modelo,
+    MOD.paso_historial, MOD.corre_modelo, MOD.arranque_modelo,
+    MOD.corre_exacto, MOD.corre_validadores,
+    MOD.process_attestations_modelo, MOD.acepta_modelo,
+    MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
@@ -3033,7 +3162,7 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA core.hash.BuildHasher
-  aparece en 119 de 302 teoremas
+  aparece en 124 de 311 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -3087,11 +3216,15 @@ AXIOMA core.hash.BuildHasher
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable, MOD.finalizar_modelo,
-    MOD.paso_finaliza_modelo, MOD.paso_modelo, MOD.paso_historial,
-    MOD.corre_modelo, MOD.arranque_modelo, MOD.corre_exacto,
-    MOD.corre_validadores, MOD.process_attestations_modelo,
-    MOD.acepta_modelo, MOD.rechaza_modelo, MOD.modelo_acepta,
+    ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
+    MOD.finalizar_modelo, MOD.paso_finaliza_modelo, MOD.paso_modelo,
+    MOD.paso_historial, MOD.corre_modelo, MOD.arranque_modelo,
+    MOD.corre_exacto, MOD.corre_validadores,
+    MOD.process_attestations_modelo, MOD.acepta_modelo,
+    MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
@@ -3104,7 +3237,7 @@ AXIOMA core.hash.BuildHasher
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 119 de 302 teoremas
+  aparece en 124 de 311 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -3158,11 +3291,15 @@ AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable, MOD.finalizar_modelo,
-    MOD.paso_finaliza_modelo, MOD.paso_modelo, MOD.paso_historial,
-    MOD.corre_modelo, MOD.arranque_modelo, MOD.corre_exacto,
-    MOD.corre_validadores, MOD.process_attestations_modelo,
-    MOD.acepta_modelo, MOD.rechaza_modelo, MOD.modelo_acepta,
+    ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
+    MOD.finalizar_modelo, MOD.paso_finaliza_modelo, MOD.paso_modelo,
+    MOD.paso_historial, MOD.corre_modelo, MOD.arranque_modelo,
+    MOD.corre_exacto, MOD.corre_validadores,
+    MOD.process_attestations_modelo, MOD.acepta_modelo,
+    MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
@@ -3179,7 +3316,7 @@ NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 121 de 302 teoremas
+  aparece en 128 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot`.
   teoremas donde aparece:
@@ -3241,7 +3378,11 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable,
+    ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
+    TRA.header_haceA, TRA.process_block_exacta,
+    TRA.state_transition_exacta, TRA.cumple_transicionA,
+    TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3258,7 +3399,7 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 97 de 302 teoremas
+  aparece en 102 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -3310,6 +3451,9 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3324,7 +3468,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 97 de 302 teoremas
+  aparece en 102 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -3376,6 +3520,9 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3390,7 +3537,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 94 de 302 teoremas
+  aparece en 99 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.set_justified`.
   teoremas donde aparece:
@@ -3440,6 +3587,9 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3454,7 +3604,7 @@ AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 86 de 302 teoremas
+  aparece en 91 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -3502,6 +3652,9 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3516,7 +3669,7 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 85 de 302 teoremas
+  aparece en 90 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -3564,6 +3717,9 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3578,7 +3734,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 85 de 302 teoremas
+  aparece en 90 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -3626,6 +3782,9 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
@@ -3640,7 +3799,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 73 de 302 teoremas
+  aparece en 80 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot_loop.body`.
   teoremas donde aparece:
@@ -3679,7 +3838,11 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     JB.state_transition_conserva_just, JB.alcanzable_just,
     JB.sin_empate_alcanzable, ABS.acepta_dejaA_alcanzable,
     RAP.camino_rapido_alcanzable, RAP.camino_lento_no_alcanzable,
-    ABS.process_attestations_haceA_alcanzable,
+    ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
+    TRA.header_haceA, TRA.process_block_exacta,
+    TRA.state_transition_exacta, TRA.cumple_transicionA,
+    TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta_alcanzable,
     MOD.acepta_sii_modelo_alcanzable, MOD.extender_modelo,
@@ -3692,7 +3855,7 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 69 de 302 teoremas
+  aparece en 74 de 311 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -3730,6 +3893,9 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
     JB.sin_empate_alcanzable, ABS.acepta_dejaA_alcanzable,
     RAP.camino_rapido_alcanzable, RAP.camino_lento_no_alcanzable,
     ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
+    TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta_alcanzable,
     MOD.acepta_sii_modelo_alcanzable, MOD.header_modelo,
@@ -3745,7 +3911,7 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 140 de 302.
+Son 142 de 311.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
@@ -3794,7 +3960,8 @@ Son 140 de 302.
   MZ.mezcla_ordenada, MZ.mezclar_exacta, MZ.pasada_exacta,
   MZ.ordenar_indices_ordena, MZ.orden_valido_si,
   MZ.orden_valido_de_ordenar, MZ.construir_mapa_sin_buscar,
-  MOD.indice_modelo, MOD.consulta_modelo, MOD.justificado_modelo,
+  TRA.headerHaceA_unico, TRA.transicionA_unico, MOD.indice_modelo,
+  MOD.consulta_modelo, MOD.justificado_modelo,
   MOD.sin_justificar_modelo, MOD.fuera_modelo, MOD.aRaiz_inj,
   MOD.aRaiz_beq, MOD.aRaiz_zero, MOD.coincide_modelo,
   MOD.regla_modelo, MOD.voto_cuenta_modelo,

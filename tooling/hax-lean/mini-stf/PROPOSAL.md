@@ -53,10 +53,10 @@ was added. What each function returns or leaves, exactly. A proved comparison
 against the Lean model of the spec: for `process_attestations`, the code
 accepts exactly what the spec accepts and leaves the state it says; for the
 whole transition, everything the code accepts is a transition of the spec. And
-a specification of `process_attestations` that names no data structure and
-determines the result. What was done with each point of the review, and what
-was left open, is in [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md), in
-Spanish.
+a specification of the whole transition that names no data structure and
+determines the result and the state, whether the block is accepted or
+rejected. What was done with each point of the review, and what was left
+open, is in [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md), in Spanish.
 
 Every number here came from a run.
 
@@ -69,7 +69,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are three hundred and two here, listed under **What
+about it are. There are three hundred and eleven here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -113,9 +113,9 @@ What is **not** proved, said once:
   yours there are stand-ins. That they behave the same is backed by the tests
   and by that comparison; there is no proof. The exact wording is "proved over
   the adapted copy". What there is on the Lean side is a specification of
-  `process_attestations` that names no data structure and determines the
-  result: any implementation that meets it does the same as the copy. That
-  yours meets it is not proved.
+  the whole transition that names no data structure and determines the result
+  and the state: any implementation that meets it does the same as the copy.
+  That yours meets it is not proved.
 
 "No `sorry`" means there is no gap in what is claimed. It does not mean
 everything is claimed.
@@ -245,17 +245,17 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (302 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `302` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (311 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `311` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-three hundred and two proofs. At the end it prints which axioms each one depends
-on, and the same step 5 compares that output against `axiomas-esperados.txt`:
-if an axiom shows up that was not there, or a result changes what it depends
-on, it fails. Step 6 counts the same thing by hand.
+three hundred and eleven proofs. At the end it prints which axioms each one
+depends on, and the same step 5 compares that output against
+`axiomas-esperados.txt`: if an axiom shows up that was not there, or a result
+changes what it depends on, it fails. Step 6 counts the same thing by hand.
 
 To convince yourself the check is real, break a statement by hand. In
 `proofs/lean/MiniStf/Verification/ProofObligations.lean`, inside
@@ -442,14 +442,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 23920 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 24542 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3840 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 4007 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 356 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 365 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3606 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3643 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -701,7 +701,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold three hundred and two named results:
+`teoremas/ContraLeanSpec.lean` hold three hundred and eleven named results:
 
 | Result | What it is |
 |---|---|
@@ -1006,6 +1006,15 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MZ.pasada_exacta` | one pass of the sort merges the blocks in pairs |
 | `MZ.mezclar_exacta` | `mezclar` appends to the output the merge of the two stretches, which is `List.merge` |
 | `MZ.mezcla_ordenada` | the merge of two sorted stretches is sorted, if the indices of the first are smaller than those of the second |
+| `TRA.state_transition_transicionA` | **the whole transition, specified with no data structures**: the crate meets the specification, accepting or rejecting, and any other implementation that meets it gives the same result and the same state |
+| `TRA.state_transition_transicionA_alcanzable` | the same in every reachable state, with no hypothesis on the roots |
+| `TRA.cumple_transicionA` | the whole transition meets the specification |
+| `TRA.transicionA_unico` | that specification determines the result and the state |
+| `TRA.state_transition_exacta` | what `state_transition` returns in terms of what it calls, in its four branches |
+| `TRA.process_block_exacta` | what `process_block` returns in terms of what it calls, in its three branches |
+| `TRA.headerHaceA_unico` | the specification of the header determines the result and the state |
+| `TRA.header_haceA` | `process_block_header` meets its specification with the window said as a list |
+| `TRA.extiende_pura` | the window `extend_to_slot` leaves is the input one with zeros at the end, up to the length needed |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -3404,9 +3413,9 @@ through if it is claimed with the state before.
   `mem::take`, `bool::then`, the comparison of arrays). They are our
   definitions of what std does; that the real std behaves that way is not
   proved.
-- A specification like this for the whole transition. It is there for
-  `process_attestations`; `process_block_header` has its own exact one, which
-  names the hash.
+- A specification like this for the whole transition was not there when
+  this section was written. Now it is, under **The whole transition,
+  specified with no data structures**.
 
 ### The bridge against the Lean model of the spec
 
@@ -4293,6 +4302,92 @@ holds when pending roots repeat still has no statement: the last occurrence
 wins, as in the original's `collect`, and the tests and the executed
 comparison cover it.
 
+### The whole transition, specified with no data structures
+
+**An accepted block, specified with no data structures** gave, for
+`process_attestations`, a description of what it has to do that names neither
+the vote map nor the `HashMap`. For the whole transition it was missing. Now
+it is there, for the accepted block and for the rejected one:
+
+```lean
+theorem state_transition_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+    (state st' : tipos.State) (block : tipos.Block)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.state_transition state block = ok (res, st'))
+    (hnd : state.justifications_roots.items.val.Nodup) :
+    TransicionA state block res st' ∧
+    ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st'
+```
+
+`TransicionA` says everything `state_transition` can return and the state it
+leaves. It follows the order in which the code checks. First, the slot of the
+block against that of the state: if it is not in the future, it rejects and
+the state does not change. Then the root stored in the latest header: the
+hash of the state if the header did not have it, the one it had if it did.
+Then the header, with its six rejections and what it leaves when it accepts
+(`HeaderHaceA`). Then the attestations, with the specification that was
+already there (`ABS.HaceA`). And last, the state root the block carries
+against the hash of the state that was left. For each rejection it says which
+error comes out and how the state is left, which halfway through is no longer
+the one before.
+
+It names neither the vote map, nor the `HashMap`, nor any function of the
+crate. It speaks of the fields of the state and of the block as lists, and of
+the three hash functions, which in Lean are declared with no definition. For
+that, the window of justified slots the header leaves had to be said as a
+list; before, it was said by naming `extend_to_slot`:
+
+```lean
+def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
+  if t ≤ f then w
+  else w ++ List.replicate (max w.length (t - f) - w.length) false
+```
+
+`w` is the window, `f` the finalized slot and `t` the slot before the
+block's. `extiende_pura` proves that `extend_to_slot` leaves exactly that.
+
+The second half of the theorem is the one that works as a bridge: any other
+implementation that meets `TransicionA` accepts and rejects the same blocks,
+with the same error, and leaves the same state.
+`state_transition_transicionA_alcanzable` says the same in every reachable
+state, asking nothing of the roots.
+
+| Result | What it says |
+|---|---|
+| `TRA.state_transition_transicionA` | **the whole transition meets its specification, accepting or rejecting, and the specification leaves a single result and a single state** |
+| `TRA.state_transition_transicionA_alcanzable` | the same in every reachable state, with no hypothesis on the roots |
+| `TRA.cumple_transicionA` | the whole transition meets the specification |
+| `TRA.transicionA_unico` | the specification determines the result and the state |
+| `TRA.state_transition_exacta` | what `state_transition` returns in terms of what it calls, in its four branches |
+| `TRA.process_block_exacta` | what `process_block` returns in terms of what it calls, in its three branches |
+| `TRA.headerHaceA_unico` | the specification of the header determines the result and the state |
+| `TRA.header_haceA` | `process_block_header` meets its specification with the window said as a list |
+| `TRA.extiende_pura` | the window `extend_to_slot` leaves is the input one with zeros at the end, up to the length needed |
+
+**The code did not change.** These are nine results about what was already
+translated, built from the exact statements of `process_slots`, of the header
+and of the attestations. The comparison against your crate was not run again,
+because what runs is the same as before.
+
+Negative controls, ten. With one bit less in the window, or without asking
+for a 64-bit `usize`, `extiende_pura` does not follow. Saying that the header
+always leaves the state from before does not follow, and neither does its
+uniqueness with two different blocks. With the comparison of the state root
+reversed, what `state_transition` returns does not close. Without asking that
+the pending roots not repeat, or without a 64-bit `usize`, that the
+transition meets the specification does not follow. Saying that a rejected
+block leaves the state from before does not follow. And uniqueness does not
+follow with two different blocks, nor claimed with the state from before.
+
+The two uniqueness results depend only on Lean's three axioms.
+
+**What is not there.** That the production code meets `TransicionA`: that
+code is not in Lean, and what there is is the executed comparison. The
+theorem is about what the function returns when it returns; that it returns
+is under **The whole transition does not panic**. And the specification
+follows the code branch by branch: it is not compared with the leanSpec
+model, which is another result and only for the accepted block.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -4500,6 +4595,10 @@ own properties makes the exercise circular.
 | the crate meets it and it is the only one, on every reachable state | 16 | 3 | 9 | 4 |
 | the vote map without the quadratic case: the check of the order, the path that builds from an order and what is in the map by the three paths, the eight results | 3 | 3 | — | — |
 | the merge sort sorts: the merge, the pass, the order it returns, the check answering yes and the map without the searching path, the seven results | 3 | 3 | — | — |
+| the window `extend_to_slot` leaves, as a list, and the header with the window said that way, two results | 6 | 3 | 2 | 1 |
+| the specification of the header and that of the whole transition determine the result and the state, two results | 3 | 3 | — | — |
+| what `process_block` and `state_transition` return in terms of what they call, in every branch, two results | 16 | 3 | 9 | 4 |
+| the whole transition meets its specification with no data structures, and it is the only one, also in every reachable state, three results | 16 | 3 | 9 | 4 |
 
 Three categories, with three different weights.
 
@@ -4594,7 +4693,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at three hundred and two and there would be no `sorryAx`. So `regenerar.sh`
+stay at three hundred and eleven and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -4849,8 +4948,9 @@ backs their behaving the same is the tests, a function-by-function comparison
 done by reading, and the executed comparison against your crate. A refinement
 proof — production, adapted copy,
 translated definitions — does not exist. What exists is the link from Lean to
-an abstract specification of `process_attestations`, which determines the
-result; it is under **An accepted block, specified with no data structures**.
+an abstract specification of the whole transition, which determines the
+result and the state; it is under **The whole transition, specified with no
+data structures**.
 The theorems do not depend on the
 hash, though: on the Lean side it is not defined. The paragraph **The hash is
 not SSZ, and in Lean it is not defined**, further down, tells it.

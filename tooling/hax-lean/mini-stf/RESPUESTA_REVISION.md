@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 19 tests de Rust, 302 resultados demostrados en Lean, cero
+El paquete hoy: 19 tests de Rust, 311 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -16,7 +16,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
 | # | Punto de la revisión | Estado |
 |---|---|---|
-| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que nuestro Rust adaptado no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho para `process_attestations` y no para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos |
+| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que nuestro Rust adaptado no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho, para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos, con la demostración de que nuestro Rust la cumple y de que determina el resultado y el estado |
 | 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. Un caso sigue costando el doble: el bloque rechazado por demasiados datos distintos |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
@@ -60,6 +60,14 @@ producción, el Rust adaptado y lo extraído a Lean.
   prueba que el crate la cumple y que determina **un único resultado y un
   único estado**: cualquier otra implementación que la cumpla acepta y rechaza
   lo mismo, con el mismo error, y deja el mismo estado.
+- La misma especificación para la transición entera (teorema 68, namespace
+  `TRA`). `TRA.TransicionA` dice todo lo que `state_transition` puede
+  devolver y el estado que deja, acepte o rechace: el slot, la raíz que se
+  guarda en el header, el header, las attestations y el chequeo de la raíz
+  del estado, en ese orden. No nombra el mapa de votos, ni el `HashMap`, ni
+  ninguna función del crate; del hash no supone nada.
+  `TRA.state_transition_transicionA` prueba que nuestro Rust adaptado la
+  cumple y que determina **un único resultado y un único estado**.
 - La propuesta dice ahora en qué se apoya cada eslabón:
 
   | Eslabón | En qué se apoya |
@@ -80,8 +88,6 @@ producción, el Rust adaptado y lo extraído a Lean.
 - Los modelos escritos a mano de la biblioteca estándar (`HashMap`, `isqrt`,
   `mem::take`, `bool::then`, la comparación de arreglos). Son definiciones
   nuestras de lo que hace la std.
-- Una especificación así para la transición entera. Está para
-  `process_attestations`.
 
 ### 2. La regresión de rendimiento estaba subestimada
 
@@ -354,7 +360,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 23.920 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 24.542 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -399,14 +405,15 @@ Por qué cada uno está donde está:
   nuestro Rust adaptado hay una comparación ejecutada, que es evidencia y no
   demostración.
 
-  La segunda sí estaba a nuestro alcance, y está hecha a medias. Es una
-  especificación que dice qué tiene que hacer la función sin nombrar ninguna
-  estructura de datos, ni nuestro mapa de votos ni el `HashMap` de ustedes.
-  Sirve de puente: cualquier implementación que la cumpla da el mismo
-  resultado y deja el mismo estado. Está escrita y demostrada para
-  `process_attestations`, que es donde están las reescrituras. Para la
-  transición entera (`process_slots`, el header y las attestations juntos)
-  no está hecha.
+  La segunda sí estaba a nuestro alcance, y está hecha. Es una
+  especificación que dice qué tiene que hacer la transición sin nombrar
+  ninguna estructura de datos, ni nuestro mapa de votos ni el `HashMap` de
+  ustedes. Sirve de puente: cualquier implementación que la cumpla da el
+  mismo resultado y deja el mismo estado. Está escrita y demostrada para la
+  transición entera (`process_slots`, el header, las attestations y el
+  chequeo de la raíz del estado), para el bloque aceptado y para el
+  rechazado. Que el código de producción la cumple es la primera parte, y
+  sigue abierta.
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
   cualquier orden, en las mediciones crece como el de ethlambda, y justificar
   tarda lo mismo. Está demostrado que el camino cuadrático que sigue escrito
@@ -427,7 +434,6 @@ Se puede hacer. No lo hicimos.
 
 | Punto | Qué falta |
 |---|---|
-| 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
 | 2 | Un enunciado de qué contiene el mapa de votos cuando hay raíces pendientes repetidas. Gana la última aparición, como en el `collect` de ustedes, y lo cubren los tests y la comparación ejecutada. Ningún estado alcanzable las tiene repetidas |
 | 2 | Contar los datos distintos de un bloque rechazado sin comparar cada uno contra los anteriores. Hoy son hasta 8.386.560 comparaciones, 14,5 ms contra 7,8 de ethlambda. Pide ordenar los datos o un índice auxiliar, escritos de forma que se puedan traducir |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
