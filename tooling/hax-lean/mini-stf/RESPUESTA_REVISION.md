@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 19 tests de Rust, 311 resultados demostrados en Lean, cero
+El paquete hoy: 20 tests de Rust, 320 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -17,7 +17,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | # | Punto de la revisión | Estado |
 |---|---|---|
 | 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que nuestro Rust adaptado no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho, para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos, con la demostración de que nuestro Rust la cumple y de que determina el resultado y el estado |
-| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. Un caso sigue costando el doble: el bloque rechazado por demasiados datos distintos |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. El último caso que costaba el doble, el bloque rechazado por demasiados datos distintos, tarda ahora lo mismo que en ethlambda |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
@@ -147,28 +147,37 @@ copian, y cuatro búsquedas sin corte temprano.
   validadores, 8,2 ms contra 8,3. Los enunciados sobre `sin` y `filtrado`
   son los mismos, vueltos a demostrar sobre el código nuevo, y los axiomas
   de los resultados no cambiaron.
+- Sacar las 8.386.560 comparaciones del bloque rechazado por traer
+  demasiados datos distintos, que la revisión nombraba (teorema 69). El
+  error informa cuántos son, así que hay que contarlos todos. Ahora, apenas
+  los distintos pasan de ocho, se ordenan los índices de los datos por
+  mezcla, un chequeo valida ese orden y se cuentan las posiciones donde el
+  dato cambia. Con 4096 attestations distintas pasó de 14,5 ms a 8,0;
+  ethlambda tarda 7,8. En un bloque válido corre lo de antes.
+  `DAT.contar_datos_exacta`: el enunciado es el de antes, palabra por
+  palabra, y vale por los dos caminos: lo que devuelve es el largo de una
+  lista sin repetidos con exactamente los datos del bloque.
+  `NP6.orden_de_datos_valido_total`: si el chequeo dice que sí, cada
+  attestation aparece en el orden y cada dato va después del anterior o es
+  igual. Que este ordenamiento ordena no está demostrado ni hace falta: si
+  el chequeo dijera que no, se cuenta por el camino de antes.
 - Escribir el costo completo en la propuesta, con los números.
 
 **Qué quedó sin resolver.**
 
-- Los teoremas 63, 66 y 67 dicen qué camino corre y qué deja, no cuánto
+- Los teoremas 63, 66, 67 y 69 dicen qué camino corre y qué deja, no cuánto
   tarda. El costo no está modelado en Lean: los tiempos salen de las
   mediciones.
 - Con raíces pendientes repetidas gana la última aparición, como en el
   `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
   tiene enunciado. Ningún estado alcanzable las tiene repetidas.
-- Un bloque rechazado por traer demasiados datos distintos los sigue
-  contando cada uno contra los anteriores, porque el error informa cuántos
-  son. Con 4096 attestations distintas son las 8.386.560 comparaciones que
-  nombraba la revisión: 14,5 ms contra 7,8 de ethlambda, y 11,9 en la
-  versión que revisaron. En un bloque válido tarda lo mismo que ethlambda.
 - Una raíz pendiente nueva recorre el mapa entero antes de agregarse. Son a
   lo sumo ocho por bloque: con 65.536 raíces pendientes y ocho nuevas, 21 ms
   contra 33 de ethlambda.
 - De lo que recomendaba la revisión está el ordenamiento eficiente y
-  traducible, que es la mezcla. La estructura con índice auxiliar no está:
-  los datos ya vistos y el mapa de votos son listas, y de ahí salen los dos
-  puntos anteriores.
+  traducible, que es la mezcla, para las raíces y para los datos. La
+  estructura con índice auxiliar no está: el mapa de votos es una lista, y
+  de ahí sale el punto anterior.
 
 La recomendación de la revisión sigue en pie en lo que toca al costo: está
 medido sobre entradas elegidas por nosotros, no acotado. Antes de producción
@@ -200,7 +209,9 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   clon limpio del repositorio dos veces. El 2 dic, con el paquete de ese día:
   18 tests, build de 1759 jobs, 277 resultados, salida 0; con un test roto a
   propósito, sale con error. Y el 4 dic, con el commit `240d368`: 19 tests,
-  build de 1759 jobs, 311 resultados, 16 axiomas, salida 0.
+  build de 1759 jobs, 311 resultados, 16 axiomas, salida 0. Lo que se agregó
+  después, el teorema 69, se verificó en la carpeta de trabajo y no sobre
+  un clon limpio.
 
 **Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
 mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.
@@ -297,7 +308,7 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
 
   El último renglón se completó el 4 dic: el caso con raíces repetidas en el
   historial no estaba, y se sumó. Con la regla rota a propósito (de una raíz
-  repetida, quedarse con el primer slot) es el único de los 28 tests que
+  repetida, quedarse con el primer slot) es el único de los 29 tests que
   falla.
 
 **Qué quedó sin resolver.** La generación es al azar con semilla fija, sobre
@@ -361,7 +372,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 24.542 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 25.753 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -374,7 +385,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para los mapas: la especificación de la transición entera no nombra ninguno, y el Rust adaptado la cumple. El hash quedó sin definición del lado de Lean; "para todo hash", SSZ y el eslabón hacia producción no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. Sigue costando el doble el bloque rechazado por demasiados datos distintos. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático, y justificar y el bloque rechazado por demasiados datos distintos ya no cuestan el doble. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
 
 ## Lo que queda abierto, todo junto
 
@@ -383,7 +394,7 @@ Antes de la lista, la cuenta de los siete puntos:
 | Estado | Puntos |
 |---|---|
 | Resueltos por completo | 5, 6 y 7 |
-| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (el costo está medido, no demostrado, y un rechazo sigue costando el doble) y 3 (la CI) |
+| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (el costo está medido, no demostrado) y 3 (la CI) |
 | Resuelto hasta donde el modelo de la especificación permite | 4 |
 | Resuelto en parte | 1 |
 
@@ -418,10 +429,11 @@ Por qué cada uno está donde está:
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
   cualquier orden, en las mediciones crece como el de ethlambda, y justificar
   tarda lo mismo. Está demostrado que el camino cuadrático que sigue escrito
-  no corre en ningún estado. Queda un caso que cuesta el doble que en
-  ethlambda: el bloque rechazado por traer demasiados datos distintos, que
-  los sigue contando cada uno contra los anteriores. Queda que cuánto tarda
-  lo que sí corre no está demostrado: son mediciones. Y queda sin enunciado
+  no corre en ningún estado. El bloque rechazado por traer demasiados datos
+  distintos, que costaba el doble que en ethlambda, tarda lo mismo, y está
+  demostrado que contarlos ordenando da el mismo número. Queda que cuánto
+  tarda lo que sí corre no está demostrado: son mediciones. Y queda sin
+  enunciado
   qué contiene el mapa de votos con raíces pendientes repetidas, que ningún
   estado alcanzable tiene.
 
@@ -436,7 +448,6 @@ Se puede hacer. No lo hicimos.
 | Punto | Qué falta |
 |---|---|
 | 2 | Un enunciado de qué contiene el mapa de votos cuando hay raíces pendientes repetidas. Gana la última aparición, como en el `collect` de ustedes, y lo cubren los tests y la comparación ejecutada. Ningún estado alcanzable las tiene repetidas |
-| 2 | Contar los datos distintos de un bloque rechazado sin comparar cada uno contra los anteriores. Hoy son hasta 8.386.560 comparaciones, 14,5 ms contra 7,8 de ethlambda. Pide ordenar los datos o un índice auxiliar, escritos de forma que se puedan traducir |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 | Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |

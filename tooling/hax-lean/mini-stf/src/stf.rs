@@ -357,13 +357,15 @@ fn dato_visto(vistos: &Vec<AttestationData>, dato: &AttestationData) -> bool {
     esta
 }
 
-/// Cuantos datos de attestation distintos trae el bloque.
+/// Cuantos datos de attestation distintos trae el bloque, contados con la
+/// lista de los datos ya vistos.
 ///
-/// Reemplaza al `HashSet` del original por la lista de los datos ya vistos.
 /// Cada attestation se compara contra los distintos que hubo antes, no contra
 /// todas las anteriores: en un bloque valido son a lo sumo
-/// MAX_ATTESTATIONS_DATA.
-fn contar_datos_distintos(attestations: &AggregatedAttestations) -> usize {
+/// MAX_ATTESTATIONS_DATA. Con muchos datos distintos es cuadratica, y por eso
+/// `contar_datos_distintos` la usa solo cuando no pasan del tope, o como
+/// respaldo.
+fn contar_buscando(attestations: &AggregatedAttestations) -> usize {
     let mut vistos: Vec<AttestationData> = Vec::new();
     for i in 0..attestations.len() {
         let dato = dato_en(attestations, i);
@@ -372,6 +374,196 @@ fn contar_datos_distintos(attestations: &AggregatedAttestations) -> usize {
         }
     }
     vistos.len()
+}
+
+/// `true` si el bloque trae mas datos distintos que MAX_ATTESTATIONS_DATA.
+/// Corta apenas pasa el tope, asi que compara cada attestation contra nueve
+/// datos a lo sumo.
+fn pasa_el_tope(attestations: &AggregatedAttestations) -> bool {
+    let n = attestations.len();
+    let mut vistos: Vec<AttestationData> = Vec::new();
+    let mut i = 0;
+    while vistos.len() <= MAX_ATTESTATIONS_DATA && i < n {
+        let dato = dato_en(attestations, i);
+        if !dato_visto(&vistos, &dato) {
+            vistos.push(dato);
+        }
+        i += 1;
+    }
+    vistos.len() > MAX_ATTESTATIONS_DATA
+}
+
+/// Un orden estricto entre datos de attestation, campo por campo: primero
+/// los cuatro slots y despues las tres raices. No significa nada para el
+/// protocolo: sirve para que, ordenados, los datos iguales queden juntos.
+fn dato_antes(a: &AttestationData, b: &AttestationData) -> bool {
+    if a.slot != b.slot {
+        a.slot < b.slot
+    } else if a.head.slot != b.head.slot {
+        a.head.slot < b.head.slot
+    } else if a.target.slot != b.target.slot {
+        a.target.slot < b.target.slot
+    } else if a.source.slot != b.source.slot {
+        a.source.slot < b.source.slot
+    } else if a.head.root != b.head.root {
+        a.head.root < b.head.root
+    } else if a.target.root != b.target.root {
+        a.target.root < b.target.root
+    } else {
+        a.source.root < b.source.root
+    }
+}
+
+/// Como `toma_izquierda`, comparando los datos de las attestations.
+fn toma_izquierda_datos(
+    atts: &AggregatedAttestations,
+    a: &Vec<usize>,
+    i: usize,
+    mid: usize,
+    j: usize,
+    hi: usize,
+) -> bool {
+    if i >= mid {
+        false
+    } else if j >= hi {
+        true
+    } else {
+        let x = dato_en(atts, indice_en(a, i));
+        let y = dato_en(atts, indice_en(a, j));
+        !dato_antes(&y, &x)
+    }
+}
+
+/// Como `mezclar`, comparando los datos de las attestations.
+fn mezclar_datos(
+    atts: &AggregatedAttestations,
+    a: &Vec<usize>,
+    lo: usize,
+    mid: usize,
+    hi: usize,
+    salida: &mut Vec<usize>,
+) {
+    let mut i = lo;
+    let mut j = mid;
+    for _ in lo..hi {
+        if toma_izquierda_datos(atts, a, i, mid, j, hi) {
+            salida.push(indice_en(a, i));
+            i += 1;
+        } else {
+            salida.push(indice_en(a, j));
+            j += 1;
+        }
+    }
+}
+
+/// Como `pasada`, comparando los datos de las attestations.
+fn pasada_datos(atts: &AggregatedAttestations, a: &Vec<usize>, ancho: usize) -> Vec<usize> {
+    let n = a.len();
+    let mut salida: Vec<usize> = Vec::new();
+    let mut lo = 0;
+    while lo < n {
+        let mid = if n - lo > ancho { lo + ancho } else { n };
+        let hi = if n - mid > ancho { mid + ancho } else { n };
+        mezclar_datos(atts, a, lo, mid, hi, &mut salida);
+        lo = hi;
+    }
+    salida
+}
+
+/// Los indices `0..n` de las attestations, ordenados por su dato con un
+/// ordenamiento por mezcla: `n log n` comparaciones.
+fn ordenar_datos(atts: &AggregatedAttestations) -> Vec<usize> {
+    let n = atts.len();
+    let mut a: Vec<usize> = Vec::new();
+    for i in 0..n {
+        a.push(i);
+    }
+    let mut ancho = 1;
+    while ancho < n {
+        a = pasada_datos(atts, &a, ancho);
+        ancho = if n - ancho > ancho { ancho + ancho } else { n };
+    }
+    a
+}
+
+/// Chequea que `orden` sirva para contar: que nombre todas las attestations
+/// y que cada dato sea igual al anterior o venga despues en `dato_antes`.
+/// Con eso los datos iguales estan juntos.
+fn orden_de_datos_valido(atts: &AggregatedAttestations, orden: &Vec<usize>) -> bool {
+    let n = atts.len();
+    let mut ok = orden.len() == n;
+    let mut visto: Vec<bool> = Vec::new();
+    for _ in 0..n {
+        visto.push(false);
+    }
+    for k in 0..n {
+        let i = indice_en(orden, k);
+        if i >= n {
+            ok = false;
+        } else {
+            marcar_visto(&mut visto, i);
+        }
+    }
+    for i in 0..n {
+        if !visto_en(&visto, i) {
+            ok = false;
+        }
+    }
+    for k in 1..n {
+        let x = dato_en(atts, indice_en(orden, k - 1));
+        let y = dato_en(atts, indice_en(orden, k));
+        if !dato_antes(&x, &y) {
+            if x != y {
+                ok = false;
+            }
+        }
+    }
+    ok
+}
+
+/// Cuantos datos distintos hay, recorriendo las attestations en `orden`:
+/// cuenta el primero y cada uno que difiere del anterior. Es la cantidad de
+/// datos distintos cuando `orden` pasa `orden_de_datos_valido`.
+fn contar_corridas(atts: &AggregatedAttestations, orden: &Vec<usize>) -> usize {
+    let n = atts.len();
+    let mut c = 0;
+    for k in 0..n {
+        if k == 0 {
+            c += 1;
+        } else {
+            let x = dato_en(atts, indice_en(orden, k - 1));
+            let y = dato_en(atts, indice_en(orden, k));
+            if x != y {
+                c += 1;
+            }
+        }
+    }
+    c
+}
+
+/// Cuantos datos de attestation distintos trae el bloque.
+///
+/// Reemplaza al `HashSet` del original.
+///
+/// 1. Si no pasan de MAX_ATTESTATIONS_DATA, que es lo que pasa en todo
+///    bloque valido, se cuentan con la lista de los ya vistos
+///    (`contar_buscando`): a lo sumo ocho comparaciones por attestation.
+/// 2. Si pasan, el bloque se va a rechazar, pero el error informa cuantos
+///    son. Se ordenan las attestations por su dato (`ordenar_datos`,
+///    `n log n` comparaciones) y se cuentan los cambios entre vecinos.
+/// 3. El orden igual se chequea (`orden_de_datos_valido`), y si el chequeo
+///    fallara se contaria buscando, que es cuadratico.
+fn contar_datos_distintos(attestations: &AggregatedAttestations) -> usize {
+    if pasa_el_tope(attestations) {
+        let orden = ordenar_datos(attestations);
+        if orden_de_datos_valido(attestations, &orden) {
+            contar_corridas(attestations, &orden)
+        } else {
+            contar_buscando(attestations)
+        }
+    } else {
+        contar_buscando(attestations)
+    }
 }
 
 /// Reemplaza a `.iter().any(|root| root == &H256::ZERO)`. Corta en la primera.
@@ -2344,5 +2536,81 @@ mod tests {
             "expected TooManyAttestationData with count 9, got {err:?}"
         );
         assert_eq!(state, antes, "el rechazo no puede tocar el estado");
+    }
+
+    /// Con mas datos distintos que el tope, `contar_datos_distintos` ordena
+    /// las attestations por su dato y cuenta los cambios entre vecinos. Tiene
+    /// que dar lo mismo que contar buscando, y el chequeo del orden tiene que
+    /// pasar: si no pasara, se contaria buscando y el costo volveria a ser
+    /// cuadratico sin que ningun resultado cambie.
+    ///
+    /// Los datos se arman variando un campo por vez, para que el orden tenga
+    /// que mirar los siete, con repetidos mezclados y en desorden.
+    #[test]
+    fn contar_datos_distintos_ordenando_da_lo_mismo_que_buscando() {
+        let raiz = |x: u64| {
+            let mut b = [0u8; 32];
+            b[0] = (x % 251) as u8;
+            b[31] = (x / 251) as u8;
+            H256(b)
+        };
+        // Un generador congruencial: numeros fijos, sin dependencias.
+        let mut semilla: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut azar = move |m: u64| {
+            semilla = semilla.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (semilla >> 33) % m
+        };
+        for &(n, variedad) in
+            &[(0usize, 1u64), (1, 1), (9, 1), (10, 2), (64, 2), (300, 3), (1000, 4), (4096, 2)]
+        {
+            let atts: Vec<AggregatedAttestation> = (0..n)
+                .map(|_| {
+                    let data = AttestationData {
+                        slot: azar(variedad),
+                        head: Checkpoint { root: raiz(azar(variedad)), slot: azar(variedad) },
+                        target: Checkpoint { root: raiz(azar(variedad)), slot: azar(variedad) },
+                        source: Checkpoint { root: raiz(azar(variedad)), slot: azar(variedad) },
+                    };
+                    AggregatedAttestation { aggregation_bits: AggregationBits::new(), data }
+                })
+                .collect();
+            let atts: AggregatedAttestations = atts.try_into().unwrap();
+            let orden = ordenar_datos(&atts);
+            assert!(orden_de_datos_valido(&atts, &orden), "n = {n}");
+            let esperado = contar_buscando(&atts);
+            assert_eq!(contar_corridas(&atts, &orden), esperado, "n = {n}");
+            assert_eq!(contar_datos_distintos(&atts), esperado, "n = {n}");
+            assert_eq!(pasa_el_tope(&atts), esperado > MAX_ATTESTATIONS_DATA, "n = {n}");
+        }
+
+        // 4096 datos todos distintos, en orden decreciente.
+        let atts: Vec<AggregatedAttestation> = (0..4096u64)
+            .map(|i| AggregatedAttestation {
+                aggregation_bits: AggregationBits::new(),
+                data: AttestationData {
+                    slot: 7,
+                    head: Checkpoint { root: raiz(4095 - i), slot: 1 },
+                    target: Checkpoint { root: raiz(3), slot: 2 },
+                    source: Checkpoint { root: raiz(4), slot: 3 },
+                },
+            })
+            .collect();
+        let atts: AggregatedAttestations = atts.try_into().unwrap();
+        let orden = ordenar_datos(&atts);
+        assert!(orden_de_datos_valido(&atts, &orden));
+        assert_eq!(contar_datos_distintos(&atts), 4096);
+
+        // Un orden que no nombra todas las attestations, o que deja datos
+        // iguales separados, no pasa el chequeo.
+        let dato = |s: u64| AggregatedAttestation {
+            aggregation_bits: AggregationBits::new(),
+            data: AttestationData { slot: s, ..AttestationData::default() },
+        };
+        let atts: AggregatedAttestations = vec![dato(1), dato(2), dato(1)].try_into().unwrap();
+        assert!(orden_de_datos_valido(&atts, &vec![0, 2, 1]));
+        assert!(!orden_de_datos_valido(&atts, &vec![0, 1, 2]));
+        assert!(!orden_de_datos_valido(&atts, &vec![0, 0, 1]));
+        assert!(!orden_de_datos_valido(&atts, &vec![0, 2]));
+        assert!(!orden_de_datos_valido(&atts, &vec![0, 2, 3]));
     }
 }

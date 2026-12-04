@@ -69,7 +69,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are three hundred and eleven here, listed under **What
+about it are. There are three hundred and twenty here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -183,10 +183,10 @@ diff -u ethlambda/crates/blockchain/state_transition/src/lib.rs \
 Four kinds of difference come out of it:
 
 1. the `use` block — our types come from this crate instead of yours;
-2. thirty-two helper functions, new and ours, which the rewritten functions
+2. forty-one helper functions, new and ours, which the rewritten functions
    call, directly or through another helper;
 3. the four functions in the table under **What changed in your code**;
-4. eleven tests of ours, with three support functions, appended to your test
+4. twelve tests of ours, with three support functions, appended to your test
    module, which lives in this file.
 
 Comments differ throughout, so to check the "eight of twelve unchanged" claim
@@ -245,14 +245,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (311 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `311` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `320` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-three hundred and eleven proofs. At the end it prints which axioms each one
+three hundred and twenty proofs. At the end it prints which axioms each one
 depends on, and the same step 5 compares that output against
 `axiomas-esperados.txt`: if an axiom shows up that was not there, or a result
 changes what it depends on, it fails. Step 6 counts the same thing by hand.
@@ -363,13 +363,13 @@ the twelve functions present as `def`s in
 and one for the bridge. The very first build on a clean checkout reports one
 more than every build after it.
 
-The tests — your six plus thirteen of ours:
+The tests — your six plus fourteen of ours:
 
 ```bash
 cargo test
 ```
 
-Eighteen pass.
+Twenty pass.
 
 ### All together
 
@@ -413,7 +413,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-It has to end in `test result: ok. 28 passed`. The first time it downloads the
+It has to end in `test result: ok. 29 passed`. The first time it downloads the
 compiler you pin, your repo at `35c074b` and its dependencies, and builds them:
 about ten minutes and around 15 GB in those four volumes. Later runs take a
 minute and a half. What it compares is under **The executed comparison against
@@ -428,7 +428,7 @@ Everything, with line counts as shipped.
 
 | File | Lines | Origin |
 |---|---|---|
-| `src/stf.rs` | 2348 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, thirty-two helpers of ours, and your 437-line test module with eleven tests appended. |
+| `src/stf.rs` | 2616 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, forty-one helpers of ours, and your 437-line test module with eleven tests appended. |
 | `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
 | `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root`, which runs in the tests and is not translated to Lean, and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
@@ -442,14 +442,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 24542 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 25753 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 4007 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 4047 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 365 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3653 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3684 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -478,7 +478,7 @@ Counted on the twelve functions with comments and blank lines removed;
 | `process_attestations` | 110 | 96 | 79 | 65 |
 | **total** | **352** | **337** | **111** | **96** |
 
-Plus thirty-two helper functions of ours, 340 lines in all.
+Plus forty-one helper functions of ours, 492 lines in all.
 
 Outside the STF there is one more function of yours: `State::from_genesis`,
 from `crates/common/types/src/state.rs`, copied unchanged. It is the state the
@@ -653,7 +653,7 @@ too.
 | `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences | 80,000 operations |
 
 That is 16,009 transitions: 9,579 accepted and 6,430 rejected. **None showed a
-difference.** The same holds for the direct calls. The nineteen tests of this
+difference.** The same holds for the direct calls. The twenty tests of this
 crate also pass with the real hash.
 
 Separately there are the cost measurements. They build by hand states of up to
@@ -679,7 +679,7 @@ changing slot. In the malformed states it did so 87 times, in both versions.
 
 **Controls.** We seeded fourteen differences into these sources, one at a
 time, and ran the comparison: it detects all fourteen. Four are not detected by
-any of this crate's nineteen tests: the supermajority with a strict `>`, never
+any of this crate's twenty tests: the supermajority with a strict `>`, never
 seeing a justifiable slot between source and target, reporting the last
 out-of-range bit instead of the first, and also pruning the slot right after
 the finalized one. And three only show up over malformed states: the slot tie
@@ -701,7 +701,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold three hundred and eleven named results:
+`teoremas/ContraLeanSpec.lean` hold three hundred and twenty named results:
 
 | Result | What it is |
 |---|---|
@@ -1015,6 +1015,15 @@ Between them, `teoremas/ProofObligations.lean` and
 | `TRA.headerHaceA_unico` | the specification of the header determines the result and the state |
 | `TRA.header_haceA` | `process_block_header` meets its specification with the window said as a list |
 | `TRA.extiende_pura` | the window `extend_to_slot` leaves is the input one with zeros at the end, up to the length needed |
+| `DAT.contar_corridas_exacta` | **with an order that passed the check, counting runs is counting distinct data** |
+| `DAT.corridas_nodup` | if each element comes after the previous one or is equal, the runs are the distinct elements |
+| `DAT.datoAntes_estricto` | the order of the data is transitive and no datum comes before itself |
+| `DAT.dato_antes_da` | if `dato_antes` answers yes, the first one comes before in that order |
+| `DAT.contar_buscando_exacta` | the path that searches returns the number of distinct data: the statement from before, now about `contar_buscando` |
+| `NP6.orden_de_datos_valido_total` | the check of the order of the data does not panic, and if it says yes, the indices are in range, every attestation appears, and each datum comes after the previous one or is equal |
+| `NP6.ordenar_datos_total` | sorting the data does not panic and returns as many indices as there are attestations |
+| `NP6.contar_corridas_total` | counting the runs does not panic |
+| `NP6.pasa_el_tope_total` | asking whether the distinct data exceed eight does not panic |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2675,12 +2684,13 @@ are the ones already traversed.
 lexicographic order of the bytes: the same modelling claim as the sort.
 
 **What is not there.** None of this is about time: that the shortcut is faster
-is measured, not proved. `contar_datos_distintos`, `hay_raiz_cero` and
-`primer_bit_fuera_de_rango` changed too, and for them there is still only that
-they do not panic: that they count and find the same as before is backed by
-the tests and the executed comparison. And when the roots of the state do not
-come in order another path runs, which has its own section: **The vote map
-without the quadratic case**.
+is measured, not proved. `hay_raiz_cero` and `primer_bit_fuera_de_rango`
+changed too, and for them there is still only that they do not panic: that
+they find the same as before is backed by the tests and the executed
+comparison. `contar_datos_distintos` changed too, and what it returns is
+under **How many distinct data the block carries**. And when the roots of
+the state do not come in order another path runs, which has its own
+section: **The vote map without the quadratic case**.
 
 Controls, six, on the Rust and not on the proofs. We seeded six differences
 in the new code, one at a time, and ran the comparison against your crate: it
@@ -2909,7 +2919,9 @@ theorem contar_datos_cualquiera (atts) (c : Std.Usize)
 The loop carries the list of the data already seen. The invariant says it has
 no repeats and that its elements are those of the attestations visited so
 far. The second result follows from the first because two lists without
-repeats and with the same elements are permutations of each other.
+repeats and with the same elements are permutations of each other. Since
+4 Dec the function counts through two paths, and the statement holds for
+both: **Counting the distinct data of a rejected block**.
 
 Read together with `CMP.process_attestations_exacta`, the first rejection is
 now stated on the list: `TooManyAttestationData` comes out exactly when the
@@ -4388,6 +4400,96 @@ is under **The whole transition does not panic**. And the specification
 follows the code branch by branch: it is not compared with the leanSpec
 model, which is another result and only for the accepted block.
 
+### Counting the distinct data of a rejected block
+
+The review pointed out that `contar_datos_distintos` compared each datum
+against all the earlier ones. In a valid block that no longer happened: the
+distinct ones are at most eight. What was left was the block that is rejected
+for carrying too many, because the error reports how many there are and all
+of them have to be counted. Now the function has two paths:
+
+```rust
+fn contar_datos_distintos(attestations: &AggregatedAttestations) -> usize {
+    if pasa_el_tope(attestations) {
+        let orden = ordenar_datos(attestations);
+        if orden_de_datos_valido(attestations, &orden) {
+            contar_corridas(attestations, &orden)
+        } else {
+            contar_buscando(attestations)
+        }
+    } else {
+        contar_buscando(attestations)
+    }
+}
+```
+
+`contar_buscando` is the loop from before. `pasa_el_tope` is that same loop,
+which stops as soon as the distinct ones exceed eight. `ordenar_datos` sorts
+the indices of the attestations by the content of the datum, with the same
+merge sort used for the roots. `orden_de_datos_valido` checks that order and
+`contar_corridas` counts the positions where the datum differs from the
+previous one.
+
+The statement is the one that was already there, word for word, proved again
+on the new function:
+
+```lean
+theorem contar_datos_exacta (atts) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c) :
+    ∃ vistos : List tipos.AttestationData,
+      vistos.Nodup ∧ (∀ d, d ∈ vistos ↔ d ∈ datosDe atts) ∧
+      c.val = vistos.length
+```
+
+That is why nothing that leans on it changed: `contar_datos_cualquiera`, the
+specification of `process_attestations`, that of the whole transition and
+the bridge against the model are the same statements.
+
+| Result | What it says |
+|---|---|
+| `DAT.contar_corridas_exacta` | **with an order that passed the check, counting runs is counting distinct data** |
+| `DAT.corridas_nodup` | if each element comes after the previous one or is equal, the runs are the distinct elements |
+| `DAT.datoAntes_estricto` | the order of the data is transitive and no datum comes before itself |
+| `DAT.dato_antes_da` | if `dato_antes` answers yes, the first one comes before in that order |
+| `DAT.contar_buscando_exacta` | the path that searches returns the number of distinct data: the statement from before, now about `contar_buscando` |
+| `NP6.orden_de_datos_valido_total` | the check of the order of the data does not panic, and if it says yes, the indices are in range, every attestation appears, and each datum comes after the previous one or is equal |
+| `NP6.ordenar_datos_total` | sorting the data does not panic and returns as many indices as there are attestations |
+| `NP6.contar_corridas_total` | counting the runs does not panic |
+| `NP6.pasa_el_tope_total` | asking whether the distinct data exceed eight does not panic |
+
+That the sort sorts is not proved, and it does not need to be. What is used
+of the order is what the check verifies; if the check said no, the count
+goes through the path from before. A bug in the sort would cost time, not a
+different number. The order of the data does not appear in any statement
+either: it compares the slot, then the slots of `head`, `target` and
+`source` and then their roots, and all that is used of it is that it is
+transitive and that no datum comes before itself. With that, two equal data
+cannot end up separated by a different one.
+
+**The code changed**, so the comparison against your crate was run again:
+twenty-nine tests, the same 16,009 transitions, no differences. There is a
+new test in the crate, which compares the two paths on random data and
+verifies that the check rejects a bad order. The measurement is under **What
+it costs you**: the rejected block went from 14.5 ms to 8.0, against 7.8 for
+your code.
+
+Negative controls, nine. Claiming one distinct datum too many, the count
+does not go through, and neither does the loop of runs. Without asking that
+nothing comes before itself, or without the first pair in order, that the
+runs are the distinct elements does not go through. With `dato_antes`
+reversed it does not go through. Without asking for the tie in the
+component-wise comparison, the order does not come out transitive. Without
+the check, or with a check that does not ask for every attestation to
+appear, counting runs does not give the number. And saying that the check
+lets no two equal data through in a row does not go through.
+
+All nine depend only on Lean's three axioms.
+
+**What is not there.** How long it takes: it is a measurement, not a bound.
+That `ordenar_datos` sorts. And with eight distinct data or fewer the path
+from before runs, which compares each datum with the distinct ones already
+seen.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -4599,6 +4701,8 @@ own properties makes the exercise circular.
 | the specification of the header and that of the whole transition determine the result and the state, two results | 3 | 3 | — | — |
 | what `process_block` and `state_transition` return in terms of what they call, in every branch, two results | 16 | 3 | 9 | 4 |
 | the whole transition meets its specification with no data structures, and it is the only one, also in every reachable state, three results | 16 | 3 | 9 | 4 |
+| counting the distinct data by sorting: the sort, the check, the runs and the cap do not panic, four results | 3 | 3 | — | — |
+| counting runs is counting distinct data, through both paths, five results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -4693,7 +4797,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at three hundred and eleven and there would be no `sorryAx`. So `regenerar.sh`
+stay at three hundred and twenty and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -4839,7 +4943,7 @@ with size. "Before" is this crate in that first version.
 | 4,096 pending roots and 1,024 validators, eight justifications | 8.3 ms | 45.4 ms | 8.2 ms |
 | history of 262,100 slots, eight justifications with the source far from the target | 32 ms | 81.5 ms | 36.6 ms |
 | 4096 attestations with eight distinct data (valid block) | 7.9 ms | 16.6 to 22.1 ms | 7.9 ms |
-| 4096 attestations with 4096 distinct data (rejected block) | 7.8 ms | 11.9 ms | 14.5 ms |
+| 4096 attestations with 4096 distinct data (rejected block) | 7.8 ms | 11.9 ms | 8.0 ms |
 | 65,536 pending roots in decreasing order, empty block | 27.6 ms | 43,504 ms | 20.7 ms |
 | 262,100 pending roots in decreasing order, empty block | 144 ms | not measured | 107 ms |
 
@@ -4853,7 +4957,7 @@ square. It now grows like yours:
 |---|---|---|
 | `construir_mapa_de_votos` | `collect()` into a `HashMap` | if the roots of the state come in increasing order, it appends them without searching; if not, it merge-sorts their indices and appends them from smallest to largest |
 | `serialize_justifications` | `get` on the `HashMap`, once per root | `posiciones_de` finds where each root is in a single pass, and searches end to end only for the ones the block added |
-| `contar_datos_distintos` | `HashSet` | each datum is compared with the distinct ones seen before, not with all the earlier ones: in a valid block there are at most eight |
+| `contar_datos_distintos` | `HashSet` | each datum is compared with the distinct ones seen before, not with all the earlier ones: in a valid block there are at most eight; if they exceed eight, it merge-sorts the data and counts where they change |
 | `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | stop on a hit |
 | `sin`, `filtrado` | `remove` and `retain` in place | they build the map again, moving each vote list without copying it |
 
@@ -4880,17 +4984,24 @@ over the new code. `tomar_votos` relies on the model the hax library gives
 for `mem::replace`, which is a definition and not an axiom: the axioms of the
 results did not change.
 
+**A block rejected for carrying too many distinct data** was what was left
+of the review's list, and it is the row that says rejected block. The error
+reports how many distinct data there are, so all of them have to be counted,
+and counting them by comparing each one against the earlier ones was
+8,386,560 comparisons with 4096 distinct attestations: 14.5 ms against 7.8
+for your code. Now, as soon as the distinct ones exceed eight, the indices of
+the data are merge-sorted, a check validates that order and the positions
+where the datum changes are counted. It takes 8.0 ms. That through that path
+the number is the same is proved, under **Counting the distinct data of a
+rejected block**.
+
 **What still costs more than in your code.**
 
-- **A block rejected for carrying too many distinct data.** The error reports
-  how many there are, so all of them have to be counted: with 4096 distinct
-  attestations that is 8,386,560 comparisons before rejecting. It is
-  milliseconds.
 - **A new root.** `poner_si_falta` scans the whole map when the root is not
   there. There are at most eight per block.
 
-Both are the price of the translatable subset: no `HashSet`, no closures,
-and the vote map is a list.
+It is the price of the translatable subset: no `HashMap`, no closures, and
+the vote map is a list.
 
 **What the measurements do not say.** They are times of one function, on one
 machine, with inputs chosen by us. They are not a bound: the theorems say the

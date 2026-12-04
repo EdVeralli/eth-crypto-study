@@ -48,7 +48,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 28 passed`.
+Tiene que terminar en `test result: ok. 29 passed`.
 
 La primera vez necesita red y paciencia. Baja el compilador que fija
 ethlambda (Rust 1.97.1), el repo de ethlambda y sus dependencias, y las
@@ -63,7 +63,7 @@ volúmenes. Están más abajo, en "Cuánto tarda cada una".
 
 ## Qué corre
 
-Veintiocho tests. Diecinueve son los de `mini-stf`, que acá corren con el
+Veintinueve tests. Veinte son los de `mini-stf`, que acá corren con el
 hash real. Los otros nueve son la comparación:
 
 | Test | Qué compara | Casos |
@@ -141,7 +141,7 @@ y corrimos esto. Las catorce se detectan:
 | no sacar del mapa la raíz que se justificó | guion, al azar, mal formados, poda |
 | podar también el slot siguiente al finalizado | mal formados, poda |
 
-Cuatro de las catorce no las detecta ninguno de los diecinueve tests de
+Cuatro de las catorce no las detecta ninguno de los veinte tests de
 `mini-stf`: la supermayoría estricta, el slot justificable en el medio, el bit
 fuera de rango y la poda del slot siguiente.
 
@@ -182,8 +182,8 @@ en el mapa de raíces a slots:
 |---|---|
 | de una raíz repetida en el historial, quedarse con el primer slot y no con el último | `la_poda_con_raices_repetidas_en_el_historial` |
 
-Es el único de los veintiocho tests que falla con esa diferencia. Los otros
-veintisiete pasan: hasta ese día nada la detectaba.
+Es el único de los veintinueve tests que falla con esa diferencia. Los otros
+veintiocho pasan: hasta ese día nada la detectaba.
 
 ## Qué no dice
 
@@ -234,7 +234,7 @@ Compila con optimización, que es otra compilación entera del crate de
 ethlambda: la primera vez tarda unos ocho minutos. Después, un minuto.
 
 Son seis tests marcados `#[ignore]`: no corren con `correr.sh` y no cuentan
-entre los veintiocho. Cada medición exige además el mismo resultado y el mismo
+entre los veintinueve. Cada medición exige además el mismo resultado y el mismo
 estado final en las dos versiones, así que son también la comparación sobre
 estados grandes que el generador no produce.
 
@@ -292,12 +292,13 @@ el rango entero ocho veces.
 |---|---|---|
 | ocho datos, alternados (bloque válido) | 7,9 ms | 7,9 ms |
 | ocho datos, el octavo recién desde la mitad (bloque válido) | 8,3 ms | 7,9 ms |
-| 4096 datos distintos (bloque rechazado) | 7,8 ms | 14,5 ms |
+| 4096 datos distintos (bloque rechazado) | 7,8 ms | 8,0 ms |
 
 Casi todo ese tiempo es el hash del cuerpo del bloque. En los bloques válidos
-`mini-stf` tardaba 16,6 y 22,1 ms. El bloque rechazado no mejoró: para decir
-cuántos datos distintos hay, que es un campo del error, compara cada uno
-contra todos los anteriores, 8.386.560 comparaciones.
+`mini-stf` tardaba 16,6 y 22,1 ms. El bloque rechazado tardaba 14,5 ms: para
+decir cuántos datos distintos hay, que es un campo del error, comparaba cada
+uno contra todos los anteriores, 8.386.560 comparaciones. Ahora, apenas los
+distintos pasan de ocho, ordena los datos por mezcla y cuenta dónde cambian.
 
 **Las raíces pendientes en orden decreciente.** Es un estado que la STF no
 escribe:

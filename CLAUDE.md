@@ -82,7 +82,7 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 311 resultados (veintiocho,
+comentario del código de ethlambda verificado. Son 320 resultados (veintiocho,
 del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
 attestations; cuatro, del 29 nov, dicen que los atajos de costo no
@@ -109,7 +109,9 @@ que busca; y siete, del 4 dic, demuestran que el ordenamiento por mezcla
 ordena y que el camino cuadrático que quedó escrito como respaldo no corre en
 ningún estado; y nueve, también del 4 dic, especifican la transición entera
 sin estructuras de datos, aceptando y rechazando, y prueban que eso determina
-el resultado y el estado). Se entregó
+el resultado y el estado; y nueve más, del mismo día, son sobre contar los
+datos distintos de un bloque rechazado ordenándolos en vez de comparar cada
+uno contra los anteriores: da el mismo número). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
 9 y 10 del `README.md` y, punto por punto, en

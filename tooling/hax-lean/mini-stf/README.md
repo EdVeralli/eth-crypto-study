@@ -3649,5 +3649,36 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   mas que en la carpeta de trabajo, como toda primera vez). 311
    >   resultados, 16 axiomas, ninguno fuera de lo esperado. Salida 0.
    > - El clon queda sin cambios en lo versionado.
+   >
+   > Quinta nota del 4 dic 2026: **teorema 69: el bloque rechazado deja de
+   > contar cada dato contra los anteriores**
+   >
+   > - Era lo que quedaba de costo del hallazgo 2 de la revision: las
+   >   8.386.560 comparaciones de un bloque con 4096 datos distintos, que
+   >   se rechaza.
+   > - `contar_datos_distintos` ahora tiene dos caminos. `pasa_el_tope`
+   >   corta apenas los distintos pasan de ocho. Si no pasan, cuenta
+   >   `contar_buscando`, el lazo de antes. Si pasan: `ordenar_datos`
+   >   (mezcla, por el contenido del dato), `orden_de_datos_valido` y
+   >   `contar_corridas`. Si el chequeo dice que no, `contar_buscando`.
+   > - Medido, tres corridas: 14,5 ms -> 8,0 ms; ethlambda 7,8. Los bloques
+   >   validos, igual que antes.
+   > - `DAT.contar_datos_exacta` y `DAT.contar_datos_cualquiera`: los mismos
+   >   enunciados, vueltos a demostrar sobre la funcion nueva. Nada de lo
+   >   que se apoya en ellos cambio de enunciado.
+   > - No se demuestra que el ordenamiento ordena: se usa lo que el chequeo
+   >   comprueba. `DatoAntes` (transitivo, y nada va antes que si mismo) es
+   >   un paso de la prueba y no aparece en ningun enunciado final.
+   > - Nueve resultados, namespaces `NP6` y `DAT`. Un test nuevo: 20 tests.
+   >   Comparacion diferencial: 29 passed.
+   > - Build: `Build completed successfully (1758 jobs).` 320 resultados,
+   >   16 axiomas, ninguno nuevo. `ProofObligations.lean` 25753 lineas.
+   > - Controles negativos, nueve, todos fallan; el positivo pasa.
+   > - No se corrio `verificar.sh` sobre un clon limpio con esto.
+   > - Como se trabajo: el borrador se compilo contra el build viejo, con
+   >   las definiciones nuevas pegadas adentro del borrador. Asi cada
+   >   intento costo dos minutos y no un build entero. Cerro en cinco.
+   > - Un tropiezo: `fun h => by cases h, ?_` adentro de un constructor
+   >   anonimo. `cases` se come la coma. Va entre parentesis.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

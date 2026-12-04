@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 4 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y trescientos once resultados demostrados encima. Veinte son sobre la
+`sorry` y trescientos veinte resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -125,9 +125,11 @@ modelo en Lean de la especificación (`formal-leanSpec`, de NyxFoundation).
 Once, del 1 y del 3 dic, especifican `process_attestations` sin nombrar
 ninguna estructura de datos y prueban que eso determina el resultado. Nueve,
 del 4 dic, hacen lo mismo para la transición entera. Tres,
-del 3 dic, cierran la última hipótesis de esa comparación. Y diecinueve, del 2
-al 4 dic, son sobre el costo: qué camino corre al armar el mapa de votos, y
-que el cuadrático que quedó escrito no corre en ningún estado; con ellos se
+del 3 dic, cierran la última hipótesis de esa comparación. Y veintiocho, del 2
+al 4 dic, son sobre el costo: qué camino corre al armar el mapa de votos,
+que el cuadrático que quedó escrito no corre en ningún estado, y que contar
+los datos distintos de un bloque rechazado ordenándolos da el mismo número;
+con ellos se
 fue uno de los cuatro del 29 nov, que dejó de ser cierto. El detalle de todo
 esto está en el punto 10 de [Qué falta](#qué-falta). Los veintidós restantes
 cubren las siete
@@ -572,9 +574,11 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      cuando hay raíces pendientes repetidas sigue sin enunciado: ningún
      estado alcanzable las tiene, y lo cubren los tests y la comparación
      ejecutada. Y un bloque rechazado por traer demasiados datos distintos
-     sigue costando el doble que en ethlambda (14,5 ms contra 7,8): los
-     cuenta cada uno contra los anteriores, porque el error informa cuántos
-     son.
+     costaba el doble que en ethlambda (14,5 ms contra 7,8), porque el
+     error informa cuántos son y los contaba cada uno contra los
+     anteriores. Desde el 4 dic los ordena y cuenta dónde cambian (teorema
+     69, nueve resultados): tarda 8,0 ms, y está demostrado que el número
+     es el mismo.
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

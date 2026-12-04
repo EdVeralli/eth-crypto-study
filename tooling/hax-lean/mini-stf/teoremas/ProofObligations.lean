@@ -8311,9 +8311,9 @@ theorem contar_loop_total (n : Std.Usize)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (v0 : alloc.vec.Vec tipos.AttestationData) (hv0 : v0.val.length = 0) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.contar_datos_distintos_loop { start := 0#usize, «end» := n } atts v0
+    stf.contar_buscando_loop { start := 0#usize, «end» := n } atts v0
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.contar_datos_distintos_loop
+  unfold stf.contar_buscando_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) ×
               (alloc.vec.Vec tipos.AttestationData) =>
@@ -8328,7 +8328,7 @@ theorem contar_loop_total (n : Std.Usize)
     obtain ⟨hend, hle, hc⟩ := hinv
     simp only at hend hle hc
     subst hend
-    unfold stf.contar_datos_distintos_loop.body
+    unfold stf.contar_buscando_loop.body
     hax_mvcgen
     all_goals first
       | trivial
@@ -8337,11 +8337,12 @@ theorem contar_loop_total (n : Std.Usize)
       | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
       | (exfalso; scalar_tac)
 
-/-- Contar los datos distintos de un bloque no entra en panico. -/
-theorem contar_datos_total
+/-- Contar los datos distintos buscando cada uno entre los ya vistos no
+    entra en panico. -/
+theorem contar_buscando_total
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
-    ⦃ ⌜ True ⌝ ⦄ stf.contar_datos_distintos atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
-  unfold stf.contar_datos_distintos
+    ⦃ ⌜ True ⌝ ⦄ stf.contar_buscando atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.contar_buscando
   hax_mvcgen [contar_loop_total]
   all_goals first
     | trivial
@@ -9440,6 +9441,710 @@ theorem ordenar_indices_total (roots : ssz.SszList tipos.H256 262144#usize) :
     | omega
     | scalar_tac
 end
+
+/- ===========================================================================
+   Teorema 69, primera parte: contar los datos distintos ordenando no entra
+   en panico
+
+   `contar_datos_distintos` tiene dos caminos. `pasa_el_tope` busca cada dato
+   entre los ya vistos y corta apenas los distintos pasan de
+   `MAX_ATTESTATIONS_DATA`. Si no pasan, cuenta `contar_buscando`, que es el
+   lazo de siempre. Si pasan, el bloque se va a rechazar y hay que decir
+   cuantos son: ahi `ordenar_datos` ordena los indices por el contenido del
+   dato, `orden_de_datos_valido` revisa ese orden y `contar_corridas` cuenta
+   las posiciones donde el dato cambia. Si el chequeo dice que no, cuenta
+   `contar_buscando`.
+
+   Que se prueba aca:
+
+   - que ninguna de las piezas entra en panico, sin hipotesis:
+     `dato_antes`, `ordenar_datos`, `orden_de_datos_valido`,
+     `contar_corridas`, `pasa_el_tope` y `contar_buscando`;
+   - `orden_de_datos_valido_total`: si el chequeo dice que si, el orden esta
+     bien (`OrdenDatosBien`): los indices estan en rango, cada attestation
+     aparece, y cada dato va despues del anterior o es igual;
+   - `contar_datos_total`: `contar_datos_distintos` no entra en panico.
+
+   Lo que NO esta aca: que el ordenamiento ordena. No hace falta: lo que se
+   usa del orden es lo que el chequeo comprueba, y si el chequeo dice que no
+   se cuenta por el otro camino. Que el numero es el correcto es la segunda
+   parte, junto al teorema 40.
+   =========================================================================== -/
+
+/-- La desigualdad traducida de `AttestationData` devuelve, y devuelve lo
+    que devuelve. -/
+theorem ne_attdata_es (a b : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialEq.ne.default
+      tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b
+    ⦃ ⇓ r => ⌜ core.cmp.PartialEq.ne.default
+                 tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b
+                 = ok r ⌝ ⦄ := by
+  obtain ⟨b', hb, -⟩ := of_triple_total (attdata_eq_total a b)
+  have e : core.cmp.PartialEq.ne.default
+      tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b
+      = ok (decide (b' = false)) := by
+    unfold core.cmp.PartialEq.ne.default
+    show (do let b ← tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq a b
+             ok (decide (b = false))) = _
+    rw [hb]
+    rfl
+  exact triple_total_of ⟨_, e, e⟩
+
+theorem ne_attdata_total (a b : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialEq.ne.default
+      tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b
+    ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  obtain ⟨r, hr, -⟩ := of_triple_total (ne_attdata_es a b)
+  exact triple_total_of ⟨r, hr, trivial⟩
+
+section
+attribute [local spec] ne_default_total lt_default_total
+
+/-- Comparar dos datos por su contenido no entra en panico. -/
+theorem dato_antes_total (a b : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_antes a b ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.dato_antes
+  hax_mvcgen
+end
+
+theorem dato_antes_es (a b : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_antes a b
+    ⦃ ⇓ r => ⌜ stf.dato_antes a b = ok r ⌝ ⦄ := by
+  obtain ⟨r, hr, -⟩ := of_triple_total (dato_antes_total a b)
+  exact triple_total_of ⟨r, hr, hr⟩
+
+section
+attribute [local spec] ssz_get_total attdata_default_total
+
+theorem dato_en_cont (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.dato_en atts i
+    ⦃ ⇓ r => ⌜ ∀ a, atts.items.val[i.val]? = some a → r = a.data ⌝ ⦄ := by
+  unfold stf.dato_en
+  hax_mvcgen
+  all_goals simp_all
+end
+
+/-- `Vec::push`, con lo que deja: la lista de antes y el elemento nuevo. -/
+theorem push_cont_total {T : Type} (v : alloc.vec.Vec T) (x : T)
+    (h : v.val.length < Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ alloc.vec.Vec.push v x
+    ⦃ ⇓ r => ⌜ r.val = v.val ++ [x] ⌝ ⦄ := by
+  have hle : (v.val ++ [x]).length ≤ Usize.max := by simp; omega
+  refine triple_total_of ⟨⟨v.val ++ [x], hle⟩, ?_, rfl⟩
+  simp only [alloc.vec.Vec.push, rust_primitives.sequence.seq_push]
+  rw [dif_pos hle]
+  rfl
+
+section
+attribute [local spec] indice_en_total dato_en_total dato_antes_total
+
+theorem toma_izq_datos_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (a : alloc.vec.Vec Std.Usize) (i mid j hi : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.toma_izquierda_datos atts a i mid j hi
+    ⦃ ⇓ r => ⌜ (r = true → i.val < mid.val) ∧
+                (r = false → mid.val ≤ i.val ∨ j.val < hi.val) ⌝ ⦄ := by
+  unfold stf.toma_izquierda_datos
+  hax_mvcgen
+  all_goals first
+    | scalar_tac
+    | (left; scalar_tac)
+    | (right; scalar_tac)
+    | (refine ⟨?_, ?_⟩ <;> (try intro _) <;>
+        first | scalar_tac | (left; scalar_tac) | (right; scalar_tac))
+end
+
+section
+attribute [local spec] indice_en_total toma_izq_datos_total push_total
+
+theorem mezclar_datos_loop_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (a : alloc.vec.Vec Std.Usize) (lo mid hi : Std.Usize)
+    (s0 : alloc.vec.Vec Std.Usize)
+    (h1 : lo.val ≤ mid.val) (h2 : mid.val ≤ hi.val)
+    (h3 : s0.val.length + (hi.val - lo.val) ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.mezclar_datos_loop { start := lo, «end» := hi } atts a mid hi s0 lo mid
+    ⦃ ⇓ r => ⌜ r.val.length = s0.val.length + (hi.val - lo.val) ⌝ ⦄ := by
+  unfold stf.mezclar_datos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Std.Usize) ×
+              Std.Usize × Std.Usize =>
+       x.1.«end» = hi ∧ lo.val ≤ x.1.start.val ∧ x.1.start.val ≤ hi.val ∧
+       x.2.1.val.length = s0.val.length + (x.1.start.val - lo.val) ∧
+       x.2.2.1.val ≤ mid.val ∧ x.2.2.2.val ≤ hi.val ∧
+       x.2.2.1.val + x.2.2.2.val = mid.val + x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp <;> omega
+  · intro x hinv
+    obtain ⟨iter, s, i, j⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, ha, hb, hs, hi', hj, hij⟩ := hinv
+    simp only at hend ha hb hs hi' hj hij
+    subst hend
+    unfold stf.mezclar_datos_loop.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_, ?_, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+/-- `mezclar` no entra en panico y agrega `hi - lo` elementos. -/
+theorem mezclar_datos_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (a : alloc.vec.Vec Std.Usize) (lo mid hi : Std.Usize)
+    (s0 : alloc.vec.Vec Std.Usize)
+    (h1 : lo.val ≤ mid.val) (h2 : mid.val ≤ hi.val)
+    (h3 : s0.val.length + (hi.val - lo.val) ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ stf.mezclar_datos atts a lo mid hi s0
+    ⦃ ⇓ r => ⌜ r.val.length = s0.val.length + (hi.val - lo.val) ⌝ ⦄ :=
+  mezclar_datos_loop_total atts a lo mid hi s0 h1 h2 h3
+end
+
+theorem pasada_datos_loop_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (a : alloc.vec.Vec Std.Usize) (ancho n : Std.Usize) (h1 : 1 ≤ ancho.val)
+    (s0 : alloc.vec.Vec Std.Usize) (lo0 : Std.Usize)
+    (hlo : lo0.val ≤ n.val) (hs0 : s0.val.length = lo0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasada_datos_loop atts a ancho n s0 lo0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.pasada_datos_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (alloc.vec.Vec Std.Usize) × Std.Usize =>
+       x.2.val ≤ n.val ∧ x.1.val.length = x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => n.val - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨hlo, hs0⟩
+  · intro x hinv
+    obtain ⟨s, lo⟩ := x
+    obtain ⟨ha, hb⟩ := hinv
+    simp only at ha hb
+    unfold stf.pasada_datos_loop.body
+    hax_mvcgen [mezclar_datos_total]
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+section
+attribute [local spec] vec_len_total vec_new_total
+
+/-- Una pasada de mezclas no entra en panico y conserva el largo. -/
+theorem pasada_datos_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (a : alloc.vec.Vec Std.Usize) (ancho : Std.Usize) (h1 : 1 ≤ ancho.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasada_datos atts a ancho
+    ⦃ ⇓ r => ⌜ r.val.length = a.val.length ⌝ ⦄ := by
+  unfold stf.pasada_datos
+  hax_mvcgen [pasada_datos_loop_total]
+  all_goals first
+    | omega
+    | scalar_tac
+end
+
+section
+attribute [local spec] push_total
+
+theorem ordenar_datos_loop0_total (n : Std.Usize) (a0 : alloc.vec.Vec Std.Usize)
+    (h0 : a0.val.length = 0) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.ordenar_datos_loop0 { start := 0#usize, «end» := n } a0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.ordenar_datos_loop0
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Std.Usize) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.length = x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [h0]⟩
+  · intro x hinv
+    obtain ⟨iter, a⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl⟩ := hinv
+    simp only at hend hle hl
+    subst hend
+    unfold stf.ordenar_datos_loop0.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+end
+
+theorem ordenar_datos_loop1_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (n : Std.Usize) (a0 : alloc.vec.Vec Std.Usize) (w0 : Std.Usize)
+    (h0 : a0.val.length = n.val) (hw : 1 ≤ w0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.ordenar_datos_loop1 atts n a0 w0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.ordenar_datos_loop1
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (alloc.vec.Vec Std.Usize) × Std.Usize =>
+       x.1.val.length = n.val ∧ 1 ≤ x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => n.val - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨h0, hw⟩
+  · intro x hinv
+    obtain ⟨a, w⟩ := x
+    obtain ⟨ha, hb⟩ := hinv
+    simp only at ha hb
+    unfold stf.ordenar_datos_loop1.body
+    hax_mvcgen [pasada_datos_total]
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+section
+attribute [local spec] ssz_len_total vec_new_total
+
+/-- Ordenar los indices no entra en panico, y devuelve tantos indices como
+    datos hay. -/
+theorem ordenar_datos_total (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.ordenar_datos atts
+    ⦃ ⇓ r => ⌜ r.val.length = atts.items.val.length ⌝ ⦄ := by
+  unfold stf.ordenar_datos
+  hax_mvcgen [ordenar_datos_loop0_total, ordenar_datos_loop1_total]
+  all_goals first
+    | omega
+    | scalar_tac
+end
+
+/- El verificador del orden de los datos. -/
+
+theorem sin_marca_mas_uno (l : List Bool) (h : ∀ i : Nat, l[i]? ≠ some true) :
+    ∀ i : Nat, (l ++ [false])[i]? ≠ some true := by
+  intro i hi
+  have hm : true ∈ l ++ [false] := List.mem_of_getElem? hi
+  rcases List.mem_append.mp hm with h1 | h1
+  · obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp h1
+    exact h j hj
+  · simp at h1
+
+section
+attribute [local spec] push_cont_total
+
+theorem orden_datos_loop0_total (n : Std.Usize) (v0 : alloc.vec.Vec Bool)
+    (h0 : v0.val = []) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_de_datos_valido_loop0 { start := 0#usize, «end» := n } v0
+    ⦃ ⇓ r => ⌜ ∀ i : Nat, r.val[i]? ≠ some true ⌝ ⦄ := by
+  unfold stf.orden_de_datos_valido_loop0
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Bool) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.length = x.1.start.val ∧
+       ∀ i : Nat, x.2.val[i]? ≠ some true)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [h0], by simp [h0]⟩
+  · intro x hinv
+    obtain ⟨iter, a⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl, hsin⟩ := hinv
+    simp only at hend hle hl hsin
+    subst hend
+    unfold stf.orden_de_datos_valido_loop0.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (exfalso; scalar_tac)
+      | (rename_i hlt s hs v1 hv1
+         refine ⟨⟨trivial, by scalar_tac, ?_, ?_⟩, Or.inl (by scalar_tac)⟩
+         · rw [hv1, List.length_append]
+           simp
+           scalar_tac
+         · rw [hv1]
+           exact sin_marca_mas_uno a.val hsin)
+      | exact hsin
+end
+
+section
+attribute [local spec] indice_en_total marcar_visto_total
+
+theorem orden_datos_loop1_total (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize)
+    (ok0 : Bool) (v0 : alloc.vec.Vec Bool)
+    (h0 : ∀ i : Nat, v0.val[i]? ≠ some true) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_de_datos_valido_loop1 { start := 0#usize, «end» := n } orden n ok0 v0
+    ⦃ ⇓ r => ⌜ (r.1 = true → ok0 = true ∧
+                  ∀ k, k < n.val → indiceDe orden.val k < n.val) ∧
+                ∀ i : Nat, r.2.val[i]? = some true →
+                  ∃ k, k < n.val ∧ indiceDe orden.val k = i ⌝ ⦄ := by
+  unfold stf.orden_de_datos_valido_loop1
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Bool × (alloc.vec.Vec Bool) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       (x.2.1 = true → ok0 = true ∧
+         ∀ k, k < x.1.start.val → indiceDe orden.val k < n.val) ∧
+       ∀ i : Nat, x.2.2.val[i]? = some true →
+         ∃ k, k < x.1.start.val ∧ indiceDe orden.val k = i)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, fun h => ⟨h, ?_⟩, ?_⟩
+    · intro k hk
+      simp at hk
+    · intro i hi
+      exact absurd hi (h0 i)
+  · intro x hinv
+    obtain ⟨iter, eo, vis⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hinv, hmar⟩ := hinv
+    simp only at hend hle hinv hmar
+    subst hend
+    unfold stf.orden_de_datos_valido_loop1.body
+    hax_mvcgen
+    -- 1. El indice se sale de rango: la bandera se apaga.
+    · rename_i hlt s hs i hige hi
+      refine ⟨⟨trivial, by scalar_tac, (fun h => by cases h), ?_⟩, Or.inl (by scalar_tac)⟩
+      intro j hj
+      obtain ⟨k, hk, ek⟩ := hmar j hj
+      exact ⟨k, by scalar_tac, ek⟩
+    -- 2. Indice en rango: se marca.
+    · rename_i hlt s hs i hige hi vis1 hvis1
+      have hin : i.val < hasta.val := by scalar_tac
+      refine ⟨⟨trivial, by scalar_tac, fun heo => ?_, ?_⟩, Or.inl (by scalar_tac)⟩
+      · obtain ⟨h0', hA⟩ := hinv heo
+        refine ⟨h0', ?_⟩
+        intro k hk
+        by_cases hkd : k < desde.val
+        · exact hA k hkd
+        · have e : k = desde.val := by scalar_tac
+          rw [e, ← hi]
+          exact hin
+      · intro j hj
+        rw [hvis1, List.getElem?_set] at hj
+        by_cases hij : i.val = j
+        · exact ⟨desde.val, by scalar_tac, by rw [← hi]; exact hij⟩
+        · rw [if_neg hij] at hj
+          obtain ⟨k, hk, ek⟩ := hmar j hj
+          exact ⟨k, by scalar_tac, ek⟩
+    -- 3. Se recorrieron todos.
+    · rename_i hge
+      have e : desde.val = hasta.val := by scalar_tac
+      refine ⟨fun heo => ?_, ?_⟩
+      · obtain ⟨h0', hA⟩ := hinv heo
+        exact ⟨h0', fun k hk => hA k (by omega)⟩
+      · intro j hj
+        obtain ⟨k, hk, ek⟩ := hmar j hj
+        exact ⟨k, by omega, ek⟩
+end
+
+section
+attribute [local spec] visto_en_total
+
+theorem orden_datos_loop2_total (n : Std.Usize) (ok0 : Bool)
+    (vis : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_de_datos_valido_loop2 { start := 0#usize, «end» := n } ok0 vis
+    ⦃ ⇓ r => ⌜ r = true → ok0 = true ∧
+                ∀ i, i < n.val → vis.val[i]? = some true ⌝ ⦄ := by
+  unfold stf.orden_de_datos_valido_loop2
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Bool =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       (x.2 = true → ok0 = true ∧
+         ∀ i, i < x.1.start.val → vis.val[i]? = some true))
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, fun h => ⟨h, ?_⟩⟩
+    intro i hi
+    simp at hi
+  · intro x hinv
+    obtain ⟨iter, eo⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hinv⟩ := hinv
+    simp only at hend hle hinv
+    subst hend
+    unfold stf.orden_de_datos_valido_loop2.body
+    hax_mvcgen
+    -- 1. Esta marcado: uno mas.
+    · rename_i hlt s hs b hbt hb
+      refine ⟨⟨trivial, by scalar_tac, fun heo => ?_⟩, Or.inl (by scalar_tac)⟩
+      obtain ⟨h0', hA⟩ := hinv heo
+      refine ⟨h0', ?_⟩
+      intro i hi
+      by_cases hid : i < desde.val
+      · exact hA i hid
+      · have e : i = desde.val := by scalar_tac
+        rw [e]
+        exact hb.mp hbt
+    -- 2. No esta marcado: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 3. Se recorrieron todos.
+    · rename_i hge
+      show eo = true → _
+      intro heo
+      obtain ⟨h0', hA⟩ := hinv heo
+      exact ⟨h0', fun i hi => hA i (by scalar_tac)⟩
+end
+
+/-- Un par mas en orden: el paso del cuarto lazo de `orden_de_datos_valido`
+    cuando no apaga la bandera. -/
+theorem paso_datos_en_orden (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) (ok0 eo : Bool) (desde s p i0 i1 : Std.Usize)
+    (x0 y0 : tipos.AttestationData)
+    (hinv : eo = true → ok0 = true ∧
+      ∀ k, 1 ≤ k → k < desde.val → ∀ a b,
+        atts.items.val[indiceDe orden.val (k - 1)]? = some a →
+        atts.items.val[indiceDe orden.val k]? = some b →
+        (stf.dato_antes a.data b.data = ok true ∨
+         core.cmp.PartialEq.ne.default
+           tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a.data b.data
+           = ok false))
+    (hs : s.val = desde.val + 1) (hp : p.val = desde.val - (1#usize).val)
+    (hi0 : i0.val = indiceDe orden.val p.val)
+    (hi1 : i1.val = indiceDe orden.val desde.val)
+    (hx0 : ∀ a, atts.items.val[i0.val]? = some a → x0 = a.data)
+    (hy0 : ∀ a, atts.items.val[i1.val]? = some a → y0 = a.data)
+    (hpar : stf.dato_antes x0 y0 = ok true ∨
+         core.cmp.PartialEq.ne.default
+           tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData x0 y0
+           = ok false) :
+    eo = true → ok0 = true ∧
+      ∀ k, 1 ≤ k → k < s.val → ∀ a b,
+        atts.items.val[indiceDe orden.val (k - 1)]? = some a →
+        atts.items.val[indiceDe orden.val k]? = some b →
+        (stf.dato_antes a.data b.data = ok true ∨
+         core.cmp.PartialEq.ne.default
+           tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a.data b.data
+           = ok false) := by
+  intro heo
+  obtain ⟨h0, hA⟩ := hinv heo
+  refine ⟨h0, ?_⟩
+  intro k hk1 hk a b ha hb
+  by_cases hkd : k < desde.val
+  · exact hA k hk1 hkd a b ha hb
+  · have e : k = desde.val := by omega
+    have ep : p.val = k - 1 := by rw [e]; scalar_tac
+    rw [← ep, ← hi0] at ha
+    rw [e, ← hi1] at hb
+    have ex := hx0 a ha
+    have ey := hy0 b hb
+    rw [← ex, ← ey]
+    exact hpar
+
+section
+attribute [local spec] indice_en_total dato_en_cont dato_antes_es ne_attdata_es
+
+theorem orden_datos_loop3_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize) (ok0 : Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_de_datos_valido_loop3 { start := 1#usize, «end» := n } atts orden ok0
+    ⦃ ⇓ r => ⌜ r = true → ok0 = true ∧
+        ∀ k, 1 ≤ k → k < n.val → ∀ a b,
+          atts.items.val[indiceDe orden.val (k - 1)]? = some a →
+          atts.items.val[indiceDe orden.val k]? = some b →
+          (stf.dato_antes a.data b.data = ok true ∨
+           core.cmp.PartialEq.ne.default
+             tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a.data b.data
+             = ok false) ⌝ ⦄ := by
+  unfold stf.orden_de_datos_valido_loop3
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Bool =>
+       x.1.«end» = n ∧ 1 ≤ x.1.start.val ∧
+       (x.2 = true → ok0 = true ∧
+         ∀ k, 1 ≤ k → k < x.1.start.val → ∀ a b,
+           atts.items.val[indiceDe orden.val (k - 1)]? = some a →
+           atts.items.val[indiceDe orden.val k]? = some b →
+           (stf.dato_antes a.data b.data = ok true ∨
+            core.cmp.PartialEq.ne.default
+              tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a.data b.data
+              = ok false)))
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, fun h => ⟨h, ?_⟩⟩
+    intro k hk1 hk
+    simp at hk
+    omega
+  · intro x hinv
+    obtain ⟨iter, eo⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, h1, hinv⟩ := hinv
+    simp only at hend h1 hinv
+    subst hend
+    unfold stf.orden_de_datos_valido_loop3.body
+    hax_mvcgen
+    -- 1. El anterior va antes: un par mas.
+    · rename_i hlt s hs p hp hp1 i0 hi0 x0 hx0 i1 hi1 y0 hy0 b hbt hbl
+      exact ⟨⟨trivial, by scalar_tac,
+        paso_datos_en_orden atts orden ok0 eo desde s p i0 i1 x0 y0 hinv hs hp hi0 hi1
+          hx0 hy0 (Or.inl (by rw [hbl, hbt]))⟩, Or.inl (by scalar_tac)⟩
+    -- 2. No va antes y son distintos: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 3. No va antes y son iguales: un par mas.
+    · rename_i hlt s hs p hp hp1 i0 hi0 x0 hx0 i1 hi1 y0 hy0 b hbf hbl b1 hb1f hb1
+      have eb1 : b1 = false := by cases b1 <;> simp_all
+      exact ⟨⟨trivial, by scalar_tac,
+        paso_datos_en_orden atts orden ok0 eo desde s p i0 i1 x0 y0 hinv hs hp hi0 hi1
+          hx0 hy0 (Or.inr (by rw [hb1, eb1]))⟩, Or.inl (by scalar_tac)⟩
+    -- 4. `k - 1` no desborda: `k` empieza en 1.
+    · exfalso
+      scalar_tac
+    -- 5. Se recorrieron todos.
+    · rename_i hge
+      show eo = true → _
+      intro heo
+      obtain ⟨h0, hA⟩ := hinv heo
+      exact ⟨h0, fun k hk1 hk => hA k hk1 (by omega)⟩
+end
+
+/-- Lo que `orden_de_datos_valido` comprueba de un orden de indices: que
+    todos los indices estan en rango, que cada attestation aparece, y que
+    recorridos en ese orden cada dato va despues del anterior o es igual. -/
+def OrdenDatosBien (items : List tipos.AggregatedAttestation) (o : List Std.Usize) :
+    Prop :=
+  (∀ k, k < items.length → indiceDe o k < items.length) ∧
+  (∀ i, i < items.length → ∃ k, k < items.length ∧ indiceDe o k = i) ∧
+  ∀ k, 1 ≤ k → k < items.length → ∀ a b,
+    items[indiceDe o (k - 1)]? = some a → items[indiceDe o k]? = some b →
+    (stf.dato_antes a.data b.data = ok true ∨
+     core.cmp.PartialEq.ne.default
+       tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a.data b.data
+       = ok false)
+
+section
+attribute [local spec] ssz_len_total vec_len_total vec_new_total
+
+/-- **`orden_de_datos_valido` no entra en panico, y si dice que si, el orden
+    esta bien.** -/
+theorem orden_de_datos_valido_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.orden_de_datos_valido atts orden
+    ⦃ ⇓ r => ⌜ r = true → OrdenDatosBien atts.items.val orden.val ⌝ ⦄ := by
+  unfold stf.orden_de_datos_valido
+  hax_mvcgen [orden_datos_loop0_total, orden_datos_loop1_total,
+    orden_datos_loop2_total, orden_datos_loop3_total]
+  · rename_i n hn i hi v hv
+    exact List.eq_nil_of_length_eq_zero hv
+  · rename_i n hn i hi v hv v1 hv1 r1 hr1 b2 hb2 b3 hb3 hr
+    obtain ⟨hb2t, hC⟩ := hb3 hr
+    obtain ⟨hb1t, hM⟩ := hb2 hb2t
+    obtain ⟨hdec, hA⟩ := hr1.1 hb1t
+    refine ⟨?_, ?_, ?_⟩
+    · rw [← hn]
+      exact hA
+    · rw [← hn]
+      intro j hj
+      exact hr1.2 j (hM j hj)
+    · rw [← hn]
+      exact hC
+end
+
+section
+attribute [local spec] indice_en_total dato_en_total ne_attdata_total
+
+theorem contar_corridas_loop_total (n : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.contar_corridas_loop { start := 0#usize, «end» := n } atts orden 0#usize
+    ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.contar_corridas_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val ≤ x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp⟩
+  · intro x hinv
+    obtain ⟨iter, c⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc⟩ := hinv
+    simp only at hend hle hc
+    subst hend
+    unfold stf.contar_corridas_loop.body
+    hax_mvcgen
+    all_goals first
+      | trivial
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+
+section
+attribute [local spec] ssz_len_total
+
+/-- Contar las corridas no entra en panico. -/
+theorem contar_corridas_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.contar_corridas atts orden ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.contar_corridas
+  hax_mvcgen [contar_corridas_loop_total]
+end
+end
+
+section
+attribute [local spec] dato_en_total dato_visto_loop_total push_total ssz_len_total
+  vec_new_total vec_len_total
+
+theorem pasa_el_tope_loop_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (n : Std.Usize)
+    (v0 : alloc.vec.Vec tipos.AttestationData) (i0 : Std.Usize)
+    (hv0 : v0.val.length ≤ i0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasa_el_tope_loop atts n v0 i0 ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.pasa_el_tope_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (alloc.vec.Vec tipos.AttestationData) × Std.Usize =>
+       x.1.val.length ≤ x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => n.val - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact hv0
+  · intro x hinv
+    obtain ⟨vistos, i⟩ := x
+    simp only at hinv
+    unfold stf.pasa_el_tope_loop.body
+    hax_mvcgen
+    all_goals first
+      | trivial
+      | omega
+      | scalar_tac
+      | (refine ⟨?_, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+
+/-- Preguntar si los datos distintos pasan el tope no entra en panico. -/
+theorem pasa_el_tope_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasa_el_tope atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.pasa_el_tope
+  hax_mvcgen [pasa_el_tope_loop_total]
+  all_goals first
+    | trivial
+    | omega
+    | scalar_tac
+    | simp_all
+end
+
+/-- Contar los datos distintos de un bloque no entra en panico. -/
+theorem contar_datos_total
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.contar_datos_distintos atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  unfold stf.contar_datos_distintos
+  hax_mvcgen [pasa_el_tope_total, ordenar_datos_total, orden_de_datos_valido_total,
+    contar_corridas_total, contar_buscando_total]
 
 section
 attribute [local spec] vec_len_total clave_menor_que_total clave_es_total push_total
@@ -18033,10 +18738,10 @@ theorem contar_loop_exacta (n : Std.Usize)
     (v0 : alloc.vec.Vec tipos.AttestationData) (hv0 : v0.val = [])
     (hn : n.val ≤ atts.items.val.length) :
     ⦃ ⌜ True ⌝ ⦄
-    stf.contar_datos_distintos_loop { start := 0#usize, «end» := n } atts v0
+    stf.contar_buscando_loop { start := 0#usize, «end» := n } atts v0
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ r.val.Nodup ∧ ∀ d, d ∈ r.val ↔ d ∈ (datosDe atts).take n.val ⌝) ⦄ := by
-  unfold stf.contar_datos_distintos_loop
+  unfold stf.contar_buscando_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) ×
               (alloc.vec.Vec tipos.AttestationData) =>
@@ -18053,7 +18758,7 @@ theorem contar_loop_exacta (n : Std.Usize)
     obtain ⟨hend, hle, hnd, hmem⟩ := hinv
     simp only at hend hle hnd hmem
     subst hend
-    unfold stf.contar_datos_distintos_loop.body
+    unfold stf.contar_buscando_loop.body
     hax_mvcgen
     all_goals try (refine ⟨?_, Or.inr ?_⟩)
     all_goals try first
@@ -18118,15 +18823,15 @@ theorem contar_loop_exacta (n : Std.Usize)
       exact ⟨hnd, hmem⟩
 end
 
-/-- `contar_datos_distintos`, exacta: devuelve la cantidad de datos distintos
-    del bloque. Dicho sin contar: hay una lista sin repetidos con exactamente
+/-- `contar_buscando`, exacta: devuelve la cantidad de datos distintos del
+    bloque. Dicho sin contar: hay una lista sin repetidos con exactamente
     los datos del bloque, y lo que devuelve es su largo. -/
-theorem contar_datos_exacta
+theorem contar_buscando_exacta
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (c : Std.Usize)
-    (h : stf.contar_datos_distintos atts = ok c) :
+    (h : stf.contar_buscando atts = ok c) :
     ∃ vistos : List tipos.AttestationData,
       vistos.Nodup ∧ (∀ d, d ∈ vistos ↔ d ∈ datosDe atts) ∧ c.val = vistos.length := by
-  unfold stf.contar_datos_distintos at h
+  unfold stf.contar_buscando at h
   obtain ⟨v0, hv0, h⟩ := bind_da_ok h
   obtain ⟨n, hn, h⟩ := bind_da_ok h
   obtain ⟨v1, hv1, h⟩ := bind_da_ok h
@@ -18140,6 +18845,503 @@ theorem contar_datos_exacta
   rw [hmem d, en]
   have hl : (datosDe atts).length = atts.items.val.length := by simp [datosDe]
   rw [List.take_of_length_le (by omega)]
+
+/- ---------------------------------------------------------------------------
+   Teorema 69, segunda parte: contar ordenando da el mismo numero
+
+   `contar_datos_distintos` cuenta por dos caminos (ver la primera parte,
+   junto al teorema 19). Aca se prueba que por los dos devuelve lo que dice
+   el teorema 40: el largo de una lista sin repetidos con exactamente los
+   datos del bloque. El enunciado de `contar_datos_exacta` es el de antes,
+   palabra por palabra; lo que cambio es la funcion.
+
+   Como. Si el chequeo del orden dijo que si, recorridos en ese orden cada
+   dato va despues del anterior o es igual (`dato_antes_da` lleva la
+   respuesta de `dato_antes` a un orden `DatoAntes` que es transitivo y en
+   el que nada va antes que si mismo, `datoAntes_estricto`). Con eso dos
+   datos iguales no pueden estar separados por uno distinto, y las corridas
+   son los datos distintos (`corridas_nodup`). El orden `DatoAntes` no
+   aparece en ningun enunciado final: es un paso de la prueba.
+   --------------------------------------------------------------------------- -/
+
+/-- La desigualdad traducida de `AttestationData` es la desigualdad. -/
+theorem ne_attdata_exacta (a b : tipos.AttestationData) (r : Bool)
+    (h : core.cmp.PartialEq.ne.default
+           tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b = ok r) :
+    r = true ↔ a ≠ b := by
+  unfold core.cmp.PartialEq.ne.default at h
+  have h' : (do let e ← tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData.eq a b
+                ok (decide (e = false))) = ok r := h
+  obtain ⟨e, he, h2⟩ := bind_da_ok h'
+  have hiff := attdata_eq_iff a b e he
+  simp only [RustM.ok.injEq] at h2
+  subst h2
+  constructor
+  · intro hd hab
+    have ht : e = true := hiff.mpr hab
+    simp [ht] at hd
+  · intro hne
+    cases e with
+    | false => simp
+    | true => exact absurd (hiff.mp rfl) hne
+
+theorem ne_attdata_exacta_spec (a b : tipos.AttestationData) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialEq.ne.default
+      tipos.AttestationData.Insts.CoreCmpPartialEqAttestationData a b
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ↔ a ≠ b ⌝) ⦄ :=
+  triple_mayThrow_of (fun r h => ne_attdata_exacta a b r h)
+
+/- El orden con el que se ordenan los datos. No aparece en el enunciado de
+   `contar_datos_exacta`: es un paso de la prueba. Lo unico que se usa de el
+   es que es transitivo y que ningun dato va antes que si mismo. -/
+
+/-- Comparar primero por `f` con `r`, y si empata por `T`. -/
+def Lex {D α : Type} (f : D → α) (r : α → α → Prop) (T : D → D → Prop) (a b : D) :
+    Prop :=
+  r (f a) (f b) ∨ (f a = f b ∧ T a b)
+
+/-- Transitiva y sin que nada vaya antes que si mismo. -/
+def Estricto {D : Type} (T : D → D → Prop) : Prop :=
+  (∀ a b c, T a b → T b c → T a c) ∧ ∀ a, ¬ T a a
+
+theorem lex_estricto {D α : Type} (f : D → α) (r : α → α → Prop) (T : D → D → Prop)
+    (hr : Estricto r) (hT : Estricto T) : Estricto (Lex f r T) := by
+  refine ⟨?_, ?_⟩
+  · intro a b c h1 h2
+    rcases h1 with h1 | ⟨e1, t1⟩
+    · rcases h2 with h2 | ⟨e2, t2⟩
+      · exact Or.inl (hr.1 _ _ _ h1 h2)
+      · exact Or.inl (e2 ▸ h1)
+    · rcases h2 with h2 | ⟨e2, t2⟩
+      · exact Or.inl (e1 ▸ h2)
+      · exact Or.inr ⟨e1.trans e2, hT.1 _ _ _ t1 t2⟩
+  · intro a h
+    rcases h with h | ⟨-, t⟩
+    · exact hr.2 _ h
+    · exact hT.2 _ t
+
+theorem nat_estricto : Estricto (fun a b : Nat => a < b) :=
+  ⟨fun _ _ _ h1 h2 => Nat.lt_trans h1 h2, fun a => Nat.lt_irrefl a⟩
+
+theorem menor_estricto : Estricto ORD.Menor :=
+  ⟨fun _ _ _ h1 h2 => RZ.menor_trans h1 h2, fun a => RZ.menor_irrefl a⟩
+
+/-- El orden de los datos: por slot, despues por los slots de `head`,
+    `target` y `source`, y despues por sus raices. -/
+def DatoAntes : tipos.AttestationData → tipos.AttestationData → Prop :=
+  Lex (fun d => d.slot.val) (fun a b : Nat => a < b)
+  (Lex (fun d => d.head.slot.val) (fun a b : Nat => a < b)
+  (Lex (fun d => d.target.slot.val) (fun a b : Nat => a < b)
+  (Lex (fun d => d.source.slot.val) (fun a b : Nat => a < b)
+  (Lex (fun d => d.head.root) ORD.Menor
+  (Lex (fun d => d.target.root) ORD.Menor
+  (fun a b => ORD.Menor a.source.root b.source.root))))))
+
+theorem datoAntes_estricto : Estricto DatoAntes :=
+  lex_estricto _ _ _ nat_estricto
+  (lex_estricto _ _ _ nat_estricto
+  (lex_estricto _ _ _ nat_estricto
+  (lex_estricto _ _ _ nat_estricto
+  (lex_estricto _ _ _ menor_estricto
+  (lex_estricto _ _ _ menor_estricto
+  ⟨fun _ _ _ h1 h2 => RZ.menor_trans h1 h2, fun _ => RZ.menor_irrefl _⟩)))))
+
+/-- Si `dato_antes` dice que si, el primero va antes en ese orden. -/
+theorem dato_antes_da (a b : tipos.AttestationData)
+    (h : stf.dato_antes a b = ok true) : DatoAntes a b := by
+  unfold stf.dato_antes at h
+  simp only [DatoAntes, Lex]
+  by_cases c1 : a.slot = b.slot
+  · rw [if_neg (by simp [c1])] at h
+    refine Or.inr ⟨by rw [c1], ?_⟩
+    by_cases c2 : a.head.slot = b.head.slot
+    · rw [if_neg (by simp [c2])] at h
+      refine Or.inr ⟨by rw [c2], ?_⟩
+      by_cases c3 : a.target.slot = b.target.slot
+      · rw [if_neg (by simp [c3])] at h
+        refine Or.inr ⟨by rw [c3], ?_⟩
+        by_cases c4 : a.source.slot = b.source.slot
+        · rw [if_neg (by simp [c4])] at h
+          refine Or.inr ⟨by rw [c4], ?_⟩
+          obtain ⟨b1, hb1, h⟩ := bind_da_ok h
+          have e1 := MVX.ne_h256_exacta _ _ b1 hb1
+          cases b1 with
+          | true =>
+            simp only [↓reduceIte] at h
+            exact Or.inl ((ORD.comparacion_es_lexicografica _ _ true h).mp rfl)
+          | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte] at h
+            have er1 : a.head.root = b.head.root := by
+              by_contra hne
+              exact Bool.false_ne_true (e1.mpr hne)
+            refine Or.inr ⟨er1, ?_⟩
+            obtain ⟨b2, hb2, h⟩ := bind_da_ok h
+            have e2 := MVX.ne_h256_exacta _ _ b2 hb2
+            cases b2 with
+            | true =>
+              simp only [↓reduceIte] at h
+              exact Or.inl ((ORD.comparacion_es_lexicografica _ _ true h).mp rfl)
+            | false =>
+              simp only [Bool.false_eq_true, ↓reduceIte] at h
+              have er2 : a.target.root = b.target.root := by
+                by_contra hne
+                exact Bool.false_ne_true (e2.mpr hne)
+              exact Or.inr ⟨er2, (ORD.comparacion_es_lexicografica _ _ true h).mp rfl⟩
+        · rw [if_pos (by simpa using c4)] at h
+          simp only [RustM.ok.injEq, decide_eq_true_eq] at h
+          exact Or.inl (by scalar_tac)
+      · rw [if_pos (by simpa using c3)] at h
+        simp only [RustM.ok.injEq, decide_eq_true_eq] at h
+        exact Or.inl (by scalar_tac)
+    · rw [if_pos (by simpa using c2)] at h
+      simp only [RustM.ok.injEq, decide_eq_true_eq] at h
+      exact Or.inl (by scalar_tac)
+  · rw [if_pos (by simpa using c1)] at h
+    simp only [RustM.ok.injEq, decide_eq_true_eq] at h
+    exact Or.inl (by scalar_tac)
+
+/- Contar corridas. `corr D k` es cuantas posiciones `j < k` empiezan una
+   corrida: la primera, y cada una cuyo dato difiere del anterior. -/
+
+open Classical in
+/-- Cuantas corridas empiezan antes de la posicion `k`. -/
+noncomputable def corr {β : Type} (D : Nat → β) : Nat → Nat
+  | 0 => 0
+  | k + 1 => corr D k + (if k = 0 ∨ D (k - 1) ≠ D k then 1 else 0)
+
+theorem corr_si {β : Type} (D : Nat → β) (k : Nat) (h : k = 0 ∨ D (k - 1) ≠ D k) :
+    corr D (k + 1) = corr D k + 1 := by
+  rw [corr, if_pos h]
+
+theorem corr_no {β : Type} (D : Nat → β) (k : Nat) (h : ¬ (k = 0 ∨ D (k - 1) ≠ D k)) :
+    corr D (k + 1) = corr D k := by
+  rw [corr, if_neg h]
+  rfl
+
+/-- **Si cada elemento va despues del anterior o es igual, las corridas son
+    los elementos distintos.** Hay una lista sin repetidos con exactamente los
+    primeros `k` elementos, y su largo es la cantidad de corridas. -/
+theorem corridas_nodup {β : Type} (D : Nat → β) (R : β → β → Prop)
+    (hR : Estricto R) (n : Nat)
+    (hch : ∀ j, 1 ≤ j → j < n → R (D (j - 1)) (D j) ∨ D (j - 1) = D j) :
+    ∀ k, k ≤ n → ∃ l : List β, l.Nodup ∧ (∀ d, d ∈ l ↔ ∃ j, j < k ∧ D j = d) ∧
+      l.length = corr D k ∧
+      (∀ d, d ∈ l → 1 ≤ k → d = D (k - 1) ∨ R d (D (k - 1))) := by
+  intro k
+  induction k with
+  | zero =>
+    intro _
+    exact ⟨[], List.nodup_nil, by simp, rfl, by simp⟩
+  | succ k ih =>
+    intro hk
+    obtain ⟨l, hnd, hmem, hlen, hult⟩ := ih (by omega)
+    by_cases h0 : k = 0
+    · subst h0
+      refine ⟨[D 0], List.nodup_singleton _, ?_, ?_, ?_⟩
+      · intro d
+        rw [List.mem_singleton]
+        constructor
+        · intro h
+          exact ⟨0, by omega, h.symm⟩
+        · rintro ⟨j, hj, e⟩
+          have hj0 : j = 0 := by omega
+          rw [← e, hj0]
+      · rw [corr_si D 0 (Or.inl rfl)]
+        rfl
+      · intro d hd _
+        exact Or.inl (List.mem_singleton.mp hd)
+    · have hk1 : 1 ≤ k := by omega
+      rcases hch k hk1 (by omega) with hRk | hE
+      · have hne : D (k - 1) ≠ D k := by
+          intro e
+          rw [e] at hRk
+          exact hR.2 _ hRk
+        have hno : D k ∉ l := by
+          intro hin
+          rcases hult (D k) hin hk1 with e | r
+          · exact hne e.symm
+          · exact hR.2 _ (hR.1 _ _ _ r hRk)
+        refine ⟨l ++ [D k], ?_, ?_, ?_, ?_⟩
+        · refine List.nodup_append.mpr ⟨hnd, List.nodup_singleton _, ?_⟩
+          intro x hx y hy
+          have e : y = D k := by simpa using hy
+          rw [e]
+          intro hxy
+          exact hno (hxy ▸ hx)
+        · intro d
+          rw [List.mem_append, List.mem_singleton, hmem]
+          constructor
+          · rintro (⟨j, hj, e⟩ | e)
+            · exact ⟨j, by omega, e⟩
+            · exact ⟨k, by omega, e.symm⟩
+          · rintro ⟨j, hj, e⟩
+            by_cases hjk : j < k
+            · exact Or.inl ⟨j, hjk, e⟩
+            · have hjk' : j = k := by omega
+              rw [hjk'] at e
+              exact Or.inr e.symm
+        · rw [List.length_append, hlen, corr_si D k (Or.inr hne)]
+          rfl
+        · intro d hd _
+          rw [Nat.add_sub_cancel]
+          rcases List.mem_append.mp hd with h | h
+          · rcases hult d h hk1 with e | r
+            · right
+              rw [e]
+              exact hRk
+            · right
+              exact hR.1 _ _ _ r hRk
+          · left
+            exact List.mem_singleton.mp h
+      · refine ⟨l, hnd, ?_, ?_, ?_⟩
+        · intro d
+          rw [hmem]
+          constructor
+          · rintro ⟨j, hj, e⟩
+            exact ⟨j, by omega, e⟩
+          · rintro ⟨j, hj, e⟩
+            by_cases hjk : j < k
+            · exact ⟨j, hjk, e⟩
+            · have hjk' : j = k := by omega
+              rw [hjk'] at e
+              exact ⟨k - 1, by omega, hE.trans e⟩
+        · rw [hlen, corr_no D k]
+          intro h
+          rcases h with h | h
+          · exact h0 h
+          · exact h hE
+        · intro d hd _
+          rw [Nat.add_sub_cancel]
+          rcases hult d hd hk1 with e | r
+          · left
+            rw [e]
+            exact hE
+          · right
+            rw [← hE]
+            exact r
+
+/-- El dato que hay en la posicion `k` del orden, si el indice existe. -/
+def datoOrd (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (o : List Std.Usize) (k : Nat) : Option tipos.AttestationData :=
+  (datosDe atts)[NP6.indiceDe o k]?
+
+theorem datoOrd_some (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (o : List Std.Usize) (k : Nat) (i : Std.Usize) (x : tipos.AttestationData)
+    (hi : i.val = NP6.indiceDe o k)
+    (hr : NP6.indiceDe o k < atts.items.val.length)
+    (hx : ∀ a, atts.items.val[i.val]? = some a → x = a.data) :
+    datoOrd atts o k = some x := by
+  unfold datoOrd datosDe
+  rw [← hi] at hr ⊢
+  have ha := List.getElem?_eq_getElem hr
+  rw [List.getElem?_map, ha, hx _ ha]
+  rfl
+
+section
+attribute [local spec] NP6.indice_en_total dato_en_contenido ne_attdata_exacta_spec
+
+theorem corridas_loop_exacta (n : Std.Usize)
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize)
+    (hn : n.val = atts.items.val.length)
+    (hran : ∀ k, k < n.val → NP6.indiceDe orden.val k < n.val) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.contar_corridas_loop { start := 0#usize, «end» := n } atts orden 0#usize
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ r.val = corr (datoOrd atts orden.val) n.val ⌝) ⦄ := by
+  unfold stf.contar_corridas_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Std.Usize =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.val = corr (datoOrd atts orden.val) x.1.start.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [corr]⟩
+  · intro x hinv
+    obtain ⟨iter, c⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hc⟩ := hinv
+    simp only at hend hle hc
+    subst hend
+    unfold stf.contar_corridas_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. la primera posicion: empieza una corrida
+    · rename_i hlt s hs h0 r hr
+      have hk0 : desde.val = 0 := by rw [h0]; rfl
+      have ecs := corr_si (datoOrd atts orden.val) desde.val (Or.inl hk0)
+      refine ⟨by scalar_tac, ?_⟩
+      rw [hs, ecs, ← hc]
+      scalar_tac
+    -- 2. el dato difiere del anterior: empieza una corrida
+    · rename_i hlt s hs hn0 p hp hp1 i0 hi0 x0 hx0 i1 hi1 y0 hy0 b hbt hb r hr
+      have ep : p.val = desde.val - 1 := by scalar_tac
+      have hd1 : 1 ≤ desde.val := by scalar_tac
+      have d0 := datoOrd_some atts orden.val (desde.val - 1) i0 x0 (by rw [hi0, ep])
+        (by rw [← hn]; exact hran _ (by omega)) hx0
+      have d1 := datoOrd_some atts orden.val desde.val i1 y0 hi1
+        (by rw [← hn]; exact hran _ (by omega)) hy0
+      have hne : datoOrd atts orden.val (desde.val - 1) ≠ datoOrd atts orden.val desde.val := by
+        rw [d0, d1]
+        intro e
+        exact (hb.mp hbt) (Option.some.inj e)
+      have ecs := corr_si (datoOrd atts orden.val) desde.val (Or.inr hne)
+      refine ⟨by scalar_tac, ?_⟩
+      rw [hs, ecs, ← hc]
+      scalar_tac
+    -- 3. el dato es igual al anterior: sigue la misma corrida
+    · rename_i hlt s hs hn0 p hp hp1 i0 hi0 x0 hx0 i1 hi1 y0 hy0 b hbf hb
+      have ep : p.val = desde.val - 1 := by scalar_tac
+      have hd1 : 1 ≤ desde.val := by scalar_tac
+      have d0 := datoOrd_some atts orden.val (desde.val - 1) i0 x0 (by rw [hi0, ep])
+        (by rw [← hn]; exact hran _ (by omega)) hx0
+      have d1 := datoOrd_some atts orden.val desde.val i1 y0 hi1
+        (by rw [← hn]; exact hran _ (by omega)) hy0
+      have exy : x0 = y0 := by
+        by_contra hne
+        exact hbf (hb.mpr hne)
+      have ecn := corr_no (datoOrd atts orden.val) desde.val (by
+        intro h
+        rcases h with h | h
+        · omega
+        · exact h (by rw [d0, d1, exy]))
+      refine ⟨by scalar_tac, ?_⟩
+      rw [hs, ecn]
+      exact hc
+    -- 4. se recorrieron todas las posiciones
+    · rename_i hge
+      show c.val = corr (datoOrd atts orden.val) hasta.val
+      have e : desde.val = hasta.val := by scalar_tac
+      rw [← e]
+      exact hc
+end
+
+/-- Una lista de opciones que son todas `some` es la imagen de una lista. -/
+theorem lista_de_some {α : Type} (l : List (Option α))
+    (h : ∀ d, d ∈ l → ∃ x, d = some x) : ∃ m : List α, l = m.map some := by
+  induction l with
+  | nil => exact ⟨[], rfl⟩
+  | cons d t ih =>
+    obtain ⟨x, hx⟩ := h d (by simp)
+    obtain ⟨m, hm⟩ := ih (fun e he => h e (by simp [he]))
+    exact ⟨x :: m, by rw [hx, hm]; rfl⟩
+
+/-- El orden de los datos, llevado a las opciones. -/
+def AntesOpt (a b : Option tipos.AttestationData) : Prop :=
+  ∃ x y, a = some x ∧ b = some y ∧ DatoAntes x y
+
+theorem antesOpt_estricto : Estricto AntesOpt := by
+  refine ⟨?_, ?_⟩
+  · rintro a b c ⟨x, y, rfl, rfl, h1⟩ ⟨y', z, e, rfl, h2⟩
+    cases e
+    exact ⟨x, z, rfl, rfl, datoAntes_estricto.1 _ _ _ h1 h2⟩
+  · rintro a ⟨x, y, rfl, e, h⟩
+    cases e
+    exact datoAntes_estricto.2 _ h
+
+/-- **Con un orden que paso el chequeo, contar corridas es contar datos
+    distintos.** -/
+theorem contar_corridas_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
+    (orden : alloc.vec.Vec Std.Usize) (c : Std.Usize)
+    (hbien : NP6.OrdenDatosBien atts.items.val orden.val)
+    (h : stf.contar_corridas atts orden = ok c) :
+    ∃ vistos : List tipos.AttestationData,
+      vistos.Nodup ∧ (∀ d, d ∈ vistos ↔ d ∈ datosDe atts) ∧ c.val = vistos.length := by
+  obtain ⟨hran, hsobre, hcad⟩ := hbien
+  unfold stf.contar_corridas at h
+  obtain ⟨n, hn, h⟩ := bind_da_ok h
+  have en : n.val = atts.items.val.length := NP4.de_total (ssz_len_total atts) hn
+  have ec := of_triple_mayThrow
+    (corridas_loop_exacta n atts orden en (by rw [en]; exact hran)) h
+  have hsome : ∀ k, k < n.val → ∃ a,
+      atts.items.val[NP6.indiceDe orden.val k]? = some a ∧
+      datoOrd atts orden.val k = some a.data := by
+    intro k hk
+    have hr := hran k (by omega)
+    refine ⟨_, List.getElem?_eq_getElem hr, ?_⟩
+    unfold datoOrd datosDe
+    rw [List.getElem?_map, List.getElem?_eq_getElem hr]
+    rfl
+  have hch : ∀ j, 1 ≤ j → j < n.val →
+      AntesOpt (datoOrd atts orden.val (j - 1)) (datoOrd atts orden.val j) ∨
+      datoOrd atts orden.val (j - 1) = datoOrd atts orden.val j := by
+    intro j h1 hj
+    obtain ⟨a, ha, hDa⟩ := hsome (j - 1) (by omega)
+    obtain ⟨b, hb, hDb⟩ := hsome j hj
+    rcases hcad j h1 (by omega) a b ha hb with hlt | heq
+    · exact Or.inl ⟨_, _, hDa, hDb, dato_antes_da _ _ hlt⟩
+    · right
+      have hiff := ne_attdata_exacta _ _ false heq
+      have e : a.data = b.data := by
+        by_contra hne
+        exact Bool.false_ne_true (hiff.mpr hne)
+      rw [hDa, hDb, e]
+  obtain ⟨l, hnd, hmem, hlen, -⟩ :=
+    corridas_nodup (datoOrd atts orden.val) AntesOpt antesOpt_estricto n.val hch
+      n.val (Nat.le_refl _)
+  obtain ⟨m, hm⟩ := lista_de_some l (by
+    intro d hd
+    obtain ⟨j, hj, e⟩ := (hmem d).mp hd
+    obtain ⟨a, -, hDa⟩ := hsome j hj
+    exact ⟨a.data, by rw [← e, hDa]⟩)
+  subst hm
+  refine ⟨m, List.Nodup.of_map _ hnd, ?_, by rw [ec, ← hlen, List.length_map]⟩
+  intro d
+  have h1 : d ∈ m ↔ some d ∈ m.map some := by simp
+  rw [h1, hmem]
+  constructor
+  · rintro ⟨j, hj, e⟩
+    obtain ⟨a, ha, hDa⟩ := hsome j hj
+    rw [hDa] at e
+    have ead : a.data = d := Option.some.inj e
+    rw [← ead]
+    unfold datosDe
+    exact List.mem_map.mpr ⟨a, List.mem_of_getElem? ha, rfl⟩
+  · intro hd
+    unfold datosDe at hd
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hd
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp ha
+    have hil : i < atts.items.val.length := (List.getElem?_eq_some_iff.mp hi).1
+    obtain ⟨k, hk, ek⟩ := hsobre i hil
+    obtain ⟨a', ha', hDa'⟩ := hsome k (by omega)
+    rw [ek, hi] at ha'
+    cases ha'
+    exact ⟨k, by omega, hDa'⟩
+
+/-- `contar_datos_distintos`, exacta: devuelve la cantidad de datos distintos
+    del bloque. Dicho sin contar: hay una lista sin repetidos con exactamente
+    los datos del bloque, y lo que devuelve es su largo. Vale por los dos
+    caminos: el que busca cada dato entre los ya vistos y el que los ordena y
+    cuenta corridas. -/
+theorem contar_datos_exacta
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (c : Std.Usize)
+    (h : stf.contar_datos_distintos atts = ok c) :
+    ∃ vistos : List tipos.AttestationData,
+      vistos.Nodup ∧ (∀ d, d ∈ vistos ↔ d ∈ datosDe atts) ∧ c.val = vistos.length := by
+  unfold stf.contar_datos_distintos at h
+  obtain ⟨b, hb, h⟩ := bind_da_ok h
+  cases b with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte] at h
+    exact contar_buscando_exacta atts c h
+  | true =>
+    simp only [↓reduceIte] at h
+    obtain ⟨orden, ho, h⟩ := bind_da_ok h
+    obtain ⟨b1, hb1, h⟩ := bind_da_ok h
+    cases b1 with
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte] at h
+      exact contar_buscando_exacta atts c h
+    | true =>
+      simp only [↓reduceIte] at h
+      exact contar_corridas_exacta atts orden c
+        (NP4.de_total (NP6.orden_de_datos_valido_total atts orden) hb1 rfl) h
 
 /-- Y esa cantidad no depende de la lista que se elija: es el largo de
     CUALQUIER lista sin repetidos que tenga exactamente los datos del
@@ -24540,3 +25742,12 @@ end TRA
 #print axioms TRA.transicionA_unico
 #print axioms TRA.state_transition_transicionA
 #print axioms TRA.state_transition_transicionA_alcanzable
+#print axioms NP6.ordenar_datos_total
+#print axioms NP6.orden_de_datos_valido_total
+#print axioms NP6.pasa_el_tope_total
+#print axioms NP6.contar_corridas_total
+#print axioms DAT.contar_buscando_exacta
+#print axioms DAT.dato_antes_da
+#print axioms DAT.datoAntes_estricto
+#print axioms DAT.corridas_nodup
+#print axioms DAT.contar_corridas_exacta

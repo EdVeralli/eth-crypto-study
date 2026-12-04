@@ -51,7 +51,7 @@ supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.has
 supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (311) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (320) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -289,6 +289,15 @@ TRA.cumple_transicionA: Classical.choice, Quot.sound, core.Array.Insts.CoreHashH
 TRA.transicionA_unico: Classical.choice, Quot.sound, propext
 TRA.state_transition_transicionA: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3, mini_stf.justified_slots_ops.set_justified._native.decide.ax_1, mini_stf.stf.process_block_header._native.decide.ax_3, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 TRA.state_transition_transicionA_alcanzable: Classical.choice, Quot.sound, core.Array.Insts.CoreHashHash.hash, core.hash.BuildHasher, mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1, mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3, mini_stf.justified_slots_ops.set_justified._native.decide.ax_1, mini_stf.stf.process_block_header._native.decide.ax_3, mini_stf.stf.serialize_justifications._native.decide.ax_1, mini_stf.stf.serialize_justifications._native.decide.ax_2, mini_stf.stf.try_finalize._native.decide.ax_1, mini_stf.stf.try_finalize._native.decide.ax_2, mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1, propext, ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt, std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
+NP6.ordenar_datos_total: Classical.choice, Quot.sound, propext
+NP6.orden_de_datos_valido_total: Classical.choice, Quot.sound, propext
+NP6.pasa_el_tope_total: Classical.choice, Quot.sound, propext
+NP6.contar_corridas_total: Classical.choice, Quot.sound, propext
+DAT.contar_buscando_exacta: Classical.choice, Quot.sound, propext
+DAT.dato_antes_da: Classical.choice, Quot.sound, propext
+DAT.datoAntes_estricto: Classical.choice, Quot.sound, propext
+DAT.corridas_nodup: Classical.choice, Quot.sound, propext
+DAT.contar_corridas_exacta: Classical.choice, Quot.sound, propext
 MOD.indice_modelo: Quot.sound, propext
 MOD.consulta_modelo: Quot.sound, propext
 MOD.justificado_modelo: Classical.choice, Quot.sound, propext
