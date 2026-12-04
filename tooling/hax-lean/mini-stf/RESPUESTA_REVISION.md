@@ -21,8 +21,8 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
-| 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto** (texto) |
-| 7 | `ST-5` no debía contarse como transferida | **Resuelto** (texto) |
+| 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto**: se corrigió la redacción. Ahora dice que el resultado es sobre el programa traducido, bajo sus hipótesis, y lista lo que no cubre |
+| 7 | `ST-5` no debía contarse como transferida | **Resuelto**: se corrigió la redacción. La matriz tiene una columna "sobre el código de producción", y ahí `ST-5` figura como no enunciada y no demostrada |
 | — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta |
 | — | Mantenimiento y reproducibilidad | Dos de seis hechas y dos en parte. Faltan el digest de Docker y partir el archivo de teoremas |
 
