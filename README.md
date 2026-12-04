@@ -337,9 +337,11 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      prioridad: [`tooling/hax-lean/mini-stf-diferencial/`](tooling/hax-lean/mini-stf-diferencial/)
      corre los fuentes de `mini-stf` al lado de `ethlambda-state-transition`
      en `35c074b`, con el hash de ellos enchufado, y compara resultado y
-     estado final. Son 16.008 transiciones, sobre estados alcanzables y mal
+     estado final. Son 16.009 transiciones, sobre estados alcanzables y mal
      formados, sin ninguna diferencia. Costó cinco líneas `cfg` en
-     `src/tipos.rs`, y la traducción a Lean sale byte a byte igual.
+     `src/tipos.rs`, y la traducción a Lean sale byte a byte igual. Desde el
+     4 dic compara también la poda con raíces repetidas en el historial, que
+     estaba en la lista de la revisión y faltaba.
 
    - las tres primeras especificaciones funcionales (teoremas 28, 29 y 30,
      namespace `EX`): qué devuelven `slot_is_justifiable_after`,
@@ -538,11 +540,22 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    darse: en todo estado alcanzable el empate no ocurre (teorema 51).
 
    Queda, en el orden que ellos recomiendan:
+   - el refinamiento hacia producción. Para el mapa de votos está la
+     especificación sin estructuras de datos y su unicidad (1 dic, teorema
+     62, siete resultados): cualquier implementación que la cumpla deja el
+     mismo estado. Desde el 3 dic cubre también el rechazo (teorema 65,
+     cuatro resultados): mismo resultado, mismo error y mismo estado. Para
+     la transición entera esa especificación no está hecha. Que el `HashMap`
+     de producción la cumple no se puede
+     demostrar desde acá, porque ese código no está en Lean. Del hash
+     queda lo que no se puede hacer sin cambiar el Rust: que las funciones
+     lo reciban como argumento, para poder enunciar "para todo hash";
    - del costo: nada está demostrado, sólo medido. `sin` y `filtrado`
      dejaron de copiar el mapa el 3 dic (pasan cada lista de votos sin
      copiarla; justificar costaba el doble que ethlambda y ahora tarda lo
-     mismo; mismos enunciados, sin resultados nuevos). El caso cuadrático que
-     quedaba, un estado con las raíces pendientes desordenadas, que la STF
+     mismo; mismos enunciados, sin resultados nuevos). El último caso que
+     costaba el cuadrado de la cantidad de raíces pendientes, un estado que
+     las trae desordenadas, que la STF
      no escribe pero un ancla de checkpoint-sync puede traer (38 segundos
      con 65.536 raíces, casi once minutos con 262.100), se sacó el 3 dic
      (teorema 66, ocho resultados): se ordenan los índices de las raíces por
@@ -553,15 +566,13 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      que sigue escrito como respaldo, no corre en ningún estado. Antes (2
      dic, teorema 63, cuatro
      resultados) se había demostrado que en todo estado alcanzable el mapa
-     de votos se arma por el camino de una pasada;
-   - el refinamiento hacia producción. Para el mapa de votos está la
-     especificación sin estructuras de datos y su unicidad (1 dic, teorema
-     62, siete resultados): cualquier implementación que la cumpla deja el
-     mismo estado. Desde el 3 dic cubre también el rechazo (teorema 65,
-     cuatro resultados): mismo resultado, mismo error y mismo estado. Que el `HashMap` de producción la cumple no se puede
-     demostrar desde acá, porque ese código no está en Lean. Del hash
-     queda lo que no se puede hacer sin cambiar el Rust: que las funciones
-     lo reciban como argumento, para poder enunciar "para todo hash";
+     de votos se arma por el camino de una pasada. Qué contiene el mapa
+     cuando hay raíces pendientes repetidas sigue sin enunciado: ningún
+     estado alcanzable las tiene, y lo cubren los tests y la comparación
+     ejecutada. Y un bloque rechazado por traer demasiados datos distintos
+     sigue costando el doble que en ethlambda (14,5 ms contra 7,8): los
+     cuenta cada uno contra los anteriores, porque el error informa cuántos
+     son.
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,

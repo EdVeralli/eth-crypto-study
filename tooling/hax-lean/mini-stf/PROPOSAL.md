@@ -12,7 +12,7 @@ each one needed and why. Around them there are stand-ins of ours: the copied
 types, the SSZ lists, the vote map, the hash and the logging. Everything below
 is proved over that copy, and what separates it from your code is under
 **Honest limits**. That the copy does what the original does is not proved,
-but it is compared by running both: 16,008 transitions on the same inputs,
+but it is compared by running both: 16,009 transitions on the same inputs,
 with no difference.
 
 It also carries theorems, because a translation that typechecks is only half
@@ -413,7 +413,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-It has to end in `test result: ok. 27 passed`. The first time it downloads the
+It has to end in `test result: ok. 28 passed`. The first time it downloads the
 compiler you pin, your repo at `35c074b` and its dependencies, and builds them:
 about ten minutes and around 15 GB in those four volumes. Later runs take a
 minute and a half. What it compares is under **The executed comparison against
@@ -449,7 +449,7 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 356 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3557 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3606 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -648,10 +648,11 @@ too.
 | `estados_mal_formados` | 600 reachable states with one invariant broken, and random blocks on top | 3,734 transitions |
 | `el_limite_del_historial` | a block that fills the history exactly, and two that would overflow it | 3 transitions |
 | `la_poda_en_el_borde` | finality advances with one pending root on the finalized slot and another on the next one | 1 transition |
+| `la_poda_con_raices_repetidas_en_el_historial` | the same finalization over a history that repeats two roots: one both times at or before the finalized slot, the other once before and once after | 1 transition |
 | `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` and `attestation_data_matches_chain`, called directly | 450,000 calls |
 | `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences | 80,000 operations |
 
-That is 16,008 transitions: 9,578 accepted and 6,430 rejected. **None showed a
+That is 16,009 transitions: 9,579 accepted and 6,430 rejected. **None showed a
 difference.** The same holds for the direct calls. The nineteen tests of this
 crate also pass with the real hash.
 
@@ -685,7 +686,11 @@ the finalized one. And three only show up over malformed states: the slot tie
 with `>`, keeping the first occurrence of a repeated root, and not pruning a
 root missing from the history. The first version of the generator let two of
 the fourteen through; that is why there is a hand-built case for pruning at
-the boundary, and votes with several out-of-range bits at once.
+the boundary, and votes with several out-of-range bits at once. On 4 Dec we
+seeded one more, in the map from roots to slots: keeping the first slot of a
+root repeated in the history. Only the case of pruning with repeated roots
+detects it; it was added that day because it was on the review's list and
+missing.
 
 The random cases come from a generator with a fixed seed, so every run compares
 exactly the same thing and the figures above are the ones it prints. The
@@ -4093,11 +4098,12 @@ all sixteen.
 
 ### The vote map without the quadratic case
 
-This closes what was left of the second finding of the review. A state with
-its pending roots out of order cost the square: 38 seconds per block with
-65,536 roots. **On a reachable state the fast path is taken** proves the
-transition never writes such a state, but one loaded from outside can bring it
-in. Such a state now costs what sorting costs.
+This removes the last case that cost the square of the number of pending
+roots. What still costs more than in your code is in **What it costs you**. A
+state with its pending roots out of order cost the square: 38 seconds per
+block with 65,536 roots. **On a reachable state the fast path is taken**
+proves the transition never writes such a state, but one loaded from outside
+can bring it in. Such a state now costs what sorting costs.
 
 `construir_mapa_de_votos` has three paths:
 
@@ -4849,10 +4855,11 @@ The theorems do not depend on the
 hash, though: on the Lean side it is not defined. The paragraph **The hash is
 not SSZ, and in Lean it is not defined**, further down, tells it.
 
-**The comparison against your crate is executed, not proved.** It is 16,008
+**The comparison against your crate is executed, not proved.** It is 16,009
 transitions with no difference, not all possible ones. It is against one
 commit, `35c074b`. The generator reaches states of 9 validators and a few
-dozen slots, except for one case that fills the history. States with thousands
+dozen slots, except for one case that fills the history. Pruning with roots
+repeated in the history is a single case, built by hand. States with thousands
 of pending roots, which is where the cost of the rewrites weighs, are only in
 the cost measurements: twenty-two hand-built blocks. It
 compares with your hash on both sides, so the stand-in hash is not exercised

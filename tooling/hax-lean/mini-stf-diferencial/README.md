@@ -48,7 +48,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 27 passed`.
+Tiene que terminar en `test result: ok. 28 passed`.
 
 La primera vez necesita red y paciencia. Baja el compilador que fija
 ethlambda (Rust 1.97.1), el repo de ethlambda y sus dependencias, y las
@@ -63,8 +63,8 @@ volúmenes. Están más abajo, en "Cuánto tarda cada una".
 
 ## Qué corre
 
-Veintisiete tests. Diecinueve son los de `mini-stf`, que acá corren con el
-hash real. Los otros ocho son la comparación:
+Veintiocho tests. Diecinueve son los de `mini-stf`, que acá corren con el
+hash real. Los otros nueve son la comparación:
 
 | Test | Qué compara | Casos |
 |---|---|---|
@@ -74,10 +74,11 @@ hash real. Los otros ocho son la comparación:
 | `estados_mal_formados` | 600 estados alcanzables a los que se les rompe un invariante, y bloques al azar encima | 3.734 transiciones |
 | `el_limite_del_historial` | un bloque que llena el historial justo, y dos que lo pasarían | 3 transiciones |
 | `la_poda_en_el_borde` | un estado armado a mano donde la finalidad avanza con una raíz pendiente en el slot finalizado y otra en el siguiente: se poda una y queda la otra | 1 transición |
+| `la_poda_con_raices_repetidas_en_el_historial` | el mismo estado, con un historial que repite dos raíces: una las dos veces en el slot finalizado o antes, y otra una vez antes y otra después. Se poda la primera y queda la segunda | 1 transición |
 | `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` y `attestation_data_matches_chain`, llamadas directo | 450.000 llamadas |
 | `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar sobre la misma ventana | 80.000 operaciones |
 
-Son 16.008 transiciones comparadas: 9.578 aceptadas y 6.430 rechazadas. En
+Son 16.009 transiciones comparadas: 9.579 aceptadas y 6.430 rechazadas. En
 ninguna hubo diferencia.
 
 `funciones_publicas_sin_cambios` mira además un caso puntual: la distancia
@@ -174,9 +175,19 @@ más, sobre el camino que ordena. Las dos se detectan:
 | ante una raíz pendiente repetida, quedarse con los votos de la primera aparición | mal formados, y dos tests de `mini-stf` |
 | al armar el mapa desde el orden, leer los votos de otro tramo | mal formados, y dos tests de `mini-stf` |
 
+Y el 4 dic, al sumar la poda con raíces repetidas en el historial, una más,
+en el mapa de raíces a slots:
+
+| Diferencia sembrada | La detecta |
+|---|---|
+| de una raíz repetida en el historial, quedarse con el primer slot y no con el último | `la_poda_con_raices_repetidas_en_el_historial` |
+
+Es el único de los veintiocho tests que falla con esa diferencia. Los otros
+veintisiete pasan: hasta ese día nada la detectaba.
+
 ## Qué no dice
 
-- **No es una demostración.** Son 16.008 transiciones, no todas. Lo que queda
+- **No es una demostración.** Son 16.009 transiciones, no todas. Lo que queda
   demostrado está en Lean, sobre `mini-stf`; esto es evidencia de que
   `mini-stf` hace lo mismo que el original, no una prueba.
 - **Es contra un commit.** `35c074b`, el mismo contra el que está hecho
@@ -190,6 +201,12 @@ más, sobre el camino que ordena. Las dos se detectan:
   grandes, con miles de raíces pendientes, no salen del generador: están
   armados a mano en las mediciones de costo, que también comparan el
   resultado y el estado final.
+- **Las raíces repetidas en el historial son un solo caso.** Ninguna de las
+  doce clases de rotura repite una raíz en el historial, y en los estados
+  alcanzables sólo se repite la raíz cero de los slots salteados, que nunca
+  está pendiente cuando se llega a la poda. La poda sobre un historial así
+  se compara en un caso armado a mano. Qué hace `mini-stf` con cualquier
+  historial está demostrado (`RTS.construir_rts_exacta`).
 - **Las conversiones se creen.** `src/puente.rs` copia campo por campo entre
   los dos juegos de tipos. Cada comparación verifica que convertir de ida y
   vuelta no cambie nada, pero el puente es código nuestro.
@@ -217,7 +234,7 @@ Compila con optimización, que es otra compilación entera del crate de
 ethlambda: la primera vez tarda unos ocho minutos. Después, un minuto.
 
 Son seis tests marcados `#[ignore]`: no corren con `correr.sh` y no cuentan
-entre los veintisiete. Cada medición exige además el mismo resultado y el mismo
+entre los veintiocho. Cada medición exige además el mismo resultado y el mismo
 estado final en las dos versiones, así que son también la comparación sobre
 estados grandes que el generador no produce.
 
@@ -320,5 +337,5 @@ salen sólo con `COSTO_MAXIMO=1` adelante de `bash`.
 | `src/comparar.rs` | la comparación de una transición |
 | `src/generador.rs` | bloques, attestations y estados mal formados |
 | `src/azar.rs` | números al azar con semilla |
-| `src/pruebas.rs` | los ocho tests |
+| `src/pruebas.rs` | los nueve tests |
 | `src/costo.rs` | las mediciones de costo |

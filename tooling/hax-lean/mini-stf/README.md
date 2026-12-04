@@ -3553,5 +3553,54 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   el 3 dic, cuando se sumo el test 19: la comparacion son 27 tests (19
    >   + 8) y no 26, y los tests nuestros son trece y no doce. Corregidas en
    >   la propuesta, en el README de la comparacion y en el de la raiz.
+   > Segunda nota del 4 dic 2026: **la respuesta, contrastada con la
+   > revision**. Sin resultados nuevos y sin tocar codigo. Se leyo
+   > `RESPUESTA_REVISION.md` contra la revision, punto por punto, y contra
+   > el codigo de hoy. Cuatro cosas no estaban bien dichas.
+   >
+   > - HALLAZGO 2: la respuesta daba por arreglado `contar_datos_distintos`.
+   >   En un bloque valido si (a lo sumo ocho datos). En el rechazado no:
+   >   son las mismas 8.386.560 comparaciones que nombraba la revision,
+   >   14,5 ms contra 7,8. La propuesta lo decia ("Lo que sigue costando
+   >   mas"); la respuesta no. Ahora lo dice, junto con la raiz nueva que
+   >   recorre el mapa, y con que de lo recomendado esta el ordenamiento
+   >   eficiente y falta el indice auxiliar. La nota del 3 dic decia
+   >   "cierra lo ultimo de codigo del HALLAZGO 2": quedaba esto.
+   > - HALLAZGO 2, ademas: no decia que paso con el ordenamiento por
+   >   insercion de `claves_ordenadas`. Es el mismo, y no paga el cuadrado
+   >   porque el mapa se arma con las claves en orden: fuera de lugar quedan
+   >   las raices que agrega el bloque, a lo sumo ocho. No es un teorema.
+   > - HALLAZGO 5: la tabla marcaba "si" en "finalizacion y poda", y la
+   >   revision pedia "con raices repetidas en el historial". Eso no se
+   >   ejercitaba: ninguna de las doce roturas repite una raiz en el
+   >   historial, y `la_poda_en_el_borde` usa nueve raices distintas. Lo
+   >   que hace el crate ahi estaba demostrado (`RTS.construir_rts_exacta`);
+   >   faltaba correrlo contra el codigo de ellos.
+   > - Se sumo el caso: `la_poda_con_raices_repetidas_en_el_historial`, en
+   >   `mini-stf-diferencial/src/pruebas.rs`. Es el estado de la poda en el
+   >   borde con un historial que repite dos raices: A en los slots 2 y 5
+   >   (las dos veces en el finalizado nuevo o antes) y B en el 3 y el 7
+   >   (una antes, una despues). Pendientes: la del slot 6, la del 8, A y
+   >   B. Al finalizar el 6 se podan la del 6 y A, y quedan la del 8 y B,
+   >   con sus votos. Las dos versiones coinciden.
+   > - Comparacion diferencial: 28 tests (19 + 9), 16.009 transiciones
+   >   (9.579 aceptadas, 6.430 rechazadas), sin diferencia.
+   > - Control: en `construir_root_to_slot`, quedarse con el primer slot de
+   >   una raiz repetida. Falla 1 de 28, el caso nuevo: ethlambda acepta y
+   >   `mini-stf` rechaza con "state root mismatch". Los otros 27 pasan:
+   >   hasta hoy nada detectaba esa diferencia. Fuente restaurado.
+   > - El caso no toca el Rust de `mini-stf` ni Lean: no hay build ni
+   >   resultados nuevos. Siguen 302.
+   > - HALLAZGO 1: el resumen decia que lo que falta no se puede cerrar de
+   >   nuestro lado, y la tabla de pendientes tiene una fila nuestra, la
+   >   especificacion abstracta de la transicion entera. Corregido.
+   > - HALLAZGO 3: los numeros de la prueba sobre un clon limpio (18 tests,
+   >   277 resultados) estaban sin fecha y chocaban con los de hoy. Son del
+   >   2 dic; despues no se volvio a correr sobre un clon limpio.
+   > - En la propuesta, "esto cierra lo que quedaba del segundo hallazgo"
+   >   paso a decir que saca el ultimo caso que costaba el cuadrado de la
+   >   cantidad de raices pendientes. El README de la raiz lleva los dos
+   >   pendientes nuevos, y su lista de lo que queda va en el orden de la
+   >   revision.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

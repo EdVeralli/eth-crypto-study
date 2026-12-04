@@ -12,7 +12,7 @@ necesitó cada una y por qué. Alrededor de ellas hay sustitutos nuestros: los
 tipos copiados, las listas SSZ, el mapa de votos, el hash y el logging. Todo lo
 que sigue está demostrado sobre esa copia, y lo que la separa del código de
 ustedes está en **Límites honestos**. Que la copia hace lo mismo que el
-original no está demostrado, pero está comparado ejecutando los dos: 16.008
+original no está demostrado, pero está comparado ejecutando los dos: 16.009
 transiciones sobre las mismas entradas, sin ninguna diferencia.
 
 Trae además teoremas, porque una traducción que chequea es sólo la mitad de la
@@ -418,7 +418,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 27 passed`. La primera vez baja el
+Tiene que terminar en `test result: ok. 28 passed`. La primera vez baja el
 compilador que ustedes fijan, su repo en `35c074b` y sus dependencias, y las
 compila: unos diez minutos y alrededor de 15 GB en esos cuatro volúmenes. Las
 siguientes tardan un minuto y medio. Qué compara está en **La comparación
@@ -454,7 +454,7 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 356 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3557 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3606 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
@@ -656,10 +656,11 @@ rechaza.
 | `estados_mal_formados` | 600 estados alcanzables con un invariante roto, y bloques al azar encima | 3.734 transiciones |
 | `el_limite_del_historial` | un bloque que llena el historial justo, y dos que lo pasarían | 3 transiciones |
 | `la_poda_en_el_borde` | la finalidad avanza con una raíz pendiente en el slot finalizado y otra en el siguiente | 1 transición |
+| `la_poda_con_raices_repetidas_en_el_historial` | la misma finalización sobre un historial que repite dos raíces: una las dos veces en el slot finalizado o antes, y otra una vez antes y otra después | 1 transición |
 | `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` y `attestation_data_matches_chain`, llamadas directo | 450.000 llamadas |
 | `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar | 80.000 operaciones |
 
-Son 16.008 transiciones: 9.578 aceptadas y 6.430 rechazadas. **En ninguna hubo
+Son 16.009 transiciones: 9.579 aceptadas y 6.430 rechazadas. **En ninguna hubo
 diferencia.** Lo mismo en las llamadas directas. Los diecinueve tests de este
 crate pasan también con el hash real.
 
@@ -693,7 +694,11 @@ finalizado. Y tres sólo aparecen sobre estados mal formados: el empate de
 slots con `>`, quedarse con la primera aparición de una raíz repetida, y no
 podar una raíz que falta del historial. La primera versión del generador
 dejaba pasar dos de las catorce; por eso hay un caso armado a mano para la
-poda en el borde, y votos con varios bits fuera de rango a la vez.
+poda en el borde, y votos con varios bits fuera de rango a la vez. El 4 dic
+sembramos una más, en el mapa de raíces a slots: quedarse con el primer slot
+de una raíz repetida en el historial. La detecta sólo el caso de la poda con
+raíces repetidas, que se sumó ese día porque estaba en la lista de la
+revisión y faltaba.
 
 Los casos al azar salen de un generador con semilla fija, así que cada corrida
 compara exactamente lo mismo y las cifras de arriba son las que imprime. El
@@ -4081,11 +4086,13 @@ de los dieciséis.
 
 ### El mapa de votos sin el caso cuadrático
 
-Esto cierra lo que quedaba del segundo hallazgo de la revisión. Un estado con
-las raíces pendientes desordenadas costaba el cuadrado: 38 segundos por bloque
-con 65.536 raíces. **En un estado alcanzable se toma el camino rápido**
-demuestra que la transición nunca escribe un estado así, pero uno cargado de
-afuera lo puede traer. Ahora ese estado cuesta lo que cuesta ordenar.
+Esto saca el último caso que costaba el cuadrado de la cantidad de raíces
+pendientes. Lo que sigue costando más que en su código está en **Qué les
+cuesta**. Un estado con las raíces pendientes desordenadas costaba el
+cuadrado: 38 segundos por bloque con 65.536 raíces. **En un estado alcanzable
+se toma el camino rápido** demuestra que la transición nunca escribe un estado
+así, pero uno cargado de afuera lo puede traer. Ahora ese estado cuesta lo que
+cuesta ordenar.
 
 `construir_mapa_de_votos` tiene tres caminos:
 
@@ -4838,10 +4845,11 @@ Del hash, en cambio, los teoremas no dependen: del lado de Lean no está
 definido. Lo cuenta el párrafo **El hash no es SSZ, y en Lean no está
 definido**, más abajo.
 
-**La comparación con su crate es ejecutada, no demostrada.** Son 16.008
+**La comparación con su crate es ejecutada, no demostrada.** Son 16.009
 transiciones sin diferencia, no todas las posibles. Es contra un commit,
 `35c074b`. El generador llega hasta estados de 9 validadores y unas decenas de
-slots, salvo un caso que llena el historial. Los estados con miles de raíces
+slots, salvo un caso que llena el historial. La poda con raíces repetidas en
+el historial es un solo caso, armado a mano. Los estados con miles de raíces
 pendientes, que es donde pesa el costo de las reescrituras, están sólo en las
 mediciones de costo: veintidós bloques armados a mano. Compara con el
 hash de ustedes en los dos lados, así que el hash sustituto no se ejercita

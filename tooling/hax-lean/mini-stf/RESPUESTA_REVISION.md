@@ -16,8 +16,8 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
 | # | Punto de la revisión | Estado |
 |---|---|---|
-| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
-| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada |
+| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** El refinamiento desde el Rust de producción no se puede cerrar de nuestro lado. De lo que sí se puede falta la especificación abstracta de la transición entera |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. Un caso sigue costando el doble: el bloque rechazado por demasiados datos distintos |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
@@ -46,7 +46,7 @@ producción, el Rust adaptado y lo extraído a Lean.
 - La comparación ejecutada contra su crate
   ([`../mini-stf-diferencial/`](../mini-stf-diferencial/)): los fuentes de
   `mini-stf` al lado de `ethlambda-state-transition` en `35c074b`, con el hash
-  de ustedes enchufado. Son 16.008 transiciones, sobre estados alcanzables y
+  de ustedes enchufado. Son 16.009 transiciones, sobre estados alcanzables y
   mal formados, comparando resultado y estado final, sin ninguna diferencia.
 - Una especificación sin estructuras de datos (teorema 62, namespace `ABS`).
   `ABS.DejaA` dice qué deja un bloque que `process_attestations` acepta sin
@@ -96,9 +96,10 @@ copian, y cuatro búsquedas sin corte temprano.
   raíces pendientes y un bloque vacío, `mini-stf` tardaba 8 segundos contra
   32 ms de ethlambda, y crecía con el cuadrado.
 - Arreglar lo que se podía sin cambiar lo demostrado. Las cuatro búsquedas
-  cortan al encontrar. Los datos distintos se cuentan contra los ya vistos. El
-  mapa de votos se arma sin buscar cuando las raíces vienen en orden. La
-  serialización averigua las posiciones de una vez. El mismo caso tarda 15 ms.
+  cortan al encontrar. Cada dato se compara con los distintos ya vistos, que
+  en un bloque válido son a lo sumo ocho. El mapa de votos se arma sin buscar
+  cuando las raíces vienen en orden. La serialización averigua las posiciones
+  de una vez. El mismo caso tarda 15 ms.
 - Demostrar que los atajos no cambian lo que se calcula (teorema 36,
   namespace `ATA`).
 - Demostrar qué camino de `construir_mapa_de_votos` corre en un estado
@@ -106,13 +107,14 @@ copian, y cuatro búsquedas sin corte temprano.
   en todo estado alcanzable desde el génesis el mapa de votos se arma por el
   camino de una pasada. `RAP.camino_lento_no_alcanzable`: si no se toma ese
   camino, el estado no es alcanzable.
-- Sacar el caso cuadrático que quedaba, el de un estado con las raíces
-  pendientes **desordenadas** (teorema 66). La STF nunca escribe un estado
-  así, pero un ancla de checkpoint-sync mal formada puede traerlo. Ahora,
-  cuando las raíces no vienen en orden, se ordenan sus índices por mezcla, un
-  chequeo valida ese orden y el mapa se arma con las claves en orden. Con las
-  raíces al revés, 65.536 pasaron de 38 segundos a 21 ms, y 262.100 de casi
-  once minutos a 107 ms; ethlambda tarda 28 y 144 ms.
+- Sacar el último caso que costaba el cuadrado de la cantidad de raíces
+  pendientes, el de un estado que las trae **desordenadas** (teorema 66).
+  La STF nunca escribe un estado así, pero un ancla de checkpoint-sync mal
+  formada puede traerlo. Ahora, cuando las raíces no vienen en orden, se
+  ordenan sus índices por mezcla, un chequeo valida ese orden y el mapa se
+  arma con las claves en orden. Con las raíces al revés, 65.536 pasaron de
+  38 segundos a 21 ms, y 262.100 de casi once minutos a 107 ms; ethlambda
+  tarda 28 y 144 ms.
   `NP6.orden_valido_total`: si el chequeo dice que sí, el orden nombra cada
   índice una vez y recorre las raíces sin bajar.
   `SEG.construir_mapa_entradas`: por cualquiera de los caminos, el mapa tiene
@@ -126,6 +128,11 @@ copian, y cuatro búsquedas sin corte temprano.
   estado, el camino de una pasada o el que arma desde el orden. El camino
   cuadrático sigue escrito como respaldo y no corre en ningún estado, tampoco
   en uno cargado de afuera. El código no cambió.
+- El ordenamiento por inserción de `claves_ordenadas` es el mismo, y dejó de
+  costar el cuadrado. Por cualquiera de los dos caminos el mapa de votos se
+  arma con las claves en orden, así que al serializar quedan fuera de lugar
+  sólo las raíces que agregó el bloque, a lo sumo ocho. Esto sale de cómo
+  está escrito el código y de las mediciones: no es un teorema.
 - Sacar la copia de `sin` y `filtrado`, que era lo último de la lista.
   Armaban el mapa nuevo copiando cada lista de votos; ahora la sacan del
   mapa viejo y la pasan sin copiarla (`tomar_votos`). Justificar costaba el
@@ -144,6 +151,18 @@ copian, y cuatro búsquedas sin corte temprano.
 - Con raíces pendientes repetidas gana la última aparición, como en el
   `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
   tiene enunciado. Ningún estado alcanzable las tiene repetidas.
+- Un bloque rechazado por traer demasiados datos distintos los sigue
+  contando cada uno contra los anteriores, porque el error informa cuántos
+  son. Con 4096 attestations distintas son las 8.386.560 comparaciones que
+  nombraba la revisión: 14,5 ms contra 7,8 de ethlambda, y 11,9 en la
+  versión que revisaron. En un bloque válido tarda lo mismo que ethlambda.
+- Una raíz pendiente nueva recorre el mapa entero antes de agregarse. Son a
+  lo sumo ocho por bloque: con 65.536 raíces pendientes y ocho nuevas, 21 ms
+  contra 33 de ethlambda.
+- De lo que recomendaba la revisión está el ordenamiento eficiente y
+  traducible, que es la mezcla. La estructura con índice auxiliar no está:
+  los datos ya vistos y el mapa de votos son listas, y de ahí salen los dos
+  puntos anteriores.
 
 La recomendación de la revisión sigue en pie en lo que toca al costo: está
 medido sobre entradas elegidas por nosotros, no acotado. Antes de producción
@@ -171,9 +190,11 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   Falla también ante un `sorry` y ante una declaración `axiom` u `opaque`
   nueva en los archivos escritos a mano.
 - `verificar.sh`: tests de Rust, extracción, build de Lean y chequeo de
-  axiomas en un solo comando, con un solo código de salida. Probado sobre un
-  clon limpio del repositorio: 18 tests, build de 1759 jobs, 277 resultados,
-  salida 0. Con un test roto a propósito, sale con error.
+  axiomas en un solo comando, con un solo código de salida. Probado el 2 dic
+  sobre un clon limpio del repositorio, con el paquete de ese día: 18 tests,
+  build de 1759 jobs, 277 resultados, salida 0. Con un test roto a
+  propósito, sale con error. Después de esa fecha se corrió en la carpeta de
+  trabajo, no sobre un clon limpio.
 
 **Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
 mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.
@@ -252,7 +273,7 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
   ordenamiento del punto 2 son 19. Entre esos cinco están
   los dos que nombraba la revisión: el error que propaga `is_valid_vote`
   (`JustifiedSlotOutOfRange`), y `TooManyAttestationData` con duplicados, con
-  ocho datos distintos y con nueve.
+  ocho datos distintos y con nueve, mirando el `count` del error.
 - El arnés diferencial, que era la primera prioridad de la revisión. Contra
   cada cosa pedida:
 
@@ -265,12 +286,20 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
   | ventanas cortas | sí |
   | bits vacíos y fuera de rango | sí |
   | límites de capacidad | sí: un bloque que llena el historial justo y dos que lo pasarían |
-  | finalización y poda | sí, con un caso armado a mano en el borde |
+  | finalización y poda con raíces repetidas en el historial | sí, con dos casos armados a mano: la poda en el borde, y un historial que repite dos raíces, una las dos veces antes del slot que se finaliza y otra una vez antes y otra después |
+
+  El último renglón se completó el 4 dic: el caso con raíces repetidas en el
+  historial no estaba, y se sumó. Con la regla rota a propósito (de una raíz
+  repetida, quedarse con el primer slot) es el único de los 28 tests que
+  falla.
 
 **Qué quedó sin resolver.** La generación es al azar con semilla fija, sobre
 estados de hasta 9 validadores y unas decenas de slots; no es un framework
-property-based con reducción de casos. Y es una comparación ejecutada contra
-un commit, `35c074b`: no es una demostración.
+property-based con reducción de casos. Las raíces repetidas en el historial
+no salen del generador: son un solo caso armado a mano. Qué hace este crate
+con cualquier historial está demostrado (`RTS.construir_rts_exacta`: a cada
+raíz le toca el último slot posterior al finalizado donde aparece). Y es una
+comparación ejecutada contra un commit, `35c074b`: no es una demostración.
 
 ### 6. "No entra en pánico ni se cuelga" necesitaba una formulación más precisa
 
@@ -338,7 +367,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. Sigue costando el doble el bloque rechazado por demasiados datos distintos. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
 
 ## Lo que queda abierto, todo junto
 
@@ -347,7 +376,7 @@ Antes de la lista, la cuenta de los siete puntos:
 | Estado | Puntos |
 |---|---|
 | Resueltos por completo | 5, 6 y 7 |
-| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (el costo está medido, no demostrado) y 3 (la CI) |
+| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (el costo está medido, no demostrado, y un rechazo sigue costando el doble) y 3 (la CI) |
 | Resuelto hasta donde el modelo de la especificación permite | 4 |
 | Resuelto en parte | 1 |
 
@@ -362,14 +391,20 @@ Por qué cada uno está donde está:
   refinamiento está completo para `process_attestations`. Para la transición
   entera va en una sola dirección, porque el modelo de la especificación no
   calcula hashes; ese límite no es de este paquete.
-- **1.** Es el único que no se puede cerrar de nuestro lado: el código de
-  producción no está en Lean. Está hecho lo que sí se podía, que es la
-  especificación sin estructuras de datos y su unicidad.
+- **1.** Lo que pedía, un refinamiento demostrado desde el Rust de
+  producción, no se puede cerrar de nuestro lado: ese código no está en
+  Lean. De lo que sí se podía está hecha la especificación sin estructuras
+  de datos de `process_attestations`, con su unicidad. Para la transición
+  entera esa especificación no está hecha.
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
   cualquier orden, en las mediciones crece como el de ethlambda, y justificar
   tarda lo mismo. Está demostrado que el camino cuadrático que sigue escrito
-  no corre en ningún estado. Queda que cuánto tarda lo que sí corre no está
-  demostrado: son mediciones.
+  no corre en ningún estado. Queda un caso que cuesta el doble que en
+  ethlambda: el bloque rechazado por traer demasiados datos distintos, que
+  los sigue contando cada uno contra los anteriores. Queda que cuánto tarda
+  lo que sí corre no está demostrado: son mediciones. Y queda sin enunciado
+  qué contiene el mapa de votos con raíces pendientes repetidas, que ningún
+  estado alcanzable tiene.
 
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
@@ -382,6 +417,8 @@ Se puede hacer. No lo hicimos.
 | Punto | Qué falta |
 |---|---|
 | 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
+| 2 | Un enunciado de qué contiene el mapa de votos cuando hay raíces pendientes repetidas. Gana la última aparición, como en el `collect` de ustedes, y lo cubren los tests y la comparación ejecutada. Ningún estado alcanzable las tiene repetidas |
+| 2 | Contar los datos distintos de un bloque rechazado sin comparar cada uno contra los anteriores. Hoy son hasta 8.386.560 comparaciones, 14,5 ms contra 7,8 de ethlambda. Pide ordenar los datos o un índice auxiliar, escritos de forma que se puedan traducir |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 | Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |
@@ -401,10 +438,13 @@ Se puede hacer. No lo hicimos.
 | 4 | Que el modelo en Lean es fiel al leanSpec en Python | Es de quienes mantienen ese modelo |
 | 5 | Que la comparación ejecutada valga para otra versión del código | Volver a correrla. Está hecha contra el commit `35c074b` |
 
-En el punto 4 quedan además tres condiciones del resultado, que no son tareas:
-vale con `usize` de 64 bits; vale con los targets del bloque en slots menores
-que `2^62`, y por encima el código y la especificación difieren de verdad; y
-compara aceptar contra rechazar, no el tipo de error.
+En el punto 4 quedan además cuatro condiciones del resultado, que no son
+tareas: vale con `usize` de 64 bits; vale con los targets del bloque en slots
+menores que `2^62`, y por encima el código y la especificación difieren de
+verdad; compara aceptar contra rechazar, no el tipo de error; y la
+correspondencia entre estados mira los campos que usan las funciones: quedan
+afuera la config, el contenido de los validadores, y las raíces y el
+proponente del último header.
 
 ### Lo que es de ustedes
 

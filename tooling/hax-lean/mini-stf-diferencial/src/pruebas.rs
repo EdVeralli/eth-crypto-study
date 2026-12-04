@@ -347,6 +347,72 @@ fn la_poda_en_el_borde() {
     c.imprimir("la poda en el borde");
 }
 
+/// La poda con raices repetidas en el historial. Al finalizar, de cada raiz
+/// pendiente cuenta el slot MAS RECIENTE donde aparece en el historial: se
+/// queda si ese slot es posterior al finalizado nuevo.
+///
+/// Con el hash real el historial de un estado alcanzable no repite ninguna
+/// raiz salvo la cero, asi que el estado esta armado a mano. Es el de
+/// `la_poda_en_el_borde`, con la misma transicion: finalizado en 0,
+/// justificado en 6, y un voto del 6 al 9 que finaliza el 6. Cambia el
+/// historial, que repite dos raices:
+///
+///   A en los slots 2 y 5: las dos veces en el finalizado nuevo o antes.
+///   B en los slots 3 y 7: una vez antes y otra despues.
+///
+/// Pendientes: la raiz del slot 6, la del slot 8, A y B. Se podan la del 6 y
+/// A; quedan la del 8 y B. Si de una raiz repetida contara la primera
+/// aparicion, B se podaria.
+#[test]
+fn la_poda_con_raices_repetidas_en_el_historial() {
+    const N: usize = 4;
+    let mut c = Cuenta::default();
+    let r = |i: u8| H256([i; 32]);
+    let (a, b) = (r(0x21), r(0x22));
+    let mut hist: Vec<H256> = (0..9u8).map(|i| r(0x10 + i)).collect();
+    hist[2] = a.clone();
+    hist[5] = a.clone();
+    hist[3] = b.clone();
+    hist[7] = b.clone();
+
+    let mut ventana = vec![false; 8];
+    ventana[5] = true; // el slot 6, contado desde el finalizado en 0
+    let mut st = State::from_genesis(0, validadores(N));
+    st.slot = 9;
+    st.latest_block_header.slot = 9;
+    st.latest_justified = Checkpoint { slot: 6, root: hist[6].clone() };
+    st.latest_finalized = Checkpoint { slot: 0, root: hist[0].clone() };
+    st.historical_block_hashes = hist.clone().try_into().unwrap();
+    st.justified_slots = ventana_de(&ventana);
+    // En orden creciente, como las escribe la STF: 0x16, 0x18, 0x21, 0x22.
+    st.justifications_roots =
+        vec![hist[6].clone(), hist[8].clone(), a.clone(), b.clone()].try_into().unwrap();
+    st.justifications_validators = votos_de(&[
+        true, false, false, false, // la del slot 6
+        false, true, false, false, // la del slot 8
+        false, false, true, false, // A
+        true, false, false, true, // B
+    ]);
+
+    let slot = 10;
+    let padre = Checkpoint { slot: 9, root: raiz_del_padre(&st, slot) };
+    let v = voto(slot, st.latest_justified.clone(), padre.clone(), padre.clone(), &[0, 1, 2], N);
+    let (s, post) = c.comparar(&st, &armar(&st, slot, vec![v]));
+
+    assert_eq!(s, Salida::Acepta);
+    assert_eq!(post.latest_justified.slot, 9);
+    assert_eq!(post.latest_finalized.slot, 6, "tenia que finalizar el slot 6");
+    assert!(
+        post.justifications_roots.iter().eq([hist[8].clone(), b.clone()].iter()),
+        "quedan la raiz del slot 8 y B, que vuelve a aparecer en el slot 7"
+    );
+    assert_eq!(
+        bits_de_votos(&post.justifications_validators),
+        vec![false, true, false, false, true, false, false, true]
+    );
+    c.imprimir("la poda con raices repetidas en el historial");
+}
+
 /// Las tres funciones publicas que estan sin cambios, llamadas directo.
 #[test]
 fn funciones_publicas_sin_cambios() {
