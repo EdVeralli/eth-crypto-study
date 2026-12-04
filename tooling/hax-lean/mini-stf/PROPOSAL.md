@@ -69,7 +69,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and eighty-eight here, listed under **What
+about it are. There are two hundred and ninety-five here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -243,15 +243,15 @@ What each step should give:
 
 | Step | Result |
 |---|---|
-| 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (288 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `288` — one axiom block per result — and `0` |
+| 4 | `test result: ok. 19 passed` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (295 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `295` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and eighty-eight proofs. At the end it prints which axioms each one depends
+two hundred and ninety-five proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -441,8 +441,8 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 21231 | ours — the theorems. |
-| `teoremas/ContraLeanSpec.lean` | 3960 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `teoremas/ProofObligations.lean` | 22636 | ours — the theorems. |
+| `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
 | `axiomas.txt` | 3775 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
@@ -651,7 +651,7 @@ too.
 | `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences | 80,000 operations |
 
 That is 16,008 transitions: 9,578 accepted and 6,430 rejected. **None showed a
-difference.** The same holds for the direct calls. The eighteen tests of this
+difference.** The same holds for the direct calls. The nineteen tests of this
 crate also pass with the real hash.
 
 Separately there are the cost measurements. They build by hand states of up to
@@ -677,7 +677,7 @@ changing slot. In the malformed states it did so 87 times, in both versions.
 
 **Controls.** We seeded fourteen differences into these sources, one at a
 time, and ran the comparison: it detects all fourteen. Four are not detected by
-any of this crate's eighteen tests: the supermajority with a strict `>`, never
+any of this crate's nineteen tests: the supermajority with a strict `>`, never
 seeing a justifiable slot between source and target, reporting the last
 out-of-range bit instead of the first, and also pruning the slot right after
 the finalized one. And three only show up over malformed states: the slot tie
@@ -695,7 +695,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and eighty-eight named results:
+`teoremas/ContraLeanSpec.lean` hold two hundred and ninety-five named results:
 
 | Result | What it is |
 |---|---|
@@ -830,7 +830,6 @@ Between them, `teoremas/ProofObligations.lean` and
 | `VOT.vuelta_con_supermayoria` | **with the supermajority, the iteration justifies the target and tries to finalize**, and the justified checkpoint left is the target unless its slot is lower |
 | `ATA.poner_es_agregar` | a tool: if the root is not in the map, `poner` is the same program as `agregar` |
 | `ATA.construir_mapa_directo_es_buscando` | with no repeated pending roots, building the map without searching is the same program as building it by searching |
-| `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` is always the same program as the version that searches for each root**: the cost shortcut changes nothing |
 | `ATA.posiciones_de_es_posicion` | with no repeated roots in the map, finding the positions in one pass gives the same as searching for each root |
 | `MVX.ne_h256_exacta` | a tool: the translated inequality of `H256` is inequality |
 | `MVX.poner_si_falta_exacta` | **what `poner_si_falta` does**: if the root was there, nothing, and it returns where; if not, it appends it with its vote list |
@@ -854,9 +853,9 @@ Between them, `teoremas/ProofObligations.lean` and
 | `DAT.contar_datos_exacta` | **what `contar_datos_distintos` returns**: the length of a list without repeats holding exactly the block's data |
 | `DAT.contar_datos_cualquiera` | and it is the length of any such list: the number of distinct data in the block |
 | `SEG.votos_del_segmento_exacta` | the votes read from the state for a pending root are its stretch of the flat list |
-| `SEG.construir_mapa_exacta` | **what is in the vote map built from the state**, with the pending roots not repeating: those roots in order, each with its stretch |
+| `SEG.construir_mapa_exacta` | **what is in the vote map built from the state**, with the pending roots in order and not repeating: those roots in that order, each with its stretch |
 | `SEG.construir_mapa_votos` | the same entry by entry |
-| `SEG.construir_mapa_alcanzable` | and in every state reachable from genesis, without that hypothesis |
+| `SEG.construir_mapa_alcanzable` | and in every state reachable from genesis, without those hypotheses |
 | `IDA.state_transition_conserva_orden` | the transition preserves the order of the pending roots, accepting or rejecting |
 | `IDA.alcanzable_orden` | in every state reachable from genesis the pending roots are in order |
 | `IDA.ida_y_vuelta` | **building the vote map from the state and serializing it back returns the same state**, with the roots in order and not repeating and the flat list of the matching length |
@@ -978,7 +977,7 @@ Between them, `teoremas/ProofObligations.lean` and
 | `RAP.raices_en_orden_exacta` | the function that picks the path answers yes exactly when each pending root is less than the next |
 | `RAP.camino_rapido` | with the pending roots in order and with no repeats, building the vote map is the one-pass version |
 | `RAP.camino_rapido_alcanzable` | **on every state reachable from genesis the one-pass path is taken: the quadratic one does not run** |
-| `RAP.camino_lento_no_alcanzable` | if the searching path is taken, the state is not reachable |
+| `RAP.camino_lento_no_alcanzable` | if the one-pass path is not taken, the state is not reachable |
 | `GZ.h256_default_cero` | what `H256::default()` gives, translated, is `H256::ZERO`: thirty-two zero bytes |
 | `GZ.checkpoint_default_cero` | the default checkpoint has the zero root and slot 0 |
 | `GZ.genesis_raiz` | **in the genesis state, the justified and the finalized checkpoints have the zero root** |
@@ -986,6 +985,14 @@ Between them, `teoremas/ProofObligations.lean` and
 | `ABS.haceA_unico` | that specification determines the result and the state |
 | `ABS.process_attestations_haceA` | **the crate meets the whole specification, also when rejecting, and any other implementation that meets it gives the same result and the same state** |
 | `ABS.process_attestations_haceA_alcanzable` | the same on every reachable state |
+| `SEG.construir_mapa_entradas` | **the vote map without the quadratic case**: with the pending roots not repeating, by any of the three paths, the map has one entry per pending root, with its stretch, and nothing else |
+| `SEG.construir_mapa_desde_orden_exacta` | the same for the path that builds the map from an order, if the order satisfies `OrdenBien` |
+| `NP6.orden_valido_total` | `orden_valido` does not panic, and if it answers yes the order satisfies `OrdenBien`: it names each index once and walks the roots without going down |
+| `NP6.ordenar_indices_total` | the merge sort does not panic and returns as many indices as there are roots |
+| `NP6.construir_mapa_desde_orden_total` | building the map from an order with its indices in range does not panic |
+| `MV.poner_al_final_formas_spec` | `poner_al_final` appends the entry at the end, with the map empty or the last key smaller, or leaves the keys as they were |
+| `MV.construir_mapa_desde_orden_acotados_spec` | the map built from an order meets the bound on votes per root |
+| `RZ.construir_mapa_desde_orden_buenas` | and it does not repeat keys, and all of them are pending roots |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -2594,19 +2601,21 @@ round.
 
 **Building the vote map.** `construir_mapa_de_votos` used to search the map
 for each root of the state before putting it in. It now checks first whether
-the roots come in strictly increasing order. If they do, it appends them
-without searching; if not, it runs the earlier code, left untouched under the
-name `construir_mapa_buscando`.
+the roots come in strictly increasing order, and if they do it appends them
+without searching. The earlier code was left untouched under the name
+`construir_mapa_buscando`.
 
 ```lean
-theorem ATA.construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
-    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc
+theorem ATA.construir_mapa_directo_es_buscando (st : tipos.State) (vc : Std.Usize)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    stf.construir_mapa_directo st vc = stf.construir_mapa_buscando st vc
 ```
 
-It has no hypotheses, and it is an equality between programs: on any state,
-the new function and the earlier one are the same computation. The shortcut is
-taken only when the roots are in order, in order they do not repeat, and with
-no repeats searching before putting changes nothing.
+It is an equality between programs: with no repeated roots, appending without
+searching and searching before putting are the same computation. The shortcut
+is taken only when the roots are in order, and in order they do not repeat.
+What runs when they do not come in order is under **The vote map without the
+quadratic case**.
 
 **Writing it back.** `serialize_justifications` used to search the map for
 each sorted root in order to lay out its votes. Now `posiciones_de` finds where
@@ -2620,7 +2629,6 @@ it returns for each root the same as `posicion`. That the map of
 |---|---|
 | `ATA.poner_es_agregar` | if the root is not in the map, `poner` and `agregar` are the same program |
 | `ATA.construir_mapa_directo_es_buscando` | with no repeated pending roots, building the map without searching is the same program as building it by searching |
-| `ATA.construir_mapa_es_buscando` | `construir_mapa_de_votos` is always the same program as `construir_mapa_buscando` |
 | `ATA.posiciones_de_es_posicion` | with no repeated roots in the map, `posiciones_de` returns for each root what `posicion` returns |
 
 **The searches that now stop early needed no new statements.** The ones there
@@ -2646,7 +2654,8 @@ is measured, not proved. `contar_datos_distintos`, `hay_raiz_cero` and
 `primer_bit_fuera_de_rango` changed too, and for them there is still only that
 they do not panic: that they count and find the same as before is backed by
 the tests and the executed comparison. And when the roots of the state do not
-come in order there is no shortcut: there the cost is still quadratic.
+come in order another path runs, which has its own section: **The vote map
+without the quadratic case**.
 
 Controls, six, on the Rust and not on the proofs. We seeded six differences
 in the new code, one at a time, and ran the comparison against your crate: it
@@ -2657,17 +2666,17 @@ hint misses. They are in
 two on the proofs: without the hypothesis that the roots do not repeat, in
 both equalities exactly that one is left open.
 
-The four results depend only on Lean's three axioms.
+The three results depend only on Lean's three axioms.
 
 ### On a reachable state the fast path is taken
 
 This answers what was left of the second finding of the review, the cost, in
 the part that can be proved.
 
-`construir_mapa_de_votos` has two paths. If the state's pending roots come in
-strict order, it builds the map in one pass. If not, it searches for each root
-before putting it, which is quadratic. The previous section says both give the
-same. What was missing is when each one runs.
+`construir_mapa_de_votos` picks its path by looking at the state's pending
+roots. If they come in strict order, it builds the map in one pass. If not, it
+takes another, which when this was written was searching for each root before
+putting it, at quadratic cost. What was missing is when each one runs.
 
 ```lean
 theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
@@ -2678,13 +2687,13 @@ theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
 | Result | What it says |
 |---|---|
 | `RAP.camino_rapido_alcanzable` | **on every state reachable from genesis the one-pass path is taken** |
-| `RAP.camino_lento_no_alcanzable` | if the searching path is taken, the state is not reachable |
+| `RAP.camino_lento_no_alcanzable` | if the one-pass path is not taken, the state is not reachable |
 | `RAP.camino_rapido` | with the pending roots in order and with no repeats, building the map is the one-pass version |
 | `RAP.raices_en_orden_exacta` | the function that picks the path answers yes exactly when each root is less than the next |
 
 It says which path runs, not how long it takes. Cost is not modelled in Lean,
 and the timings still come from the measurements against your crate. What is
-proved is that this function's quadratic path is confined to states the
+proved is that this function's other paths are confined to states the
 transition never writes, such as a malformed checkpoint-sync anchor.
 
 Negative controls, six. Without asking that the roots not repeat, or without
@@ -2699,8 +2708,8 @@ axioms; the other two, on sixteen.
 
 **What is not there.** The same for the insertion sort and for the search for
 positions when serializing: they do not have two paths, but a cost that
-depends on the input. And the unordered case is still quadratic; removing it
-asks for another sort, and redoing the theorems that speak of it.
+depends on the input. The unordered case stopped being quadratic after this:
+it is under **The vote map without the quadratic case**.
 
 ### `poner_si_falta` and `sin`, exact
 
@@ -2898,8 +2907,9 @@ returns is another result, `NP6.contar_datos_devuelve`.
 `process_attestations` starts by building the vote map from two lists of the
 state: the pending roots and the flat list of votes. About
 `construir_mapa_de_votos` there was that it does not repeat roots, that it
-meets the bound and that its two paths are the same program (**The cost
-shortcuts do not change what is computed**). What is inside was missing.
+meets the bound and that appending without searching is the same program as
+searching (**The cost shortcuts do not change what is computed**). What is
+inside was missing.
 
 ```lean
 def segmento (bits : List Bool) (i vc : ℕ) : List Bool :=
@@ -2911,15 +2921,16 @@ It is the stretch of root `i`: `vc` bits of the flat list starting at
 
 | Result | What it says |
 |---|---|
-| `SEG.construir_mapa_exacta` | if the state's pending roots do not repeat, the map has those roots, in the state's order, and as votes, in the same order, the stretch of each |
+| `SEG.construir_mapa_exacta` | if the state's pending roots are in order and do not repeat, the map has those roots, in the state's order, and as votes, in the same order, the stretch of each |
 | `SEG.construir_mapa_votos` | the same entry by entry: the votes at position `k` are stretch `k` |
-| `SEG.construir_mapa_alcanzable` | in every state reachable from genesis the hypothesis is not needed: there the pending roots do not repeat |
+| `SEG.construir_mapa_alcanzable` | in every state reachable from genesis the two hypotheses are not needed: there the pending roots are in order and do not repeat |
 | `SEG.votos_del_segmento_exacta` | the votes read for root `i` are its stretch |
 
 It is proved on the path that appends without searching, with an invariant
-giving the map's two lists after `i` roots. It carries over to
-`construir_mapa_de_votos` through the two program equalities of the cost
-shortcuts, so it also holds when the function takes the searching path.
+giving the map's two lists after `i` roots. With the roots in order and not
+repeating, that is the path `construir_mapa_de_votos` takes. Without asking
+for the order, a statement that names no positions holds, under **The vote map
+without the quadratic case**.
 
 Negative controls, three. With the stretch shifted by one place, the read
 does not close. Without the hypothesis that the roots do not repeat,
@@ -4069,6 +4080,113 @@ all sixteen.
 `corre_conserva`. The bridge's other two hypotheses, the `2^62` one and the
 64-bit `usize` one, remain hypotheses.
 
+### The vote map without the quadratic case
+
+This closes what was left of the second finding of the review. A state with
+its pending roots out of order cost the square: 38 seconds per block with
+65,536 roots. **On a reachable state the fast path is taken** proves the
+transition never writes such a state, but one loaded from outside can bring it
+in. Such a state now costs what sorting costs.
+
+`construir_mapa_de_votos` has three paths:
+
+| When | What it does |
+|---|---|
+| the pending roots come in strict order | it appends them in one pass, as before |
+| they do not come in order | it merge-sorts the indices of the roots, checks that order, and builds the map walking them from smallest to largest |
+| the check says no | it searches for each root before putting it, as before: this is the quadratic path |
+
+On the second path each root is compared only with the last key of the map:
+if it is larger it is appended, and if it is equal its votes are replaced
+(`poner_al_final`). The keys end up in increasing order, so what comes after,
+`posiciones_de` and the insertion sort of the serialization, does not pay the
+square either.
+
+**The merge sort is not proved correct.** What is proved is the check that
+runs after it:
+
+```lean
+def OrdenBien (roots : List tipos.H256) (o : List Std.Usize) : Prop :=
+  o.length = roots.length ∧
+  (∀ k, k < roots.length → indiceDe o k < roots.length) ∧
+  (∀ k1 k2, k1 < k2 → k2 < roots.length → indiceDe o k1 ≠ indiceDe o k2) ∧
+  ∀ k, 1 ≤ k → k < roots.length → ∀ x y,
+    roots[indiceDe o (k - 1)]? = some x → roots[indiceDe o k]? = some y →
+    core.cmp.PartialOrd.lt.default tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false
+
+theorem orden_valido_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.orden_valido roots orden
+    ⦃ ⇓ r => ⌜ r = true → OrdenBien roots.items.val orden.val ⌝ ⦄
+```
+
+`OrdenBien` says the order names each index exactly once and walks the roots
+without going down. The theorem holds for any `orden` vector, wherever it
+comes from. If the sort had a bug, the check would answer no and the third
+path would run, which is the earlier code. A bug there costs time, not a
+different result.
+
+```lean
+theorem construir_mapa_entradas (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    Entradas st vc.val m
+```
+
+`Entradas` says what is in the map without saying in what order: the keys do
+not repeat, they are exactly the pending roots, and the votes of the root that
+sits at place `i` in the state are stretch `i` of the flat list. It holds by
+all three paths.
+
+| Result | What it says |
+|---|---|
+| `SEG.construir_mapa_entradas` | **with the pending roots not repeating, by any of the three paths, the map has one entry per pending root, with its stretch, and nothing else** |
+| `SEG.construir_mapa_desde_orden_exacta` | the same for the path that builds the map from an order, if the order satisfies `OrdenBien` |
+| `NP6.orden_valido_total` | `orden_valido` does not panic, and if it answers yes the order satisfies `OrdenBien` |
+| `NP6.ordenar_indices_total` | the merge sort does not panic and returns as many indices as there are roots |
+| `NP6.construir_mapa_desde_orden_total` | building the map from an order with its indices in range does not panic |
+| `MV.poner_al_final_formas_spec` | `poner_al_final` appends the entry at the end, with the map empty or the last key smaller, or leaves the keys as they were |
+| `MV.construir_mapa_desde_orden_acotados_spec` | the map built from an order meets the bound on votes per root |
+| `RZ.construir_mapa_desde_orden_buenas` | and it does not repeat keys, and all of them are pending roots |
+
+**What changed in what was already there.** `ATA.construir_mapa_es_buscando`
+said the function was always the searching program. That stopped being true
+and it is gone: with the roots out of order the keys now end up in another
+order. `SEG.construir_mapa_exacta` and `SEG.construir_mapa_votos`, which say
+in what order they end up, now also ask that the roots come in order. The
+statements about reachable states did not change. Neither did the ones that
+rest on the map: that it does not repeat keys, that it meets the bound, that
+building it does not panic, the initial dictionary and the bridge against the
+model are proved again over the three paths, with the same statement.
+
+On execution: the comparison against your crate passes as before, with the
+cases of unordered and repeated roots the generator already had, and there is
+a new test comparing the map of the second path with that of the third. With
+the roots in decreasing order, 65,536 went from 38,593 ms to 20.7 ms, and
+262,100 from 648,823 ms to 107 ms; your code takes 27.6 and 144 ms. And we
+seeded two differences in the new code, one at a time: keeping the first
+occurrence of a repeated root, and reading the votes of another stretch. The
+comparison detects both.
+
+Negative controls, eight. Had `orden_valido` not answered yes, `OrdenBien`
+does not follow. With one index too many in what the sort returns, it does
+not close. Saying that `poner_al_final` appends when the last key is not
+smaller, it does not close. Loosening by one the range of the order's indices,
+that the keys are pending roots does not follow. Without asking that the roots
+not repeat, `Entradas` by the order path, `Entradas` by all three, and that
+the checked order is strict do not follow. And without asking for the order,
+`construir_mapa_exacta` does not follow.
+
+The eight results depend only on Lean's three axioms.
+
+**What is not there.** That the merge sort sorts: only that it returns as many
+indices as there are roots, and the rest is decided by the check on every run.
+Nothing about cost: that the second path is `n log n` comes from reading the
+code and from measurement. And with repeated pending roots the last occurrence
+wins, as in the original's `collect`: the tests and the executed comparison
+cover it, with no statement.
+
 ### What this is against the catalog, stated exactly
 
 `ST-3` in
@@ -4201,7 +4319,7 @@ own properties makes the exercise circular.
 | reading a vote; counting and adding votes, the four results | 3 | 3 | — | — |
 | what `serialize_justifications` writes | 7 | 3 | 3 | 1 |
 | the loop iteration without and with supermajority | 11 | 3 | 4 | 4 |
-| the cost shortcuts: `poner` is `agregar`, building the map without searching and the positions in one pass, the four results | 3 | 3 | — | — |
+| the cost shortcuts: `poner` is `agregar`, building the map without searching and the positions in one pass, the three results | 3 | 3 | — | — |
 | `poner_si_falta` and `sin`, exact, and the inequality of `H256` | 3 | 3 | — | — |
 | what `process_block_header` does, the four results | 7 | 3 | 3 | 1 |
 | the six missing iterations of the attestation loop and the stop after the first error | 11 | 3 | 4 | 4 |
@@ -4274,6 +4392,7 @@ own properties makes the exercise circular.
 | the whole specification, with rejection: the crate meets it, and it is the only one, two results | 14 | 3 | 7 | 4 |
 | that specification determines the result and the state | 3 | 3 | — | — |
 | the crate meets it and it is the only one, on every reachable state | 16 | 3 | 9 | 4 |
+| the vote map without the quadratic case: the check of the order, the path that builds from an order and what is in the map by the three paths, the eight results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -4366,7 +4485,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and eighty-eight and there would be no `sorryAx`. So `regenerar.sh`
+stay at two hundred and ninety-five and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -4513,8 +4632,8 @@ with size. "Before" is this crate in that first version.
 | history of 262,100 slots, eight justifications with the source far from the target | 32 ms | 81.5 ms | 36.6 ms |
 | 4096 attestations with eight distinct data (valid block) | 7.9 ms | 16.6 to 22.1 ms | 7.9 ms |
 | 4096 attestations with 4096 distinct data (rejected block) | 7.8 ms | 11.9 ms | 14.5 ms |
-| 65,536 pending roots in decreasing order, empty block | 35 ms | 43,504 ms | 38,593 ms |
-| 262,100 pending roots in decreasing order, empty block | 191 ms | not measured | 648,823 ms |
+| 65,536 pending roots in decreasing order, empty block | 27.6 ms | 43,504 ms | 20.7 ms |
+| 262,100 pending roots in decreasing order, empty block | 144 ms | not measured | 107 ms |
 
 **What got fixed.** The case that mattered is the one in the first rows. Any
 block, even an empty one, builds the vote map from the state and writes it
@@ -4524,7 +4643,7 @@ square. It now grows like yours:
 
 | Where | In your code | Here |
 |---|---|---|
-| `construir_mapa_de_votos` | `collect()` into a `HashMap` | if the roots of the state come in increasing order, it appends them without searching; if not, it searches for each one as before |
+| `construir_mapa_de_votos` | `collect()` into a `HashMap` | if the roots of the state come in increasing order, it appends them without searching; if not, it merge-sorts their indices and appends them from smallest to largest |
 | `serialize_justifications` | `get` on the `HashMap`, once per root | `posiciones_de` finds where each root is in a single pass, and searches end to end only for the ones the block added |
 | `contar_datos_distintos` | `HashSet` | each datum is compared with the distinct ones seen before, not with all the earlier ones: in a valid block there are at most eight |
 | `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | stop on a hit |
@@ -4532,19 +4651,18 @@ square. It now grows like yours:
 That the two shortcuts give the same as the long way round is proved, under
 **The cost shortcuts do not change what is computed**.
 
+**The state with its pending roots out of order** was what remained, and it is
+the last two rows. Up to the previous version it cost 38 seconds per block
+with 65,536 roots and almost eleven minutes near the cap of 262,144. The STF
+never writes such a state, but a node that loads one which did not come out of
+its own STF, such as a checkpoint-sync anchor, can bring it in. Now the
+indices of the roots are sorted and the map is built with its keys in order,
+so the square is not paid when writing it back either. What is proved about
+that path, and what is not, is under **The vote map without the quadratic
+case**.
+
 **What still costs more than in your code.**
 
-- **A state with its pending roots out of order.** It is the last two rows: a
-  thousand times slower than your code with 65,536 roots, and almost eleven
-  minutes per block near the cap of 262,144. Without the order there is no
-  shortcut when building the map or when writing it back, and the insertion
-  sort also becomes quadratic. The STF never writes such a state:
-  `serialize_justifications` leaves the roots in increasing order, and that is
-  proved; and on every state reachable from genesis the map is built by the
-  one-pass path, which is also proved (**On a reachable state the fast path is
-  taken**). But a node that loads a state which did not come out of its own STF,
-  such as a checkpoint-sync anchor, can bring one in, and your code processes
-  it in milliseconds.
 - **A block rejected for carrying too many distinct data.** The error reports
   how many there are, so all of them have to be counted: with 4096 distinct
   attestations that is 8,386,560 comparisons before rejecting. It is
@@ -4556,8 +4674,8 @@ That the two shortcuts give the same as the long way round is proved, under
   there. There are at most eight per block.
 
 Part of this is the price of the translatable subset: no `HashSet`, no
-closures. The rest can still be improved without leaving it, with a sort that
-is not insertion sort and a map that is kept sorted.
+closures. The rest can still be improved without leaving it, with map
+operations that do not copy the votes.
 
 **What the measurements do not say.** They are times of one function, on one
 machine, with inputs chosen by us. They are not a bound: the theorems say the

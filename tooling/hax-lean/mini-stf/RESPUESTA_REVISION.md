@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 18 tests de Rust, 288 resultados demostrados en Lean, cero
+El paquete hoy: 19 tests de Rust, 295 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -17,7 +17,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | # | Punto de la revisión | Estado |
 |---|---|---|
 | 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
-| 2 | La regresión de rendimiento estaba subestimada | **Resuelto en parte.** Queda un caso cuadrático, que está demostrado que no se da en estados alcanzables |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. `sin` y `filtrado` siguen copiando el mapa, que es lineal |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
@@ -101,29 +101,42 @@ copian, y cuatro búsquedas sin corte temprano.
   serialización averigua las posiciones de una vez. El mismo caso tarda 15 ms.
 - Demostrar que los atajos no cambian lo que se calcula (teorema 36,
   namespace `ATA`).
-- Demostrar cuándo corre el camino cuadrático de `construir_mapa_de_votos`
-  (teorema 63, namespace `RAP`). `RAP.camino_rapido_alcanzable`: en todo
-  estado alcanzable desde el génesis el mapa de votos se arma por el camino de
-  una pasada. `RAP.camino_lento_no_alcanzable`: si se toma el camino que
-  busca, el estado no es alcanzable.
+- Demostrar qué camino de `construir_mapa_de_votos` corre en un estado
+  alcanzable (teorema 63, namespace `RAP`). `RAP.camino_rapido_alcanzable`:
+  en todo estado alcanzable desde el génesis el mapa de votos se arma por el
+  camino de una pasada. `RAP.camino_lento_no_alcanzable`: si no se toma ese
+  camino, el estado no es alcanzable.
+- Sacar el caso cuadrático que quedaba, el de un estado con las raíces
+  pendientes **desordenadas** (teorema 66). La STF nunca escribe un estado
+  así, pero un ancla de checkpoint-sync mal formada puede traerlo. Ahora,
+  cuando las raíces no vienen en orden, se ordenan sus índices por mezcla, un
+  chequeo valida ese orden y el mapa se arma con las claves en orden. Con las
+  raíces al revés, 65.536 pasaron de 38 segundos a 21 ms, y 262.100 de casi
+  once minutos a 107 ms; ethlambda tarda 28 y 144 ms.
+  `NP6.orden_valido_total`: si el chequeo dice que sí, el orden nombra cada
+  índice una vez y recorre las raíces sin bajar.
+  `SEG.construir_mapa_entradas`: por cualquiera de los caminos, el mapa tiene
+  una entrada por raíz pendiente, con sus votos, y nada más.
 - Escribir el costo completo en la propuesta, con los números.
 
 **Qué quedó sin resolver.**
 
-- Un estado con las raíces pendientes **desordenadas** sigue siendo
-  cuadrático: 38 segundos con 65.536 raíces, casi once minutos con 262.100.
-  La STF nunca escribe un estado así, y ahora está demostrado para la función
-  que arma el mapa; pero un ancla de checkpoint-sync mal formada puede
-  traerlo. Sacarlo pide un ordenamiento que no sea por inserción y rehacer los
-  teoremas que hablan de él. No lo hicimos.
-- El teorema 63 dice qué camino corre, no cuánto tarda. El costo no está
-  modelado en Lean: los tiempos salen de las mediciones.
+- El ordenamiento por mezcla no está demostrado correcto. Está demostrado el
+  chequeo que corre después: si el ordenamiento tuviera un error, el chequeo
+  lo rechaza y corre el código de antes, que es cuadrático. Un error ahí
+  costaría tiempo, no un resultado distinto.
+- Los teoremas 63 y 66 dicen qué camino corre y qué deja, no cuánto tarda. El
+  costo no está modelado en Lean: los tiempos salen de las mediciones.
+- Con raíces pendientes repetidas gana la última aparición, como en el
+  `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
+  tiene enunciado. Ningún estado alcanzable las tiene repetidas.
 - `sin` y `filtrado` siguen copiando el mapa. No es cuadrático: es una copia
   lineal, unas pocas veces por bloque, y en las mediciones cuesta el doble que
   ethlambda al justificar.
 
-La recomendación de la revisión sigue en pie: estas implementaciones no van a
-producción sin eso resuelto.
+La recomendación de la revisión sigue en pie en lo que toca al costo: está
+medido sobre entradas elegidas por nosotros, no acotado. Antes de producción
+habría que medirlo en su entorno.
 
 ### 3. El chequeo de axiomas no impedía agujeros nuevos
 
@@ -300,7 +313,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 21.231 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 22.636 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -313,7 +326,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho en parte: queda el caso de raíces desordenadas, fuera de los estados alcanzables |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático. No hay cota demostrada |
 
 ## Lo que queda abierto, todo junto
 
@@ -322,9 +335,9 @@ Antes de la lista, la cuenta de los siete puntos:
 | Estado | Puntos |
 |---|---|
 | Resueltos por completo | 5, 6 y 7 |
-| Resuelto lo que se pedía, salvo una parte que decidimos no hacer | 3 (la CI) |
+| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (`sin` y `filtrado` copian) y 3 (la CI) |
 | Resuelto hasta donde el modelo de la especificación permite | 4 |
-| Resueltos en parte | 1 y 2 |
+| Resuelto en parte | 1 |
 
 Por qué cada uno está donde está:
 
@@ -340,9 +353,9 @@ Por qué cada uno está donde está:
 - **1.** Es el único que no se puede cerrar de nuestro lado: el código de
   producción no está en Lean. Está hecho lo que sí se podía, que es la
   especificación sin estructuras de datos y su unicidad.
-- **2.** El costo se midió y se arregló en lo principal, y está demostrado
-  que el camino cuadrático de armar el mapa no corre en estados alcanzables.
-  Queda el caso con raíces desordenadas, que no reescribimos.
+- **2.** El costo se midió y se arregló: con las raíces pendientes en
+  cualquier orden, en las mediciones crece como el de ethlambda. Quedan `sin`
+  y `filtrado`, que copian el mapa, y que nada del costo está demostrado.
 
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
@@ -355,7 +368,7 @@ Se puede hacer. No lo hicimos.
 | Punto | Qué falta |
 |---|---|
 | 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
-| 2 | El caso cuadrático con raíces pendientes desordenadas: 38 segundos con 65.536 raíces. Pide cambiar el ordenamiento por inserción y rehacer los teoremas que hablan de él |
+| 2 | Demostrar que el ordenamiento por mezcla ordena. Hoy lo valida en cada corrida un chequeo que sí está demostrado, y si fallara corre el camino cuadrático de antes |
 | 2 | `sin` y `filtrado` copian el mapa. No es cuadrático, pero al justificar cuesta el doble que ethlambda |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |

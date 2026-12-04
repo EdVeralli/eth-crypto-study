@@ -2277,15 +2277,14 @@ theorem corre_exacto
 theorem exacto_inicial (st : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
     (h : stf.construir_mapa_de_votos st vc = ok m)
     (hnd : st.justifications_roots.items.val.Nodup) : Exacto vc.val m := by
-  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m h hnd
-  have hl : m.valores.val.length = st.justifications_roots.items.val.length := by
-    have h' := congrArg List.length hv
-    simpa using h'
-  refine ⟨by rw [hk, hl], fun q hq => ?_⟩
-  rw [hl] at hq
+  obtain ⟨-, hlen, hmem, hent⟩ := SEG.construir_mapa_entradas st vc m h hnd
+  refine ⟨hlen, fun q hq => ?_⟩
+  have hqc : q < m.claves.val.length := by rw [hlen]; exact hq
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp ((hmem _).mp (List.getElem_mem hqc))
+  have e := hent q i _ (List.getElem?_eq_getElem hqc) hi
   rw [votosDe_en m q
-    (SEG.segmento st.justifications_validators.bits.val q vc.val)
-    (by rw [hv]; simp [hq])]
+    (SEG.segmento st.justifications_validators.bits.val i vc.val)
+    (by rw [List.getElem?_map]; exact e)]
   simp [SEG.segmento]
 
 /-- Con el diccionario: cada entrada tiene `vc` votos. -/

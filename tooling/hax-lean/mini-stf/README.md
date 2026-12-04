@@ -3372,5 +3372,62 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Controles negativos, cinco: el estado final siempre el de antes;
    >   otra lista de attestations; sin `hnd`; el crate siempre acepta; y la
    >   unicidad con el estado de antes.
+   > Tercera nota del 3 dic 2026: **teorema 66: el mapa de votos sin el
+   > caso cuadratico**. Ocho resultados nuevos y uno que se va; el paquete
+   > pasa de 288 a 295. La base de confianza no cambia. Cierra lo que
+   > quedaba del HALLAZGO 2: la nota de mas arriba que decia que esto no se
+   > hacia quedo vieja.
+   >
+   > - Rust: `construir_mapa_de_votos` tiene tres caminos. Raices en orden
+   >   estricto: `construir_mapa_directo`, sin tocar. Si no:
+   >   `ordenar_indices` (mezcla de abajo hacia arriba sobre INDICES, no
+   >   sobre raices), `orden_valido` y `construir_mapa_desde_orden`, que usa
+   >   `poner_al_final` del mapa. Si `orden_valido` dice que no:
+   >   `construir_mapa_buscando`, el de antes. 19 tests.
+   > - La idea que achico el trabajo: NO demostrar el ordenamiento. Se
+   >   demuestra el chequeo (`NP6.orden_valido_total`: si dice que si, vale
+   >   `OrdenBien`) y que el ordenamiento no entra en panico y devuelve el
+   >   largo. Si el ordenamiento estuviera mal, corre el camino viejo.
+   > - La otra: `poner_al_final` compara solo con la ultima clave, asi las
+   >   claves quedan en orden estricto por construccion y lo de despues
+   >   (`posiciones_de`, `claves_ordenadas`) es lineal sin tocarlo.
+   > - `SEG.Entradas`: que hay en el mapa sin decir el orden de las claves.
+   >   `SEG.construir_mapa_entradas` vale por los tres caminos con solo
+   >   `Nodup`. `DIC.dic_inicial` y `MOD.exacto_inicial` pasaron a apoyarse
+   >   ahi, con el mismo enunciado.
+   > - Lo que cambio de enunciado: `ATA.construir_mapa_es_buscando` se fue
+   >   (ya no es cierto); `SEG.construir_mapa_exacta` y `_votos` piden
+   >   ademas `Pairwise ORD.MenorIgual`. `construir_mapa_alcanzable` paso a
+   >   un `namespace SEG` reabierto despues de `IDA`, y cuatro lemas de
+   >   `RAP` a un bloque `RAP` anterior al teorema 41.
+   > - Se hizo en dos etapas, y conviene: primero el Rust nuevo presente
+   >   pero sin llamar (build verde con 288), los lemas en archivos de
+   >   borrador, y recien despues activar el camino y rehacer lo que rompe.
+   >   La segunda etapa compilo a la primera.
+   > - OJO: que `cargo hax` diga que escribio el archivo no quiere decir
+   >   que el Lean compile. Un `bool` armado con `if` anidados y ligado con
+   >   `let` adentro de un lazo sale mal tipado (`failed to synthesize
+   >   Decidable`). Se arregla sacandolo a una funcion (`toma_izquierda`).
+   > - OJO: `c < k` sobre referencias sale como
+   >   `core.Shared1A.Insts.CoreCmpPartialOrdShared0B.lt`; es `lt.default`
+   >   despues de desplegar `partial_cmp`.
+   > - OJO: las metas de salida de lazo de `mvcgen` vienen como
+   >   `(PostCond.okAssertion ...).down`: `simp [PostCond.okAssertion]`.
+   > - Comparacion diferencial: 27 tests (19 + 8), sin diferencia.
+   >   Mediciones con las raices al reves: 65.536, de 38.593 ms a 20,7 ms;
+   >   262.100, de 648.823 ms a 107 ms (ethlambda: 27,6 y 144 ms).
+   > - Controles sobre el Rust, dos, sembrados de a uno: `poner_al_final`
+   >   sin reemplazar los votos de una raiz repetida, y
+   >   `construir_mapa_desde_orden` leyendo el tramo `k` en vez del `i`.
+   >   `estados_mal_formados` de la comparacion detecta los dos. OJO: el
+   >   primero lo sembre mal una vez, en `poner` (mismo renglon de codigo,
+   >   otra funcion), y la comparacion no lo veia: ese camino ya no corre.
+   > - Controles negativos, ocho: `orden_valido` sin el `r = true`; un
+   >   indice de mas; `poner_al_final` agregando con `ok false`; el rango de
+   >   los indices corrido en uno; tres sin `Nodup`; y
+   >   `construir_mapa_exacta` sin el orden.
+   > - Axiomas: los ocho, solo los tres de Lean.
+   > - Lo que NO esta: que la mezcla ordena; el costo; y el caso con raices
+   >   repetidas (gana la ultima aparicion; tests y comparacion).
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

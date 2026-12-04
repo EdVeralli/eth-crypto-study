@@ -48,7 +48,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 26 passed`.
+Tiene que terminar en `test result: ok. 27 passed`.
 
 La primera vez necesita red y paciencia. Baja el compilador que fija
 ethlambda (Rust 1.97.1), el repo de ethlambda y sus dependencias, y las
@@ -140,7 +140,7 @@ y corrimos esto. Las catorce se detectan:
 | no sacar del mapa la raíz que se justificó | guion, al azar, mal formados, poda |
 | podar también el slot siguiente al finalizado | mal formados, poda |
 
-Cuatro de las catorce no las detecta ninguno de los dieciocho tests de
+Cuatro de las catorce no las detecta ninguno de los diecinueve tests de
 `mini-stf`: la supermayoría estricta, el slot justificable en el medio, el bit
 fuera de rango y la poda del slot siguiente.
 
@@ -165,6 +165,14 @@ diferencias más, en el código nuevo. Las seis se detectan:
 | mirar sólo el primer slot entre la fuente y el objetivo | al azar, mal formados |
 | comparar cada dato sólo contra el último visto | al azar, mal formados, y un test de `mini-stf` |
 | no cortar en el primer bit fuera de rango | al azar, mal formados |
+
+Y cuando se sacó el caso cuadrático de las raíces desordenadas, el 3 dic, dos
+más, sobre el camino que ordena. Las dos se detectan:
+
+| Diferencia sembrada | La detecta |
+|---|---|
+| ante una raíz pendiente repetida, quedarse con los votos de la primera aparición | mal formados, y dos tests de `mini-stf` |
+| al armar el mapa desde el orden, leer los votos de otro tramo | mal formados, y dos tests de `mini-stf` |
 
 ## Qué no dice
 
@@ -209,7 +217,7 @@ Compila con optimización, que es otra compilación entera del crate de
 ethlambda: la primera vez tarda unos ocho minutos. Después, un minuto.
 
 Son seis tests marcados `#[ignore]`: no corren con `correr.sh` y no cuentan
-entre los veintiséis. Cada medición exige además el mismo resultado y el mismo
+entre los veintisiete. Cada medición exige además el mismo resultado y el mismo
 estado final en las dos versiones, así que son también la comparación sobre
 estados grandes que el generador no produce.
 
@@ -272,28 +280,28 @@ Casi todo ese tiempo es el hash del cuerpo del bloque. En los bloques válidos
 cuántos datos distintos hay, que es un campo del error, compara cada uno
 contra todos los anteriores, 8.386.560 comparaciones.
 
-**Lo que sigue siendo cuadrático.** Las raíces pendientes del estado en orden
-decreciente:
+**Las raíces pendientes en orden decreciente.** Es un estado que la STF no
+escribe:
 
 | Caso | ethlambda | mini-stf |
 |---|---|---|
-| 1.024 raíces al revés, bloque vacío | 0,26 ms | 8,1 ms |
-| 4.096 raíces al revés, bloque vacío | 1,3 ms | 139 ms |
-| 16.384 raíces al revés, bloque vacío | 5,5 ms | 2.345 ms |
-| 65.536 raíces al revés, bloque vacío | 34,5 ms | 38.593 ms |
-| 262.100 raíces al revés, bloque vacío | 191 ms | 648.823 ms |
+| 1.024 raíces al revés, bloque vacío | 0,27 ms | 0,28 ms |
+| 4.096 raíces al revés, bloque vacío | 1,2 ms | 1,2 ms |
+| 16.384 raíces al revés, bloque vacío | 5,4 ms | 5,1 ms |
+| 65.536 raíces al revés, bloque vacío | 27,6 ms | 20,7 ms |
+| 262.100 raíces al revés, bloque vacío | 144 ms | 107 ms |
 
-Un estado así no lo escribe la STF: `serialize_justifications` deja las raíces
-en orden creciente, y eso en `mini-stf` está demostrado. Pero si un nodo carga
-un estado que no salió de su propia STF y trae las raíces desordenadas,
-`mini-stf` lo procesa mil veces más lento que ethlambda, y cerca del tope de
-262.144 raíces son casi once minutos por bloque. Las tres cosas que se evitan con las raíces en
-orden (buscar al armar el mapa, buscar al volver a escribirlo, y ordenar por
-inserción) ahí vuelven a costar el cuadrado.
+`serialize_justifications` deja las raíces en orden creciente, y eso en
+`mini-stf` está demostrado. Pero un nodo puede cargar un estado que no salió
+de su propia STF. Hasta el 3 dic ese caso costaba el cuadrado: con 65.536
+raíces `mini-stf` tardaba 38.593 ms, mil veces lo de ethlambda, y con 262.100,
+648.823 ms, casi once minutos por bloque. Ahora, cuando las raíces no vienen
+en orden, `mini-stf` ordena sus índices por mezcla y arma el mapa con las
+claves en orden, así que tampoco paga el cuadrado al volver a escribirlo ni
+en el ordenamiento por inserción de la serialización.
 
 Las filas de 262.100 raíces, que es el tamaño máximo con el historial lleno,
-salen sólo con `COSTO_MAXIMO=1` adelante de `bash`: la corrida entera pasa de
-un minuto a doce, casi todo en la fila de las raíces al revés.
+salen sólo con `COSTO_MAXIMO=1` adelante de `bash`.
 
 ## Archivos
 

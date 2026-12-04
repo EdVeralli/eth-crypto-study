@@ -137,6 +137,42 @@ impl MapaVotos {
         self.valores.push(v);
     }
 
+    /// `true` si la clave de la posicion `p` es menor que `k`.
+    pub fn clave_menor_que(&self, p: usize, k: &H256) -> bool {
+        match self.claves.get(p) {
+            Some(c) => c < k,
+            None => false,
+        }
+    }
+
+    /// Pone la clave mirando solo la ultima del mapa, SIN buscar. Sirve para
+    /// armar el mapa cuando las claves llegan en orden no decreciente:
+    ///
+    /// - si el mapa esta vacio o su ultima clave es menor que `k`, la agrega
+    ///   al final;
+    /// - si su ultima clave es `k`, le reemplaza los votos, igual que
+    ///   `HashMap::insert`;
+    /// - si su ultima clave es mayor que `k`, no hace nada. Con las claves
+    ///   llegando en orden no pasa.
+    ///
+    /// Asi las claves del mapa quedan en orden estrictamente creciente,
+    /// lleguen como lleguen: nunca se repiten.
+    pub fn poner_al_final(&mut self, k: H256, v: Vec<bool>) {
+        let n = self.claves.len();
+        if n == 0 {
+            self.claves.push(k);
+            self.valores.push(v);
+        } else if self.clave_menor_que(n - 1, &k) {
+            self.claves.push(k);
+            self.valores.push(v);
+        } else if self.clave_es(n - 1, &k) {
+            match self.valores.get_mut(n - 1) {
+                Some(x) => *x = v,
+                None => {}
+            }
+        }
+    }
+
     /// Agrega la clave con esos votos si no estaba. Si estaba, no la toca.
     /// Devuelve su posicion.
     pub fn poner_si_falta(&mut self, k: H256, v: Vec<bool>) -> usize {

@@ -71,7 +71,7 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-ochenta y ocho, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+noventa y cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -249,15 +249,15 @@ Qué tiene que dar cada paso:
 
 | Paso | Resultado |
 |---|---|
-| 4 | `test result: ok. 18 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (288 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `288` — un bloque de axiomas por resultado — y `0` |
+| 4 | `test result: ok. 19 passed` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (295 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `295` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas ochenta y ocho demostraciones. Al final imprime de
+Lean aceptó las doscientas noventa y cinco demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -375,7 +375,7 @@ Los tests — sus seis más doce nuestros:
 cargo test
 ```
 
-Pasan dieciocho.
+Pasan diecinueve.
 
 ### Todo junto
 
@@ -447,8 +447,8 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 21231 | nuestro — los teoremas. |
-| `teoremas/ContraLeanSpec.lean` | 3960 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
+| `teoremas/ProofObligations.lean` | 22636 | nuestro — los teoremas. |
+| `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
 | `axiomas.txt` | 3775 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
@@ -660,7 +660,7 @@ rechaza.
 | `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar | 80.000 operaciones |
 
 Son 16.008 transiciones: 9.578 aceptadas y 6.430 rechazadas. **En ninguna hubo
-diferencia.** Lo mismo en las llamadas directas. Los dieciocho tests de este
+diferencia.** Lo mismo en las llamadas directas. Los diecinueve tests de este
 crate pasan también con el hash real.
 
 Aparte están las mediciones de costo. Arman a mano estados de hasta 262.100
@@ -686,7 +686,7 @@ slot. En los estados mal formados lo hizo 87 veces, en las dos versiones.
 
 **Controles.** Sembramos catorce diferencias en estos fuentes, una por vez, y
 corrimos la comparación: detecta las catorce. Cuatro no las detecta ninguno de
-los dieciocho tests de este crate: la supermayoría con `>` estricto, no ver
+los diecinueve tests de este crate: la supermayoría con `>` estricto, no ver
 nunca un slot justificable entre el source y el target, informar el último bit
 fuera de rango en vez del primero, y podar también el slot siguiente al
 finalizado. Y tres sólo aparecen sobre estados mal formados: el empate de
@@ -704,7 +704,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos ochenta y ocho resultados con nombre:
+doscientos noventa y cinco resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -839,7 +839,6 @@ doscientos ochenta y ocho resultados con nombre:
 | `VOT.vuelta_con_supermayoria` | **con la supermayoría, la vuelta justifica el target y prueba finalizar**, y el justificado que queda es el target salvo que su slot sea menor |
 | `ATA.poner_es_agregar` | una herramienta: si la raíz no está en el mapa, `poner` es el mismo programa que `agregar` |
 | `ATA.construir_mapa_directo_es_buscando` | con las raíces pendientes sin repetir, armar el mapa sin buscar es el mismo programa que armarlo buscando |
-| `ATA.construir_mapa_es_buscando` | **`construir_mapa_de_votos` es siempre el mismo programa que la versión que busca cada raíz**: el atajo de costo no cambia nada |
 | `ATA.posiciones_de_es_posicion` | con el mapa sin raíces repetidas, averiguar las posiciones de una vez da lo mismo que buscar cada raíz |
 | `MVX.ne_h256_exacta` | una herramienta: la desigualdad traducida de `H256` es la desigualdad |
 | `MVX.poner_si_falta_exacta` | **qué hace `poner_si_falta`**: si la raíz estaba, nada, y devuelve dónde; si no, la agrega al final con su lista de votos |
@@ -863,9 +862,9 @@ doscientos ochenta y ocho resultados con nombre:
 | `DAT.contar_datos_exacta` | **qué devuelve `contar_datos_distintos`**: el largo de una lista sin repetidos que tiene exactamente los datos del bloque |
 | `DAT.contar_datos_cualquiera` | y es el largo de cualquier lista así: la cantidad de datos distintos del bloque |
 | `SEG.votos_del_segmento_exacta` | los votos que se leen del estado para una raíz pendiente son su tramo de la lista plana |
-| `SEG.construir_mapa_exacta` | **qué hay en el mapa de votos que se arma desde el estado**, con las raíces pendientes sin repetir: esas raíces en orden, cada una con su tramo |
+| `SEG.construir_mapa_exacta` | **qué hay en el mapa de votos que se arma desde el estado**, con las raíces pendientes en orden y sin repetir: esas raíces en ese orden, cada una con su tramo |
 | `SEG.construir_mapa_votos` | lo mismo entrada por entrada |
-| `SEG.construir_mapa_alcanzable` | y en todo estado alcanzable desde el génesis, sin esa hipótesis |
+| `SEG.construir_mapa_alcanzable` | y en todo estado alcanzable desde el génesis, sin esas hipótesis |
 | `IDA.state_transition_conserva_orden` | la transición conserva el orden de las raíces pendientes, acepte o rechace |
 | `IDA.alcanzable_orden` | en todo estado alcanzable desde el génesis las raíces pendientes están en orden |
 | `IDA.ida_y_vuelta` | **armar el mapa de votos desde el estado y volver a serializarlo devuelve el mismo estado**, con las raíces en orden y sin repetir y la lista plana del largo que corresponde |
@@ -987,7 +986,7 @@ doscientos ochenta y ocho resultados con nombre:
 | `RAP.raices_en_orden_exacta` | la función que elige el camino responde que sí exactamente cuando cada raíz pendiente es menor que la que le sigue |
 | `RAP.camino_rapido` | con las raíces pendientes en orden y sin repetir, armar el mapa de votos es la versión de una pasada |
 | `RAP.camino_rapido_alcanzable` | **en todo estado alcanzable desde el génesis se toma el camino de una pasada: el cuadrático no corre** |
-| `RAP.camino_lento_no_alcanzable` | si se toma el camino que busca, el estado no es alcanzable |
+| `RAP.camino_lento_no_alcanzable` | si no se toma el camino de una pasada, el estado no es alcanzable |
 | `GZ.h256_default_cero` | lo que da `H256::default()`, traducido, es `H256::ZERO`: treinta y dos bytes en cero |
 | `GZ.checkpoint_default_cero` | el checkpoint por defecto tiene la raíz cero y el slot 0 |
 | `GZ.genesis_raiz` | **en el estado de génesis, el justificado y el finalizado tienen la raíz cero** |
@@ -995,6 +994,14 @@ doscientos ochenta y ocho resultados con nombre:
 | `ABS.haceA_unico` | esa especificación determina el resultado y el estado |
 | `ABS.process_attestations_haceA` | **el crate cumple la especificación entera, también al rechazar, y cualquier otra implementación que la cumpla da el mismo resultado y el mismo estado** |
 | `ABS.process_attestations_haceA_alcanzable` | lo mismo en todo estado alcanzable |
+| `SEG.construir_mapa_entradas` | **el mapa de votos sin el caso cuadrático**: con las raíces pendientes sin repetir, por cualquiera de los tres caminos, el mapa tiene una entrada por raíz pendiente, con su tramo, y nada más |
+| `SEG.construir_mapa_desde_orden_exacta` | lo mismo para el camino que arma el mapa desde un orden, si el orden cumple `OrdenBien` |
+| `NP6.orden_valido_total` | `orden_valido` no entra en pánico, y si responde que sí el orden cumple `OrdenBien`: nombra cada índice una vez y recorre las raíces sin bajar |
+| `NP6.ordenar_indices_total` | el ordenamiento por mezcla no entra en pánico y devuelve tantos índices como raíces |
+| `NP6.construir_mapa_desde_orden_total` | armar el mapa desde un orden con los índices en rango no entra en pánico |
+| `MV.poner_al_final_formas_spec` | `poner_al_final` agrega la entrada al final, con el mapa vacío o la última clave menor, o deja las claves como estaban |
+| `MV.construir_mapa_desde_orden_acotados_spec` | el mapa armado desde un orden cumple la cota de votos por raíz |
+| `RZ.construir_mapa_desde_orden_buenas` | y no repite claves, y todas son raíces pendientes |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -2596,19 +2603,19 @@ largo.
 
 **Armar el mapa de votos.** `construir_mapa_de_votos` buscaba cada raíz del
 estado en el mapa antes de ponerla. Ahora mira primero si las raíces vienen en
-orden estrictamente creciente. Si vienen así las agrega sin buscar; si no,
-corre el código de antes, que quedó sin tocar con el nombre
-`construir_mapa_buscando`.
+orden estrictamente creciente, y si vienen así las agrega sin buscar. El
+código de antes quedó sin tocar con el nombre `construir_mapa_buscando`.
 
 ```lean
-theorem ATA.construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
-    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc
+theorem ATA.construir_mapa_directo_es_buscando (st : tipos.State) (vc : Std.Usize)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    stf.construir_mapa_directo st vc = stf.construir_mapa_buscando st vc
 ```
 
-No tiene hipótesis, y es una igualdad entre programas: sobre cualquier estado,
-la función nueva y la de antes son la misma cuenta. El atajo se toma sólo
-cuando las raíces están en orden, en orden no se repiten, y sin repetidas
-buscar antes de poner no cambia nada.
+Es una igualdad entre programas: con las raíces sin repetir, agregar sin
+buscar y buscar antes de poner son la misma cuenta. El atajo se toma sólo
+cuando las raíces están en orden, y en orden no se repiten. Qué corre cuando
+no vienen en orden está en **El mapa de votos sin el caso cuadrático**.
 
 **Volver a escribirlo.** `serialize_justifications` buscaba en el mapa cada
 raíz ordenada para volcar sus votos. Ahora `posiciones_de` averigua de una vez
@@ -2622,7 +2629,6 @@ cota de raíces sale de un invariante**.
 |---|---|
 | `ATA.poner_es_agregar` | si la raíz no está en el mapa, `poner` y `agregar` son el mismo programa |
 | `ATA.construir_mapa_directo_es_buscando` | con las raíces pendientes sin repetir, armar el mapa sin buscar es el mismo programa que armarlo buscando |
-| `ATA.construir_mapa_es_buscando` | `construir_mapa_de_votos` es siempre el mismo programa que `construir_mapa_buscando` |
 | `ATA.posiciones_de_es_posicion` | con el mapa sin raíces repetidas, `posiciones_de` devuelve para cada raíz lo que devuelve `posicion` |
 
 **Las búsquedas que ahora cortan no necesitaron enunciados nuevos.** Los que
@@ -2648,7 +2654,8 @@ está medido, no demostrado. `contar_datos_distintos`, `hay_raiz_cero` y
 `primer_bit_fuera_de_rango` también cambiaron, y de ellas sigue habiendo sólo
 que no entran en pánico: que cuentan y encuentran lo mismo que antes lo
 respaldan los tests y la comparación ejecutada. Y cuando las raíces del estado
-no vienen en orden no hay atajo: ahí el costo sigue siendo cuadrático.
+no vienen en orden corre otro camino, que tiene su sección: **El mapa de
+votos sin el caso cuadrático**.
 
 Controles, seis, sobre el Rust y no sobre las demostraciones. Sembramos seis
 diferencias en el código nuevo, una por vez, y corrimos la comparación contra
@@ -2659,17 +2666,17 @@ cuando la pista falla. Están en
 dos sobre las demostraciones: sin la hipótesis de que las raíces no se
 repiten, en las dos igualdades queda abierta exactamente esa.
 
-Los cuatro resultados dependen sólo de los tres axiomas de Lean.
+Los tres resultados dependen sólo de los tres axiomas de Lean.
 
 ### En un estado alcanzable se toma el camino rápido
 
 Esto responde a lo que quedaba del segundo hallazgo de la revisión, el costo,
 en la parte que se puede demostrar.
 
-`construir_mapa_de_votos` tiene dos caminos. Si las raíces pendientes del
-estado vienen en orden estricto, arma el mapa de una pasada. Si no, busca cada
-raíz antes de ponerla, que es cuadrático. La sección anterior dice que los dos
-dan lo mismo. Faltaba decir cuándo corre cada uno.
+`construir_mapa_de_votos` elige el camino mirando las raíces pendientes del
+estado. Si vienen en orden estricto, arma el mapa de una pasada. Si no, toma
+otro, que cuando se escribió esto era buscar cada raíz antes de ponerla, y
+costaba el cuadrado. Faltaba decir cuándo corre cada uno.
 
 ```lean
 theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
@@ -2680,14 +2687,14 @@ theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
 | Resultado | Qué dice |
 |---|---|
 | `RAP.camino_rapido_alcanzable` | **en todo estado alcanzable desde el génesis se toma el camino de una pasada** |
-| `RAP.camino_lento_no_alcanzable` | si se toma el camino que busca, el estado no es alcanzable |
+| `RAP.camino_lento_no_alcanzable` | si no se toma el camino de una pasada, el estado no es alcanzable |
 | `RAP.camino_rapido` | con las raíces pendientes en orden y sin repetir, armar el mapa es la versión de una pasada |
 | `RAP.raices_en_orden_exacta` | la función que elige el camino responde que sí exactamente cuando cada raíz es menor que la que le sigue |
 
 Dice qué camino corre, no cuánto tarda. El costo no está modelado en Lean, y
 los tiempos siguen saliendo de las mediciones contra el crate de ustedes. Lo
-que queda demostrado es que el camino cuadrático de esta función está
-confinado a estados que la transición nunca escribe, como un ancla de
+que queda demostrado es que los otros caminos de esta función están
+confinados a estados que la transición nunca escribe, como un ancla de
 checkpoint-sync mal formada.
 
 Controles negativos, seis. Sin pedir que las raíces no se repitan, o sin pedir
@@ -2701,8 +2708,8 @@ Lean; los otros dos, de dieciséis.
 
 **Lo que no está.** Lo mismo para el ordenamiento por inserción y para la
 búsqueda de posiciones al serializar: no tienen dos caminos, sino un costo que
-depende de la entrada. Y el caso desordenado sigue siendo cuadrático; sacarlo
-pide otro ordenamiento, y rehacer los teoremas que hablan de él.
+depende de la entrada. El caso desordenado dejó de ser cuadrático después de
+esto: está en **El mapa de votos sin el caso cuadrático**.
 
 ### `poner_si_falta` y `sin`, exactas
 
@@ -2898,8 +2905,8 @@ otro resultado, `NP6.contar_datos_devuelve`.
 `process_attestations` empieza armando el mapa de votos a partir de dos listas
 del estado: las raíces pendientes y la lista plana de votos. De
 `construir_mapa_de_votos` había que no repite raíces, que cumple la cota y que
-sus dos caminos son el mismo programa (**Los atajos de costo no cambian lo que
-se calcula**). Faltaba qué hay adentro.
+agregar sin buscar es el mismo programa que buscar (**Los atajos de costo no
+cambian lo que se calcula**). Faltaba qué hay adentro.
 
 ```lean
 def segmento (bits : List Bool) (i vc : ℕ) : List Bool :=
@@ -2911,15 +2918,16 @@ Un lugar que no existe cuenta como `false`.
 
 | Resultado | Qué dice |
 |---|---|
-| `SEG.construir_mapa_exacta` | si las raíces pendientes del estado no se repiten, el mapa tiene esas raíces, en el orden del estado, y por votos, en el mismo orden, el tramo de cada una |
+| `SEG.construir_mapa_exacta` | si las raíces pendientes del estado están en orden y no se repiten, el mapa tiene esas raíces, en el orden del estado, y por votos, en el mismo orden, el tramo de cada una |
 | `SEG.construir_mapa_votos` | lo mismo entrada por entrada: los votos de la posición `k` son el tramo `k` |
-| `SEG.construir_mapa_alcanzable` | en todo estado alcanzable desde el génesis la hipótesis sobra: ahí las raíces pendientes no se repiten |
+| `SEG.construir_mapa_alcanzable` | en todo estado alcanzable desde el génesis las dos hipótesis sobran: ahí las raíces pendientes están en orden y no se repiten |
 | `SEG.votos_del_segmento_exacta` | los votos que se leen para la raíz `i` son su tramo |
 
 Se demuestra sobre el camino que agrega sin buscar, con un invariante que dice
-las dos listas del mapa después de `i` raíces. Pasa a
-`construir_mapa_de_votos` con las dos igualdades de programas de los atajos de
-costo, así que vale también cuando la función toma el camino que busca.
+las dos listas del mapa después de `i` raíces. Con las raíces en orden y sin
+repetir ese es el camino que toma `construir_mapa_de_votos`. Sin pedir el
+orden vale un enunciado que no nombra posiciones, en **El mapa de votos sin
+el caso cuadrático**.
 
 Controles negativos, tres. Con el tramo corrido un lugar, la lectura no
 cierra. Sin la hipótesis de que las raíces no se repiten,
@@ -4061,6 +4069,113 @@ de los dieciséis.
 `corre_conserva`. Las otras dos hipótesis del puente, la de `2^62` y la de
 `usize` de 64 bits, siguen siendo hipótesis.
 
+### El mapa de votos sin el caso cuadrático
+
+Esto cierra lo que quedaba del segundo hallazgo de la revisión. Un estado con
+las raíces pendientes desordenadas costaba el cuadrado: 38 segundos por bloque
+con 65.536 raíces. **En un estado alcanzable se toma el camino rápido**
+demuestra que la transición nunca escribe un estado así, pero uno cargado de
+afuera lo puede traer. Ahora ese estado cuesta lo que cuesta ordenar.
+
+`construir_mapa_de_votos` tiene tres caminos:
+
+| Cuándo | Qué hace |
+|---|---|
+| las raíces pendientes vienen en orden estricto | las agrega de una pasada, como antes |
+| no vienen en orden | ordena los índices de las raíces por mezcla, chequea ese orden y arma el mapa recorriéndolas de menor a mayor |
+| el chequeo dice que no | busca cada raíz antes de ponerla, como antes: es el camino cuadrático |
+
+En el segundo camino cada raíz se compara sólo con la última clave del mapa:
+si es mayor se agrega, y si es igual se reemplazan sus votos
+(`poner_al_final`). Las claves quedan en orden creciente, así que lo que viene
+después, `posiciones_de` y el ordenamiento por inserción de la serialización,
+tampoco paga el cuadrado.
+
+**El ordenamiento por mezcla no está demostrado correcto.** Está demostrado
+el chequeo que corre después:
+
+```lean
+def OrdenBien (roots : List tipos.H256) (o : List Std.Usize) : Prop :=
+  o.length = roots.length ∧
+  (∀ k, k < roots.length → indiceDe o k < roots.length) ∧
+  (∀ k1 k2, k1 < k2 → k2 < roots.length → indiceDe o k1 ≠ indiceDe o k2) ∧
+  ∀ k, 1 ≤ k → k < roots.length → ∀ x y,
+    roots[indiceDe o (k - 1)]? = some x → roots[indiceDe o k]? = some y →
+    core.cmp.PartialOrd.lt.default tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false
+
+theorem orden_valido_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.orden_valido roots orden
+    ⦃ ⇓ r => ⌜ r = true → OrdenBien roots.items.val orden.val ⌝ ⦄
+```
+
+`OrdenBien` dice que el orden nombra cada índice una sola vez y recorre las
+raíces sin bajar. El teorema vale para cualquier vector `orden`, venga de
+donde venga. Si el ordenamiento tuviera un error, el chequeo respondería que
+no y correría el tercer camino, que es el código de antes. Un error ahí cuesta
+tiempo, no un resultado distinto.
+
+```lean
+theorem construir_mapa_entradas (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    Entradas st vc.val m
+```
+
+`Entradas` dice qué hay en el mapa sin decir en qué orden: las claves no se
+repiten, son exactamente las raíces pendientes, y los votos de la raíz que en
+el estado está en el lugar `i` son el tramo `i` de la lista plana. Vale por
+los tres caminos.
+
+| Resultado | Qué dice |
+|---|---|
+| `SEG.construir_mapa_entradas` | **con las raíces pendientes sin repetir, por cualquiera de los tres caminos, el mapa tiene una entrada por raíz pendiente, con su tramo, y nada más** |
+| `SEG.construir_mapa_desde_orden_exacta` | lo mismo para el camino que arma el mapa desde un orden, si el orden cumple `OrdenBien` |
+| `NP6.orden_valido_total` | `orden_valido` no entra en pánico, y si responde que sí el orden cumple `OrdenBien` |
+| `NP6.ordenar_indices_total` | el ordenamiento por mezcla no entra en pánico y devuelve tantos índices como raíces |
+| `NP6.construir_mapa_desde_orden_total` | armar el mapa desde un orden con los índices en rango no entra en pánico |
+| `MV.poner_al_final_formas_spec` | `poner_al_final` agrega la entrada al final, con el mapa vacío o la última clave menor, o deja las claves como estaban |
+| `MV.construir_mapa_desde_orden_acotados_spec` | el mapa armado desde un orden cumple la cota de votos por raíz |
+| `RZ.construir_mapa_desde_orden_buenas` | y no repite claves, y todas son raíces pendientes |
+
+**Lo que cambió en lo que ya había.** `ATA.construir_mapa_es_buscando` decía
+que la función era siempre el programa que busca. Dejó de ser cierto y se fue:
+con las raíces desordenadas las claves quedan ahora en otro orden.
+`SEG.construir_mapa_exacta` y `SEG.construir_mapa_votos`, que dicen en qué
+orden quedan, piden ahora además que las raíces vengan en orden. Los
+enunciados sobre estados alcanzables no cambiaron. Tampoco los que se apoyan
+en el mapa: que no repite claves, que cumple la cota, que armarlo no entra en
+pánico, el diccionario inicial y el puente contra el modelo están vueltos a
+demostrar sobre los tres caminos, con el mismo enunciado.
+
+Sobre la ejecución: la comparación contra su crate pasa igual, con los casos
+de raíces desordenadas y repetidas que ya tenía el generador, y hay un test
+nuevo que compara el mapa del segundo camino con el del tercero. Con las
+raíces en orden decreciente, 65.536 pasaron de 38.593 ms a 20,7 ms, y 262.100
+de 648.823 ms a 107 ms; su código tarda 27,6 y 144 ms. Y sembramos dos
+diferencias en el código nuevo, una por vez: quedarse con la primera aparición
+de una raíz repetida, y leer los votos de otro tramo. La comparación detecta
+las dos.
+
+Controles negativos, ocho. Si `orden_valido` no hubiera respondido que sí,
+`OrdenBien` no sale. Con un índice de más en lo que devuelve el ordenamiento,
+no cierra. Diciendo que `poner_al_final` agrega cuando la última clave no es
+menor, no cierra. Aflojando en uno el rango de los índices del orden, que las
+claves sean raíces pendientes no sale. Sin pedir que las raíces no se repitan
+no salen `Entradas` por el camino del orden, `Entradas` por los tres, ni que
+el orden chequeado es estricto. Y sin pedir el orden, `construir_mapa_exacta`
+no sale.
+
+Los ocho resultados dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** Que el ordenamiento por mezcla ordena: sólo que devuelve
+tantos índices como raíces, y lo demás lo decide el chequeo en cada corrida.
+Nada sobre el costo: que el segundo camino es `n log n` es lectura del código
+y medición. Y con raíces pendientes repetidas gana la última aparición, igual
+que en el `collect` del original: lo cubren los tests y la comparación
+ejecutada, sin enunciado.
+
 ### Qué es esto contra el catálogo, dicho exacto
 
 `ST-3` en
@@ -4193,7 +4308,7 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | la lectura de un voto; el conteo y la agregación de votos, los cuatro resultados | 3 | 3 | — | — |
 | qué escribe `serialize_justifications` | 7 | 3 | 3 | 1 |
 | la vuelta del lazo sin y con supermayoría | 11 | 3 | 4 | 4 |
-| los atajos de costo: `poner` es `agregar`, armar el mapa sin buscar y las posiciones de una vez, los cuatro resultados | 3 | 3 | — | — |
+| los atajos de costo: `poner` es `agregar`, armar el mapa sin buscar y las posiciones de una vez, los tres resultados | 3 | 3 | — | — |
 | `poner_si_falta` y `sin`, exactas, y la desigualdad de `H256` | 3 | 3 | — | — |
 | qué hace `process_block_header`, los cuatro resultados | 7 | 3 | 3 | 1 |
 | las seis vueltas que faltaban del lazo de attestations y el corte tras el primer error | 11 | 3 | 4 | 4 |
@@ -4266,6 +4381,7 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | la especificación entera, con el rechazo: el crate la cumple, y es la única, dos resultados | 14 | 3 | 7 | 4 |
 | esa especificación determina el resultado y el estado | 3 | 3 | — | — |
 | el crate la cumple y es la única, en todo estado alcanzable | 16 | 3 | 9 | 4 |
+| el mapa de votos sin el caso cuadrático: el chequeo del orden, el camino que arma desde un orden y qué hay en el mapa por los tres caminos, los ocho resultados | 3 | 3 | — | — |
 
 Tres categorías, con tres pesos distintos.
 
@@ -4359,7 +4475,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-ochenta y ocho y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+noventa y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
@@ -4509,8 +4625,8 @@ y cómo crece con el tamaño. "Antes" es este crate en esa primera versión.
 | historial de 262.100 slots, ocho justificaciones con la fuente lejos del objetivo | 32 ms | 81,5 ms | 36,6 ms |
 | 4096 attestations con ocho datos distintos (bloque válido) | 7,9 ms | 16,6 a 22,1 ms | 7,9 ms |
 | 4096 attestations con 4096 datos distintos (bloque rechazado) | 7,8 ms | 11,9 ms | 14,5 ms |
-| 65.536 raíces pendientes en orden decreciente, bloque vacío | 35 ms | 43.504 ms | 38.593 ms |
-| 262.100 raíces pendientes en orden decreciente, bloque vacío | 191 ms | sin medir | 648.823 ms |
+| 65.536 raíces pendientes en orden decreciente, bloque vacío | 27,6 ms | 43.504 ms | 20,7 ms |
+| 262.100 raíces pendientes en orden decreciente, bloque vacío | 144 ms | sin medir | 107 ms |
 
 **Lo que se arregló.** El caso que importaba es el de las primeras filas.
 Cualquier bloque, aun vacío, arma el mapa de votos desde el estado y lo vuelve
@@ -4520,7 +4636,7 @@ con el cuadrado. Ahora crece como el de ustedes:
 
 | Dónde | En su código | Acá |
 |---|---|---|
-| `construir_mapa_de_votos` | `collect()` a un `HashMap` | si las raíces del estado vienen en orden creciente, las agrega sin buscar; si no, busca cada una como antes |
+| `construir_mapa_de_votos` | `collect()` a un `HashMap` | si las raíces del estado vienen en orden creciente, las agrega sin buscar; si no, ordena sus índices por mezcla y las agrega de menor a mayor |
 | `serialize_justifications` | `get` del `HashMap`, una vez por raíz | `posiciones_de` averigua de una vez dónde está cada raíz, y busca de punta a punta sólo por las que agregó el bloque |
 | `contar_datos_distintos` | `HashSet` | cada dato se compara con los distintos que hubo antes, no con todos los anteriores: en un bloque válido son a lo sumo ocho |
 | `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: cortan al encontrar | cortan al encontrar |
@@ -4528,19 +4644,17 @@ con el cuadrado. Ahora crece como el de ustedes:
 Que los dos atajos dan lo mismo que el camino largo está demostrado, en **Los
 atajos de costo no cambian lo que se calcula**.
 
+**El estado con las raíces pendientes desordenadas** era lo que quedaba, y
+son las dos últimas filas. Hasta la versión anterior costaba 38 segundos por
+bloque con 65.536 raíces y casi once minutos cerca del tope de 262.144. La STF
+nunca escribe un estado así, pero un nodo que cargue uno que no salió de su
+propia STF, como un ancla de checkpoint-sync, lo puede traer. Ahora se ordenan
+los índices de las raíces y el mapa se arma con las claves en orden, así que
+tampoco se paga el cuadrado al volver a escribirlo. Qué está demostrado de ese
+camino, y qué no, está en **El mapa de votos sin el caso cuadrático**.
+
 **Lo que sigue costando más que en su código.**
 
-- **Un estado con las raíces pendientes desordenadas.** Son las dos últimas
-  filas: mil veces más lento que su código con 65.536 raíces, y casi once
-  minutos por bloque cerca del tope de 262.144. Sin el orden no hay atajo al armar el mapa ni al
-  volver a escribirlo, y el ordenamiento por inserción también pasa a ser
-  cuadrático. La STF nunca escribe un estado así: `serialize_justifications`
-  deja las raíces en orden creciente, y está demostrado; y en todo estado
-  alcanzable desde el génesis el mapa se arma por el camino de una pasada, que
-  también está demostrado (**En un estado alcanzable se toma el camino
-  rápido**). Pero un nodo que
-  cargue un estado que no salió de su propia STF, como un ancla de
-  checkpoint-sync, lo puede traer, y su código lo procesa en milisegundos.
 - **Un bloque rechazado por traer demasiados datos distintos.** El error
   informa cuántos son, así que hay que contarlos todos: con 4096 attestations
   distintas son 8.386.560 comparaciones antes de rechazar. Son milisegundos.
@@ -4551,8 +4665,8 @@ atajos de costo no cambian lo que se calcula**.
   está. Son a lo sumo ocho por bloque.
 
 Una parte es el precio del subconjunto traducible: no hay `HashSet` ni
-closures. El resto se puede seguir mejorando sin salir de él, con un
-ordenamiento que no sea por inserción y un mapa que se mantenga ordenado.
+closures. El resto se puede seguir mejorando sin salir de él, con operaciones
+del mapa que no copien los votos.
 
 **Lo que las mediciones no dicen.** Son tiempos de una función, sobre una
 máquina, con entradas elegidas por nosotros. No son una cota: los teoremas

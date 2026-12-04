@@ -92,7 +92,7 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos ochenta y ocho resultados demostrados encima. Veinte son sobre la
+`sorry` y doscientos noventa y cinco resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -358,8 +358,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      buscar cuando las raíces vienen en orden, y la serialización averigua
      las posiciones de una vez: el mismo caso tarda 15 ms. Los cuatro
      resultados nuevos dicen que los dos atajos dan lo mismo que el camino
-     largo; el de `construir_mapa_de_votos` es una igualdad entre programas,
-     sin hipótesis. Los 130 enunciados anteriores quedaron iguales, con unas
+     largo; el de `construir_mapa_de_votos` era una igualdad entre programas,
+     sin hipótesis, y se fue el 3 dic con el teorema 66, cuando esa función
+     pasó a ordenar las raíces que no vienen en orden. Los 130 enunciados anteriores quedaron iguales, con unas
      cuarenta demostraciones rehechas, y la base de confianza no cambió.
 
    - el hash, sin definición del lado de Lean (29 nov). La revisión marcaba
@@ -518,15 +519,18 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    viejo y el código de ethlambda toma el target.
 
    Queda, en el orden que ellos recomiendan:
-   - del costo, lo que sigue siendo cuadrático: un estado con las raíces
-     pendientes desordenadas, que la STF no escribe pero un ancla de
-     checkpoint-sync puede traer (38 segundos con 65.536 raíces, casi once
-     minutos con 262.100); haría falta
-     un ordenamiento que no sea por inserción. Y `sin` y `filtrado` siguen
-     copiando el mapa. Lo que sí quedó demostrado (2 dic, teorema 63, cuatro
-     resultados) es que en todo estado alcanzable el mapa de votos se arma
-     por el camino de una pasada: el camino cuadrático de esa función no
-     corre;
+   - del costo: `sin` y `filtrado` siguen copiando el mapa, que es lineal,
+     y nada del costo está demostrado, sólo medido. El caso cuadrático que
+     quedaba, un estado con las raíces pendientes desordenadas, que la STF
+     no escribe pero un ancla de checkpoint-sync puede traer (38 segundos
+     con 65.536 raíces, casi once minutos con 262.100), se sacó el 3 dic
+     (teorema 66, ocho resultados): se ordenan los índices de las raíces por
+     mezcla, un chequeo demostrado valida ese orden y el mapa se arma con
+     las claves en orden. Las mismas entradas tardan 21 y 107 ms. El
+     ordenamiento por mezcla no está demostrado correcto: si fallara, el
+     chequeo manda al camino de antes. Antes (2 dic, teorema 63, cuatro
+     resultados) se había demostrado que en todo estado alcanzable el mapa
+     de votos se arma por el camino de una pasada;
    - el refinamiento hacia producción. Para el mapa de votos está la
      especificación sin estructuras de datos y su unicidad (1 dic, teorema
      62, siete resultados): cualquier implementación que la cumpla deja el

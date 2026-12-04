@@ -453,16 +453,182 @@ fn construir_mapa_directo(state: &State, validator_count: usize) -> MapaVotos {
 
 /// Desarma la lista plana del estado en el mapa de votos.
 ///
-/// Si las raices vienen en orden estrictamente creciente no hay repetidas, y
-/// buscar antes de poner no cambia nada: se arma de una pasada. Es el caso de
-/// todo estado que escribio la STF. Si no, se arma buscando, que es
-/// cuadratico pero hace lo mismo que el original ante una raiz repetida.
+/// Tiene tres caminos, y los tres arman el mismo diccionario:
+///
+/// 1. Si las raices vienen en orden estrictamente creciente no hay
+///    repetidas, y buscar antes de poner no cambia nada: se arma de una
+///    pasada. Es el caso de todo estado que escribio la STF.
+/// 2. Si no, se ordenan los indices por raiz (`ordenar_indices`, `n log n`
+///    comparaciones) y se arma recorriendolas en ese orden, mirando solo la
+///    ultima clave (`construir_mapa_desde_orden`). El mapa queda con las
+///    claves en orden creciente, y por eso lo que sigue (`claves_ordenadas`,
+///    `posiciones_de`) tambien es de una pasada.
+/// 3. El orden que devuelve `ordenar_indices` no se da por bueno: se chequea
+///    (`orden_valido`), y si el chequeo falla se arma buscando, que es
+///    cuadratico pero es el codigo de siempre. Los tests no encuentran un
+///    caso en que falle; lo demostrado no depende de eso.
 fn construir_mapa_de_votos(state: &State, validator_count: usize) -> MapaVotos {
     if raices_en_orden(&state.justifications_roots) {
         construir_mapa_directo(state, validator_count)
     } else {
-        construir_mapa_buscando(state, validator_count)
+        let orden = ordenar_indices(&state.justifications_roots);
+        if orden_valido(&state.justifications_roots, &orden) {
+            construir_mapa_desde_orden(state, validator_count, &orden)
+        } else {
+            construir_mapa_buscando(state, validator_count)
+        }
     }
+}
+
+/// Lee un indice de un `Vec<usize>` por copia.
+fn indice_en(v: &Vec<usize>, i: usize) -> usize {
+    match v.get(i) {
+        Some(x) => *x,
+        None => 0,
+    }
+}
+
+/// Lee una bandera de un `Vec<bool>` por copia.
+fn visto_en(v: &Vec<bool>, i: usize) -> bool {
+    match v.get(i) {
+        Some(true) => true,
+        _ => false,
+    }
+}
+
+/// Prende la bandera `i`.
+fn marcar_visto(v: &mut Vec<bool>, i: usize) {
+    match v.get_mut(i) {
+        Some(b) => *b = true,
+        None => {}
+    }
+}
+
+/// En la mezcla de dos tramos ordenados, `a[i..mid]` y `a[j..hi]`: `true` si
+/// toca tomar del izquierdo. Ante raices iguales toma del izquierdo, y por
+/// eso el ordenamiento conserva el orden de los indices entre iguales.
+fn toma_izquierda(
+    roots: &JustificationRoots,
+    a: &Vec<usize>,
+    i: usize,
+    mid: usize,
+    j: usize,
+    hi: usize,
+) -> bool {
+    if i >= mid {
+        false
+    } else if j >= hi {
+        true
+    } else {
+        let x = raiz_justificacion_en(roots, indice_en(a, i));
+        let y = raiz_justificacion_en(roots, indice_en(a, j));
+        !(y < x)
+    }
+}
+
+/// Mezcla los tramos ordenados `a[lo..mid]` y `a[mid..hi]` y agrega el
+/// resultado al final de `salida`.
+fn mezclar(
+    roots: &JustificationRoots,
+    a: &Vec<usize>,
+    lo: usize,
+    mid: usize,
+    hi: usize,
+    salida: &mut Vec<usize>,
+) {
+    let mut i = lo;
+    let mut j = mid;
+    for _ in lo..hi {
+        if toma_izquierda(roots, a, i, mid, j, hi) {
+            salida.push(indice_en(a, i));
+            i += 1;
+        } else {
+            salida.push(indice_en(a, j));
+            j += 1;
+        }
+    }
+}
+
+/// Una pasada del ordenamiento por mezcla: junta de a dos los tramos de
+/// largo `ancho`.
+fn pasada(roots: &JustificationRoots, a: &Vec<usize>, ancho: usize) -> Vec<usize> {
+    let n = a.len();
+    let mut salida: Vec<usize> = Vec::new();
+    let mut lo = 0;
+    while lo < n {
+        let mid = if n - lo > ancho { lo + ancho } else { n };
+        let hi = if n - mid > ancho { mid + ancho } else { n };
+        mezclar(roots, a, lo, mid, hi, &mut salida);
+        lo = hi;
+    }
+    salida
+}
+
+/// Los indices `0..n` ordenados por la raiz que tienen, con un ordenamiento
+/// por mezcla de abajo hacia arriba: `n log n` comparaciones.
+fn ordenar_indices(roots: &JustificationRoots) -> Vec<usize> {
+    let n = roots.len();
+    let mut a: Vec<usize> = Vec::new();
+    for i in 0..n {
+        a.push(i);
+    }
+    let mut ancho = 1;
+    while ancho < n {
+        a = pasada(roots, &a, ancho);
+        ancho = if n - ancho > ancho { ancho + ancho } else { n };
+    }
+    a
+}
+
+/// Chequea que `orden` sea lo que tiene que ser: cada indice de `0..n` una
+/// sola vez, las raices en orden no decreciente y, a igual raiz, los indices
+/// en orden creciente.
+fn orden_valido(roots: &JustificationRoots, orden: &Vec<usize>) -> bool {
+    let n = roots.len();
+    let mut ok = orden.len() == n;
+    let mut visto: Vec<bool> = Vec::new();
+    for _ in 0..n {
+        visto.push(false);
+    }
+    for k in 0..n {
+        let i = indice_en(orden, k);
+        if i >= n || visto_en(&visto, i) {
+            ok = false;
+        } else {
+            marcar_visto(&mut visto, i);
+        }
+    }
+    for k in 1..n {
+        let i0 = indice_en(orden, k - 1);
+        let i1 = indice_en(orden, k);
+        let x = raiz_justificacion_en(roots, i0);
+        let y = raiz_justificacion_en(roots, i1);
+        if y < x {
+            ok = false;
+        } else if x == y && !(i0 < i1) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// Arma el mapa recorriendo las raices en el orden dado, sin buscar: cada
+/// raiz se compara solo con la ultima clave del mapa (`poner_al_final`). Con
+/// las raices llegando en orden no decreciente, de cada grupo de raices
+/// iguales quedan los votos de la ultima, que es la de indice mas alto: lo
+/// mismo que `HashMap::insert`.
+fn construir_mapa_desde_orden(
+    state: &State,
+    validator_count: usize,
+    orden: &Vec<usize>,
+) -> MapaVotos {
+    let mut m = MapaVotos::nuevo();
+    for k in 0..orden.len() {
+        let i = indice_en(orden, k);
+        let r = raiz_justificacion_en(&state.justifications_roots, i);
+        m.poner_al_final(r, votos_del_segmento(state, i, validator_count));
+    }
+    m
 }
 
 /// Mapea cada raiz a su slot mas reciente.
@@ -1744,6 +1910,58 @@ mod tests {
     /// El valor esperado sale de leer el original, no de correrlo. Sin
     /// attestations en el bloque, `process_attestations` solo desarma el mapa y
     /// lo vuelve a escribir: una sola raiz, con los votos del segundo tramo.
+    /// El camino que ordena arma el mismo diccionario que el que busca, con
+    /// raices desordenadas y repetidas.
+    #[test]
+    fn el_mapa_ordenando_es_el_mapa_buscando() {
+        const NUM_VALIDATORS: usize = 3;
+        let mut semilla: u64 = 0x9E37_79B9_7F4A_7C15;
+        for n in [0usize, 1, 2, 3, 5, 8, 17, 64, 257] {
+            let mut raices: Vec<H256> = Vec::new();
+            let mut votos = JustificationValidators::with_length(n * NUM_VALIDATORS).unwrap();
+            for i in 0..n {
+                semilla = semilla.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                // pocas raices distintas, para que haya repetidas
+                let b = ((semilla >> 33) % 23) as u8 + 1;
+                raices.push(H256([b; 32]));
+                if (semilla >> 20) & 1 == 1 {
+                    votos.set(i * NUM_VALIDATORS + (i % NUM_VALIDATORS), true).unwrap();
+                }
+            }
+            let state = State {
+                config: StateConfig { genesis_time: 0 },
+                slot: 10,
+                latest_block_header: BlockHeader {
+                    slot: 9,
+                    proposer_index: 0,
+                    parent_root: H256::ZERO,
+                    state_root: H256::ZERO,
+                    body_root: BlockBody::default().hash_tree_root(),
+                },
+                latest_justified: Checkpoint { slot: 0, root: H256::ZERO },
+                latest_finalized: Checkpoint { slot: 0, root: H256::ZERO },
+                historical_block_hashes: SszList::try_from(vec![H256::ZERO; 10]).unwrap(),
+                justified_slots: JustifiedSlots::new(),
+                validators: SszList::try_from(make_validators(NUM_VALIDATORS)).unwrap(),
+                justifications_roots: SszList::try_from(raices).unwrap(),
+                justifications_validators: votos,
+            };
+            let orden = ordenar_indices(&state.justifications_roots);
+            assert!(orden_valido(&state.justifications_roots, &orden), "n = {n}");
+            let rapido = construir_mapa_desde_orden(&state, NUM_VALIDATORS, &orden);
+            let lento = construir_mapa_buscando(&state, NUM_VALIDATORS);
+            assert_eq!(rapido.largo(), lento.largo(), "n = {n}");
+            for p in 0..lento.largo() {
+                let k = lento.clave(p);
+                let q = rapido.posicion(&k).expect("la raiz esta");
+                assert_eq!(rapido.votos(q), lento.votos(p), "n = {n}");
+            }
+            for p in 1..rapido.largo() {
+                assert!(rapido.clave(p - 1) < rapido.clave(p), "n = {n}");
+            }
+        }
+    }
+
     #[test]
     fn process_attestations_keeps_the_last_votes_of_a_repeated_justification_root() {
         const NUM_VALIDATORS: usize = 4;

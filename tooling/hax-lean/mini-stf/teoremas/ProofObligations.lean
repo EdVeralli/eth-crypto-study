@@ -7205,8 +7205,231 @@ theorem construir_mapa_directo_acotados_spec (st : tipos.State) (vc : Std.Usize)
   exact hr (acotados_vacio _ n hn)
 end
 
+/- --------------------------------------------------------------------
+   Teorema 66, primera parte: `poner_al_final` y el camino que arma el mapa
+   desde un orden. El teorema entero esta descripto mas abajo, en NP6.
+   -------------------------------------------------------------------- -/
+
+theorem clave_menor_que_eq (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    mapa.MapaVotos.clave_menor_que m p k =
+      (match m.claves.val[p.val]? with
+       | none => ok false
+       | some c =>
+         core.cmp.PartialOrd.lt.default tipos.H256.Insts.CoreCmpPartialOrdH256 c k) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq m.claves
+  unfold mapa.MapaVotos.clave_menor_que
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s p), hv]
+  cases m.claves.val[p.val]? with
+  | none => rfl
+  | some c =>
+    obtain ⟨o, ho⟩ := h256_cmp_devuelve c k
+    show core.Shared1A.Insts.CoreCmpPartialOrdShared0B.lt
+      tipos.H256.Insts.CoreCmpPartialOrdH256 c k = _
+    unfold core.Shared1A.Insts.CoreCmpPartialOrdShared0B.lt
+      core.cmp.PartialOrd.lt.default
+    show (do
+      let o ← tipos.H256.Insts.CoreCmpPartialOrdH256.partial_cmp c k
+      _) = (do
+      let o ← tipos.H256.Insts.CoreCmpPartialOrdH256.partial_cmp c k
+      _)
+    unfold tipos.H256.Insts.CoreCmpPartialOrdH256.partial_cmp
+    rw [ho]
+    cases o <;> rfl
+
+/-- Lo que responde `clave_menor_que`: si en `p` hay una clave, lo que dice
+    `<` de ella y `k`; si no hay, `false`. -/
+theorem clave_menor_que_total (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.clave_menor_que m p k
+    ⦃ ⇓ r => ⌜ (∀ c, m.claves.val[p.val]? = some c →
+                  core.cmp.PartialOrd.lt.default
+                    tipos.H256.Insts.CoreCmpPartialOrdH256 c k = ok r) ∧
+                (m.claves.val[p.val]? = none → r = false) ⌝ ⦄ := by
+  rw [clave_menor_que_eq]
+  cases h : m.claves.val[p.val]? with
+  | none =>
+    refine triple_total_of ⟨false, rfl, ?_, fun _ => rfl⟩
+    intro c hc
+    cases hc
+  | some c =>
+    obtain ⟨b, hb, -⟩ := of_triple_total (lt_default_total c k)
+    refine triple_total_of ⟨b, hb, ?_, ?_⟩
+    · intro c' hc'
+      cases hc'
+      exact hb
+    · intro hn
+      cases hn
+
+theorem clave_es_trivial_spec (m : mapa.MapaVotos) (p : Std.Usize) (k : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.clave_es m p k
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
+
+/-- Si el mapa no esta vacio y `clave_menor_que` de su ultima posicion dijo
+    que no, hay una ultima clave y no es menor que `k`. -/
+theorem ultima_no_menor (m : mapa.MapaVotos) (k : tipos.H256) (n i : Std.Usize)
+    (b : Bool) (hn0 : ¬ n = 0#usize) (hn : n.val = m.claves.val.length)
+    (hi : i.val = n.val - (1#usize).val) (hb : ¬ b = true)
+    (hbs : (∀ c, m.claves.val[i.val]? = some c →
+              core.cmp.PartialOrd.lt.default
+                tipos.H256.Insts.CoreCmpPartialOrdH256 c k = ok b) ∧
+           (m.claves.val[i.val]? = none → b = false)) :
+    ∃ c, m.claves.val[m.claves.val.length - 1]? = some c ∧
+      core.cmp.PartialOrd.lt.default
+        tipos.H256.Insts.CoreCmpPartialOrdH256 c k = ok false := by
+  have hil : i.val = m.claves.val.length - 1 := by scalar_tac
+  have hlt : m.claves.val.length - 1 < m.claves.val.length := by scalar_tac
+  refine ⟨m.claves.val[m.claves.val.length - 1], List.getElem?_eq_getElem hlt, ?_⟩
+  have h := hbs.1 _ (by rw [hil]; exact List.getElem?_eq_getElem hlt)
+  have e : b = false := by cases b <;> simp_all
+  rw [e] at h
+  exact h
+
+section
+attribute [local spec] vec_len_total clave_menor_que_total clave_es_trivial_spec
+  push_largo_spec vec_deref_mut_total slice_get_mut_contenido_spec
+
+/-- Las dos formas en que `poner_al_final` puede dejar el mapa: con la clave
+    agregada al final, si el mapa estaba vacio o su ultima clave era menor;
+    o con las mismas claves y a lo sumo una lista de votos reemplazada por la
+    nueva, si la ultima clave no era menor. -/
+theorem poner_al_final_formas_spec (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.poner_al_final m k v
+    ⦃ PostCond.mayThrow (fun r => ⌜
+        (r.claves.val = m.claves.val ++ [k] ∧ r.valores.val = m.valores.val ++ [v] ∧
+          (m.claves.val = [] ∨
+            ∃ c, m.claves.val[m.claves.val.length - 1]? = some c ∧
+              core.cmp.PartialOrd.lt.default
+                tipos.H256.Insts.CoreCmpPartialOrdH256 c k = ok true)) ∨
+        (r.claves = m.claves ∧ r.valores.val.length = m.valores.val.length ∧
+          (∀ y ∈ r.valores.val, y ∈ m.valores.val ∨ y = v) ∧
+          ∃ c, m.claves.val[m.claves.val.length - 1]? = some c ∧
+            core.cmp.PartialOrd.lt.default
+              tipos.H256.Insts.CoreCmpPartialOrdH256 c k = ok false) ⌝) ⦄ := by
+  unfold mapa.MapaVotos.poner_al_final
+  hax_mvcgen
+  -- 1. El mapa estaba vacio: se agrega.
+  · rename_i n hn0 hn cl hcl vl hvl
+    left
+    refine ⟨hcl, hvl, Or.inl ?_⟩
+    have h0 : m.claves.val.length = 0 := by rw [← hn, hn0]; rfl
+    exact List.eq_nil_of_length_eq_zero h0
+  -- 2. La ultima clave es menor: se agrega.
+  · rename_i n hn0 hn i hi hi1 b hb hbs cl hcl vl hvl
+    left
+    refine ⟨hcl, hvl, Or.inr ?_⟩
+    have hil : i.val = m.claves.val.length - 1 := by scalar_tac
+    have hlt : m.claves.val.length - 1 < m.claves.val.length := by scalar_tac
+    refine ⟨m.claves.val[m.claves.val.length - 1], List.getElem?_eq_getElem hlt, ?_⟩
+    have h := hbs.1 _ (by rw [hil]; exact List.getElem?_eq_getElem hlt)
+    rw [hb] at h
+    exact h
+  -- 3. La ultima clave es `k` pero no hay lista en esa posicion: nada cambia.
+  · rename_i n hn0 hn i hi hi1 b hb hbs b1 hb1 d hd g hgx hg
+    right
+    refine ⟨trivial, ?_, ?_, ultima_no_menor m k n i b hn0 hn hi hb hbs⟩
+    · rw [hd.2, hg.2.1, hd.1]
+    · intro y hy
+      rw [hd.2] at hy
+      rcases hg.2.2 _ y hy with h | h
+      · left
+        rw [← hd.1]
+        exact h
+      · cases h
+  -- 4. La ultima clave es `k`: se le reemplazan los votos.
+  · rename_i n hn0 hn i hi hi1 b hb hbs b1 hb1 d hd g w hgx hg
+    right
+    refine ⟨trivial, ?_, ?_, ultima_no_menor m k n i b hn0 hn hi hb hbs⟩
+    · rw [hd.2, hg.2.1, hd.1]
+    · intro y hy
+      rw [hd.2] at hy
+      rcases hg.2.2 _ y hy with h | h
+      · left
+        rw [← hd.1]
+        exact h
+      · right
+        exact (Option.some.inj h).symm
+  -- 5. La ultima clave es mayor: nada cambia.
+  · rename_i n hn0 hn i hi hi1 b hb hbs b1 hb1
+    right
+    exact ⟨trivial, trivial, fun y hy => Or.inl hy,
+      ultima_no_menor m k n i b hn0 hn hi hb hbs⟩
+end
+
+/-- `poner_al_final` suma al mapa la lista que le pasan, y ninguna otra. -/
+theorem poner_al_final_acotados_spec (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.poner_al_final m k v
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ ∀ c, VotosAcotados c m → v.val.length ≤ c → VotosAcotados c r ⌝) ⦄ :=
+  triple_mayThrow_of (fun r hr c hc hv y hy => by
+    rcases of_triple_mayThrow (poner_al_final_formas_spec m k v) hr with
+      ⟨-, h2, -⟩ | ⟨-, -, h3, -⟩
+    · rw [h2] at hy
+      rcases List.mem_append.mp hy with h | h
+      · exact hc y h
+      · simp at h
+        rw [h]
+        exact hv
+    · rcases h3 y hy with h | h
+      · exact hc y h
+      · rw [h]
+        exact hv)
+
+theorem indice_en_trivial_spec (v : alloc.vec.Vec Std.Usize) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.indice_en v i
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
+
+section
+attribute [local spec] indice_en_trivial_spec raiz_just_trivial_spec
+  votos_del_segmento_largo_spec poner_al_final_acotados_spec
+
+theorem construir_mapa_desde_orden_loop_spec (it : core.ops.range.Range Std.Usize)
+    (st : tipos.State) (vc : Std.Usize) (orden : alloc.vec.Vec Std.Usize)
+    (m0 : mapa.MapaVotos) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_desde_orden_loop it st vc orden m0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ VotosAcotados vc.val m0 → VotosAcotados vc.val r ⌝) ⦄ := by
+  unfold stf.construir_mapa_desde_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       VotosAcotados vc.val m0 → VotosAcotados vc.val x.2)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · intro h
+    exact h
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    simp only at hinv
+    unfold stf.construir_mapa_desde_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | assumption
+      | simp [PostCond.mayThrow]
+    rename_i hlt s hs i r v hv p hp
+    intro h0
+    exact hp vc.val (hinv h0) (by omega)
+end
+
+section
+attribute [local spec] nuevo_spec vec_len_total construir_mapa_desde_orden_loop_spec
+
+theorem construir_mapa_desde_orden_acotados_spec (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_desde_orden st vc orden
+    ⦃ PostCond.mayThrow (fun r => ⌜ VotosAcotados vc.val r ⌝) ⦄ := by
+  unfold stf.construir_mapa_desde_orden
+  hax_mvcgen
+  rename_i m0 hm0 n hn r hr
+  exact hr (acotados_vacio _ m0 hm0)
+end
+
 /-- El mapa que arma `construir_mapa_de_votos` tiene todas sus listas de
-    votos del largo `validator_count`, o menos. Por cualquiera de los dos
+    votos del largo `validator_count`, o menos. Por cualquiera de los tres
     caminos. -/
 theorem construir_mapa_acotados_spec (st : tipos.State) (vc : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
@@ -7216,7 +7439,13 @@ theorem construir_mapa_acotados_spec (st : tipos.State) (vc : Std.Usize) :
     obtain ⟨b, hb, hr⟩ := bind_da_ok hr
     cases b
     · simp only [Bool.false_eq_true, ↓reduceIte] at hr
-      exact of_triple_mayThrow (MV.construir_mapa_buscando_acotados_spec st vc) hr
+      obtain ⟨o, ho, hr⟩ := bind_da_ok hr
+      obtain ⟨b2, hb2, hr⟩ := bind_da_ok hr
+      cases b2
+      · simp only [Bool.false_eq_true, ↓reduceIte] at hr
+        exact of_triple_mayThrow (MV.construir_mapa_buscando_acotados_spec st vc) hr
+      · simp only [↓reduceIte] at hr
+        exact of_triple_mayThrow (construir_mapa_desde_orden_acotados_spec st vc o) hr
     · simp only [↓reduceIte] at hr
       exact of_triple_mayThrow (construir_mapa_directo_acotados_spec st vc) hr)
 
@@ -8522,8 +8751,715 @@ theorem construir_mapa_directo_total (st : tipos.State) (vc : Std.Usize)
        refine ⟨?_, ?_⟩ <;> omega)
 end
 
+/- ===========================================================================
+   Teorema 66 — el mapa de votos sin el caso cuadratico
+
+   Responde a lo que quedaba del hallazgo 2 de la revision de ethlambda: con
+   las raices pendientes desordenadas, armar el mapa de votos buscaba cada
+   raiz antes de ponerla, y eso es cuadratico. El teorema 63 demostro que ese
+   camino no corre en estados alcanzables; un ancla de checkpoint-sync mal
+   formada podia traerlo igual.
+
+   Que cambio en el Rust. `construir_mapa_de_votos` tiene ahora tres caminos.
+   Con las raices en orden estricto, el de una pasada, como antes. Si no,
+   ordena los INDICES de las raices con un ordenamiento por mezcla
+   (`ordenar_indices`: `mezclar`, `pasada`), chequea el resultado
+   (`orden_valido`) y arma el mapa recorriendo las raices en ese orden
+   (`construir_mapa_desde_orden`), comparando cada una solo con la ultima
+   clave del mapa (`poner_al_final`). El camino que busca queda para cuando
+   el chequeo falla.
+
+   El orden no se demuestra correcto: se chequea al correr. Lo que se
+   demuestra es que si el chequeo dice que si, el orden sirve. Asi lo
+   demostrado no depende de que el ordenamiento por mezcla este bien escrito;
+   de eso depende solo que camino corre, que es una cuestion de costo.
+
+   Que se prueba, y donde esta:
+
+   - En MV (mas arriba): `poner_al_final_formas_spec`, las dos formas en que
+     `poner_al_final` puede dejar el mapa; y que el mapa armado desde un
+     orden tiene sus listas de votos acotadas.
+   - Aca, en NP6:
+       `ordenar_indices_total`: ordenar no entra en panico y devuelve un
+       indice por raiz. Vale para `mezclar` y `pasada`, con sus sumas y sus
+       restas.
+       `orden_valido_total`: el chequeo no entra en panico, y si dice que si
+       vale `OrdenBien`: un indice por raiz, todos en rango, ninguno
+       repetido, y ninguna raiz menor que la anterior.
+       `construir_mapa_desde_orden_total`: armar el mapa desde un orden con
+       los indices en rango no entra en panico.
+   - En RZ: `construir_mapa_desde_orden_buenas`, las claves quedan en orden
+     estrictamente creciente, asi que no se repiten, y son raices del estado.
+   - En SEG: `construir_mapa_desde_orden_exacta` y `construir_mapa_entradas`,
+     que contiene el mapa por cualquiera de los tres caminos.
+
+   Con eso estan vueltos a demostrar, con el mismo enunciado, los teoremas
+   que abrian `construir_mapa_de_votos`: las listas acotadas, que no entra en
+   panico y que no repite claves.
+
+   Que cambio de enunciado. `ATA.construir_mapa_es_buscando` decia que
+   `construir_mapa_de_votos` era el mismo programa que el camino que busca.
+   Ya no lo es, y esta sacado: con las raices desordenadas el mapa nuevo
+   tiene las claves en otro orden. `SEG.construir_mapa_exacta`, que da las
+   claves en el orden del estado, pide ahora que las raices esten en orden.
+   Lo que vale siempre que no se repitan es `SEG.construir_mapa_entradas`,
+   que no habla del orden de las claves, y de ahi salen el diccionario
+   (teorema 47) y lo que sigue.
+
+   Lo que NO esta: que el chequeo siempre diga que si, es decir que el
+   ordenamiento por mezcla ordena. Lo cubren los tests. Y el caso con raices
+   repetidas sigue sin enunciado exacto, como antes: gana la ultima
+   aparicion, hay un test que lo compara con el camino que busca.
+   =========================================================================== -/
+
+theorem indice_en_eq (v : alloc.vec.Vec Std.Usize) (i : Std.Usize) :
+    stf.indice_en v i = ok ((v.val[i.val]?).getD 0#usize) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq v
+  unfold stf.indice_en
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s i), hv]
+  cases v.val[i.val]? <;> rfl
+
+/-- El indice que hay en la posicion `k` de un orden, o cero si no hay. -/
+def indiceDe (o : List Std.Usize) (k : Nat) : Nat := ((o[k]?).getD 0#usize).val
+
+theorem indice_en_total (v : alloc.vec.Vec Std.Usize) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.indice_en v i
+    ⦃ ⇓ r => ⌜ r.val = indiceDe v.val i.val ⌝ ⦄ :=
+  triple_total_of ⟨_, indice_en_eq v i, rfl⟩
+
+theorem visto_en_eq (v : alloc.vec.Vec Bool) (i : Std.Usize) :
+    stf.visto_en v i = ok (decide (v.val[i.val]? = some true)) := by
+  obtain ⟨s, hs, hv⟩ := vec_deref_eq v
+  unfold stf.visto_en
+  rw [bind_de_ok hs, bind_de_ok (slice_get_eq s i), hv]
+  rcases v.val[i.val]? with _ | b
+  · rfl
+  · cases b <;> rfl
+
+theorem visto_en_total (v : alloc.vec.Vec Bool) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.visto_en v i
+    ⦃ ⇓ r => ⌜ r = true ↔ v.val[i.val]? = some true ⌝ ⦄ :=
+  triple_total_of ⟨_, visto_en_eq v i, by simp⟩
+
+/-- `get_mut` y la escritura de vuelta: escribir `Some y` es `set`, escribir
+    `None` no cambia nada. -/
+theorem get_mut_pone {T : Type} (s : Slice T) (i : Std.Usize) :
+    ∃ r, core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+        = ok r ∧
+      r.1 = s.val[i.val]? ∧
+      ∀ o, (r.2 o).val = match o with
+                          | some y => s.val.set i.val y
+                          | none => s.val := by
+  simp [core.slice.Slice.get_mut,
+    core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get_mut,
+    rust_primitives.slice.slice_length]
+  by_cases h : i.val < s.val.length
+  · simp [h, rust_primitives.slice.slice_index_mut, Slice.index_mut_usize,
+      Slice.index_usize]
+    intro o
+    cases o <;> simp
+  · simp [h]
+    intro o
+    cases o <;> simp [List.set_eq_of_length_le (Nat.le_of_not_lt h)]
+
+theorem get_mut_pone_spec {T : Type} (s : Slice T) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+    ⦃ ⇓ r => ⌜ r.1 = s.val[i.val]? ∧
+        ∀ o, (r.2 o).val = match o with
+                            | some y => s.val.set i.val y
+                            | none => s.val ⌝ ⦄ :=
+  triple_total_of (get_mut_pone s i)
+
+section
+attribute [local spec] vec_deref_mut_total get_mut_pone_spec
+
+/-- `marcar_visto` pone `true` en la posicion `i`, si existe. -/
+theorem marcar_visto_total (v : alloc.vec.Vec Bool) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.marcar_visto v i
+    ⦃ ⇓ r => ⌜ r.val = v.val.set i.val true ⌝ ⦄ := by
+  unfold stf.marcar_visto
+  hax_mvcgen
+  · rename_i d hd g hgx hg
+    have e := hg.2 none
+    simp only at e
+    have hn : v.val[i.val]? = none := by rw [← hd.1, ← hg.1]; exact hgx
+    rw [hd.2, e, hd.1]
+    exact (List.set_eq_of_length_le (by simpa using hn)).symm
+  · rename_i d hd g w hgx hg
+    have e := hg.2 (some true)
+    simp only at e
+    rw [hd.2, e, hd.1]
+end
+
+section
+attribute [local spec] push_total
+
+theorem orden_valido_loop0_total (n : Std.Usize) (v0 : alloc.vec.Vec Bool)
+    (h0 : v0.val.length = 0) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_valido_loop0 { start := 0#usize, «end» := n } v0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.orden_valido_loop0
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Bool) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.length = x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [h0]⟩
+  · intro x hinv
+    obtain ⟨iter, a⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl⟩ := hinv
+    simp only at hend hle hl
+    subst hend
+    unfold stf.orden_valido_loop0.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+end
+
+section
+attribute [local spec] indice_en_total visto_en_total marcar_visto_total
+
+theorem orden_valido_loop1_total (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize)
+    (ok0 : Bool) (v0 : alloc.vec.Vec Bool)
+    (hv : v0.val.length = n.val) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_valido_loop1 { start := 0#usize, «end» := n } orden n ok0 v0
+    ⦃ ⇓ r => ⌜ r = true → ok0 = true ∧
+        (∀ k, k < n.val → indiceDe orden.val k < n.val) ∧
+        ∀ k1 k2, k1 < k2 → k2 < n.val →
+          indiceDe orden.val k1 ≠ indiceDe orden.val k2 ⌝ ⦄ := by
+  unfold stf.orden_valido_loop1
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Bool × (alloc.vec.Vec Bool) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.2.val.length = n.val ∧
+       (x.2.1 = true → ok0 = true ∧
+         (∀ k, k < x.1.start.val → indiceDe orden.val k < n.val ∧
+            x.2.2.val[indiceDe orden.val k]? = some true) ∧
+         ∀ k1 k2, k1 < k2 → k2 < x.1.start.val →
+           indiceDe orden.val k1 ≠ indiceDe orden.val k2))
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, hv, fun h => ⟨h, ?_, ?_⟩⟩
+    · intro k hk
+      simp at hk
+    · intro k1 k2 _ hk
+      simp at hk
+  · intro x hinv
+    obtain ⟨iter, eo, vis⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl, hinv⟩ := hinv
+    simp only at hend hle hl hinv
+    subst hend
+    unfold stf.orden_valido_loop1.body
+    hax_mvcgen
+    -- 1. El indice se sale de rango: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, hl, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 2. El indice ya estaba visto: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, hl, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 3. Indice nuevo y en rango: se marca.
+    · rename_i hlt s hs i hige hi b hb hbv vis1 hvis1
+      have hin : i.val < hasta.val := by scalar_tac
+      have hnov : vis.val[i.val]? ≠ some true := fun h => hb (hbv.mpr h)
+      refine ⟨⟨trivial, by scalar_tac, ?_, fun heo => ?_⟩, Or.inl (by scalar_tac)⟩
+      · rw [hvis1, List.length_set]
+        exact hl
+      · obtain ⟨h0, hA, hB⟩ := hinv heo
+        refine ⟨h0, ?_, ?_⟩
+        · intro k hk
+          by_cases hkd : k < desde.val
+          · obtain ⟨hk1, hk2⟩ := hA k hkd
+            refine ⟨hk1, ?_⟩
+            rw [hvis1, List.getElem?_set]
+            split
+            · rw [if_pos (by rw [hl]; exact hin)]
+            · exact hk2
+          · have e : k = desde.val := by scalar_tac
+            rw [e, ← hi]
+            refine ⟨hin, ?_⟩
+            rw [hvis1, List.getElem?_set, if_pos rfl, if_pos (by rw [hl]; exact hin)]
+        · intro k1 k2 h12 hk2
+          by_cases hkd : k2 < desde.val
+          · exact hB k1 k2 h12 hkd
+          · have e : k2 = desde.val := by scalar_tac
+            intro heq
+            apply hnov
+            have h := (hA k1 (by omega)).2
+            rw [heq, e, ← hi] at h
+            exact h
+    -- 4. Se recorrieron todos.
+    · rename_i hge
+      show eo = true → _
+      intro heo
+      obtain ⟨h0, hA, hB⟩ := hinv heo
+      have e : desde.val = hasta.val := by scalar_tac
+      exact ⟨h0, fun k hk => (hA k (by omega)).1,
+        fun k1 k2 h12 hk2 => hB k1 k2 h12 (by omega)⟩
+end
+
+section
+attribute [local spec] ssz_get_total
+
+theorem raiz_en_contenido (roots : ssz.SszList tipos.H256 262144#usize)
+    (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raiz_justificacion_en roots i
+    ⦃ ⇓ r => ⌜ ∀ x, roots.items.val[i.val]? = some x → r = x ⌝ ⦄ := by
+  unfold stf.raiz_justificacion_en
+  hax_mvcgen
+  all_goals simp_all
+end
+
+/-- `<` sobre `H256` devuelve, y devuelve lo que devuelve. -/
+theorem lt_default_es (a b : tipos.H256) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.cmp.PartialOrd.lt.default tipos.H256.Insts.CoreCmpPartialOrdH256 a b
+    ⦃ ⇓ r => ⌜ core.cmp.PartialOrd.lt.default
+                 tipos.H256.Insts.CoreCmpPartialOrdH256 a b = ok r ⌝ ⦄ := by
+  obtain ⟨r, hr, -⟩ := of_triple_total (lt_default_total a b)
+  exact triple_total_of ⟨r, hr, hr⟩
+
+/-- Un par mas en orden: el paso del tercer lazo de `orden_valido` cuando
+    no apaga la bandera. -/
+theorem paso_en_orden (roots : ssz.SszList tipos.H256 262144#usize)
+    (orden : alloc.vec.Vec Std.Usize) (ok0 eo : Bool) (desde s p i0 i1 : Std.Usize)
+    (x0 y0 : tipos.H256) (b : Bool)
+    (hinv : eo = true → ok0 = true ∧
+      ∀ k, 1 ≤ k → k < desde.val → ∀ x y,
+        roots.items.val[indiceDe orden.val (k - 1)]? = some x →
+        roots.items.val[indiceDe orden.val k]? = some y →
+        core.cmp.PartialOrd.lt.default
+          tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false)
+    (hs : s.val = desde.val + 1) (hp : p.val = desde.val - (1#usize).val)
+    (hi0 : i0.val = indiceDe orden.val p.val)
+    (hi1 : i1.val = indiceDe orden.val desde.val)
+    (hx0 : ∀ x, roots.items.val[i0.val]? = some x → x0 = x)
+    (hy0 : ∀ x, roots.items.val[i1.val]? = some x → y0 = x)
+    (hb : ¬ b = true)
+    (hbl : core.cmp.PartialOrd.lt.default
+             tipos.H256.Insts.CoreCmpPartialOrdH256 y0 x0 = ok b) :
+    eo = true → ok0 = true ∧
+      ∀ k, 1 ≤ k → k < s.val → ∀ x y,
+        roots.items.val[indiceDe orden.val (k - 1)]? = some x →
+        roots.items.val[indiceDe orden.val k]? = some y →
+        core.cmp.PartialOrd.lt.default
+          tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false := by
+  intro heo
+  obtain ⟨h0, hA⟩ := hinv heo
+  refine ⟨h0, ?_⟩
+  intro k hk1 hk x y hx hy
+  by_cases hkd : k < desde.val
+  · exact hA k hk1 hkd x y hx hy
+  · have e : k = desde.val := by omega
+    have ep : p.val = k - 1 := by rw [e]; scalar_tac
+    rw [← ep, ← hi0] at hx
+    rw [e, ← hi1] at hy
+    have ex := hx0 x hx
+    have ey := hy0 y hy
+    have eb : b = false := by cases b <;> simp_all
+    rw [← ex, ← ey, ← eb]
+    exact hbl
+
+section
+attribute [local spec] indice_en_total raiz_en_contenido lt_default_es h256_eq_total
+
+theorem orden_valido_loop2_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize) (ok0 : Bool) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.orden_valido_loop2 { start := 1#usize, «end» := n } roots orden ok0
+    ⦃ ⇓ r => ⌜ r = true → ok0 = true ∧
+        ∀ k, 1 ≤ k → k < n.val → ∀ x y,
+          roots.items.val[indiceDe orden.val (k - 1)]? = some x →
+          roots.items.val[indiceDe orden.val k]? = some y →
+          core.cmp.PartialOrd.lt.default
+            tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false ⌝ ⦄ := by
+  unfold stf.orden_valido_loop2
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × Bool =>
+       x.1.«end» = n ∧ 1 ≤ x.1.start.val ∧
+       (x.2 = true → ok0 = true ∧
+         ∀ k, 1 ≤ k → k < x.1.start.val → ∀ x y,
+           roots.items.val[indiceDe orden.val (k - 1)]? = some x →
+           roots.items.val[indiceDe orden.val k]? = some y →
+           core.cmp.PartialOrd.lt.default
+             tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false))
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, fun h => ⟨h, ?_⟩⟩
+    intro k hk1 hk
+    simp at hk
+    omega
+  · intro x hinv
+    obtain ⟨iter, eo⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, h1, hinv⟩ := hinv
+    simp only at hend h1 hinv
+    subst hend
+    unfold stf.orden_valido_loop2.body
+    hax_mvcgen
+    -- 1. El par esta al reves: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 2. Raices iguales con los indices en orden: un par mas.
+    · rename_i hlt s hs p hp hp1 i0 hi0 i1 hi1 x0 hx0 y0 hy0 b hb hbl b1 hb1 htie
+      exact ⟨⟨trivial, by scalar_tac,
+        paso_en_orden roots orden ok0 eo desde s p i0 i1 x0 y0 b hinv hs hp hi0 hi1
+          hx0 hy0 hb hbl⟩, Or.inl (by scalar_tac)⟩
+    -- 3. Raices iguales con los indices al reves: la bandera se apaga.
+    · exact ⟨⟨trivial, by scalar_tac, fun h => by cases h⟩, Or.inl (by scalar_tac)⟩
+    -- 4. Raices distintas y en orden: un par mas.
+    · rename_i hlt s hs p hp hp1 i0 hi0 i1 hi1 x0 hx0 y0 hy0 b hb hbl b1 hb1
+      exact ⟨⟨trivial, by scalar_tac,
+        paso_en_orden roots orden ok0 eo desde s p i0 i1 x0 y0 b hinv hs hp hi0 hi1
+          hx0 hy0 hb hbl⟩, Or.inl (by scalar_tac)⟩
+    -- 5. `k - 1` no desborda: `k` empieza en 1.
+    · exfalso
+      scalar_tac
+    -- 6. Se recorrieron todos.
+    · rename_i hge
+      show eo = true → _
+      intro heo
+      obtain ⟨h0, hA⟩ := hinv heo
+      exact ⟨h0, fun k hk1 hk => hA k hk1 (by omega)⟩
+end
+
+/-- Lo que `orden_valido` comprueba de un orden de indices: que tiene un
+    indice por raiz, todos en rango y sin repetir, y que recorridas en ese
+    orden ninguna raiz es menor que la anterior. -/
+def OrdenBien (roots : List tipos.H256) (o : List Std.Usize) : Prop :=
+  o.length = roots.length ∧
+  (∀ k, k < roots.length → indiceDe o k < roots.length) ∧
+  (∀ k1 k2, k1 < k2 → k2 < roots.length → indiceDe o k1 ≠ indiceDe o k2) ∧
+  ∀ k, 1 ≤ k → k < roots.length → ∀ x y,
+    roots[indiceDe o (k - 1)]? = some x → roots[indiceDe o k]? = some y →
+    core.cmp.PartialOrd.lt.default tipos.H256.Insts.CoreCmpPartialOrdH256 y x = ok false
+
+section
+attribute [local spec] ssz_len_total vec_len_total vec_new_total
+
+/-- **`orden_valido` no entra en panico, y si dice que si, el orden esta
+    bien.** -/
+theorem orden_valido_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (orden : alloc.vec.Vec Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.orden_valido roots orden
+    ⦃ ⇓ r => ⌜ r = true → OrdenBien roots.items.val orden.val ⌝ ⦄ := by
+  unfold stf.orden_valido
+  hax_mvcgen [orden_valido_loop0_total, orden_valido_loop1_total,
+    orden_valido_loop2_total]
+  -- Las tres pasadas dijeron que si.
+  rename_i n hn i hi v hv v1 hv1 b1 hb1 b2 hb2 hr
+  obtain ⟨hb1t, hC⟩ := hb2 hr
+  obtain ⟨hdec, hA, hB⟩ := hb1 hb1t
+  have hin : i = n := of_decide_eq_true hdec
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [← hi, ← hn, hin]
+  · rw [← hn]
+    exact hA
+  · rw [← hn]
+    exact hB
+  · rw [← hn]
+    exact hC
+end
+
+section
+attribute [local spec] indice_en_total raiz_justificacion_total lt_default_total
+
+theorem toma_izquierda_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (a : alloc.vec.Vec Std.Usize) (i mid j hi : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.toma_izquierda roots a i mid j hi
+    ⦃ ⇓ r => ⌜ (r = true → i.val < mid.val) ∧
+                (r = false → mid.val ≤ i.val ∨ j.val < hi.val) ⌝ ⦄ := by
+  unfold stf.toma_izquierda
+  hax_mvcgen
+  all_goals first
+    | scalar_tac
+    | (left; scalar_tac)
+    | (right; scalar_tac)
+    | (refine ⟨?_, ?_⟩ <;> (try intro _) <;>
+        first | scalar_tac | (left; scalar_tac) | (right; scalar_tac))
+end
+
+section
+attribute [local spec] indice_en_total toma_izquierda_total push_total
+
+theorem mezclar_loop_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (a : alloc.vec.Vec Std.Usize) (lo mid hi : Std.Usize)
+    (s0 : alloc.vec.Vec Std.Usize)
+    (h1 : lo.val ≤ mid.val) (h2 : mid.val ≤ hi.val)
+    (h3 : s0.val.length + (hi.val - lo.val) ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.mezclar_loop { start := lo, «end» := hi } roots a mid hi s0 lo mid
+    ⦃ ⇓ r => ⌜ r.val.length = s0.val.length + (hi.val - lo.val) ⌝ ⦄ := by
+  unfold stf.mezclar_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Std.Usize) ×
+              Std.Usize × Std.Usize =>
+       x.1.«end» = hi ∧ lo.val ≤ x.1.start.val ∧ x.1.start.val ≤ hi.val ∧
+       x.2.1.val.length = s0.val.length + (x.1.start.val - lo.val) ∧
+       x.2.2.1.val ≤ mid.val ∧ x.2.2.2.val ≤ hi.val ∧
+       x.2.2.1.val + x.2.2.2.val = mid.val + x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp <;> omega
+  · intro x hinv
+    obtain ⟨iter, s, i, j⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, ha, hb, hs, hi', hj, hij⟩ := hinv
+    simp only at hend ha hb hs hi' hj hij
+    subst hend
+    unfold stf.mezclar_loop.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_, ?_, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+/-- `mezclar` no entra en panico y agrega `hi - lo` elementos. -/
+theorem mezclar_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (a : alloc.vec.Vec Std.Usize) (lo mid hi : Std.Usize)
+    (s0 : alloc.vec.Vec Std.Usize)
+    (h1 : lo.val ≤ mid.val) (h2 : mid.val ≤ hi.val)
+    (h3 : s0.val.length + (hi.val - lo.val) ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ stf.mezclar roots a lo mid hi s0
+    ⦃ ⇓ r => ⌜ r.val.length = s0.val.length + (hi.val - lo.val) ⌝ ⦄ :=
+  mezclar_loop_total roots a lo mid hi s0 h1 h2 h3
+end
+
+theorem pasada_loop_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (a : alloc.vec.Vec Std.Usize) (ancho n : Std.Usize) (h1 : 1 ≤ ancho.val)
+    (s0 : alloc.vec.Vec Std.Usize) (lo0 : Std.Usize)
+    (hlo : lo0.val ≤ n.val) (hs0 : s0.val.length = lo0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasada_loop roots a ancho n s0 lo0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.pasada_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (alloc.vec.Vec Std.Usize) × Std.Usize =>
+       x.2.val ≤ n.val ∧ x.1.val.length = x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => n.val - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨hlo, hs0⟩
+  · intro x hinv
+    obtain ⟨s, lo⟩ := x
+    obtain ⟨ha, hb⟩ := hinv
+    simp only at ha hb
+    unfold stf.pasada_loop.body
+    hax_mvcgen [mezclar_total]
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+section
+attribute [local spec] vec_len_total vec_new_total
+
+/-- Una pasada de mezclas no entra en panico y conserva el largo. -/
+theorem pasada_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (a : alloc.vec.Vec Std.Usize) (ancho : Std.Usize) (h1 : 1 ≤ ancho.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.pasada roots a ancho
+    ⦃ ⇓ r => ⌜ r.val.length = a.val.length ⌝ ⦄ := by
+  unfold stf.pasada
+  hax_mvcgen [pasada_loop_total]
+  all_goals first
+    | omega
+    | scalar_tac
+end
+
+section
+attribute [local spec] push_total
+
+theorem ordenar_loop0_total (n : Std.Usize) (a0 : alloc.vec.Vec Std.Usize)
+    (h0 : a0.val.length = 0) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.ordenar_indices_loop0 { start := 0#usize, «end» := n } a0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.ordenar_indices_loop0
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × (alloc.vec.Vec Std.Usize) =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧ x.2.val.length = x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [h0]⟩
+  · intro x hinv
+    obtain ⟨iter, a⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hl⟩ := hinv
+    simp only at hend hle hl
+    subst hend
+    unfold stf.ordenar_indices_loop0.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+end
+
+theorem ordenar_loop1_total (roots : ssz.SszList tipos.H256 262144#usize)
+    (n : Std.Usize) (a0 : alloc.vec.Vec Std.Usize) (w0 : Std.Usize)
+    (h0 : a0.val.length = n.val) (hw : 1 ≤ w0.val) :
+    ⦃ ⌜ True ⌝ ⦄ stf.ordenar_indices_loop1 roots n a0 w0
+    ⦃ ⇓ r => ⌜ r.val.length = n.val ⌝ ⦄ := by
+  unfold stf.ordenar_indices_loop1
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (alloc.vec.Vec Std.Usize) × Std.Usize =>
+       x.1.val.length = n.val ∧ 1 ≤ x.2.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => n.val - x.2.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨h0, hw⟩
+  · intro x hinv
+    obtain ⟨a, w⟩ := x
+    obtain ⟨ha, hb⟩ := hinv
+    simp only at ha hb
+    unfold stf.ordenar_indices_loop1.body
+    hax_mvcgen [pasada_total]
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (exfalso; scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (simp [PostCond.okAssertion]; done)
+
+section
+attribute [local spec] ssz_len_total vec_new_total
+
+/-- Ordenar los indices no entra en panico, y devuelve tantos indices como
+    raices hay. -/
+theorem ordenar_indices_total (roots : ssz.SszList tipos.H256 262144#usize) :
+    ⦃ ⌜ True ⌝ ⦄ stf.ordenar_indices roots
+    ⦃ ⇓ r => ⌜ r.val.length = roots.items.val.length ⌝ ⦄ := by
+  unfold stf.ordenar_indices
+  hax_mvcgen [ordenar_loop0_total, ordenar_loop1_total]
+  all_goals first
+    | omega
+    | scalar_tac
+end
+
+section
+attribute [local spec] vec_len_total clave_menor_que_total clave_es_total push_total
+  vec_deref_mut_total slice_get_mut_total
+
+/-- `poner_al_final` no entra en panico si hay lugar para una entrada mas, y
+    agrega a lo sumo una. -/
+theorem poner_al_final_total (m : mapa.MapaVotos) (k : tipos.H256)
+    (v : alloc.vec.Vec Bool)
+    (hc : m.claves.val.length < Usize.max)
+    (hv : m.valores.val.length < Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.poner_al_final m k v
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m.claves.val.length + 1 ∧
+                r.valores.val.length ≤ m.valores.val.length + 1 ⌝ ⦄ := by
+  unfold mapa.MapaVotos.poner_al_final
+  hax_mvcgen
+  all_goals first
+    | omega
+    | scalar_tac
+    | (refine ⟨?_, ?_⟩ <;> omega)
+    | (rename_i d hd g hgx hg
+       refine ⟨by omega, ?_⟩
+       rw [hd.2, hg, hd.1]
+       omega)
+    | (rename_i d hd g w hgx hg
+       refine ⟨by omega, ?_⟩
+       rw [hd.2, hg, hd.1]
+       omega)
+end
+
+section
+attribute [local spec] indice_en_total raiz_justificacion_total votos_del_segmento_total
+  poner_al_final_total
+
+theorem construir_mapa_desde_orden_loop_total (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize) (m0 : mapa.MapaVotos)
+    (hn : n.val = orden.val.length)
+    (hran : ∀ k, k < n.val →
+      indiceDe orden.val k < st.justifications_roots.items.val.length)
+    (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max)
+    (hc : m0.claves.val.length = 0) (hv : m0.valores.val.length = 0) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_desde_orden_loop { start := 0#usize, «end» := n } st vc orden m0
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ n.val ∧ r.valores.val.length ≤ n.val ⌝ ⦄ := by
+  have tramo : ∀ a b k : Nat, a < b → (a + 1) * k ≤ b * k := by
+    intro a b k h
+    exact Nat.mul_le_mul_right k (Nat.succ_le_of_lt h)
+  have hmax := st.justifications_roots.items.property
+  unfold stf.construir_mapa_desde_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val.length ≤ x.1.start.val ∧
+       x.2.valores.val.length ≤ x.1.start.val)
+    (γ := Nat) (rel := (· < ·))
+    (termination := fun x => x.1.«end».val - x.1.start.val)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [hc], by simp [hv]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, h1, h2⟩ := hinv
+    simp only at hend hle h1 h2
+    subst hend
+    unfold stf.construir_mapa_desde_orden_loop.body
+    hax_mvcgen
+    all_goals first
+      | omega
+      | scalar_tac
+      | (refine ⟨⟨trivial, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> scalar_tac)
+      | (refine ⟨?_, ?_⟩ <;> scalar_tac)
+      | (simp [PostCond.okAssertion]; scalar_tac)
+      | (rename_i hlt s hs i hi r
+         have h := hran _ hlt
+         omega)
+      | (rename_i hlt s hs i hi r
+         have h := hran _ hlt
+         rw [← hi] at h
+         have h' := tramo _ _ vc.val h
+         omega)
+end
+
+section
+attribute [local spec] nuevo_total vec_len_total
+
+/-- Armar el mapa desde un orden no entra en panico, si los indices del
+    orden estan en rango y `raices * validator_count` no desborda. -/
+theorem construir_mapa_desde_orden_total (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize)
+    (hran : ∀ k, k < orden.val.length →
+      indiceDe orden.val k < st.justifications_roots.items.val.length)
+    (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max) :
+    ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_desde_orden st vc orden
+    ⦃ ⇓ r => ⌜ r.claves.val.length ≤ orden.val.length ∧
+                r.valores.val.length ≤ orden.val.length ⌝ ⦄ := by
+  unfold stf.construir_mapa_desde_orden
+  hax_mvcgen [construir_mapa_desde_orden_loop_total]
+  all_goals first
+    | assumption
+    | omega
+    | (refine ⟨?_, ?_⟩ <;> omega)
+    | (rename_i m0 hm0 n hn; first | exact hm0.1 | exact hm0.2)
+    | (rename_i n hn k hk; exact hran k (by omega))
+end
+
 /-- Armar el mapa de votos desde el estado no entra en panico, si
-    `raices * validator_count` no desborda. Por cualquiera de los dos
+    `raices * validator_count` no desborda. Por cualquiera de los tres
     caminos. -/
 theorem construir_mapa_total (st : tipos.State) (vc : Std.Usize)
     (hprod : st.justifications_roots.items.val.length * vc.val ≤ Usize.max) :
@@ -8536,7 +9472,18 @@ theorem construir_mapa_total (st : tipos.State) (vc : Std.Usize)
   rw [bind_de_ok hb]
   cases b
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    exact of_triple_total (NP6.construir_mapa_buscando_total st vc hprod)
+    obtain ⟨o, ho, -⟩ := of_triple_total (ordenar_indices_total st.justifications_roots)
+    obtain ⟨b2, hb2, hbien⟩ :=
+      of_triple_total (orden_valido_total st.justifications_roots o)
+    rw [bind_de_ok ho, bind_de_ok hb2]
+    cases b2
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      exact of_triple_total (NP6.construir_mapa_buscando_total st vc hprod)
+    · simp only [↓reduceIte]
+      obtain ⟨hlen, hran, -, -⟩ := hbien rfl
+      obtain ⟨r, hr, h1, h2⟩ := of_triple_total
+        (construir_mapa_desde_orden_total st vc o (by rw [hlen]; exact hran) hprod)
+      exact ⟨r, hr, by rw [← hlen]; exact h1, by rw [← hlen]; exact h2⟩
   · simp only [↓reduceIte]
     exact of_triple_total (NP6.construir_mapa_directo_total st vc hprod)
 
@@ -11534,10 +12481,130 @@ theorem construir_mapa_directo_claves_spec (st : tipos.State) (vc : Std.Usize) :
     exact of_triple_mayThrow
       (construir_mapa_directo_loop_claves_spec n _ _ _ _ _ _ _ _ _ _ vc m0 en e0) hr)
 
+/- --------------------------------------------------------------------
+   Teorema 66, tercera parte: las claves del mapa armado desde un orden.
+   -------------------------------------------------------------------- -/
+
+/-- Agregar al final una raiz mayor que la ultima conserva el orden
+    estricto entre vecinas. -/
+theorem consecutivas_agrega (l : List tipos.H256) (k : tipos.H256)
+    (h : ∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b)
+    (hk : l = [] ∨ ∃ c, l[l.length - 1]? = some c ∧ ORD.Menor c k) :
+    ∀ j a b, (l ++ [k])[j]? = some a → (l ++ [k])[j + 1]? = some b →
+      ORD.Menor a b := by
+  intro j a b ha hb
+  by_cases hj : j + 1 < l.length
+  · rw [List.getElem?_append_left (by omega)] at ha hb
+    exact h j a b ha hb
+  · rcases hk with rfl | ⟨c, hc, hck⟩
+    · simp at hb
+    · have hl := (List.getElem?_eq_some_iff.mp hc).1
+      have hjb := (List.getElem?_eq_some_iff.mp hb).1
+      simp at hjb
+      have hjl : j + 1 = l.length := by omega
+      have ej : j = l.length - 1 := by omega
+      rw [List.getElem?_append_left (by omega), ej, hc] at ha
+      rw [hjl, List.getElem?_append_right (Nat.le_refl _)] at hb
+      simp at hb
+      cases ha
+      rw [← hb]
+      exact hck
+
+section
+attribute [local spec] NP6.indice_en_total raiz_just_contenido
+  MV.votos_del_segmento_largo_spec MV.poner_al_final_formas_spec
+
+/-- El lazo de `construir_mapa_desde_orden` deja las claves en orden
+    estrictamente creciente, y todas son raices pendientes del estado. -/
+theorem construir_mapa_desde_orden_loop_claves_spec (st : tipos.State)
+    (vc : Std.Usize) (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize)
+    (m0 : mapa.MapaVotos)
+    (hran : ∀ k, k < n.val →
+      NP6.indiceDe orden.val k < st.justifications_roots.items.val.length)
+    (h0 : m0.claves.val = []) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_desde_orden_loop { start := 0#usize, «end» := n } st vc orden m0
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ (∀ j a b, r.claves.val[j]? = some a → r.claves.val[j + 1]? = some b →
+            ORD.Menor a b) ∧
+          ∀ x ∈ r.claves.val, x ∈ st.justifications_roots.items.val ⌝) ⦄ := by
+  unfold stf.construir_mapa_desde_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       (∀ j a b, x.2.claves.val[j]? = some a → x.2.claves.val[j + 1]? = some b →
+          ORD.Menor a b) ∧
+       ∀ y ∈ x.2.claves.val, y ∈ st.justifications_roots.items.val)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · refine ⟨rfl, by simp, ?_, ?_⟩ <;> simp [h0]
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hcad, hsub⟩ := hinv
+    simp only at hend hle hcad hsub
+    subst hend
+    unfold stf.construir_mapa_desde_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    rename_i hlt s hs i hi r hr v hv m1 hm1
+    have hil := hran _ hlt
+    rw [← hi] at hil
+    have er : st.justifications_roots.items.val[i.val]? = some r :=
+      ORD.leido _ _ r hil hr
+    rcases hm1 with ⟨hc1, -, hult⟩ | ⟨hc1, -, -, -⟩
+    -- la raiz se agrego al final: es mayor que la ultima
+    · refine ⟨by scalar_tac, ?_, ?_⟩
+      · rw [hc1]
+        apply consecutivas_agrega _ _ hcad
+        rcases hult with h | ⟨c, hc, hlt'⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨c, hc, (NP4.de_total (ORD.lt_default_orden c r) hlt').mp rfl⟩
+      · intro y hy
+        rw [hc1] at hy
+        rcases List.mem_append.mp hy with h | h
+        · exact hsub y h
+        · simp at h
+          rw [h]
+          exact List.mem_of_getElem? er
+    -- las claves quedaron como estaban
+    · refine ⟨by scalar_tac, ?_, ?_⟩
+      · rw [hc1]
+        exact hcad
+      · rw [hc1]
+        exact hsub
+end
+
+/-- Las claves del mapa que arma `construir_mapa_desde_orden` no se repiten
+    y son raices pendientes del estado, si los indices del orden estan en
+    rango. No se repiten porque quedan en orden estrictamente creciente, sea
+    cual sea el orden que le pasen. -/
+theorem construir_mapa_desde_orden_buenas (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_desde_orden st vc orden = ok m)
+    (hran : ∀ k, k < orden.val.length →
+      NP6.indiceDe orden.val k < st.justifications_roots.items.val.length) :
+    ∀ hs, (∀ x ∈ st.justifications_roots.items.val, x ∈ hs) → Buenas hs m := by
+  unfold stf.construir_mapa_desde_orden at h
+  obtain ⟨m0, hm0, h⟩ := bind_da_ok h
+  obtain ⟨n, hn, h⟩ := bind_da_ok h
+  have e0 : m0.claves.val = [] := of_triple_mayThrow nuevo_claves_spec hm0
+  have en : n.val = orden.val.length := NP4.de_total (vec_len_total orden) hn
+  obtain ⟨hcad, hsub⟩ := of_triple_mayThrow
+    (construir_mapa_desde_orden_loop_claves_spec st vc orden n m0
+      (by rw [en]; exact hran) e0) h
+  intro hs hall
+  exact ⟨nodup_de_cadena _ hcad, fun x hx => hall x (hsub x hx)⟩
+
 /-- El mapa que arma `construir_mapa_de_votos` no repite claves, y todas
-    son raices pendientes del estado. Vale por los dos caminos: buscando,
-    porque `poner` busca antes de agregar; y directo, porque ese camino se
-    toma solo con las raices en orden estrictamente creciente. -/
+    son raices pendientes del estado. Vale por los tres caminos: buscando,
+    porque `poner` busca antes de agregar; directo, porque ese camino se
+    toma solo con las raices en orden estrictamente creciente; y desde un
+    orden, porque `poner_al_final` deja las claves en orden creciente. -/
 theorem construir_mapa_buenas_spec (st : tipos.State) (vc : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.construir_mapa_de_votos st vc
     ⦃ PostCond.mayThrow (fun r =>
@@ -11547,7 +12614,16 @@ theorem construir_mapa_buenas_spec (st : tipos.State) (vc : Std.Usize) :
     obtain ⟨b, hb, hr⟩ := bind_da_ok hr
     cases b
     · simp only [Bool.false_eq_true, ↓reduceIte] at hr
-      exact of_triple_mayThrow (construir_mapa_buscando_buenas_spec st vc) hr
+      obtain ⟨o, ho, hr⟩ := bind_da_ok hr
+      obtain ⟨b2, hb2, hr⟩ := bind_da_ok hr
+      cases b2
+      · simp only [Bool.false_eq_true, ↓reduceIte] at hr
+        exact of_triple_mayThrow (construir_mapa_buscando_buenas_spec st vc) hr
+      · simp only [↓reduceIte] at hr
+        obtain ⟨hlen, hran, -, -⟩ :=
+          NP4.de_total (NP6.orden_valido_total st.justifications_roots o) hb2 rfl
+        exact construir_mapa_desde_orden_buenas st vc o r hr
+          (by rw [hlen]; exact hran)
     · simp only [↓reduceIte] at hr
       have hnd := of_triple_mayThrow
         (raices_en_orden_nodup_spec st.justifications_roots) hb rfl
@@ -15102,8 +16178,9 @@ end VOT
 
    - `construir_mapa_de_votos` mira primero si las raices del estado vienen
      en orden estrictamente creciente (`raices_en_orden`). Si vienen asi, las
-     agrega sin buscar (`construir_mapa_directo`). Si no, hace lo de antes
-     (`construir_mapa_buscando`, que es el codigo anterior sin tocar).
+     agrega sin buscar (`construir_mapa_directo`). Si no, hacia lo de antes
+     (`construir_mapa_buscando`, que es el codigo anterior sin tocar); desde
+     el teorema 66 las ordena primero, y busca solo si ese orden falla.
    - `serialize_justifications` averigua de una vez donde esta cada raiz
      (`posiciones_de`), probando primero una posicion que avanza con cada
      acierto, y solo si falla busca de punta a punta.
@@ -15119,9 +16196,10 @@ end VOT
    - `construir_mapa_directo_es_buscando`: con las raices pendientes sin
      repetir, armar el mapa agregando es EL MISMO PROGRAMA que armarlo
      buscando. Igualdad entre programas: si uno aborta, el otro tambien.
-   - `construir_mapa_es_buscando`: `construir_mapa_de_votos` es siempre el
-     mismo programa que `construir_mapa_buscando`. Sin hipotesis: el atajo
-     se toma solo cuando las raices estan en orden, y en orden no se repiten.
+     Habia ademas un `construir_mapa_es_buscando`, que decia lo mismo de
+     `construir_mapa_de_votos` entera. Dejo de valer con el teorema 66, que
+     le agrego un tercer camino, y esta sacado: lo reemplaza
+     `SEG.construir_mapa_entradas`.
    - `posiciones_de_es_posicion`: con el mapa sin claves repetidas, lo que
      `posiciones_de` devuelve para cada clave es lo que devuelve `posicion`.
 
@@ -15295,20 +16373,6 @@ theorem construir_mapa_directo_es_buscando (st : tipos.State) (vc : Std.Usize)
       simp only
       rw [hcl2, hcl, hst]
       simp [List.take_add_one, hroot]
-
-/-- `construir_mapa_de_votos` es siempre el mismo programa que
-    `construir_mapa_buscando`, que es el codigo que habia antes de agregar el
-    atajo: el camino sin busqueda se toma solo cuando da lo mismo. -/
-theorem construir_mapa_es_buscando (st : tipos.State) (vc : Std.Usize) :
-    stf.construir_mapa_de_votos st vc = stf.construir_mapa_buscando st vc := by
-  obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total st.justifications_roots)
-  unfold stf.construir_mapa_de_votos
-  rw [bind_de_ok hb]
-  cases b
-  · simp only [Bool.false_eq_true, ↓reduceIte]
-  · simp only [↓reduceIte]
-    exact construir_mapa_directo_es_buscando st vc
-      (of_triple_mayThrow (RZ.raices_en_orden_nodup_spec st.justifications_roots) hb rfl)
 
 /-- Con el mapa sin claves repetidas, `posiciones_de` devuelve, para cada
     clave buscada, exactamente lo que devuelve `posicion`. -/
@@ -16939,12 +18003,103 @@ theorem contar_datos_cualquiera
 
 end DAT
 
+/- --------------------------------------------------------------------
+   Teorema 63, primera parte: `raices_en_orden`, exacta. Esta aca y no con
+   el resto del teorema 63 porque el teorema 41 la usa.
+   -------------------------------------------------------------------- -/
+
+namespace RAP
+open mini_stf
+open Std.Tactic
+open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT RZ ATA
+
+set_option mvcgen.warning false
+set_option maxHeartbeats 8000000
+
+section
+attribute [local spec] RZ.raiz_just_contenido ORD.lt_default_orden ssz_len_total
+
+theorem raices_en_orden_loop_si (roots : ssz.SszList tipos.H256 262144#usize)
+    (hcad : ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+      ORD.Menor a b) :
+    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden_loop roots true 1#usize
+    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ⌝) ⦄ := by
+  unfold stf.raices_en_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : Bool × Std.Usize => 1 ≤ x.2.val ∧ x.1 = true)
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨by simp, rfl⟩
+  · intro x hinv
+    obtain ⟨eo, i⟩ := x
+    obtain ⟨h1, heo'⟩ := hinv
+    simp only at h1 heo'
+    subst heo'
+    unfold stf.raices_en_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp
+    -- 1. El par esta en orden: el indice avanza.
+    · scalar_tac
+    -- 2. El par no esta en orden: no puede pasar, por `hcad`.
+    · rename_i n hlt hn i2 hi2 h1' ra hra rb hrb bb hb hbf i3 hi3 ht
+      have hil : i.val < roots.items.val.length := by scalar_tac
+      have hi2l : i2.val < roots.items.val.length := by scalar_tac
+      have e : i2.val + 1 = i.val := by scalar_tac
+      have ha : roots.items.val[i2.val]? = some (roots.items.val[i2.val]) :=
+        List.getElem?_eq_getElem hi2l
+      have hbx : roots.items.val[i.val]? = some (roots.items.val[i.val]) :=
+        List.getElem?_eq_getElem hil
+      have hm := hcad i2.val _ _ ha (by rw [e]; exact hbx)
+      rw [← hra _ ha, ← hrb _ hbx] at hm
+      exact hbf (hb.mpr hm)
+end
+
+/-- Una raiz que no es mayor que otra y es distinta, es menor. -/
+theorem menor_de_menorIgual {a b : tipos.H256} (h : ORD.MenorIgual a b) (hne : a ≠ b) :
+    ORD.Menor a b := by
+  by_contra hno
+  exact hne (ORD.menorIgual_antisimetrica h hno)
+
+/-- Raices en orden y sin repetir: cada una es menor que la que le sigue. -/
+theorem consecutivas_en_orden (l : List tipos.H256) (ho : l.Pairwise ORD.MenorIgual)
+    (hnd : l.Nodup) :
+    ∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b := by
+  intro j a b ha hb
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hj1, rfl⟩ := List.getElem?_eq_some_iff.mp hb
+  have hle : ORD.MenorIgual l[j] l[j + 1] :=
+    (List.pairwise_iff_getElem.mp ho) j (j + 1) hj hj1 (by omega)
+  have hne : l[j] ≠ l[j + 1] := fun e => by
+    have := (List.Nodup.getElem_inj_iff hnd).mp e
+    omega
+  exact menor_de_menorIgual hle hne
+
+/-- **`raices_en_orden`, exacta.** Responde que si exactamente cuando cada
+    raiz es menor que la que le sigue. -/
+theorem raices_en_orden_exacta (roots : ssz.SszList tipos.H256 262144#usize) :
+    stf.raices_en_orden roots = ok true ↔
+      ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
+        ORD.Menor a b := by
+  constructor
+  · intro h
+    exact of_triple_mayThrow (RZ.raices_en_orden_cadena_spec roots) h rfl
+  · intro hcad
+    obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total roots)
+    have hb' : stf.raices_en_orden_loop roots true 1#usize = ok b := hb
+    have e : b = true := of_triple_mayThrow (raices_en_orden_loop_si roots hcad) hb'
+    rw [hb, e]
+
+end RAP
+
 /- ===========================================================================
    Teorema 41 — que contiene el mapa de votos que se arma desde el estado
 
-   De `construir_mapa_de_votos` habia que no repite claves, que las claves
-   son raices pendientes del estado, y que sus dos caminos son el mismo
-   programa (teorema 36). Faltaba que hay adentro del mapa.
+   De `construir_mapa_de_votos` habia que no repite claves y que las claves
+   son raices pendientes del estado. Faltaba que hay adentro del mapa.
 
    Que se prueba:
 
@@ -16952,18 +18107,24 @@ end DAT
      `segmento bits i vc`: los `vc` bits de la lista plana a partir de
      `i * vc`. Un lugar que no existe cuenta como `false`.
    - `construir_mapa_exacta`: si las raices pendientes del estado no se
-     repiten, el mapa tiene por claves esas raices, en el orden del estado,
-     y por votos, en el mismo orden, el segmento de cada una.
+     repiten y estan en orden, el mapa tiene por claves esas raices, en el
+     orden del estado, y por votos, en el mismo orden, el segmento de cada
+     una.
    - `construir_mapa_votos`: lo mismo entrada por entrada.
    - `construir_mapa_alcanzable`: en todo estado alcanzable desde el genesis
-     la hipotesis sobra, porque ahi las raices pendientes no se repiten
-     (`RZ.alcanzable_raices`).
+     las dos hipotesis sobran, porque ahi las raices pendientes no se
+     repiten (`RZ.alcanzable_raices`) y estan en orden
+     (`IDA.alcanzable_orden`). Esta despues del teorema 42, que es donde se
+     prueba lo del orden.
 
    Como. Se prueba sobre el camino que agrega sin buscar, con un invariante
-   que dice las dos listas del mapa despues de `i` raices. Pasa a
-   `construir_mapa_de_votos` con las dos igualdades de programas del
-   teorema 36, asi que vale tambien cuando la funcion toma el camino que
-   busca.
+   que dice las dos listas del mapa despues de `i` raices. Con las raices en
+   orden, `construir_mapa_de_votos` toma ese camino (teorema 63).
+
+   Hasta el teorema 66 no hacia falta pedir el orden: los dos caminos que
+   habia dejaban las claves en el orden del estado. El tercero las deja
+   ordenadas por raiz. Lo que vale sin pedir el orden esta en el mismo
+   teorema 66: `construir_mapa_entradas`, mas abajo en este namespace.
 
    Lo que NO esta: el caso con raices pendientes repetidas. Ahi gana la
    ultima aparicion (es lo que hace `poner`, igual que el `collect` del
@@ -17175,20 +18336,324 @@ theorem construir_mapa_directo_exacta_spec (st : tipos.State) (vc : Std.Usize) :
     rw [en] at h
     exact h)
 
-/-- Lo que contiene el mapa de votos que la STF arma desde el estado, cuando
-    las raices pendientes no se repiten: una entrada por raiz, en el orden
-    del estado, con el segmento de bits que le toca. Vale para
-    `construir_mapa_de_votos` por cualquiera de sus dos caminos. -/
-theorem construir_mapa_exacta (st : tipos.State) (vc : Std.Usize)
+/- --------------------------------------------------------------------
+   Teorema 66, cuarta parte: que contiene el mapa armado desde un orden, y
+   que contiene el de `construir_mapa_de_votos` por cualquier camino.
+   -------------------------------------------------------------------- -/
+
+/-- La raiz de la posicion `i`, o la raiz cero si no hay: lo que devuelve
+    `raiz_justificacion_en`. -/
+def raizDe (roots : List tipos.H256) (i : ℕ) : tipos.H256 :=
+  (roots[i]?).getD tipos.H256.ZERO
+
+theorem raizDe_en (roots : List tipos.H256) (i : ℕ) (h : i < roots.length) :
+    raizDe roots i = roots[i] := by
+  simp [raizDe, h]
+
+/-- Lo que contiene el mapa de votos, dicho entrada por entrada y sin
+    hablar del orden de las claves: no repite claves, tiene una lista de
+    votos por clave, sus claves son las raices pendientes del estado, y la
+    lista de cada raiz es el segmento que le toca. -/
+def Entradas (st : tipos.State) (vc : ℕ) (m : mapa.MapaVotos) : Prop :=
+  m.claves.val.Nodup ∧ m.claves.val.length = m.valores.val.length ∧
+  (∀ r, r ∈ m.claves.val ↔ r ∈ st.justifications_roots.items.val) ∧
+  ∀ (p i : ℕ) (r : tipos.H256), m.claves.val[p]? = some r →
+    st.justifications_roots.items.val[i]? = some r →
+    (m.valores.val[p]?).map (·.val) =
+      some (segmento st.justifications_validators.bits.val i vc)
+
+/-- Con las claves en el orden del estado. -/
+theorem entradas_de_posicional (st : tipos.State) (vc : ℕ) (m : mapa.MapaVotos)
+    (hk : m.claves.val = st.justifications_roots.items.val)
+    (hv : m.valores.val.map (·.val) =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => segmento st.justifications_validators.bits.val k vc))
+    (hnd : st.justifications_roots.items.val.Nodup) : Entradas st vc m := by
+  have hl : m.valores.val.length = st.justifications_roots.items.val.length := by
+    have h' := congrArg List.length hv
+    simpa using h'
+  refine ⟨by rw [hk]; exact hnd, by rw [hk, hl], fun r => by rw [hk], ?_⟩
+  intro p i r hp hi
+  rw [hk] at hp
+  obtain ⟨hpl, hp1⟩ := List.getElem?_eq_some_iff.mp hp
+  obtain ⟨hil, hi1⟩ := List.getElem?_eq_some_iff.mp hi
+  have e : p = i := (List.Nodup.getElem_inj_iff hnd).mp (hp1.trans hi1.symm)
+  subst e
+  have e2 := congrArg (fun l => l[p]?) hv
+  simp only [List.getElem?_map] at e2
+  rw [e2, List.getElem?_range hpl]
+  rfl
+
+/-- Una funcion inyectiva de `0..n` en `0..n` pasa por todos. -/
+theorem sobre_de_inyectiva (n : ℕ) (ind : ℕ → ℕ)
+    (hran : ∀ k, k < n → ind k < n)
+    (hinj : ∀ k1 k2, k1 < k2 → k2 < n → ind k1 ≠ ind k2)
+    (i : ℕ) (hi : i < n) : ∃ k, k < n ∧ ind k = i := by
+  have hL : ((List.range n).map ind).Nodup := by
+    apply List.Nodup.map_on _ List.nodup_range
+    intro a ha b hb hab
+    have ha' := List.mem_range.mp ha
+    have hb' := List.mem_range.mp hb
+    rcases Nat.lt_trichotomy a b with h | h | h
+    · exact absurd hab (hinj a b h hb')
+    · exact h
+    · exact absurd hab.symm (hinj b a h ha')
+  have hsub : (List.range n).map ind ⊆ List.range n := by
+    intro x hx
+    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
+    exact List.mem_range.mpr (hran k (List.mem_range.mp hk))
+  have hperm := (hL.subperm hsub).perm_of_length_le (by simp)
+  have hmem := hperm.mem_iff.mpr (List.mem_range.mpr hi)
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hmem
+  exact ⟨k, List.mem_range.mp hk, rfl⟩
+
+/-- Con las claves en otro orden: el que da una permutacion `ind` de los
+    indices. -/
+theorem entradas_de_orden (st : tipos.State) (vc : ℕ) (m : mapa.MapaVotos)
+    (ind : ℕ → ℕ)
+    (hk : m.claves.val =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => raizDe st.justifications_roots.items.val (ind k)))
+    (hv : m.valores.val.map (·.val) =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => segmento st.justifications_validators.bits.val (ind k) vc))
+    (hran : ∀ k, k < st.justifications_roots.items.val.length →
+      ind k < st.justifications_roots.items.val.length)
+    (hinj : ∀ k1 k2, k1 < k2 → k2 < st.justifications_roots.items.val.length →
+      ind k1 ≠ ind k2)
+    (hnd : st.justifications_roots.items.val.Nodup) : Entradas st vc m := by
+  have hl : m.valores.val.length = st.justifications_roots.items.val.length := by
+    have h' := congrArg List.length hv
+    simpa using h'
+  have hlk : m.claves.val.length = st.justifications_roots.items.val.length := by
+    rw [hk]
+    simp
+  have hclave : ∀ p r, m.claves.val[p]? = some r →
+      p < st.justifications_roots.items.val.length ∧
+      st.justifications_roots.items.val[ind p]? = some r := by
+    intro p r hp
+    have hpl : p < st.justifications_roots.items.val.length := by
+      rw [← hlk]
+      exact (List.getElem?_eq_some_iff.mp hp).1
+    refine ⟨hpl, ?_⟩
+    rw [hk, List.getElem?_map, List.getElem?_range hpl] at hp
+    simp only [Option.map_some, Option.some.injEq] at hp
+    rw [← hp, raizDe_en _ _ (hran p hpl)]
+    exact List.getElem?_eq_getElem (hran p hpl)
+  refine ⟨?_, by rw [hlk, hl], ?_, ?_⟩
+  · rw [hk]
+    apply List.Nodup.map_on _ List.nodup_range
+    intro a ha b hb hab
+    have ha' := List.mem_range.mp ha
+    have hb' := List.mem_range.mp hb
+    rw [raizDe_en _ _ (hran a ha'), raizDe_en _ _ (hran b hb')] at hab
+    have e := (List.Nodup.getElem_inj_iff hnd).mp hab
+    rcases Nat.lt_trichotomy a b with h | h | h
+    · exact absurd e (hinj a b h hb')
+    · exact h
+    · exact absurd e.symm (hinj b a h ha')
+  · intro r
+    constructor
+    · intro hr
+      obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hr
+      exact List.mem_of_getElem? (hclave p r hp).2
+    · intro hr
+      obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hr
+      obtain ⟨hil, hi1⟩ := List.getElem?_eq_some_iff.mp hi
+      obtain ⟨k, hkn, hki⟩ := sobre_de_inyectiva _ ind hran hinj i hil
+      rw [hk]
+      refine List.mem_map.mpr ⟨k, List.mem_range.mpr hkn, ?_⟩
+      rw [hki, raizDe_en _ _ hil]
+      exact hi1
+  · intro p i r hp hi
+    obtain ⟨hpl, hp2⟩ := hclave p r hp
+    obtain ⟨h1, e1⟩ := List.getElem?_eq_some_iff.mp hp2
+    obtain ⟨h2, e2⟩ := List.getElem?_eq_some_iff.mp hi
+    have e : ind p = i := (List.Nodup.getElem_inj_iff hnd).mp (e1.trans e2.symm)
+    have e3 := congrArg (fun l => l[p]?) hv
+    simp only [List.getElem?_map] at e3
+    rw [e3, List.getElem?_range hpl, ← e]
+    rfl
+
+/-- Si el orden esta bien y las raices no se repiten, recorridas en ese
+    orden cada raiz es menor que la que le sigue. -/
+theorem orden_estricto (roots : List tipos.H256) (o : List Std.Usize)
+    (hb : NP6.OrdenBien roots o) (hnd : roots.Nodup) :
+    ∀ k, 1 ≤ k → k < roots.length →
+      ORD.Menor (raizDe roots (indiceDe o (k - 1))) (raizDe roots (indiceDe o k)) := by
+  obtain ⟨hlen, hran, hinj, hord⟩ := hb
+  intro k hk1 hk
+  have h1 := hran (k - 1) (by omega)
+  have h2 := hran k hk
+  rw [raizDe_en _ _ h1, raizDe_en _ _ h2]
+  have hlt := hord k hk1 hk _ _ (List.getElem?_eq_getElem h1)
+    (List.getElem?_eq_getElem h2)
+  have hno : ORD.MenorIgual roots[indiceDe o (k - 1)] roots[indiceDe o k] := by
+    intro hm
+    have hf := (NP4.de_total (ORD.lt_default_orden _ _) hlt).mpr hm
+    cases hf
+  have hne : roots[indiceDe o (k - 1)] ≠ roots[indiceDe o k] := by
+    intro e
+    have e' := (List.Nodup.getElem_inj_iff hnd).mp e
+    exact hinj (k - 1) k (by omega) hk e'
+  exact RAP.menor_de_menorIgual hno hne
+
+section
+attribute [local spec] NP6.indice_en_total RZ.raiz_just_contenido
+  votos_del_segmento_exacta_spec MV.poner_al_final_formas_spec
+
+theorem construir_mapa_desde_orden_loop_exacta (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize) (n : Std.Usize) (m0 : mapa.MapaVotos)
+    (hran : ∀ k, k < n.val →
+      indiceDe orden.val k < st.justifications_roots.items.val.length)
+    (hord : ∀ k, 1 ≤ k → k < n.val →
+      ORD.Menor
+        (raizDe st.justifications_roots.items.val (indiceDe orden.val (k - 1)))
+        (raizDe st.justifications_roots.items.val (indiceDe orden.val k)))
+    (hc0 : m0.claves.val = []) (hv0 : m0.valores.val = []) :
+    ⦃ ⌜ True ⌝ ⦄
+    stf.construir_mapa_desde_orden_loop { start := 0#usize, «end» := n } st vc orden m0
+    ⦃ PostCond.mayThrow (fun r => ⌜
+        r.claves.val = (List.range n.val).map
+          (fun k => raizDe st.justifications_roots.items.val (indiceDe orden.val k)) ∧
+        r.valores.val.map (·.val) = (List.range n.val).map
+          (fun k => segmento st.justifications_validators.bits.val
+            (indiceDe orden.val k) vc.val) ⌝) ⦄ := by
+  unfold stf.construir_mapa_desde_orden_loop
+  apply Aeneas.Std.loop_spec
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+       x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
+       x.2.claves.val = (List.range x.1.start.val).map
+         (fun k => raizDe st.justifications_roots.items.val (indiceDe orden.val k)) ∧
+       x.2.valores.val.map (·.val) = (List.range x.1.start.val).map
+         (fun k => segmento st.justifications_validators.bits.val
+           (indiceDe orden.val k) vc.val))
+    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
+  · exact Nat.lt_wfRel.wf
+  · exact ⟨rfl, by simp, by simp [hc0], by simp [hv0]⟩
+  · intro x hinv
+    obtain ⟨iter, m⟩ := x
+    obtain ⟨desde, hasta⟩ := iter
+    obtain ⟨hend, hle, hcl, hvl⟩ := hinv
+    simp only at hend hle hcl hvl
+    subst hend
+    unfold stf.construir_mapa_desde_orden_loop.body
+    hax_mvcgen
+    all_goals try (refine ⟨?_, Or.inr ?_⟩)
+    all_goals try first
+      | rfl
+      | trivial
+      | simp [PostCond.mayThrow]
+    -- 1. una vuelta
+    · rename_i hlt s hs i hi r hr v hv m1 hm1
+      have hil := hran _ hlt
+      have er : r = raizDe st.justifications_roots.items.val
+          (indiceDe orden.val desde.val) := by
+        rw [raizDe_en _ _ hil]
+        exact hr _ (by rw [hi]; exact List.getElem?_eq_getElem hil)
+      rcases hm1 with ⟨hc1, hw1, -⟩ | ⟨-, -, -, c, hc, hlt'⟩
+      -- la raiz es mayor que la ultima clave: se agrega con su segmento
+      · refine ⟨by scalar_tac, ?_, ?_⟩
+        · rw [hc1, hs, List.range_succ, List.map_append, hcl, er]
+          rfl
+        · rw [hw1, hs, List.range_succ, List.map_append, List.map_append, hvl]
+          simp [hv, hi]
+      -- no puede no serlo: la ultima clave es la raiz anterior del orden
+      · exfalso
+        have hlen : m.claves.val.length = desde.val := by
+          rw [hcl]
+          simp
+        rw [hlen] at hc
+        by_cases hd0 : desde.val = 0
+        · rw [hcl, hd0] at hc
+          simp at hc
+        · have hd1 : desde.val - 1 < desde.val := by omega
+          rw [hcl, List.getElem?_map, List.getElem?_range hd1] at hc
+          simp only [Option.map_some, Option.some.injEq] at hc
+          have hm := hord desde.val (by omega) hlt
+          rw [hc, ← er] at hm
+          have hf := (NP4.de_total (ORD.lt_default_orden c r) hlt').mpr hm
+          cases hf
+    -- 2. se recorrio todo el orden
+    · rename_i hge
+      show m.claves.val = (List.range hasta.val).map
+          (fun k => raizDe st.justifications_roots.items.val (indiceDe orden.val k)) ∧
+        m.valores.val.map (·.val) = (List.range hasta.val).map
+          (fun k => segmento st.justifications_validators.bits.val
+            (indiceDe orden.val k) vc.val)
+      have he : hasta.val = desde.val := by omega
+      rw [he]
+      exact ⟨hcl, hvl⟩
+end
+
+/-- **`construir_mapa_desde_orden`, exacta.** Si el orden esta bien y las
+    raices pendientes no se repiten, el mapa tiene una entrada por raiz, con
+    el segmento de votos que le toca. -/
+theorem construir_mapa_desde_orden_exacta (st : tipos.State) (vc : Std.Usize)
+    (orden : alloc.vec.Vec Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_desde_orden st vc orden = ok m)
+    (hb : NP6.OrdenBien st.justifications_roots.items.val orden.val)
+    (hnd : st.justifications_roots.items.val.Nodup) :
+    Entradas st vc.val m := by
+  unfold stf.construir_mapa_desde_orden at h
+  obtain ⟨m0, hm0, h⟩ := bind_da_ok h
+  obtain ⟨n, hn, h⟩ := bind_da_ok h
+  obtain ⟨e0, w0⟩ := nuevo_valores m0 hm0
+  have en : n.val = orden.val.length := NP4.de_total (vec_len_total orden) hn
+  have en' : n.val = st.justifications_roots.items.val.length := by rw [en, hb.1]
+  have hx := of_triple_mayThrow
+    (construir_mapa_desde_orden_loop_exacta st vc orden n m0
+      (by rw [en']; exact hb.2.1)
+      (by rw [en']; exact orden_estricto _ _ hb hnd) e0 w0) h
+  rw [en'] at hx
+  exact entradas_de_orden st vc.val m (indiceDe orden.val) hx.1 hx.2 hb.2.1
+    hb.2.2.1 hnd
+
+/-- **Lo que contiene el mapa de votos que la STF arma desde el estado**,
+    cuando las raices pendientes no se repiten: una entrada por raiz, con el
+    segmento de bits que le toca. Vale para `construir_mapa_de_votos` por
+    cualquiera de sus tres caminos, y por eso no dice en que orden quedan
+    las claves. -/
+theorem construir_mapa_entradas (st : tipos.State) (vc : Std.Usize)
     (m : mapa.MapaVotos)
     (h : stf.construir_mapa_de_votos st vc = ok m)
     (hnd : st.justifications_roots.items.val.Nodup) :
+    Entradas st vc.val m := by
+  unfold stf.construir_mapa_de_votos at h
+  obtain ⟨b, hb, h⟩ := bind_da_ok h
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    obtain ⟨o, ho, h⟩ := bind_da_ok h
+    obtain ⟨b2, hb2, h⟩ := bind_da_ok h
+    cases b2
+    · simp only [Bool.false_eq_true, ↓reduceIte] at h
+      rw [← ATA.construir_mapa_directo_es_buscando st vc hnd] at h
+      obtain ⟨hk, hv⟩ := of_triple_mayThrow (construir_mapa_directo_exacta_spec st vc) h
+      exact entradas_de_posicional st vc.val m hk hv hnd
+    · simp only [↓reduceIte] at h
+      exact construir_mapa_desde_orden_exacta st vc o m h
+        (NP4.de_total (NP6.orden_valido_total st.justifications_roots o) hb2 rfl) hnd
+  · simp only [↓reduceIte] at h
+    obtain ⟨hk, hv⟩ := of_triple_mayThrow (construir_mapa_directo_exacta_spec st vc) h
+    exact entradas_de_posicional st vc.val m hk hv hnd
+
+/-- Con las raices pendientes ademas en orden, que es el caso de todo
+    estado que escribio la STF: las claves del mapa quedan en el orden del
+    estado, y los votos, en el mismo orden, son el segmento de cada una. -/
+theorem construir_mapa_exacta (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m)
+    (hnd : st.justifications_roots.items.val.Nodup)
+    (ho : st.justifications_roots.items.val.Pairwise ORD.MenorIgual) :
     m.claves.val = st.justifications_roots.items.val ∧
     m.valores.val.map (·.val) =
       (List.range st.justifications_roots.items.val.length).map
         (fun k => segmento st.justifications_validators.bits.val k vc.val) := by
-  rw [ATA.construir_mapa_es_buscando,
-    ← ATA.construir_mapa_directo_es_buscando st vc hnd] at h
+  have hb := (RAP.raices_en_orden_exacta st.justifications_roots).mpr
+    (RAP.consecutivas_en_orden _ ho hnd)
+  unfold stf.construir_mapa_de_votos at h
+  rw [bind_de_ok hb] at h
+  simp only [↓reduceIte] at h
   exact of_triple_mayThrow (construir_mapa_directo_exacta_spec st vc) h
 
 /-- Lo mismo, entrada por entrada: los votos de la posicion `k` del mapa son
@@ -17197,25 +18662,15 @@ theorem construir_mapa_votos (st : tipos.State) (vc : Std.Usize)
     (m : mapa.MapaVotos)
     (h : stf.construir_mapa_de_votos st vc = ok m)
     (hnd : st.justifications_roots.items.val.Nodup)
+    (ho : st.justifications_roots.items.val.Pairwise ORD.MenorIgual)
     (k : ℕ) (hk : k < st.justifications_roots.items.val.length) :
     (m.valores.val[k]?).map (·.val) =
       some (segmento st.justifications_validators.bits.val k vc.val) := by
-  obtain ⟨-, hv⟩ := construir_mapa_exacta st vc m h hnd
+  obtain ⟨-, hv⟩ := construir_mapa_exacta st vc m h hnd ho
   have e := congrArg (fun l => l[k]?) hv
   simp only [List.getElem?_map] at e
   rw [e, List.getElem?_range hk]
   rfl
-
-/-- En todo estado alcanzable desde el genesis la hipotesis sobra: ahi las
-    raices pendientes no se repiten (`RZ.alcanzable_raices`). -/
-theorem construir_mapa_alcanzable (st : tipos.State) (ha : GEN.Alcanzable st)
-    (vc : Std.Usize) (m : mapa.MapaVotos)
-    (h : stf.construir_mapa_de_votos st vc = ok m) :
-    m.claves.val = st.justifications_roots.items.val ∧
-    m.valores.val.map (·.val) =
-      (List.range st.justifications_roots.items.val.length).map
-        (fun k => segmento st.justifications_validators.bits.val k vc.val) :=
-  construir_mapa_exacta st vc m h (RZ.alcanzable_raices st ha).1
 
 end SEG
 
@@ -17432,7 +18887,7 @@ theorem ida_y_vuelta (st st' : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos
     (hlen : st.justifications_validators.bits.val.length =
               st.justifications_roots.items.val.length * vc.val) :
     st' = st := by
-  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m hm hnd
+  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m hm hnd hord
   have hvd := votosDe_segmentos m _ _ _ hv
   have hvc : ∀ q, (FIN.votosDe m q).length ≤ vc.val := by
     intro q
@@ -17528,6 +18983,25 @@ theorem sin_attestations_no_cambia (state st' : tipos.State)
     · exact ida_y_vuelta_alcanzable state st' vc j0 ha hj0 hser (by rw [hvc]; exact hlen)
 
 end IDA
+
+namespace SEG
+open mini_stf
+open Std.Tactic
+
+/-- En todo estado alcanzable desde el genesis las dos hipotesis sobran: ahi
+    las raices pendientes no se repiten (`RZ.alcanzable_raices`) y estan en
+    orden (`IDA.alcanzable_orden`). -/
+theorem construir_mapa_alcanzable (st : tipos.State) (ha : GEN.Alcanzable st)
+    (vc : Std.Usize) (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m) :
+    m.claves.val = st.justifications_roots.items.val ∧
+    m.valores.val.map (·.val) =
+      (List.range st.justifications_roots.items.val.length).map
+        (fun k => segmento st.justifications_validators.bits.val k vc.val) :=
+  construir_mapa_exacta st vc m h (RZ.alcanzable_raices st ha).1
+    (IDA.alcanzable_orden st ha)
+
+end SEG
 
 /- ===========================================================================
    Teorema 43 — el lazo de attestations, attestation por attestation
@@ -19159,18 +20633,15 @@ theorem dic_inicial (st : tipos.State) (vc : Std.Usize) (m : mapa.MapaVotos)
     (∀ i r, st.justifications_roots.items.val[i]? = some r →
        dic m r = some (SEG.segmento st.justifications_validators.bits.val i vc.val)) ∧
     (∀ r, r ∉ st.justifications_roots.items.val → dic m r = none) := by
-  obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta st vc m h hnd
-  have hb : Bien m := by
-    refine ⟨by rw [hk]; exact hnd, ?_⟩
-    have hl := congrArg List.length hv
-    simp only [List.length_map, List.length_range] at hl
-    rw [hk, hl]
-  refine ⟨hb, fun i r hi => ?_, fun r hr => dic_none m r (by rw [hk]; exact hr)⟩
-  have hil := (List.getElem?_eq_some_iff.mp hi).1
-  have hvi := SEG.construir_mapa_votos st vc m h hnd i hil
-  rw [dic_de_posicion m r i hb.1 (by rw [hk]; exact hi)]
-  show some (((m.valores.val[i]?).map (·.val)).getD []) = _
-  rw [hvi]
+  obtain ⟨hnodup, hlen, hmem, hent⟩ := SEG.construir_mapa_entradas st vc m h hnd
+  have hb : Bien m := ⟨hnodup, hlen⟩
+  refine ⟨hb, fun i r hi => ?_,
+    fun r hr => dic_none m r (fun hc => hr ((hmem r).mp hc))⟩
+  have hin : r ∈ m.claves.val := (hmem r).mpr (List.mem_of_getElem? hi)
+  obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp hin
+  rw [dic_de_posicion m r p hb.1 hp]
+  show some (((m.valores.val[p]?).map (·.val)).getD []) = _
+  rw [hent p i r hp hi]
   rfl
 
 /- ====================================================================
@@ -19360,16 +20831,16 @@ theorem acepta_deja_dic (h64 : UScalarTy.Usize.numBits = 64)
   obtain ⟨hb0, hd1, hd2⟩ := dic_inicial state vc j0 hj0 hnd
   have ha0 : Acotado vc.val j0 := by
     intro q
-    obtain ⟨hk, hv⟩ := SEG.construir_mapa_exacta state vc j0 hj0 hnd
+    have hva := of_triple_mayThrow (MV.construir_mapa_acotados_spec state vc) hj0
     cases hq : (j0.valores.val.map (·.val))[q]? with
     | none =>
       rw [votosDe_fuera j0 q hq]
       simp
     | some v =>
       rw [votosDe_en j0 q v hq]
-      rw [hv, List.getElem?_map] at hq
-      obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp hq
-      simp [SEG.segmento]
+      rw [List.getElem?_map] at hq
+      obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hq
+      exact hva x (List.mem_of_getElem? hx)
   obtain ⟨hbL, hcd⟩ := corre_a_dic hcorre hb0
   have haL := corre_acotado hcorre ha0
   exact ⟨vc, rts, dic j0, dic jL, stL, hvc, hrts, hd1, hd2, hcd,
@@ -20536,11 +22007,12 @@ end ABS
    Responde a lo que quedaba del hallazgo 2 de la revision de ethlambda (el
    costo), en la parte que se puede demostrar.
 
-   `construir_mapa_de_votos` tiene dos caminos. Si las raices pendientes
-   vienen en orden estricto arma el mapa de una pasada
-   (`construir_mapa_directo`). Si no, busca cada raiz antes de ponerla
-   (`construir_mapa_buscando`), que es cuadratico. El teorema 36 probo que los
-   dos dan lo mismo. Faltaba decir CUANDO corre cada uno.
+   Cuando se escribio este teorema `construir_mapa_de_votos` tenia dos
+   caminos. Si las raices pendientes venian en orden estricto armaba el mapa
+   de una pasada (`construir_mapa_directo`). Si no, buscaba cada raiz antes
+   de ponerla (`construir_mapa_buscando`), que es cuadratico. Faltaba decir
+   CUANDO corre cada uno. Desde el teorema 66 el camino que busca corre solo
+   si ademas falla el chequeo del orden; lo de aca sigue valiendo igual.
 
    Que se prueba:
 
@@ -20552,7 +22024,7 @@ end ABS
      el mapa es la version de una pasada.
    - `camino_rapido_alcanzable`: en todo estado alcanzable desde el genesis
      se toma el camino rapido.
-   - `camino_lento_no_alcanzable`: y si se toma el que busca, el estado no es
+   - `camino_lento_no_alcanzable`: y si no se toma, el estado no es
      alcanzable.
 
    Que es y que no es. Dice que camino corre, no cuanto tarda: el costo no
@@ -20563,8 +22035,11 @@ end ABS
 
    Lo que NO esta: lo mismo para `claves_ordenadas` (el ordenamiento por
    insercion) y `posiciones_de`, que no tienen dos caminos sino un costo que
-   depende de la entrada. Y el caso desordenado sigue siendo cuadratico:
-   sacarlo pide otro ordenamiento.
+   depende de la entrada. El caso desordenado dejo de ser cuadratico con el
+   teorema 66.
+
+   La primera mitad (`raices_en_orden_exacta` y lo que usa) esta mas arriba,
+   antes del teorema 41, que la necesita.
    =========================================================================== -/
 
 namespace RAP
@@ -20574,83 +22049,6 @@ open ST3 NP NP2 NP3 NP4 NP5 NP6 JS MV EX FIN SER VOT ESP DIC RZ ATA
 
 set_option mvcgen.warning false
 set_option maxHeartbeats 8000000
-
-section
-attribute [local spec] RZ.raiz_just_contenido ORD.lt_default_orden ssz_len_total
-
-theorem raices_en_orden_loop_si (roots : ssz.SszList tipos.H256 262144#usize)
-    (hcad : ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
-      ORD.Menor a b) :
-    ⦃ ⌜ True ⌝ ⦄ stf.raices_en_orden_loop roots true 1#usize
-    ⦃ PostCond.mayThrow (fun r => ⌜ r = true ⌝) ⦄ := by
-  unfold stf.raices_en_orden_loop
-  apply Aeneas.Std.loop_spec
-    (inv := fun x : Bool × Std.Usize => 1 ≤ x.2.val ∧ x.1 = true)
-    (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
-  · exact Nat.lt_wfRel.wf
-  · exact ⟨by simp, rfl⟩
-  · intro x hinv
-    obtain ⟨eo, i⟩ := x
-    obtain ⟨h1, heo'⟩ := hinv
-    simp only at h1 heo'
-    subst heo'
-    unfold stf.raices_en_orden_loop.body
-    hax_mvcgen
-    all_goals try (refine ⟨?_, Or.inr ?_⟩)
-    all_goals try first
-      | rfl
-      | trivial
-      | simp
-    -- 1. El par esta en orden: el indice avanza.
-    · scalar_tac
-    -- 2. El par no esta en orden: no puede pasar, por `hcad`.
-    · rename_i n hlt hn i2 hi2 h1' ra hra rb hrb bb hb hbf i3 hi3 ht
-      have hil : i.val < roots.items.val.length := by scalar_tac
-      have hi2l : i2.val < roots.items.val.length := by scalar_tac
-      have e : i2.val + 1 = i.val := by scalar_tac
-      have ha : roots.items.val[i2.val]? = some (roots.items.val[i2.val]) :=
-        List.getElem?_eq_getElem hi2l
-      have hbx : roots.items.val[i.val]? = some (roots.items.val[i.val]) :=
-        List.getElem?_eq_getElem hil
-      have hm := hcad i2.val _ _ ha (by rw [e]; exact hbx)
-      rw [← hra _ ha, ← hrb _ hbx] at hm
-      exact hbf (hb.mpr hm)
-end
-
-/-- Una raiz que no es mayor que otra y es distinta, es menor. -/
-theorem menor_de_menorIgual {a b : tipos.H256} (h : ORD.MenorIgual a b) (hne : a ≠ b) :
-    ORD.Menor a b := by
-  by_contra hno
-  exact hne (ORD.menorIgual_antisimetrica h hno)
-
-/-- Raices en orden y sin repetir: cada una es menor que la que le sigue. -/
-theorem consecutivas_en_orden (l : List tipos.H256) (ho : l.Pairwise ORD.MenorIgual)
-    (hnd : l.Nodup) :
-    ∀ j a b, l[j]? = some a → l[j + 1]? = some b → ORD.Menor a b := by
-  intro j a b ha hb
-  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp ha
-  obtain ⟨hj1, rfl⟩ := List.getElem?_eq_some_iff.mp hb
-  have hle : ORD.MenorIgual l[j] l[j + 1] :=
-    (List.pairwise_iff_getElem.mp ho) j (j + 1) hj hj1 (by omega)
-  have hne : l[j] ≠ l[j + 1] := fun e => by
-    have := (List.Nodup.getElem_inj_iff hnd).mp e
-    omega
-  exact menor_de_menorIgual hle hne
-
-/-- **`raices_en_orden`, exacta.** Responde que si exactamente cuando cada
-    raiz es menor que la que le sigue. -/
-theorem raices_en_orden_exacta (roots : ssz.SszList tipos.H256 262144#usize) :
-    stf.raices_en_orden roots = ok true ↔
-      ∀ j a b, roots.items.val[j]? = some a → roots.items.val[j + 1]? = some b →
-        ORD.Menor a b := by
-  constructor
-  · intro h
-    exact of_triple_mayThrow (RZ.raices_en_orden_cadena_spec roots) h rfl
-  · intro hcad
-    obtain ⟨b, hb, -⟩ := of_triple_total (NP6.raices_en_orden_total roots)
-    have hb' : stf.raices_en_orden_loop roots true 1#usize = ok b := hb
-    have e : b = true := of_triple_mayThrow (raices_en_orden_loop_si roots hcad) hb'
-    rw [hb, e]
 
 /-- **El camino rapido.** Con las raices pendientes en orden y sin repetir,
     armar el mapa de votos es la version de una pasada, la que no busca. -/
@@ -20663,14 +22061,14 @@ theorem camino_rapido (st : tipos.State) (vc : Std.Usize)
   simp only [↓reduceIte]
 
 /-- **En todo estado alcanzable desde el genesis se toma el camino rapido.**
-    El camino que busca, que es el cuadratico, no corre. -/
+    Ni se ordena ni se busca. -/
 theorem camino_rapido_alcanzable (st : tipos.State) (vc : Std.Usize)
     (halc : GEN.Alcanzable st) :
     stf.construir_mapa_de_votos st vc = stf.construir_mapa_directo st vc :=
   camino_rapido st vc (IDA.alcanzable_orden st halc) (RZ.alcanzable_raices st halc).1
 
-/-- Y al reves: si se toma el camino que busca, las raices pendientes no
-    estaban en orden estricto. Ese estado no es alcanzable. -/
+/-- Y al reves: si no se toma el camino de una pasada, las raices
+    pendientes no estaban en orden estricto. Ese estado no es alcanzable. -/
 theorem camino_lento_no_alcanzable (st : tipos.State)
     (h : stf.raices_en_orden st.justifications_roots = ok false) :
     ¬ GEN.Alcanzable st := by
@@ -21147,7 +22545,6 @@ end ABS
 #print axioms VOT.vuelta_con_supermayoria
 #print axioms ATA.poner_es_agregar
 #print axioms ATA.construir_mapa_directo_es_buscando
-#print axioms ATA.construir_mapa_es_buscando
 #print axioms ATA.posiciones_de_es_posicion
 #print axioms MVX.ne_h256_exacta
 #print axioms MVX.poner_si_falta_exacta
@@ -21229,3 +22626,11 @@ end ABS
 #print axioms ABS.haceA_unico
 #print axioms ABS.process_attestations_haceA
 #print axioms ABS.process_attestations_haceA_alcanzable
+#print axioms MV.poner_al_final_formas_spec
+#print axioms MV.construir_mapa_desde_orden_acotados_spec
+#print axioms NP6.ordenar_indices_total
+#print axioms NP6.orden_valido_total
+#print axioms NP6.construir_mapa_desde_orden_total
+#print axioms RZ.construir_mapa_desde_orden_buenas
+#print axioms SEG.construir_mapa_desde_orden_exacta
+#print axioms SEG.construir_mapa_entradas

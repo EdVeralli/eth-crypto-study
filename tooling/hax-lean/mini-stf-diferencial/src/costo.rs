@@ -157,7 +157,7 @@ fn imprimir(titulo: &str, renglones: &[String]) {
 }
 
 /// Los tamanos de la lista de raices pendientes. El ultimo es el mayor que
-/// entra con el historial lleno, y tarda minutos: va solo con COSTO_MAXIMO=1.
+/// entra con el historial lleno, y tarda mas: va solo con COSTO_MAXIMO=1.
 fn tamanos() -> Vec<usize> {
     let mut v = vec![1024, 4096, 16384, 65536];
     if std::env::var("COSTO_MAXIMO").is_ok() {

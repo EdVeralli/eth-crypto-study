@@ -13,7 +13,7 @@
 #
 # Compila con optimizacion, que es otra compilacion entera del crate de
 # ethlambda: la primera vez tarda. Con COSTO_MAXIMO=1 adelante de `bash` mide
-# tambien el tamano maximo de la lista de raices pendientes, que tarda minutos.
+# tambien el tamano maximo de la lista de raices pendientes, que tarda mas.
 set -euo pipefail
 cd "$(dirname "$0")"
 cargo test --release --locked -- --ignored --nocapture --test-threads=1 costo::
