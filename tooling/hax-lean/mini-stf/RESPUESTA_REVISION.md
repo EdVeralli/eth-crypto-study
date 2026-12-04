@@ -16,7 +16,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
 | # | Punto de la revisión | Estado |
 |---|---|---|
-| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que la copia no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho para `process_attestations` y no para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos |
+| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que nuestro Rust adaptado no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho para `process_attestations` y no para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos |
 | 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. Un caso sigue costando el doble: el bloque rechazado por demasiados datos distintos |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
@@ -264,7 +264,7 @@ a 61, más el 64, que cierra la última hipótesis y está en
 
 ### 5. Los tests no comparaban las dos implementaciones
 
-**Qué objetaba.** Que los 13 tests corrían sólo la versión adaptada, que
+**Qué objetaba.** Que los 13 tests corrían sólo nuestro Rust adaptado, que
 faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
 
 **Qué hicimos.**
@@ -392,11 +392,11 @@ Por qué cada uno está donde está:
   entera va en una sola dirección, porque el modelo de la especificación no
   calcula hashes; ese límite no es de este paquete.
 - **1.** Tiene dos partes. La primera no la podemos cerrar nosotros. La
-  revisión pedía demostrar que el Rust de producción hace lo mismo que la
-  copia adaptada, y para demostrar algo sobre un programa en Lean ese
+  revisión pedía demostrar que el Rust de producción hace lo mismo que
+  nuestro Rust adaptado, y para demostrar algo sobre un programa en Lean ese
   programa tiene que estar en Lean. El de producción no está: cuatro de sus
   funciones no se traducen, y por eso se reescribieron. Entre el original y
-  la copia hay una comparación ejecutada, que es evidencia y no
+  nuestro Rust adaptado hay una comparación ejecutada, que es evidencia y no
   demostración.
 
   La segunda sí estaba a nuestro alcance, y está hecha a medias. Es una
