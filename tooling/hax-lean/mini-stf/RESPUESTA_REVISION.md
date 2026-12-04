@@ -16,7 +16,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
 | # | Punto de la revisión | Estado |
 |---|---|---|
-| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** El refinamiento desde el Rust de producción no se puede cerrar de nuestro lado. De lo que sí se puede falta la especificación abstracta de la transición entera |
+| 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Demostrar que el código de producción hace lo mismo que la copia no lo podemos hacer nosotros: ese código no está en Lean, y lo que hay es la comparación ejecutada. Lo que sí podíamos está hecho para `process_attestations` y no para la transición entera: una descripción de qué tiene que hacer que no nombra ninguna estructura de datos |
 | 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. Un caso sigue costando el doble: el bloque rechazado por demasiados datos distintos |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
@@ -391,11 +391,22 @@ Por qué cada uno está donde está:
   refinamiento está completo para `process_attestations`. Para la transición
   entera va en una sola dirección, porque el modelo de la especificación no
   calcula hashes; ese límite no es de este paquete.
-- **1.** Lo que pedía, un refinamiento demostrado desde el Rust de
-  producción, no se puede cerrar de nuestro lado: ese código no está en
-  Lean. De lo que sí se podía está hecha la especificación sin estructuras
-  de datos de `process_attestations`, con su unicidad. Para la transición
-  entera esa especificación no está hecha.
+- **1.** Tiene dos partes. La primera no la podemos cerrar nosotros. La
+  revisión pedía demostrar que el Rust de producción hace lo mismo que la
+  copia adaptada, y para demostrar algo sobre un programa en Lean ese
+  programa tiene que estar en Lean. El de producción no está: cuatro de sus
+  funciones no se traducen, y por eso se reescribieron. Entre el original y
+  la copia hay una comparación ejecutada, que es evidencia y no
+  demostración.
+
+  La segunda sí estaba a nuestro alcance, y está hecha a medias. Es una
+  especificación que dice qué tiene que hacer la función sin nombrar ninguna
+  estructura de datos, ni nuestro mapa de votos ni el `HashMap` de ustedes.
+  Sirve de puente: cualquier implementación que la cumpla da el mismo
+  resultado y deja el mismo estado. Está escrita y demostrada para
+  `process_attestations`, que es donde están las reescrituras. Para la
+  transición entera (`process_slots`, el header y las attestations juntos)
+  no está hecha.
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
   cualquier orden, en las mediciones crece como el de ethlambda, y justificar
   tarda lo mismo. Está demostrado que el camino cuadrático que sigue escrito
