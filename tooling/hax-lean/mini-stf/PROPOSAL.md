@@ -69,7 +69,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are two hundred and ninety-five here, listed under **What
+about it are. There are three hundred and two here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -245,14 +245,14 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (295 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `295` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (302 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `302` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
 `teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-two hundred and ninety-five proofs. At the end it prints which axioms each one depends
+three hundred and two proofs. At the end it prints which axioms each one depends
 on, and the same step 5 compares that output against `axiomas-esperados.txt`:
 if an axiom shows up that was not there, or a result changes what it depends
 on, it fails. Step 6 counts the same thing by hand.
@@ -363,7 +363,7 @@ the twelve functions present as `def`s in
 and one for the bridge. The very first build on a clean checkout reports one
 more than every build after it.
 
-The tests — your six plus twelve of ours:
+The tests — your six plus thirteen of ours:
 
 ```bash
 cargo test
@@ -413,7 +413,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-It has to end in `test result: ok. 26 passed`. The first time it downloads the
+It has to end in `test result: ok. 27 passed`. The first time it downloads the
 compiler you pin, your repo at `35c074b` and its dependencies, and builds them:
 about ten minutes and around 15 GB in those four volumes. Later runs take a
 minute and a half. What it compares is under **The executed comparison against
@@ -442,14 +442,14 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 22787 | ours — the theorems. |
+| `teoremas/ProofObligations.lean` | 23920 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
-| `axiomas.txt` | 3809 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 3840 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 349 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 356 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3492 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3557 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -696,7 +696,7 @@ under **Honest limits**.
 ## What you get
 
 Between them, `teoremas/ProofObligations.lean` and
-`teoremas/ContraLeanSpec.lean` hold two hundred and ninety-five named results:
+`teoremas/ContraLeanSpec.lean` hold three hundred and two named results:
 
 | Result | What it is |
 |---|---|
@@ -994,6 +994,13 @@ Between them, `teoremas/ProofObligations.lean` and
 | `MV.poner_al_final_formas_spec` | `poner_al_final` appends the entry at the end, with the map empty or the last key smaller, or leaves the keys as they were |
 | `MV.construir_mapa_desde_orden_acotados_spec` | the map built from an order meets the bound on votes per root |
 | `RZ.construir_mapa_desde_orden_buenas` | and it does not repeat keys, and all of them are pending roots |
+| `MZ.construir_mapa_sin_buscar` | **the merge sort sorts**: building the vote map is, on any state, the one-pass version or the one that builds from the order; the searching path, the quadratic one, never runs |
+| `MZ.orden_valido_de_ordenar` | the check answers yes to what the sort returns, always |
+| `MZ.ordenar_indices_ordena` | what the merge sort returns has every index, once each, in order: by root, and for equal roots by index |
+| `MZ.orden_valido_si` | to such an order `orden_valido` answers yes; `NP6.orden_valido_total` is the other direction: what holds when it answers yes |
+| `MZ.pasada_exacta` | one pass of the sort merges the blocks in pairs |
+| `MZ.mezclar_exacta` | `mezclar` appends to the output the merge of the two stretches, which is `List.merge` |
+| `MZ.mezcla_ordenada` | the merge of two sorted stretches is sorted, if the indices of the first are smaller than those of the second |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -1002,8 +1009,10 @@ function with early exits and a `match`, composition of five functions up to
 the entry point, a property that depends on the contents of a list and not
 only on guards and assignments, exact statements about two copy loops, total
 correctness — that the function returns, termination included — for the whole
-transition, invariants carried from genesis, and that a hand-written sort
-sorts.
+transition, invariants carried from genesis, that two hand-written sorts
+sort, what each function returns or leaves, exactly, the comparison with a
+model of the spec that we did not write, a specification that names no data
+structure, and equalities between programs.
 
 ### The arithmetic
 
@@ -4096,7 +4105,7 @@ in. Such a state now costs what sorting costs.
 |---|---|
 | the pending roots come in strict order | it appends them in one pass, as before |
 | they do not come in order | it merge-sorts the indices of the roots, checks that order, and builds the map walking them from smallest to largest |
-| the check says no | it searches for each root before putting it, as before: this is the quadratic path |
+| the check says no | it searches for each root before putting it, as before: this is the quadratic path, and it is proved not to happen |
 
 On the second path each root is compared only with the last key of the map:
 if it is larger it is appended, and if it is equal its votes are replaced
@@ -4104,8 +4113,8 @@ if it is larger it is appended, and if it is equal its votes are replaced
 `posiciones_de` and the insertion sort of the serialization, does not pay the
 square either.
 
-**The merge sort is not proved correct.** What is proved is the check that
-runs after it:
+**That the merge sort sorts is in the next section.** What is proved here is
+the check that runs after it:
 
 ```lean
 def OrdenBien (roots : List tipos.H256) (o : List Std.Usize) : Prop :=
@@ -4124,9 +4133,9 @@ theorem orden_valido_total (roots : ssz.SszList tipos.H256 262144#usize)
 
 `OrdenBien` says the order names each index exactly once and walks the roots
 without going down. The theorem holds for any `orden` vector, wherever it
-comes from. If the sort had a bug, the check would answer no and the third
-path would run, which is the earlier code. A bug there costs time, not a
-different result.
+comes from, so what follows does not depend on the sort being written
+correctly. That it is, and that the check never answers no, is **The merge
+sort sorts**.
 
 ```lean
 theorem construir_mapa_entradas (st : tipos.State) (vc : Std.Usize)
@@ -4182,12 +4191,101 @@ the checked order is strict do not follow. And without asking for the order,
 
 The eight results depend only on Lean's three axioms.
 
-**What is not there.** That the merge sort sorts: only that it returns as many
-indices as there are roots, and the rest is decided by the check on every run.
-Nothing about cost: that the second path is `n log n` comes from reading the
-code and from measurement. And with repeated pending roots the last occurrence
-wins, as in the original's `collect`: the tests and the executed comparison
-cover it, with no statement.
+**What is not there.** That the merge sort sorts is separate, in the next
+section. Nothing about cost: that the second path is `n log n` comes from
+reading the code and from measurement. And with repeated pending roots the
+last occurrence wins, as in the original's `collect`: the tests and the
+executed comparison cover it, with no statement.
+
+### The merge sort sorts
+
+This is what the previous section left unproved. With the pending roots out of
+order, `construir_mapa_de_votos` sorts their indices, checks that order and,
+should the check say no, would build the map by searching, which is the
+quadratic path. It was proved that if the check says yes, the order is good.
+Now it is proved that it always says yes:
+
+```lean
+theorem ordenar_indices_ordena (roots : ssz.SszList tipos.H256 262144#usize)
+    (o : alloc.vec.Vec Std.Usize) (h : stf.ordenar_indices roots = ok o) :
+    o.val.Pairwise (Antes roots.items.val) ∧
+    (o.val.map (·.val)).Perm (List.range roots.items.val.length)
+
+theorem orden_valido_de_ordenar (roots : ssz.SszList tipos.H256 262144#usize)
+    (o : alloc.vec.Vec Std.Usize) (h : stf.ordenar_indices roots = ok o) :
+    stf.orden_valido roots o = ok true
+```
+
+`Antes` is the order `orden_valido` demands: by root, and for equal roots by
+index. The first theorem says that what the sort returns has every index, once
+each, in that order. The second, that the check then answers yes. They ask
+nothing of the roots: they hold with repeated roots too.
+
+```lean
+theorem construir_mapa_sin_buscar (st : tipos.State) (vc : Std.Usize) :
+    stf.construir_mapa_de_votos st vc =
+      (do
+        let b ← stf.raices_en_orden st.justifications_roots
+        if b then stf.construir_mapa_directo st vc
+        else do
+          let orden ← stf.ordenar_indices st.justifications_roots
+          stf.construir_mapa_desde_orden st vc orden)
+```
+
+It is an equality between programs, with no hypotheses: building the vote map
+is, on any state, the one-pass version or the one that walks the roots in the
+order the sort gave. The searching path never runs. **On a reachable state the
+fast path is taken** said that of the states the transition writes; this says
+it of all of them, including one loaded from outside.
+
+**How it is done.** The array of indices is seen as a list of blocks. At the
+start each block holds one index. Each pass merges the blocks in pairs and
+doubles the width, and when the width covers everything one block is left.
+Two things are kept from one pass to the next: each block is sorted, and the
+indices of a block are smaller than those of the blocks after it. The second
+is what makes comparing roots enough: for equal roots the merge keeps the one
+on the left, which has the smaller index. The merge of two stretches is
+`List.merge`, from Lean's library, and it is proved that the translated
+function `mezclar` computes exactly that.
+
+| Result | What it says |
+|---|---|
+| `MZ.construir_mapa_sin_buscar` | **building the vote map is, on any state, the one-pass version or the one that builds from the order: the searching path never runs** |
+| `MZ.orden_valido_de_ordenar` | **the check answers yes to what the sort returns, always** |
+| `MZ.ordenar_indices_ordena` | what the merge sort returns has every index, once each, in order: by root, and for equal roots by index |
+| `MZ.orden_valido_si` | to such an order `orden_valido` answers yes; `NP6.orden_valido_total` is the other direction: what holds when it answers yes |
+| `MZ.pasada_exacta` | one pass merges the blocks in pairs |
+| `MZ.mezclar_exacta` | `mezclar` appends to the output the merge of the two stretches, which is `List.merge` |
+| `MZ.mezcla_ordenada` | the merge of two sorted stretches is sorted, if the indices of the first are smaller than those of the second |
+
+**The code did not change**, except for a comment. The check and the searching
+path are still written, and what is proved is that the path is not taken.
+Removing them from the Rust would not change what runs, and the searching
+version is also the reference of a theorem and of a test. The comparison
+against your crate passes as before, and there are no new measurements because
+what runs is the same as before.
+
+Negative controls, eleven. Without asking that the indices of the first
+stretch be smaller than those of the second, the sorted merge does not follow.
+Without asking that the stretch fit in the array, `mezclar` is not the merge.
+Without asking that the blocks have the width of the pass, the pass is not
+merging them in pairs; and asking only that each block be sorted, without the
+order between blocks, the pass does not keep them. With the order reversed,
+what the sort returns does not close. Without the indices once each, or
+without the order, the check does not answer yes; inside it, without asking
+that they not repeat the loop that marks them does not go through, and asking
+for the order only from the second pair the one that compares neighbours does
+not. Saying that the check answers no, it does not close. And with the
+searching path in place of the one that builds from the order, the equality
+does not follow.
+
+The seven results depend only on Lean's three axioms.
+
+**What is not there.** Nothing about cost: that the remaining path is
+`n log n` comes from reading the code and from measurement. And what the map
+holds when pending roots repeat still has no statement: the last occurrence
+wins, as in the original's `collect`, and the tests and the executed
+comparison cover it.
 
 ### What this is against the catalog, stated exactly
 
@@ -4395,6 +4493,7 @@ own properties makes the exercise circular.
 | that specification determines the result and the state | 3 | 3 | — | — |
 | the crate meets it and it is the only one, on every reachable state | 16 | 3 | 9 | 4 |
 | the vote map without the quadratic case: the check of the order, the path that builds from an order and what is in the map by the three paths, the eight results | 3 | 3 | — | — |
+| the merge sort sorts: the merge, the pass, the order it returns, the check answering yes and the map without the searching path, the seven results | 3 | 3 | — | — |
 
 Three categories, with three different weights.
 
@@ -4475,10 +4574,12 @@ on the `mem::take` one, because they need the history to survive
 `slot_is_justifiable_after` leans on the `bool::then` and `isqrt` ones; that
 of `process_block_header` on the `mem::take` and `bool::then` ones; that of
 `serialize_justifications`, and everything that calls it, on the array
-comparison one; so do the sort sorting and `serialize_justifications` not
-depending on the order of the map, with one difference: they are the only ones
-that use what the comparison returns and not just that it returns; and that
-of `try_finalize`, `process_attestations` and
+comparison one; so do the two sorts sorting, the one in
+`serialize_justifications` and the merge sort, `serialize_justifications` not
+depending on the order of the map, and what speaks of the order of the pending
+roots (in what order they end up and which path the vote map takes), with one
+difference: they use what the comparison returns and not just that it returns;
+and that of `try_finalize`, `process_attestations` and
 `state_transition` on the `HashMap` one. That is a claim about the proofs,
 read off them. `#print
 axioms` tells you what a theorem depends on, not whether it leans on that
@@ -4487,7 +4588,7 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at two hundred and ninety-five and there would be no `sorryAx`. So `regenerar.sh`
+stay at three hundred and two and there would be no `sorryAx`. So `regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
@@ -4662,7 +4763,8 @@ its own STF, such as a checkpoint-sync anchor, can bring it in. Now the
 indices of the roots are sorted and the map is built with its keys in order,
 so the square is not paid when writing it back either. What is proved about
 that path, and what is not, is under **The vote map without the quadratic
-case**.
+case**. The quadratic path stayed in the code as a fallback, and it is proved
+not to run on any state: **The merge sort sorts**.
 
 **Justifying** used to cost twice what it does in your code, because `sin`
 and `filtrado` built the new map by copying each vote list. They now take it

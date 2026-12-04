@@ -70,8 +70,8 @@ Lean las acepta sin `sorry`. Eso dice que el programa quedó escrito en Lean. No
 dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
-demuestra": se demuestran afirmaciones sobre él. Acá hay doscientas
-noventa y cinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+demuestra": se demuestran afirmaciones sobre él. Acá hay trescientas
+dos, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -250,14 +250,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (295 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `295` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (302 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `302` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
 `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
 copia esos archivos adentro del proyecto Lean y `lake build` los chequea
 enteros. Si el build termina en verde,
-Lean aceptó las doscientas noventa y cinco demostraciones. Al final imprime de
+Lean aceptó las trescientas dos demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -369,7 +369,7 @@ con las doce funciones presentes como `def` en
 especificación y uno del puente. El primer build sobre un checkout limpio da
 uno más que todos los que le siguen.
 
-Los tests — sus seis más doce nuestros:
+Los tests — sus seis más trece nuestros:
 
 ```bash
 cargo test
@@ -418,7 +418,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 26 passed`. La primera vez baja el
+Tiene que terminar en `test result: ok. 27 passed`. La primera vez baja el
 compilador que ustedes fijan, su repo en `35c074b` y sus dependencias, y las
 compila: unos diez minutos y alrededor de 15 GB en esos cuatro volúmenes. Las
 siguientes tardan un minuto y medio. Qué compara está en **La comparación
@@ -447,14 +447,14 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 22787 | nuestro — los teoremas. |
+| `teoremas/ProofObligations.lean` | 23920 | nuestro — los teoremas. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
-| `axiomas.txt` | 3809 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
+| `axiomas.txt` | 3840 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
-| `axiomas-esperados.txt` | 349 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
+| `axiomas-esperados.txt` | 356 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3492 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3557 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
@@ -704,7 +704,7 @@ detalle, y lo que esta comparación no dice, está en
 ## Qué recibe
 
 Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
-doscientos noventa y cinco resultados con nombre:
+trescientos dos resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -1002,6 +1002,13 @@ doscientos noventa y cinco resultados con nombre:
 | `MV.poner_al_final_formas_spec` | `poner_al_final` agrega la entrada al final, con el mapa vacío o la última clave menor, o deja las claves como estaban |
 | `MV.construir_mapa_desde_orden_acotados_spec` | el mapa armado desde un orden cumple la cota de votos por raíz |
 | `RZ.construir_mapa_desde_orden_buenas` | y no repite claves, y todas son raíces pendientes |
+| `MZ.construir_mapa_sin_buscar` | **el ordenamiento por mezcla ordena**: armar el mapa de votos es, en cualquier estado, la versión de una pasada o la que arma desde el orden; el camino que busca, el cuadrático, no corre nunca |
+| `MZ.orden_valido_de_ordenar` | el chequeo responde que sí a lo que devuelve el ordenamiento, siempre |
+| `MZ.ordenar_indices_ordena` | lo que devuelve el ordenamiento por mezcla tiene todos los índices, una vez cada uno, en orden: por raíz, y a igual raíz por índice |
+| `MZ.orden_valido_si` | a un orden así, `orden_valido` le responde que sí; `NP6.orden_valido_total` es la otra dirección: qué vale cuando responde que sí |
+| `MZ.pasada_exacta` | una pasada del ordenamiento mezcla los bloques de a pares |
+| `MZ.mezclar_exacta` | `mezclar` agrega a la salida la mezcla de los dos tramos, que es `List.merge` |
+| `MZ.mezcla_ordenada` | la mezcla de dos tramos ordenados está ordenada, si los índices del primero son menores que los del segundo |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -1010,8 +1017,11 @@ una función entera con salidas tempranas y un `match`, composición de cinco
 funciones hasta el punto de entrada, una propiedad que depende del contenido
 de una lista y no sólo de guardas y asignaciones, enunciados exactos sobre dos
 loops de copia, corrección total —que la función devuelve, con terminación
-incluida— para la transición entera, invariantes llevados desde el génesis, y
-que un ordenamiento escrito a mano ordena.
+incluida— para la transición entera, invariantes llevados desde el génesis,
+que dos ordenamientos escritos a mano ordenan, qué devuelve o qué deja cada
+función, exacto, la comparación con un modelo de la especificación que no
+escribimos nosotros, una especificación que no nombra estructuras de datos, e
+igualdades entre programas.
 
 ### La aritmética
 
@@ -4083,7 +4093,7 @@ afuera lo puede traer. Ahora ese estado cuesta lo que cuesta ordenar.
 |---|---|
 | las raíces pendientes vienen en orden estricto | las agrega de una pasada, como antes |
 | no vienen en orden | ordena los índices de las raíces por mezcla, chequea ese orden y arma el mapa recorriéndolas de menor a mayor |
-| el chequeo dice que no | busca cada raíz antes de ponerla, como antes: es el camino cuadrático |
+| el chequeo dice que no | busca cada raíz antes de ponerla, como antes: es el camino cuadrático, y está demostrado que no ocurre |
 
 En el segundo camino cada raíz se compara sólo con la última clave del mapa:
 si es mayor se agrega, y si es igual se reemplazan sus votos
@@ -4091,8 +4101,8 @@ si es mayor se agrega, y si es igual se reemplazan sus votos
 después, `posiciones_de` y el ordenamiento por inserción de la serialización,
 tampoco paga el cuadrado.
 
-**El ordenamiento por mezcla no está demostrado correcto.** Está demostrado
-el chequeo que corre después:
+**Que el ordenamiento por mezcla ordena está en la sección que sigue.** Acá
+está demostrado el chequeo que corre después:
 
 ```lean
 def OrdenBien (roots : List tipos.H256) (o : List Std.Usize) : Prop :=
@@ -4111,9 +4121,9 @@ theorem orden_valido_total (roots : ssz.SszList tipos.H256 262144#usize)
 
 `OrdenBien` dice que el orden nombra cada índice una sola vez y recorre las
 raíces sin bajar. El teorema vale para cualquier vector `orden`, venga de
-donde venga. Si el ordenamiento tuviera un error, el chequeo respondería que
-no y correría el tercer camino, que es el código de antes. Un error ahí cuesta
-tiempo, no un resultado distinto.
+donde venga, así que lo que sigue no depende de que el ordenamiento esté bien
+escrito. Que lo está, y que el chequeo nunca responde que no, es **El
+ordenamiento por mezcla ordena**.
 
 ```lean
 theorem construir_mapa_entradas (st : tipos.State) (vc : Std.Usize)
@@ -4169,12 +4179,99 @@ no sale.
 
 Los ocho resultados dependen sólo de los tres axiomas de Lean.
 
-**Lo que no está.** Que el ordenamiento por mezcla ordena: sólo que devuelve
-tantos índices como raíces, y lo demás lo decide el chequeo en cada corrida.
-Nada sobre el costo: que el segundo camino es `n log n` es lectura del código
-y medición. Y con raíces pendientes repetidas gana la última aparición, igual
-que en el `collect` del original: lo cubren los tests y la comparación
-ejecutada, sin enunciado.
+**Lo que no está.** Que el ordenamiento por mezcla ordena está aparte, en la
+sección que sigue. Nada sobre el costo: que el segundo camino es `n log n` es
+lectura del código y medición. Y con raíces pendientes repetidas gana la
+última aparición, igual que en el `collect` del original: lo cubren los tests
+y la comparación ejecutada, sin enunciado.
+
+### El ordenamiento por mezcla ordena
+
+Es lo que la sección anterior dejaba sin demostrar. Con las raíces pendientes
+desordenadas, `construir_mapa_de_votos` ordena sus índices, chequea ese orden
+y, si el chequeo dijera que no, armaría el mapa buscando, que es el camino
+cuadrático. Estaba demostrado que si el chequeo dice que sí, el orden sirve.
+Ahora está demostrado que dice que sí siempre:
+
+```lean
+theorem ordenar_indices_ordena (roots : ssz.SszList tipos.H256 262144#usize)
+    (o : alloc.vec.Vec Std.Usize) (h : stf.ordenar_indices roots = ok o) :
+    o.val.Pairwise (Antes roots.items.val) ∧
+    (o.val.map (·.val)).Perm (List.range roots.items.val.length)
+
+theorem orden_valido_de_ordenar (roots : ssz.SszList tipos.H256 262144#usize)
+    (o : alloc.vec.Vec Std.Usize) (h : stf.ordenar_indices roots = ok o) :
+    stf.orden_valido roots o = ok true
+```
+
+`Antes` es el orden que `orden_valido` exige: por raíz, y a igual raíz por
+índice. El primer teorema dice que lo que devuelve el ordenamiento tiene todos
+los índices, una vez cada uno, en ese orden. El segundo, que entonces el
+chequeo responde que sí. No piden nada de las raíces: valen también con raíces
+repetidas.
+
+```lean
+theorem construir_mapa_sin_buscar (st : tipos.State) (vc : Std.Usize) :
+    stf.construir_mapa_de_votos st vc =
+      (do
+        let b ← stf.raices_en_orden st.justifications_roots
+        if b then stf.construir_mapa_directo st vc
+        else do
+          let orden ← stf.ordenar_indices st.justifications_roots
+          stf.construir_mapa_desde_orden st vc orden)
+```
+
+Es una igualdad entre programas, sin hipótesis: armar el mapa de votos es, en
+cualquier estado, la versión de una pasada o la que recorre las raíces en el
+orden que dio el ordenamiento. El camino que busca no corre nunca. **En un
+estado alcanzable se toma el camino rápido** decía eso de los estados que
+escribe la transición; esto lo dice de todos, también de uno cargado de
+afuera.
+
+**Cómo está hecho.** El arreglo de índices se mira como una lista de bloques.
+Al empezar cada bloque tiene un índice. Cada pasada mezcla los bloques de a
+pares y duplica el ancho, y cuando el ancho cubre todo queda un bloque. De una
+pasada a la otra se conservan dos cosas: cada bloque está ordenado, y los
+índices de un bloque son menores que los de los bloques que le siguen. La
+segunda es la que hace que alcance con comparar raíces: a igual raíz la mezcla
+se queda con el de la izquierda, que es el de índice menor. La mezcla de dos
+tramos es `List.merge`, de la biblioteca de Lean, y está demostrado que la
+función `mezclar` traducida calcula exactamente eso.
+
+| Resultado | Qué dice |
+|---|---|
+| `MZ.construir_mapa_sin_buscar` | **armar el mapa de votos es, en cualquier estado, la versión de una pasada o la que arma desde el orden: el camino que busca no corre nunca** |
+| `MZ.orden_valido_de_ordenar` | **el chequeo responde que sí a lo que devuelve el ordenamiento, siempre** |
+| `MZ.ordenar_indices_ordena` | lo que devuelve el ordenamiento por mezcla tiene todos los índices, una vez cada uno, en orden: por raíz, y a igual raíz por índice |
+| `MZ.orden_valido_si` | a un orden así, `orden_valido` le responde que sí; `NP6.orden_valido_total` es la otra dirección: qué vale cuando responde que sí |
+| `MZ.pasada_exacta` | una pasada mezcla los bloques de a pares |
+| `MZ.mezclar_exacta` | `mezclar` agrega a la salida la mezcla de los dos tramos, que es `List.merge` |
+| `MZ.mezcla_ordenada` | la mezcla de dos tramos ordenados está ordenada, si los índices del primero son menores que los del segundo |
+
+**El código no cambió**, salvo un comentario. El chequeo y el camino que busca
+siguen escritos, y lo demostrado es que ese camino no se toma. Sacarlos del
+Rust no cambiaría lo que corre, y la versión que busca es además la referencia
+de un teorema y de un test. La comparación contra su crate pasa igual, y no
+hay mediciones nuevas porque corre lo mismo que antes.
+
+Controles negativos, once. Sin pedir que los índices del primer tramo sean
+menores que los del segundo, la mezcla ordenada no sale. Sin pedir que el
+tramo entre en el arreglo, `mezclar` no es la mezcla. Sin pedir que los
+bloques tengan el ancho de la pasada, la pasada no es mezclarlos de a pares; y
+pidiendo sólo que cada bloque esté ordenado, sin el orden entre bloques, la
+pasada no los conserva. Con el orden al revés, lo que devuelve el
+ordenamiento no cierra. Sin los índices una vez cada uno, o sin el orden, el
+chequeo no responde que sí; adentro, sin pedir que no se repitan no pasa el
+lazo que los marca, y pidiendo el orden recién desde el segundo par no pasa el
+que compara vecinos. Diciendo que el chequeo responde que no, no cierra. Y con
+el camino que busca en lugar del que arma desde el orden, la igualdad no sale.
+
+Los siete resultados dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** Nada sobre el costo: que el camino que queda es `n log n`
+es lectura del código y medición. Y qué contiene el mapa cuando hay raíces
+pendientes repetidas sigue sin enunciado: gana la última aparición, como en el
+`collect` del original, y lo cubren los tests y la comparación ejecutada.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -4382,6 +4479,7 @@ importa: elegir las propias propiedades vuelve el ejercicio circular.
 | esa especificación determina el resultado y el estado | 3 | 3 | — | — |
 | el crate la cumple y es la única, en todo estado alcanzable | 16 | 3 | 9 | 4 |
 | el mapa de votos sin el caso cuadrático: el chequeo del orden, el camino que arma desde un orden y qué hay en el mapa por los tres caminos, los ocho resultados | 3 | 3 | — | — |
+| el ordenamiento por mezcla ordena: la mezcla, la pasada, el orden que devuelve, el chequeo que responde que sí y el mapa sin el camino que busca, los siete resultados | 3 | 3 | — | — |
 
 Tres categorías, con tres pesos distintos.
 
@@ -4463,19 +4561,20 @@ el historial sobreviva a `process_block_header`; la ausencia de pánico de
 `current_proposer` y de `slot_is_justifiable_after` se apoya en las de
 `bool::then` e `isqrt`; la de `process_block_header` en las de `mem::take` y
 `bool::then`; la de `serialize_justifications`, y todo lo que la llama, en la
-de la comparación de arrays; que el ordenamiento ordena, y que
-`serialize_justifications` no depende del orden del mapa, también, con una
-diferencia: son los únicos que usan qué devuelve la comparación y no sólo que
-devuelve; y la de `try_finalize`, `process_attestations` y
-`state_transition` en la del `HashMap`. Eso es una afirmación sobre las
-demostraciones, leída de ellas.
+de la comparación de arrays; que los dos ordenamientos ordenan, el de
+`serialize_justifications` y el de mezcla, que `serialize_justifications` no
+depende del orden del mapa, y lo que habla del orden de las raíces pendientes
+(en qué orden quedan y qué camino toma el mapa de votos), también, con una
+diferencia: usan qué devuelve la comparación y no sólo que devuelve; y la de
+`try_finalize`, `process_attestations` y `state_transition` en la del
+`HashMap`. Eso es una afirmación sobre las demostraciones, leída de ellas.
 `#print axioms` dice de qué depende un teorema, no si se apoya en el
 comportamiento de esa dependencia, y esa distinción nos toca argumentarla a
 nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
-un axioma nuevo el build seguiría en verde, la cuenta seguiría en doscientos
-noventa y cinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+un axioma nuevo el build seguiría en verde, la cuenta seguiría en trescientos
+dos y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada
@@ -4652,7 +4751,9 @@ nunca escribe un estado así, pero un nodo que cargue uno que no salió de su
 propia STF, como un ancla de checkpoint-sync, lo puede traer. Ahora se ordenan
 los índices de las raíces y el mapa se arma con las claves en orden, así que
 tampoco se paga el cuadrado al volver a escribirlo. Qué está demostrado de ese
-camino, y qué no, está en **El mapa de votos sin el caso cuadrático**.
+camino, y qué no, está en **El mapa de votos sin el caso cuadrático**. El
+camino cuadrático quedó escrito como respaldo, y está demostrado que no corre
+en ningún estado: **El ordenamiento por mezcla ordena**.
 
 **Justificar** costaba el doble que en su código, porque `sin` y `filtrado`
 armaban el mapa nuevo copiando cada lista de votos. Ahora la sacan del mapa

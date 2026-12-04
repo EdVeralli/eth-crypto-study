@@ -63,8 +63,8 @@ volúmenes. Están más abajo, en "Cuánto tarda cada una".
 
 ## Qué corre
 
-Veintiséis tests. Dieciocho son los de `mini-stf`, que acá corren con el hash
-real. Los otros ocho son la comparación:
+Veintisiete tests. Diecinueve son los de `mini-stf`, que acá corren con el
+hash real. Los otros ocho son la comparación:
 
 | Test | Qué compara | Casos |
 |---|---|---|

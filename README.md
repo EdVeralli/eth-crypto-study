@@ -91,8 +91,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 1 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y doscientos noventa y cinco resultados demostrados encima. Veinte son sobre la
+Al 4 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y trescientos dos resultados demostrados encima. Veinte son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -118,8 +118,18 @@ dicen que los atajos que se agregaron para bajar el costo no cambian lo que se
 calcula. Dieciséis más, también del 29 nov, completan esas especificaciones
 exactas: qué hacen `poner_si_falta` y `sin`, cuándo acepta
 `process_block_header` y qué deja, y qué hace `process_attestations` entera,
-vuelta por vuelta. Los demás cubren
-las siete
+vuelta por vuelta. Cuarenta y uno, del 30 nov, describen el mapa de votos y el
+lazo de attestations entero, attestation por attestation, hasta determinar un
+único estado final. Setenta y nueve, del 1 dic, comparan el código con el
+modelo en Lean de la especificación (`formal-leanSpec`, de NyxFoundation).
+Once, del 1 y del 3 dic, especifican `process_attestations` sin nombrar
+ninguna estructura de datos y prueban que eso determina el resultado. Tres,
+del 3 dic, cierran la última hipótesis de esa comparación. Y diecinueve, del 2
+al 4 dic, son sobre el costo: qué camino corre al armar el mapa de votos, y
+que el cuadrático que quedó escrito no corre en ningún estado; con ellos se
+fue uno de los cuatro del 29 nov, que dejó de ser cierto. El detalle de todo
+esto está en el punto 10 de [Qué falta](#qué-falta). Los veintidós restantes
+cubren las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
 a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
 cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
@@ -278,7 +288,11 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    la traducción a Lean no conserva.
 9. **Lo que queda abierto del paquete**, después de la revisión del 20 nov.
    Una sola cosa, que no es de la lista original: `MapaVotos` no está
-   relacionado formalmente con el `HashMap` del original. Las otras dos que
+   relacionado formalmente con el `HashMap` del original. Desde el 1 dic hay
+   una especificación de `process_attestations` que no nombra ninguna
+   estructura de datos y que el crate cumple (punto 10); que el `HashMap` de
+   producción la cumpla no se puede demostrar desde acá, porque ese código no
+   está en Lean. Las otras dos que
    aparecieron en la revisión se cerraron ese mismo día: el test que faltaba
    para `process_block_header`, y la diferencia con el original ante una raíz
    repetida en `justifications_roots` (`construir_mapa_de_votos` ahora usa
@@ -303,13 +317,17 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
 10. **Lo que pide la revisión de ethlambda** (26 nov 2026). No encontró un
    teorema falso ni vacío; señaló que el paquete demuestra sobre una copia
    adaptada y no sobre el código de producción, y cuatro cosas concretas.
+   Qué objetaba cada punto, qué se hizo y qué quedó abierto está, punto por
+   punto, en
+   [`RESPUESTA_REVISION.md`](tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md).
    Hecho el 27 nov, sin tocar ninguna demostración:
    - el chequeo de axiomas que frena el build (`chequear-axiomas.sh`, que
      `regenerar.sh` corre al final contra `axiomas-esperados.txt`). Desde
      el 2 dic hay además un comando único que junta los tests, el build y
      ese chequeo (`verificar.sh`). No está en CI, a propósito: es un
      producto mínimo;
-   - cinco tests por caminos que ninguno ejercitaba (son 18 en total);
+   - cinco tests por caminos que ninguno ejercitaba (con esos eran 18;
+     desde el 3 dic son 19);
    - los textos de la propuesta: "copia adaptada" en vez de "no es una
      reimplementación", el costo completo de las reescrituras con sus
      números, la matriz por proposición con la columna "sobre el código de
@@ -514,24 +532,26 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    está para
    `process_attestations`. Para la transición entera no se puede enunciar
    contra este modelo, que no calcula hashes: ahí lo demostrado es que el
-   código es por lo menos tan estricto, y que cuando acepta deja lo mismo. Hay una diferencia conocida que el puente tiene
-   que tratar: ante un empate de slots el modelo conserva el justificado
-   viejo y el código de ethlambda toma el target.
+   código es por lo menos tan estricto, y que cuando acepta deja lo mismo. La
+   diferencia conocida ante un empate de slots (el modelo conserva el
+   justificado viejo y el código de ethlambda toma el target) no llega a
+   darse: en todo estado alcanzable el empate no ocurre (teorema 51).
 
    Queda, en el orden que ellos recomiendan:
    - del costo: nada está demostrado, sólo medido. `sin` y `filtrado`
      dejaron de copiar el mapa el 3 dic (pasan cada lista de votos sin
      copiarla; justificar costaba el doble que ethlambda y ahora tarda lo
-     mismo; mismos enunciados y los mismos doscientos noventa y cinco
-     resultados). El caso cuadrático que
+     mismo; mismos enunciados, sin resultados nuevos). El caso cuadrático que
      quedaba, un estado con las raíces pendientes desordenadas, que la STF
      no escribe pero un ancla de checkpoint-sync puede traer (38 segundos
      con 65.536 raíces, casi once minutos con 262.100), se sacó el 3 dic
      (teorema 66, ocho resultados): se ordenan los índices de las raíces por
      mezcla, un chequeo demostrado valida ese orden y el mapa se arma con
-     las claves en orden. Las mismas entradas tardan 21 y 107 ms. El
-     ordenamiento por mezcla no está demostrado correcto: si fallara, el
-     chequeo manda al camino de antes. Antes (2 dic, teorema 63, cuatro
+     las claves en orden. Las mismas entradas tardan 21 y 107 ms. Que el
+     ordenamiento por mezcla ordena se demostró el 4 dic (teorema 67, siete
+     resultados): el chequeo responde que sí siempre, y el camino cuadrático,
+     que sigue escrito como respaldo, no corre en ningún estado. Antes (2
+     dic, teorema 63, cuatro
      resultados) se había demostrado que en todo estado alcanzable el mapa
      de votos se arma por el camino de una pasada;
    - el refinamiento hacia producción. Para el mapa de votos está la

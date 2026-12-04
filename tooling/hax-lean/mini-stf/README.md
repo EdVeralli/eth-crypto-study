@@ -3488,5 +3488,70 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   sangria sacada dan menos (56 y 42 en vez de 79 y 65 en
    >   `process_attestations`). Hoy: `try_finalize` 43/47/15/19 y el total
    >   352/337/111/96. Asi contado reproduce la tabla que habia.
+   > Nota del 4 dic 2026: **teorema 67: el ordenamiento por mezcla ordena**.
+   > Siete resultados nuevos (302). Cierra lo que el teorema 66 dejaba sin
+   > demostrar del HALLAZGO 2: el chequeo `orden_valido` dice que si siempre,
+   > asi que el camino que busca (cuadratico) no corre en ningun estado.
+   >
+   > - Rust: no cambia. Solo el comentario de `construir_mapa_de_votos`, con
+   >   las mismas lineas. El chequeo y el camino que busca siguen escritos.
+   > - Enunciados (namespace `MZ`, al final de `ProofObligations.lean`):
+   >   `ordenar_indices_ordena` (lo que devuelve es `Pairwise Antes` y una
+   >   permutacion de `range n`), `orden_valido_si` (a un orden asi el
+   >   chequeo le dice que si; `NP6.orden_valido_total` es la otra
+   >   direccion, y concluye menos: no dice nada del indice a igual raiz),
+   >   `orden_valido_de_ordenar` y `construir_mapa_sin_buscar` (igualdad de
+   >   programas, sin hipotesis, con la version de dos caminos).
+   > - `Antes roots x y`: raiz menor, o raiz igual e indice menor. Es lo que
+   >   `orden_valido` mira de cada par de vecinos.
+   > - Como esta hecho: el arreglo es una lista de bloques (`bs.flatten`).
+   >   `pares` mezcla los bloques de a dos; `Forma w bs` dice que todos miden
+   >   `w` salvo el ultimo; `Buenos` dice que cada bloque esta ordenado y que
+   >   los indices de un bloque son menores que los de los que siguen. Eso
+   >   ultimo es lo que deja comparar solo raices: a igual raiz la mezcla
+   >   toma el de la izquierda, que tiene el indice menor.
+   > - La mezcla es `List.merge` de la biblioteca de Lean, con el comparador
+   >   `tomaIzq`. `mezclar_exacta`: el lazo agrega `merge` de los dos tramos
+   >   (invariante: salida ++ merge de lo que falta = lo mismo al empezar).
+   >   `paso_pasada` traduce las cuentas `n - lo > ancho` a "los dos
+   >   primeros bloques". Lo usan los cuatro caminos del lazo de `pasada`.
+   > - Especificaciones nuevas, tolerantes (`mayThrow`): que no entra en
+   >   panico ya estaba (`NP6.*_total`) y de ahi sale que devuelve.
+   > - `orden_valido`: la vuelta necesito el contenido de `visto` (arranca
+   >   todo en `false`; invariante: lo marcado son indices ya recorridos).
+   > - OJO: `ORD.Menor` no tiene `Decidable` por instancia (es un `def`): va
+   >   una instancia con `inferInstanceAs` sobre `bytes a < bytes b`.
+   > - OJO: una spec con una variable que no sale del programa (los bloques
+   >   `bs`) no sirve para `hax_mvcgen`. Se la cuantifica en la
+   >   postcondicion (`pasada_exacta`: para todo `bs` ...).
+   > - Como se hizo: todo en un borrador contra el build del dia anterior
+   >   (el Rust no cambiaba), primero los lemas de listas y despues los
+   >   lazos. Integrado, compilo a la primera.
+   > - Controles negativos, once: la mezcla sin el orden entre tramos;
+   >   `mezclar` sin que el tramo entre en el arreglo; la pasada sin `Forma`;
+   >   `pares_buenos` sin el orden entre bloques; el resultado con el orden
+   >   al reves; `orden_valido_si` sin la permutacion y sin el orden; el
+   >   lazo que marca sin "no se repiten"; el que compara vecinos desde el
+   >   segundo par; el chequeo diciendo que no; y la igualdad con el camino
+   >   que busca. Los once fallan, cada uno en su bloque.
+   > - Comparacion diferencial: 27 tests, sin diferencia (el Rust es el
+   >   mismo). Sin mediciones nuevas por lo mismo.
+   > - Axiomas: los siete, solo los tres de Lean. Se apoyan en el modelo de
+   >   la comparacion de arreglos (usan que devuelve, no solo que devuelve),
+   >   como todo lo que habla del orden de las raices.
+   > - Lo que NO esta: el costo sigue medido, no demostrado. Y que contiene
+   >   el mapa con raices repetidas sigue sin enunciado (el orden si sale
+   >   bien con repetidas).
+   > - Se podria sacar del Rust el chequeo y `construir_mapa_buscando`. No
+   >   se hizo: no cambia lo que corre, y la version que busca es la
+   >   referencia de `ATA.construir_mapa_directo_es_buscando` y de un test.
+   > - Al pasar se corrigio una frase de la propuesta (base de confianza):
+   >   decia que el ordenamiento por insercion y la independencia del orden
+   >   del mapa eran "los unicos" que usan que devuelve la comparacion. No
+   >   lo eran: tambien lo usa todo lo que habla del orden de las raices.
+   > - Al repasar todos los documentos aparecieron cuentas atrasadas desde
+   >   el 3 dic, cuando se sumo el test 19: la comparacion son 27 tests (19
+   >   + 8) y no 26, y los tests nuestros son trece y no doce. Corregidas en
+   >   la propuesta, en el README de la comparacion y en el de la raiz.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

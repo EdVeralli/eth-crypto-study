@@ -463,10 +463,10 @@ fn construir_mapa_directo(state: &State, validator_count: usize) -> MapaVotos {
 ///    ultima clave (`construir_mapa_desde_orden`). El mapa queda con las
 ///    claves en orden creciente, y por eso lo que sigue (`claves_ordenadas`,
 ///    `posiciones_de`) tambien es de una pasada.
-/// 3. El orden que devuelve `ordenar_indices` no se da por bueno: se chequea
-///    (`orden_valido`), y si el chequeo falla se arma buscando, que es
-///    cuadratico pero es el codigo de siempre. Los tests no encuentran un
-///    caso en que falle; lo demostrado no depende de eso.
+/// 3. El orden que devuelve `ordenar_indices` igual se chequea
+///    (`orden_valido`), y si el chequeo fallara se armaria buscando, que es
+///    cuadratico. Esta demostrado que no falla nunca (teorema 67): este
+///    tercer camino no corre en ningun estado.
 fn construir_mapa_de_votos(state: &State, validator_count: usize) -> MapaVotos {
     if raices_en_orden(&state.justifications_roots) {
         construir_mapa_directo(state, validator_count)

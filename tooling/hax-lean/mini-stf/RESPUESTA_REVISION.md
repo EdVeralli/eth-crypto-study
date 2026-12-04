@@ -1,6 +1,6 @@
 # Respuesta a la revisión de `mini-stf`, punto por punto
 
-Estado al **3 dic 2026**.
+Estado al **4 dic 2026**.
 
 Este documento recorre la revisión que nos devolvieron el 26 nov 2026, en el
 mismo orden y con los mismos números, y dice para cada punto qué objetaba, qué
@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 19 tests de Rust, 295 resultados demostrados en Lean, cero
+El paquete hoy: 19 tests de Rust, 302 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -117,6 +117,15 @@ copian, y cuatro búsquedas sin corte temprano.
   índice una vez y recorre las raíces sin bajar.
   `SEG.construir_mapa_entradas`: por cualquiera de los caminos, el mapa tiene
   una entrada por raíz pendiente, con sus votos, y nada más.
+- Demostrar que el ordenamiento por mezcla ordena (teorema 67, namespace
+  `MZ`), que era lo que el paso anterior dejaba sin demostrar.
+  `MZ.ordenar_indices_ordena`: lo que devuelve tiene todos los índices, una
+  vez cada uno, en orden por raíz y, a igual raíz, por índice.
+  `MZ.orden_valido_de_ordenar`: el chequeo le responde que sí, siempre.
+  `MZ.construir_mapa_sin_buscar`: armar el mapa de votos es, en cualquier
+  estado, el camino de una pasada o el que arma desde el orden. El camino
+  cuadrático sigue escrito como respaldo y no corre en ningún estado, tampoco
+  en uno cargado de afuera. El código no cambió.
 - Sacar la copia de `sin` y `filtrado`, que era lo último de la lista.
   Armaban el mapa nuevo copiando cada lista de votos; ahora la sacan del
   mapa viejo y la pasan sin copiarla (`tomar_votos`). Justificar costaba el
@@ -129,12 +138,9 @@ copian, y cuatro búsquedas sin corte temprano.
 
 **Qué quedó sin resolver.**
 
-- El ordenamiento por mezcla no está demostrado correcto. Está demostrado el
-  chequeo que corre después: si el ordenamiento tuviera un error, el chequeo
-  lo rechaza y corre el código de antes, que es cuadrático. Un error ahí
-  costaría tiempo, no un resultado distinto.
-- Los teoremas 63 y 66 dicen qué camino corre y qué deja, no cuánto tarda. El
-  costo no está modelado en Lean: los tiempos salen de las mediciones.
+- Los teoremas 63, 66 y 67 dicen qué camino corre y qué deja, no cuánto
+  tarda. El costo no está modelado en Lean: los tiempos salen de las
+  mediciones.
 - Con raíces pendientes repetidas gana la última aparición, como en el
   `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
   tiene enunciado. Ningún estado alcanzable las tiene repetidas.
@@ -319,7 +325,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
-| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 22.787 líneas. El puente contra el modelo sí está en un archivo aparte |
+| Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 23.920 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
 
@@ -332,7 +338,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para el mapa de votos. Hash y SSZ no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
-| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. No hay cota demostrada |
+| 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático y justificar ya no cuesta el doble. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
 
 ## Lo que queda abierto, todo junto
 
@@ -361,7 +367,9 @@ Por qué cada uno está donde está:
   especificación sin estructuras de datos y su unicidad.
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
   cualquier orden, en las mediciones crece como el de ethlambda, y justificar
-  tarda lo mismo. Queda que nada del costo está demostrado: son mediciones.
+  tarda lo mismo. Está demostrado que el camino cuadrático que sigue escrito
+  no corre en ningún estado. Queda que cuánto tarda lo que sí corre no está
+  demostrado: son mediciones.
 
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
@@ -374,7 +382,6 @@ Se puede hacer. No lo hicimos.
 | Punto | Qué falta |
 |---|---|
 | 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
-| 2 | Demostrar que el ordenamiento por mezcla ordena. Hoy lo valida en cada corrida un chequeo que sí está demostrado, y si fallara corre el camino cuadrático de antes |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 | Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |

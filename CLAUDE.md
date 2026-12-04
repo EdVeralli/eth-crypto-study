@@ -82,13 +82,13 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 295 resultados (veintiocho,
+comentario del código de ethlambda verificado. Son 302 resultados (veintiocho,
 del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
 attestations; cuatro, del 29 nov, dicen que los atajos de costo no
 cambian lo que se calcula; dieciséis, también del 29 nov,
 completan las exactas: `poner_si_falta`, `sin`, `process_block_header` y
-`process_attestations` entera; y los cuarenta y uno últimos, del 30 nov, dicen cuántos
+`process_attestations` entera; y cuarenta y uno, del 30 nov, dicen cuántos
 datos distintos trae el bloque, qué hay en el mapa de votos que se arma
 desde el estado, que armarlo y volver a serializarlo deja el estado
 igual, qué hace el lazo de attestations entero, attestation por
@@ -105,11 +105,14 @@ tienen la raíz cero, y cuatro más que extienden al rechazo la
 especificación sin estructuras de datos; y ocho, también del 3 dic, sacan
 el caso cuadrático del mapa de votos con raíces desordenadas, y se fue
 uno, la igualdad sin hipótesis entre `construir_mapa_de_votos` y la versión
-que busca). Se entregó
+que busca; y siete, del 4 dic, demuestran que el ordenamiento por mezcla
+ordena y que el camino cuadrático que quedó escrito como respaldo no corre en
+ningún estado). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
-9 y 10 del `README.md`. Desde la entrega, lo que llega a `master` lo lee
-gente de afuera.
+9 y 10 del `README.md` y, punto por punto, en
+`tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Desde la entrega, lo que
+llega a `master` lo lee gente de afuera.
 
 Al lado está `tooling/hax-lean/mini-stf-diferencial/` (27 nov 2026): corre los
 fuentes de `mini-stf` contra el crate real de ethlambda en `35c074b` y compara
