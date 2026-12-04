@@ -237,7 +237,8 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
 
 **Qué hicimos.**
 
-- Cinco tests nuevos por caminos que ninguno ejercitaba; son 18. Entre ellos
+- Cinco tests nuevos por caminos que ninguno ejercitaba; con el del
+  ordenamiento del punto 2 son 19. Entre esos cinco están
   los dos que nombraba la revisión: el error que propaga `is_valid_vote`
   (`JustifiedSlotOutOfRange`), y `TooManyAttestationData` con duplicados, con
   ocho datos distintos y con nueve.
