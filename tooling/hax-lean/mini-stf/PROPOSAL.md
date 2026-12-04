@@ -1736,8 +1736,8 @@ Why it holds:
 - In the loop, the only thing that adds a list is a new vote, and it adds it
   with `validator_count` votes set to false.
 - Marking a vote changes a bit, not the length.
-- Dropping an already justified root, and filtering on finalization, only copy
-  lists that were already there.
+- Dropping an already justified root, and filtering on finalization, only move
+  lists that were already there into the new map.
 
 These are "if it returns" results: they do not say the loop terminates, they
 say what map it leaves when it does. That is what discharging a hypothesis
@@ -2446,8 +2446,9 @@ source is earlier than the target and that the window is within capacity.
 
 **How.** There are three loops, and each needed its exact invariant: the one
 looking for a justifiable slot, the one deciding which roots stay, and the one
-in `filtrado`. For the votes it also took that copying a vote list gives the
-same list; what was proved before only said it does not lengthen it.
+in `filtrado`. For the votes, `filtrado` takes each list out of the old map
+with `tomar_votos`, and its loop also carries that the positions not yet
+visited keep theirs.
 
 Negative controls, three. With `Finaliza` asking for "finalized ≤ source"
 instead of "<", the proof does not close. With "stays" accepting a slot equal
@@ -4627,8 +4628,8 @@ with size. "Before" is this crate in that first version.
 | 65,536 pending roots, empty block | 32 ms | 8,065 ms | 14.7 ms |
 | 262,100 pending roots, empty block | 169 ms | not measured | 64 ms |
 | 65,536 pending roots, eight votes for new roots | 33 ms | 8,244 ms | 21.3 ms |
-| 16,384 pending roots, eight justifications | 5.5 ms | 515 ms | 10.2 ms |
-| 4,096 pending roots and 1,024 validators, eight justifications | 9.4 ms | 45.4 ms | 17.3 ms |
+| 16,384 pending roots, eight justifications | 4.9 ms | 515 ms | 4.4 ms |
+| 4,096 pending roots and 1,024 validators, eight justifications | 8.3 ms | 45.4 ms | 8.2 ms |
 | history of 262,100 slots, eight justifications with the source far from the target | 32 ms | 81.5 ms | 36.6 ms |
 | 4096 attestations with eight distinct data (valid block) | 7.9 ms | 16.6 to 22.1 ms | 7.9 ms |
 | 4096 attestations with 4096 distinct data (rejected block) | 7.8 ms | 11.9 ms | 14.5 ms |
@@ -4647,6 +4648,7 @@ square. It now grows like yours:
 | `serialize_justifications` | `get` on the `HashMap`, once per root | `posiciones_de` finds where each root is in a single pass, and searches end to end only for the ones the block added |
 | `contar_datos_distintos` | `HashSet` | each datum is compared with the distinct ones seen before, not with all the earlier ones: in a valid block there are at most eight |
 | `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: stop on a hit | stop on a hit |
+| `sin`, `filtrado` | `remove` and `retain` in place | they build the map again, moving each vote list without copying it |
 
 That the two shortcuts give the same as the long way round is proved, under
 **The cost shortcuts do not change what is computed**.
@@ -4661,21 +4663,26 @@ so the square is not paid when writing it back either. What is proved about
 that path, and what is not, is under **The vote map without the quadratic
 case**.
 
+**Justifying** used to cost twice what it does in your code, because `sin`
+and `filtrado` built the new map by copying each vote list. They now take it
+out of the old map and move it without copying (`tomar_votos`), and in the
+measurements they take the same as your code. What is proved about `sin` and
+`filtrado` is what was proved before, with the same statements, proved again
+over the new code. `tomar_votos` relies on the model the hax library gives
+for `mem::replace`, which is a definition and not an axiom: the axioms of the
+results did not change.
+
 **What still costs more than in your code.**
 
 - **A block rejected for carrying too many distinct data.** The error reports
   how many there are, so all of them have to be counted: with 4096 distinct
   attestations that is 8,386,560 comparisons before rejecting. It is
   milliseconds.
-- **Justifying.** `sin` and `filtrado` build a new map, copying the votes,
-  where you use `remove` and `retain` in place. It is linear, and in the
-  measurements it takes twice as long as your code.
 - **A new root.** `poner_si_falta` scans the whole map when the root is not
   there. There are at most eight per block.
 
-Part of this is the price of the translatable subset: no `HashSet`, no
-closures. The rest can still be improved without leaving it, with map
-operations that do not copy the votes.
+Both are the price of the translatable subset: no `HashSet`, no closures,
+and the vote map is a list.
 
 **What the measurements do not say.** They are times of one function, on one
 machine, with inputs chosen by us. They are not a bound: the theorems say the

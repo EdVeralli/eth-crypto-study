@@ -17,7 +17,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | # | Punto de la revisión | Estado |
 |---|---|---|
 | 1 | La brecha entre el modelo verificado y el Rust real | **Resuelto en parte.** Lo que falta no se puede cerrar de nuestro lado |
-| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada. `sin` y `filtrado` siguen copiando el mapa, que es lineal |
+| 2 | La regresión de rendimiento estaba subestimada | **Resuelto**, con mediciones y no con una cota demostrada |
 | 3 | El chequeo de axiomas no impedía agujeros nuevos | **Resuelto**, salvo la CI, que decidimos no poner |
 | 4 | Cobertura de seguridad y terminación, no de corrección funcional | **Resuelto** para `process_attestations`; para la transición entera, en la dirección que el modelo de la especificación permite |
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
@@ -117,6 +117,14 @@ copian, y cuatro búsquedas sin corte temprano.
   índice una vez y recorre las raíces sin bajar.
   `SEG.construir_mapa_entradas`: por cualquiera de los caminos, el mapa tiene
   una entrada por raíz pendiente, con sus votos, y nada más.
+- Sacar la copia de `sin` y `filtrado`, que era lo último de la lista.
+  Armaban el mapa nuevo copiando cada lista de votos; ahora la sacan del
+  mapa viejo y la pasan sin copiarla (`tomar_votos`). Justificar costaba el
+  doble que ethlambda y en las mediciones ahora tarda lo mismo: con 16.384
+  raíces pendientes, 4,4 ms contra 4,9; con 4.096 raíces y 1.024
+  validadores, 8,2 ms contra 8,3. Los enunciados sobre `sin` y `filtrado`
+  son los mismos, vueltos a demostrar sobre el código nuevo, y los axiomas
+  de los resultados no cambiaron.
 - Escribir el costo completo en la propuesta, con los números.
 
 **Qué quedó sin resolver.**
@@ -130,9 +138,6 @@ copian, y cuatro búsquedas sin corte temprano.
 - Con raíces pendientes repetidas gana la última aparición, como en el
   `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
   tiene enunciado. Ningún estado alcanzable las tiene repetidas.
-- `sin` y `filtrado` siguen copiando el mapa. No es cuadrático: es una copia
-  lineal, unas pocas veces por bloque, y en las mediciones cuesta el doble que
-  ethlambda al justificar.
 
 La recomendación de la revisión sigue en pie en lo que toca al costo: está
 medido sobre entradas elegidas por nosotros, no acotado. Antes de producción
@@ -336,7 +341,7 @@ Antes de la lista, la cuenta de los siete puntos:
 | Estado | Puntos |
 |---|---|
 | Resueltos por completo | 5, 6 y 7 |
-| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (`sin` y `filtrado` copian) y 3 (la CI) |
+| Resuelto lo que se pedía, salvo una parte que no hicimos | 2 (el costo está medido, no demostrado) y 3 (la CI) |
 | Resuelto hasta donde el modelo de la especificación permite | 4 |
 | Resuelto en parte | 1 |
 
@@ -355,8 +360,8 @@ Por qué cada uno está donde está:
   producción no está en Lean. Está hecho lo que sí se podía, que es la
   especificación sin estructuras de datos y su unicidad.
 - **2.** El costo se midió y se arregló: con las raíces pendientes en
-  cualquier orden, en las mediciones crece como el de ethlambda. Quedan `sin`
-  y `filtrado`, que copian el mapa, y que nada del costo está demostrado.
+  cualquier orden, en las mediciones crece como el de ethlambda, y justificar
+  tarda lo mismo. Queda que nada del costo está demostrado: son mediciones.
 
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
@@ -370,7 +375,6 @@ Se puede hacer. No lo hicimos.
 |---|---|
 | 1 | Una especificación sin estructuras de datos para la transición entera. Está para `process_attestations`, aceptando y rechazando |
 | 2 | Demostrar que el ordenamiento por mezcla ordena. Hoy lo valida en cada corrida un chequeo que sí está demostrado, y si fallara corre el camino cuadrático de antes |
-| 2 | `sin` y `filtrado` copian el mapa. No es cuadrático, pero al justificar cuesta el doble que ethlambda |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 | Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |

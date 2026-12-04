@@ -1746,8 +1746,8 @@ Por qué vale:
 - En el loop, lo único que agrega una lista es un voto nuevo, y la agrega con
   `validator_count` votos en falso.
 - Marcar un voto cambia un bit, no el largo.
-- Sacar una raíz ya justificada, y filtrar al finalizar, sólo copian listas que
-  ya estaban.
+- Sacar una raíz ya justificada, y filtrar al finalizar, sólo pasan al mapa
+  nuevo listas que ya estaban.
 
 Son resultados del tipo "si devuelve": no dicen que el loop termine, dicen qué
 mapa deja cuando termina. Es lo que hace falta para descargar una hipótesis.
@@ -2447,8 +2447,8 @@ al target y que la ventana esté en capacidad.
 
 **Cómo.** Son tres lazos, y cada uno necesitó su invariante exacto: el que
 busca un slot justificable, el que decide qué raíces quedan y el de `filtrado`.
-Para los votos hizo falta además que copiar una lista de votos da la misma
-lista; lo que había demostrado sólo decía que no la alarga.
+Para los votos, `filtrado` saca cada lista del mapa viejo con `tomar_votos`, y
+su lazo lleva además que las posiciones todavía no recorridas conservan las suyas.
 
 Controles negativos, tres. Con `Finaliza` pidiendo "finalizado ≤ source" en
 vez de "<", la demostración no cierra. Con "queda" aceptando un slot igual al
@@ -4620,8 +4620,8 @@ y cómo crece con el tamaño. "Antes" es este crate en esa primera versión.
 | 65.536 raíces pendientes, bloque vacío | 32 ms | 8.065 ms | 14,7 ms |
 | 262.100 raíces pendientes, bloque vacío | 169 ms | sin medir | 64 ms |
 | 65.536 raíces pendientes, ocho votos a raíces nuevas | 33 ms | 8.244 ms | 21,3 ms |
-| 16.384 raíces pendientes, ocho justificaciones | 5,5 ms | 515 ms | 10,2 ms |
-| 4.096 raíces pendientes y 1.024 validadores, ocho justificaciones | 9,4 ms | 45,4 ms | 17,3 ms |
+| 16.384 raíces pendientes, ocho justificaciones | 4,9 ms | 515 ms | 4,4 ms |
+| 4.096 raíces pendientes y 1.024 validadores, ocho justificaciones | 8,3 ms | 45,4 ms | 8,2 ms |
 | historial de 262.100 slots, ocho justificaciones con la fuente lejos del objetivo | 32 ms | 81,5 ms | 36,6 ms |
 | 4096 attestations con ocho datos distintos (bloque válido) | 7,9 ms | 16,6 a 22,1 ms | 7,9 ms |
 | 4096 attestations con 4096 datos distintos (bloque rechazado) | 7,8 ms | 11,9 ms | 14,5 ms |
@@ -4640,6 +4640,7 @@ con el cuadrado. Ahora crece como el de ustedes:
 | `serialize_justifications` | `get` del `HashMap`, una vez por raíz | `posiciones_de` averigua de una vez dónde está cada raíz, y busca de punta a punta sólo por las que agregó el bloque |
 | `contar_datos_distintos` | `HashSet` | cada dato se compara con los distintos que hubo antes, no con todos los anteriores: en un bloque válido son a lo sumo ocho |
 | `posicion`, `hay_raiz_cero`, `hay_slot_justificable`, `primer_bit_fuera_de_rango` | `get`, `any`, `find`: cortan al encontrar | cortan al encontrar |
+| `sin`, `filtrado` | `remove` y `retain` en el lugar | arman el mapa de nuevo, pasando cada lista de votos sin copiarla |
 
 Que los dos atajos dan lo mismo que el camino largo está demostrado, en **Los
 atajos de costo no cambian lo que se calcula**.
@@ -4653,20 +4654,25 @@ los índices de las raíces y el mapa se arma con las claves en orden, así que
 tampoco se paga el cuadrado al volver a escribirlo. Qué está demostrado de ese
 camino, y qué no, está en **El mapa de votos sin el caso cuadrático**.
 
+**Justificar** costaba el doble que en su código, porque `sin` y `filtrado`
+armaban el mapa nuevo copiando cada lista de votos. Ahora la sacan del mapa
+viejo y la pasan sin copiarla (`tomar_votos`), y en las mediciones tardan lo
+mismo que su código. Lo que está demostrado de `sin` y de `filtrado` es lo de
+antes, con los mismos enunciados, vuelto a demostrar sobre el código nuevo.
+`tomar_votos` se apoya en el modelo que la biblioteca de hax da de
+`mem::replace`, que es una definición y no un axioma: los axiomas de los
+resultados no cambiaron.
+
 **Lo que sigue costando más que en su código.**
 
 - **Un bloque rechazado por traer demasiados datos distintos.** El error
   informa cuántos son, así que hay que contarlos todos: con 4096 attestations
   distintas son 8.386.560 comparaciones antes de rechazar. Son milisegundos.
-- **Justificar.** `sin` y `filtrado` arman un mapa nuevo copiando los votos,
-  donde ustedes usan `remove` y `retain` en el lugar. Es lineal, y en las
-  mediciones tarda el doble que su código.
 - **Una raíz nueva.** `poner_si_falta` recorre el mapa entero cuando la raíz no
   está. Son a lo sumo ocho por bloque.
 
-Una parte es el precio del subconjunto traducible: no hay `HashSet` ni
-closures. El resto se puede seguir mejorando sin salir de él, con operaciones
-del mapa que no copien los votos.
+Las dos cosas son el precio del subconjunto traducible: no hay `HashSet` ni
+closures, y el mapa de votos es una lista.
 
 **Lo que las mediciones no dicen.** Son tiempos de una función, sobre una
 máquina, con entradas elegidas por nosotros. No son una cota: los teoremas

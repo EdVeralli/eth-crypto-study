@@ -3429,5 +3429,50 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Axiomas: los ocho, solo los tres de Lean.
    > - Lo que NO esta: que la mezcla ordena; el costo; y el caso con raices
    >   repetidas (gana la ultima aparicion; tests y comparacion).
+   > Cuarta nota del 3 dic 2026: **`sin` y `filtrado` dejan de copiar**. Sin
+   > teorema nuevo y sin resultados nuevos: siguen los 295, con los mismos
+   > enunciados y los mismos axiomas. Cierra lo ultimo de codigo del HALLAZGO 2
+   > (al justificar, el paquete costaba el doble que ethlambda).
+   >
+   > - Rust: `tomar_votos(&mut self, i)` saca del mapa la lista de votos de la
+   >   entrada `i` y deja una vacia. `sin` y `filtrado` pasan a `&mut self`:
+   >   arman el mapa nuevo igual que antes, pero moviendo cada lista con
+   >   `tomar_votos` en vez de clonarla con `votos`, y al final pisan `self`.
+   >   En `stf.rs` cambian las dos llamadas. `votos` queda, lo usan los tests.
+   > - Por que no `Vec::remove` / `retain`: cambiaba los enunciados exactos
+   >   (`sin_exacta` dice "las distintas de `k`", no "sin la primera `k`") y
+   >   `remove` repetido en `filtrado` es cuadratico.
+   > - OJO: `mem::take` no esta en la biblioteca de hax (su modelo es nuestro,
+   >   en `supuestos/FunsExternal.lean`); `mem::replace(v, Vec::new())` si.
+   >   Se uso `replace` para no sumar nada a mano a la base de confianza.
+   > - Lean: `NP4.tomar_votos_total` (claves iguales; sale la lista de la
+   >   entrada; en el mapa queda `set i []`). `get_mut_pone` y su spec pasaron
+   >   de `NP6` a `NP4`. Ayudas: `MV.tomado_acotado`, `FIN.tomado_votosDe`.
+   > - Los lazos de `sin` y `filtrado` ahora llevan dos mapas en el estado
+   >   (el viejo, que se va vaciando, y el nuevo). Los nueve lemas de lazo
+   >   cambiaron de firma (`s : MapaVotos` en vez de `cl vl`) y de invariante:
+   >   los exactos suman "las claves del viejo no cambian" y "de `start` en
+   >   adelante los votos del viejo son los de `s`". Los lemas a nivel de
+   >   funcion (`sin_exacta`, `filtrado_exacta_spec`, `_total`, `_tam`,
+   >   `_buenas_spec`, `_acotados_spec`) no se tocaron.
+   > - Como se hizo: el Rust nuevo extraido aparte (proyecto de prueba, sin
+   >   tocar `proofs/`), sus definiciones pegadas en borradores con otro
+   >   nombre (`sinN`, `filtradoN`) contra el build viejo, los lemas ahi, y
+   >   recien despues integrar y reconstruir. Compilo a la primera.
+   > - OJO: tras `hax_mvcgen`, `hasta = hasta` del invariante ya viene como
+   >   `True`: en el `refine` va `trivial`, no `rfl`.
+   > - Mediciones (ethlambda / antes / ahora), ocho justificaciones: 4.096
+   >   raices, 1,2 / 2,4 / 1,1 ms; 16.384 raices, 4,9 / 10,2 / 4,4 ms; 4.096
+   >   raices y 1.024 validadores, 8,3 / 17,3 / 8,2 ms.
+   > - Comparacion diferencial: 27 tests, sin diferencia. Controles sobre el
+   >   Rust, dos: `tomar_votos` leyendo la entrada 0, y devolviendo vacio. A
+   >   cada uno lo detectan un test del crate y cuatro de la comparacion.
+   > - Controles negativos, seis: `tomar_votos` sin vaciar la entrada; que
+   >   devuelva siempre vacio; `tomado_acotado` sin la cota; `tomado_votosDe`
+   >   sin `j != i`; `sin_loop_exacta` con los votos de `m0`; y
+   >   `filtrado_loop_exacta` sin `hn`.
+   > - Lo que NO esta: el costo sigue medido, no demostrado. Y quedan sin uso
+   >   en el codigo de produccion `votos` y sus lemas (`votos_exacta_spec`,
+   >   `clone_exacta`), que siguen siendo ciertos.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

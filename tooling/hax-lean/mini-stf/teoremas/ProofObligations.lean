@@ -5902,6 +5902,87 @@ theorem vec_new_total (T : Type) :
     refine ⟨Slice.new T, ?_, rfl⟩
     simp [alloc.vec.Vec.new, rust_primitives.sequence.seq_empty])
 
+/-- `get_mut` y la escritura de vuelta: escribir `Some y` es `set`, escribir
+    `None` no cambia nada. -/
+theorem get_mut_pone {T : Type} (s : Slice T) (i : Std.Usize) :
+    ∃ r, core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+        = ok r ∧
+      r.1 = s.val[i.val]? ∧
+      ∀ o, (r.2 o).val = match o with
+                          | some y => s.val.set i.val y
+                          | none => s.val := by
+  simp [core.slice.Slice.get_mut,
+    core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get_mut,
+    rust_primitives.slice.slice_length]
+  by_cases h : i.val < s.val.length
+  · simp [h, rust_primitives.slice.slice_index_mut, Slice.index_mut_usize,
+      Slice.index_usize]
+    intro o
+    cases o <;> simp
+  · simp [h]
+    intro o
+    cases o <;> simp [List.set_eq_of_length_le (Nat.le_of_not_lt h)]
+
+theorem get_mut_pone_spec {T : Type} (s : Slice T) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄
+    core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
+    ⦃ ⇓ r => ⌜ r.1 = s.val[i.val]? ∧
+        ∀ o, (r.2 o).val = match o with
+                            | some y => s.val.set i.val y
+                            | none => s.val ⌝ ⦄ :=
+  triple_total_of (get_mut_pone s i)
+
+/-- `mem::replace` devuelve el valor viejo y deja el nuevo en su lugar. -/
+theorem replace_total {T : Type} (x y : T) :
+    ⦃ ⌜ True ⌝ ⦄ core.mem.replace x y ⦃ ⇓ r => ⌜ r = (x, y) ⌝ ⦄ :=
+  triple_total_of ⟨(x, y), rfl, rfl⟩
+
+section
+attribute [local spec] vec_deref_mut_total get_mut_pone_spec vec_new_total replace_total
+
+/-- **`tomar_votos` no entra en panico**, devuelve la lista de votos de la
+    entrada `i` (vacia si no hay tal entrada) y deja en su lugar una lista
+    vacia. Las claves no cambian. -/
+theorem tomar_votos_total (m : mapa.MapaVotos) (i : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.tomar_votos m i
+    ⦃ ⇓ r => ⌜ r.2.claves = m.claves ∧
+        r.1.val = ((m.valores.val[i.val]?).map (·.val)).getD [] ∧
+        r.2.valores.val.map (·.val) = (m.valores.val.map (·.val)).set i.val [] ⌝ ⦄ := by
+  unfold mapa.MapaVotos.tomar_votos
+  hax_mvcgen
+  -- 1. No hay entrada `i`: sale una lista vacia y el mapa queda como estaba.
+  · rename_i db hdb gm hnone hgm w hw
+    obtain ⟨hd1, hd2⟩ := hdb
+    obtain ⟨hg1, hg2⟩ := hgm
+    have hn : m.valores.val[i.val]? = none := by
+      rw [← hd1, ← hg1]
+      exact hnone
+    have hlen : m.valores.val.length ≤ i.val := List.getElem?_eq_none_iff.mp hn
+    refine ⟨trivial, ?_, ?_⟩
+    · rw [hn]
+      simpa using List.length_eq_zero_iff.mp hw
+    · have eg := hg2 core.option.Option.None
+      rw [hd2, eg]
+      show List.map (fun x => x.val) db.1.val = _
+      rw [hd1, List.set_eq_of_length_le (by simpa using hlen)]
+  -- 2. La hay: sale esa lista, y en su lugar queda una vacia.
+  · rename_i db hdb gm v hsome hgm e he r hr
+    subst hr
+    obtain ⟨hd1, hd2⟩ := hdb
+    obtain ⟨hg1, hg2⟩ := hgm
+    have hs : m.valores.val[i.val]? = some v := by
+      rw [← hd1, ← hg1]
+      exact hsome
+    have e0 : e.val = [] := List.length_eq_zero_iff.mp he
+    refine ⟨trivial, ?_, ?_⟩
+    · rw [hs]
+      rfl
+    · have eg := hg2 (core.option.Option.Some e)
+      rw [hd2, eg]
+      show List.map (fun x => x.val) (db.1.val.set i.val e) = _
+      rw [hd1, List.map_set, e0]
+end
+
 /-- La comparacion lexicografica de dos listas de bytes devuelve siempre. -/
 theorem cmp_listas_u8_devuelve (a b : List Std.U8) :
     ∃ o, core.Array.Insts.CoreCmpOrd.cmp_listas core.U8.Insts.CoreCmpOrd a b = ok o := by
@@ -6412,7 +6493,7 @@ end NP4
    - en el loop de attestations, lo unico que agrega una lista es
      `poner_si_falta`, con `votos_vacios(validator_count)`. `marcar_votos`
      cambia bits, no largos. `sin` y `try_finalize` (por `filtrado`) solo
-     copian listas que ya estaban, o las sacan.
+     pasan al mapa nuevo listas que ya estaban, o las sacan.
 
    La cota se lleva como invariante del loop (`VotosAcotados`). Los lemas de
    cada operacion dicen "para toda cota `c`, si valia antes vale despues",
@@ -6877,29 +6958,51 @@ theorem votos_del_segmento_largo_spec (st : tipos.State) (i vc : Std.Usize) :
   omega
 end
 
+/-- Sacarle a un mapa los votos de una entrada no rompe la cota: la lista que
+    sale la cumplia, y la vacia que queda tambien. -/
+theorem tomado_acotado (c : Nat) (m m' : mapa.MapaVotos) (i : Nat)
+    (w : alloc.vec.Vec Bool) (hm : VotosAcotados c m)
+    (hw : w.val = ((m.valores.val[i]?).map (·.val)).getD [])
+    (hv : m'.valores.val.map (·.val) = (m.valores.val.map (·.val)).set i []) :
+    w.val.length ≤ c ∧ VotosAcotados c m' := by
+  constructor
+  · rw [hw]
+    cases h : m.valores.val[i]? with
+    | none => simp
+    | some v =>
+      simp only [Option.map_some, Option.getD_some]
+      exact hm v (List.mem_of_getElem? h)
+  · intro v hv'
+    have h1 : v.val ∈ m'.valores.val.map (·.val) := List.mem_map_of_mem hv'
+    rw [hv] at h1
+    rcases List.mem_or_eq_of_mem_set h1 with h2 | h2
+    · obtain ⟨u, hu, e⟩ := List.mem_map.mp h2
+      rw [← e]
+      exact hm u hu
+    · rw [h2]
+      simp
+
 section
 attribute [local spec] clave_total ne_default_total push_largo_spec
-  votos_acotados_spec
+  tomar_votos_total
 
-/-- El loop de `sin` solo agrega copias de listas que ya estaban. -/
+/-- El loop de `sin` solo agrega listas que ya estaban. -/
 theorem sin_loop_spec (it : core.ops.range.Range Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (k : tipos.H256) (m0 : mapa.MapaVotos) :
-    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.sin_loop it cl vl k m0
+    (s : mapa.MapaVotos) (k : tipos.H256) (m0 : mapa.MapaVotos) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.sin_loop it s k m0
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ ∀ c, VotosAcotados c { claves := cl, valores := vl } →
-            VotosAcotados c m0 → VotosAcotados c r ⌝) ⦄ := by
+        ⌜ ∀ c, VotosAcotados c s → VotosAcotados c m0 → VotosAcotados c r ⌝) ⦄ := by
   unfold mapa.MapaVotos.sin_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
-       ∀ c, VotosAcotados c { claves := cl, valores := vl } →
-            VotosAcotados c m0 → VotosAcotados c x.2)
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
+       ∀ c, VotosAcotados c s → VotosAcotados c m0 →
+         VotosAcotados c x.2.1 ∧ VotosAcotados c x.2.2)
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · intro c _ h
-    exact h
+  · intro c h1 h2
+    exact ⟨h1, h2⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     simp only at hinv
     unfold mapa.MapaVotos.sin_loop.body
@@ -6910,9 +7013,18 @@ theorem sin_loop_spec (it : core.ops.range.Range Std.Usize)
       | trivial
       | assumption
       | simp [PostCond.mayThrow]
-    rename_i hlt s hs c0 b hb cl2 hcl2 w hw vl2 hvl2
-    intro c h1 h2
-    exact acotados_push c m cl2 vl2 w (hinv c h1 h2) (hw c h1) hvl2
+    -- 1. Se agrega la entrada: sus votos salen del mapa viejo, que queda con
+    --    una lista vacia en ese lugar.
+    · rename_i hlt j hj c0 b hb cl2 hcl2 tv htv vl2 hvl2
+      intro c h1 h2
+      obtain ⟨hs1, hm⟩ := hinv c h1 h2
+      obtain ⟨-, hw, hv⟩ := htv
+      obtain ⟨hwc, hs2⟩ := tomado_acotado c s1 tv.2 desde.val tv.1 hs1 hw hv
+      exact ⟨hs2, acotados_push c m cl2 vl2 tv.1 hm hwc hvl2⟩
+    -- 2. Se termino el rango.
+    · show ∀ c, VotosAcotados c s → VotosAcotados c m0 → VotosAcotados c m
+      intro c h1 h2
+      exact (hinv c h1 h2).2
 end
 
 section
@@ -6935,27 +7047,25 @@ theorem bandera_spec (v : Slice Bool) (i : Std.Usize) :
 
 section
 attribute [local spec] bandera_spec clave_total push_largo_spec
-  votos_acotados_spec
+  tomar_votos_total
 
-/-- El loop de `filtrado` solo agrega copias de listas que ya estaban. -/
+/-- El loop de `filtrado` solo agrega listas que ya estaban. -/
 theorem filtrado_loop_spec (it : core.ops.range.Range Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (cons : Slice Bool) (m0 : mapa.MapaVotos) :
-    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado_loop it cl vl cons m0
+    (s : mapa.MapaVotos) (cons : Slice Bool) (m0 : mapa.MapaVotos) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado_loop it s cons m0
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ ∀ c, VotosAcotados c { claves := cl, valores := vl } →
-            VotosAcotados c m0 → VotosAcotados c r ⌝) ⦄ := by
+        ⌜ ∀ c, VotosAcotados c s → VotosAcotados c m0 → VotosAcotados c r ⌝) ⦄ := by
   unfold mapa.MapaVotos.filtrado_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
-       ∀ c, VotosAcotados c { claves := cl, valores := vl } →
-            VotosAcotados c m0 → VotosAcotados c x.2)
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
+       ∀ c, VotosAcotados c s → VotosAcotados c m0 →
+         VotosAcotados c x.2.1 ∧ VotosAcotados c x.2.2)
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · intro c _ h
-    exact h
+  · intro c h1 h2
+    exact ⟨h1, h2⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     simp only at hinv
     unfold mapa.MapaVotos.filtrado_loop.body
@@ -6966,9 +7076,18 @@ theorem filtrado_loop_spec (it : core.ops.range.Range Std.Usize)
       | trivial
       | assumption
       | simp [PostCond.mayThrow]
-    rename_i hlt s hs b hb c0 cl2 hcl2 w hw vl2 hvl2
-    intro c h1 h2
-    exact acotados_push c m cl2 vl2 w (hinv c h1 h2) (hw c h1) hvl2
+    -- 1. Se agrega la entrada: sus votos salen del mapa viejo, que queda con
+    --    una lista vacia en ese lugar.
+    · rename_i hlt j hj b hb c0 cl2 hcl2 tv htv vl2 hvl2
+      intro c h1 h2
+      obtain ⟨hs1, hm⟩ := hinv c h1 h2
+      obtain ⟨-, hw, hv⟩ := htv
+      obtain ⟨hwc, hs2⟩ := tomado_acotado c s1 tv.2 desde.val tv.1 hs1 hw hv
+      exact ⟨hs2, acotados_push c m cl2 vl2 tv.1 hm hwc hvl2⟩
+    -- 2. Se termino el rango.
+    · show ∀ c, VotosAcotados c s → VotosAcotados c m0 → VotosAcotados c m
+      intro c h1 h2
+      exact (hinv c h1 h2).2
 end
 
 section
@@ -7564,7 +7683,7 @@ end MV
    Lo nuevo que hizo falta:
 
    - `filtrado` termina y no aborta, sin hipotesis. Sus dos `push` tienen
-     lugar porque lo copiado no pasa de lo recorrido.
+     lugar porque lo agregado no pasa de lo recorrido.
    - `Vec::clone` termina y no aborta. Esta modelado como un loop sobre un
      iterador de slice; la medida de terminacion es lo que le queda al
      iterador.
@@ -7685,37 +7804,34 @@ theorem nuevo_total :
       rust_primitives.sequence.seq_empty])
 
 section
-attribute [local spec] bandera_total clave_total push_total votos_total
+attribute [local spec] bandera_total clave_total push_total tomar_votos_total
 
 /-- El loop de `filtrado` termina y no entra en panico. -/
-theorem filtrado_loop_total (n : Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
+theorem filtrado_loop_total (n : Std.Usize) (s : mapa.MapaVotos)
     (cons : Slice Bool) (m0 : mapa.MapaVotos)
     (hc : m0.claves.val.length + n.val ≤ Usize.max)
     (hv : m0.valores.val.length + n.val ≤ Usize.max) :
     ⦃ ⌜ True ⌝ ⦄
-    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } cl vl cons m0
+    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } s cons m0
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold mapa.MapaVotos.filtrado_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
-       x.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
-       x.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
+       x.2.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
+       x.2.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
     (γ := Nat) (rel := (· < ·))
     (termination := fun x => x.1.«end».val - x.1.start.val)
   · exact Nat.lt_wfRel.wf
   · exact ⟨rfl, by simp, by simp, by simp⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     obtain ⟨hend, hle, h1, h2⟩ := hinv
     simp only at hend hle h1 h2
     subst hend
     unfold mapa.MapaVotos.filtrado_loop.body
     hax_mvcgen
-    -- Los dos `push` tienen lugar, porque lo copiado no pasa de lo recorrido;
-    -- y el contador baja en cada vuelta.
     all_goals first
       | omega
       | (refine ⟨⟨trivial, ?_, ?_, ?_⟩, Or.inl ?_⟩ <;> omega)
@@ -8557,30 +8673,29 @@ theorem cuenta_votos_total (m : mapa.MapaVotos) (p : Std.Usize) :
 end
 
 section
-attribute [local spec] clave_total ne_default_total push_total votos_total
+attribute [local spec] clave_total ne_default_total push_total tomar_votos_total
   nuevo_total vec_len_total
 
-theorem sin_loop_total (n : Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
+theorem sin_loop_total (n : Std.Usize) (s : mapa.MapaVotos)
     (k : tipos.H256) (m0 : mapa.MapaVotos)
     (hc : m0.claves.val.length + n.val ≤ Usize.max)
     (hv : m0.valores.val.length + n.val ≤ Usize.max) :
     ⦃ ⌜ True ⌝ ⦄
-    mapa.MapaVotos.sin_loop { start := 0#usize, «end» := n } cl vl k m0
+    mapa.MapaVotos.sin_loop { start := 0#usize, «end» := n } s k m0
     ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m0.claves.val.length + n.val ∧
                 r.valores.val.length ≤ m0.valores.val.length + n.val ⌝ ⦄ := by
   unfold mapa.MapaVotos.sin_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
-       x.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
-       x.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
+       x.2.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
+       x.2.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
     (γ := Nat) (rel := (· < ·))
     (termination := fun x => x.1.«end».val - x.1.start.val)
   · exact Nat.lt_wfRel.wf
   · exact ⟨rfl, by simp, by simp, by simp⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     obtain ⟨hend, hle, h1, h2⟩ := hinv
     simp only at hend hle h1 h2
@@ -8840,36 +8955,6 @@ theorem visto_en_total (v : alloc.vec.Vec Bool) (i : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.visto_en v i
     ⦃ ⇓ r => ⌜ r = true ↔ v.val[i.val]? = some true ⌝ ⦄ :=
   triple_total_of ⟨_, visto_en_eq v i, by simp⟩
-
-/-- `get_mut` y la escritura de vuelta: escribir `Some y` es `set`, escribir
-    `None` no cambia nada. -/
-theorem get_mut_pone {T : Type} (s : Slice T) (i : Std.Usize) :
-    ∃ r, core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
-        = ok r ∧
-      r.1 = s.val[i.val]? ∧
-      ∀ o, (r.2 o).val = match o with
-                          | some y => s.val.set i.val y
-                          | none => s.val := by
-  simp [core.slice.Slice.get_mut,
-    core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get_mut,
-    rust_primitives.slice.slice_length]
-  by_cases h : i.val < s.val.length
-  · simp [h, rust_primitives.slice.slice_index_mut, Slice.index_mut_usize,
-      Slice.index_usize]
-    intro o
-    cases o <;> simp
-  · simp [h]
-    intro o
-    cases o <;> simp [List.set_eq_of_length_le (Nat.le_of_not_lt h)]
-
-theorem get_mut_pone_spec {T : Type} (s : Slice T) (i : Std.Usize) :
-    ⦃ ⌜ True ⌝ ⦄
-    core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT T) s i
-    ⦃ ⇓ r => ⌜ r.1 = s.val[i.val]? ∧
-        ∀ o, (r.2 o).val = match o with
-                            | some y => s.val.set i.val y
-                            | none => s.val ⌝ ⦄ :=
-  triple_total_of (get_mut_pone s i)
 
 section
 attribute [local spec] vec_deref_mut_total get_mut_pone_spec
@@ -9732,30 +9817,29 @@ theorem div_ceil_total (a : Std.Usize) :
   all_goals (exfalso; scalar_tac)
 
 section
-attribute [local spec] bandera_total clave_total push_total votos_total
+attribute [local spec] bandera_total clave_total push_total tomar_votos_total
   nuevo_total vec_len_total
 
-theorem filtrado_loop_tam (n : Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
+theorem filtrado_loop_tam (n : Std.Usize) (s : mapa.MapaVotos)
     (cons : Slice Bool) (m0 : mapa.MapaVotos)
     (hc : m0.claves.val.length + n.val ≤ Usize.max)
     (hv : m0.valores.val.length + n.val ≤ Usize.max) :
     ⦃ ⌜ True ⌝ ⦄
-    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } cl vl cons m0
+    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } s cons m0
     ⦃ ⇓ r => ⌜ r.claves.val.length ≤ m0.claves.val.length + n.val ∧
                 r.valores.val.length ≤ m0.valores.val.length + n.val ⌝ ⦄ := by
   unfold mapa.MapaVotos.filtrado_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
-       x.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
-       x.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
+       x.2.2.claves.val.length ≤ m0.claves.val.length + x.1.start.val ∧
+       x.2.2.valores.val.length ≤ m0.valores.val.length + x.1.start.val)
     (γ := Nat) (rel := (· < ·))
     (termination := fun x => x.1.«end».val - x.1.start.val)
   · exact Nat.lt_wfRel.wf
   · exact ⟨rfl, by simp, by simp, by simp⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
     obtain ⟨hend, hle, h1, h2⟩ := hinv
     simp only at hend hle h1 h2
@@ -12019,31 +12103,30 @@ end
 
 section
 attribute [local spec] ORD.clave_contenido ne_default_total MV.push_largo_spec
-  MV.votos_acotados_spec
+  tomar_votos_total
 
 /-- El loop de `sin` agrega claves de la lista original, en su orden y a lo
     sumo una vez cada una. -/
 theorem sin_loop_claves_spec (it : core.ops.range.Range Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (k : tipos.H256) (m0 : mapa.MapaVotos)
-    (hb : it.«end».val ≤ cl.val.length) :
-    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.sin_loop it cl vl k m0
+    (s : mapa.MapaVotos) (k : tipos.H256) (m0 : mapa.MapaVotos)
+    (hb : it.«end».val ≤ s.claves.val.length) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.sin_loop it s k m0
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ ∃ l, r.claves.val = m0.claves.val ++ l ∧ l.Sublist cl.val ⌝) ⦄ := by
+        ⌜ ∃ l, r.claves.val = m0.claves.val ++ l ∧ l.Sublist s.claves.val ⌝) ⦄ := by
   unfold mapa.MapaVotos.sin_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
-       x.1.«end» = it.«end» ∧
-       ∃ l, x.2.claves.val = m0.claves.val ++ l ∧
-            l.Sublist (cl.val.take x.1.start.val))
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
+       x.1.«end» = it.«end» ∧ x.2.1.claves = s.claves ∧
+       ∃ l, x.2.2.claves.val = m0.claves.val ++ l ∧
+            l.Sublist (s.claves.val.take x.1.start.val))
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨rfl, [], by simp, List.nil_sublist _⟩
+  · exact ⟨rfl, rfl, [], by simp, List.nil_sublist _⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
-    obtain ⟨hend, l, hl, hsub⟩ := hinv
-    simp only at hend hl hsub
+    obtain ⟨hend, hcl, l, hl, hsub⟩ := hinv
+    simp only at hend hcl hl hsub
     subst hend
     unfold mapa.MapaVotos.sin_loop.body
     hax_mvcgen
@@ -12051,20 +12134,25 @@ theorem sin_loop_claves_spec (it : core.ops.range.Range Std.Usize)
     all_goals try first
       | rfl
       | trivial
-      | simp [PostCond.mayThrow]
+      | (simp [PostCond.mayThrow]; done)
     -- 1. La clave de la posicion `desde` se agrega.
-    · rename_i hlt s hs c hc b hbt cl2 hcl2 w hw vl2 hvl2
-      have e := leido cl.val desde.val c (by omega) hc
-      refine ⟨l ++ [c], by rw [hcl2, hl, List.append_assoc], ?_⟩
-      rw [hs, List.take_add_one, e]
-      exact hsub.append (List.Sublist.refl _)
+    · rename_i hlt j hj c hc b hbt cl2 hcl2 tv htv vl2 hvl2
+      rw [hcl] at hc
+      have e := leido s.claves.val desde.val c (by omega) hc
+      refine ⟨trivial, htv.1.trans hcl, l ++ [c], ?_, ?_⟩
+      · show cl2.val = m0.claves.val ++ (l ++ [c])
+        rw [hcl2, hl, List.append_assoc]
+      · show (l ++ [c]).Sublist (s.claves.val.take j.val)
+        rw [hj, List.take_add_one, e]
+        exact hsub.append (List.Sublist.refl _)
     -- 2. Es la que se saca: no se agrega nada.
-    · rename_i hlt s hs c hc b hbf
-      refine ⟨l, hl, ?_⟩
-      rw [hs, List.take_add_one]
+    · rename_i hlt j hj c hc b hbf
+      refine ⟨trivial, hcl, l, hl, ?_⟩
+      show l.Sublist (s.claves.val.take j.val)
+      rw [hj, List.take_add_one]
       exact hsub.trans (List.sublist_append_left _ _)
     -- 3. Se termino el rango.
-    · show ∃ l, m.claves.val = m0.claves.val ++ l ∧ l.Sublist cl.val
+    · show ∃ l, m.claves.val = m0.claves.val ++ l ∧ l.Sublist s.claves.val
       exact ⟨l, hl, hsub.trans (List.take_sublist _ _)⟩
 end
 
@@ -12102,29 +12190,28 @@ end
 
 section
 attribute [local spec] MV.bandera_spec ORD.clave_contenido MV.push_largo_spec
-  MV.votos_acotados_spec
+  tomar_votos_total
 
 theorem filtrado_loop_claves_spec (it : core.ops.range.Range Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (cons : Slice Bool) (m0 : mapa.MapaVotos)
-    (hb : it.«end».val ≤ cl.val.length) :
-    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado_loop it cl vl cons m0
+    (s : mapa.MapaVotos) (cons : Slice Bool) (m0 : mapa.MapaVotos)
+    (hb : it.«end».val ≤ s.claves.val.length) :
+    ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado_loop it s cons m0
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ ∃ l, r.claves.val = m0.claves.val ++ l ∧ l.Sublist cl.val ⌝) ⦄ := by
+        ⌜ ∃ l, r.claves.val = m0.claves.val ++ l ∧ l.Sublist s.claves.val ⌝) ⦄ := by
   unfold mapa.MapaVotos.filtrado_loop
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
-       x.1.«end» = it.«end» ∧
-       ∃ l, x.2.claves.val = m0.claves.val ++ l ∧
-            l.Sublist (cl.val.take x.1.start.val))
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
+       x.1.«end» = it.«end» ∧ x.2.1.claves = s.claves ∧
+       ∃ l, x.2.2.claves.val = m0.claves.val ++ l ∧
+            l.Sublist (s.claves.val.take x.1.start.val))
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨rfl, [], by simp, List.nil_sublist _⟩
+  · exact ⟨rfl, rfl, [], by simp, List.nil_sublist _⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
-    obtain ⟨hend, l, hl, hsub⟩ := hinv
-    simp only at hend hl hsub
+    obtain ⟨hend, hcl, l, hl, hsub⟩ := hinv
+    simp only at hend hcl hl hsub
     subst hend
     unfold mapa.MapaVotos.filtrado_loop.body
     hax_mvcgen
@@ -12132,20 +12219,25 @@ theorem filtrado_loop_claves_spec (it : core.ops.range.Range Std.Usize)
     all_goals try first
       | rfl
       | trivial
-      | simp [PostCond.mayThrow]
+      | (simp [PostCond.mayThrow]; done)
     -- 1. La posicion esta marcada: su clave se agrega.
-    · rename_i hlt s hs b hbt c hc cl2 hcl2 w hw vl2 hvl2
-      have e := leido cl.val desde.val c (by omega) hc
-      refine ⟨l ++ [c], by rw [hcl2, hl, List.append_assoc], ?_⟩
-      rw [hs, List.take_add_one, e]
-      exact hsub.append (List.Sublist.refl _)
+    · rename_i hlt j hj b hbt c hc cl2 hcl2 tv htv vl2 hvl2
+      rw [hcl] at hc
+      have e := leido s.claves.val desde.val c (by omega) hc
+      refine ⟨trivial, htv.1.trans hcl, l ++ [c], ?_, ?_⟩
+      · show cl2.val = m0.claves.val ++ (l ++ [c])
+        rw [hcl2, hl, List.append_assoc]
+      · show (l ++ [c]).Sublist (s.claves.val.take j.val)
+        rw [hj, List.take_add_one, e]
+        exact hsub.append (List.Sublist.refl _)
     -- 2. No esta marcada.
-    · rename_i hlt s hs b hbf
-      refine ⟨l, hl, ?_⟩
-      rw [hs, List.take_add_one]
+    · rename_i hlt j hj b hbf
+      refine ⟨trivial, hcl, l, hl, ?_⟩
+      show l.Sublist (s.claves.val.take j.val)
+      rw [hj, List.take_add_one]
       exact hsub.trans (List.sublist_append_left _ _)
     -- 3. Se termino el rango.
-    · show ∃ l, m.claves.val = m0.claves.val ++ l ∧ l.Sublist cl.val
+    · show ∃ l, m.claves.val = m0.claves.val ++ l ∧ l.Sublist s.claves.val
       exact ⟨l, hl, hsub.trans (List.take_sublist _ _)⟩
 end
 
@@ -14289,6 +14381,12 @@ end EX
    Para los votos hizo falta que copiar una lista de votos de la misma lista
    (`clone_exacta`); lo que habia solo decia que no la alarga.
 
+   Desde el 3 dic 2026 `sin` y `filtrado` ya no copian: sacan cada lista
+   del mapa viejo con `tomar_votos` (`NP4.tomar_votos_total`), y sus loops
+   llevan en el invariante que las claves del mapa viejo no cambian y que
+   de la posicion actual en adelante sus votos siguen siendo los de antes.
+   Los enunciados sobre `sin` y `filtrado` son los mismos.
+
    Los cuatro resultados sobre `try_finalize` piden `usize` de 64 bits, por
    el `as usize` de la distancia que se corre la ventana.
    =========================================================================== -/
@@ -14553,38 +14651,48 @@ theorem marcados_succ (cons : List Bool) (k : ℕ) :
   rw [List.range_succ, List.filter_append]
   by_cases h : cons[k]? = some true <;> simp [h]
 
+/-- Sacar los votos de la posicion `i` no cambia los de las otras. -/
+theorem tomado_votosDe (m m' : mapa.MapaVotos) (i j : ℕ)
+    (hv : m'.valores.val.map (·.val) = (m.valores.val.map (·.val)).set i [])
+    (hij : j ≠ i) : votosDe m' j = votosDe m j := by
+  unfold votosDe
+  rw [← List.getElem?_map, ← List.getElem?_map, hv,
+    List.getElem?_set_ne (Ne.symm hij)]
+
 section
 attribute [local spec] bandera_exacta_spec ORD.clave_contenido MV.push_largo_spec
-  votos_exacta_spec
+  tomar_votos_total
 
-theorem filtrado_loop_exacta (n : Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (cons : Slice Bool) (m0 : mapa.MapaVotos) (hn : n.val ≤ cl.val.length) :
+theorem filtrado_loop_exacta (n : Std.Usize) (s : mapa.MapaVotos)
+    (cons : Slice Bool) (m0 : mapa.MapaVotos) (hn : n.val ≤ s.claves.val.length) :
     ⦃ ⌜ True ⌝ ⦄
-    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } cl vl cons m0
+    mapa.MapaVotos.filtrado_loop { start := 0#usize, «end» := n } s cons m0
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ r.claves.val = m0.claves.val ++
-            (marcados cons.val n.val).filterMap (fun i => cl.val[i]?) ∧
+            (marcados cons.val n.val).filterMap (fun i => s.claves.val[i]?) ∧
           r.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-            (marcados cons.val n.val).map
-              (votosDe { claves := cl, valores := vl }) ⌝) ⦄ := by
+            (marcados cons.val n.val).map (votosDe s) ⌝) ⦄ := by
   unfold mapa.MapaVotos.filtrado_loop
+  -- Del mapa viejo se van sacando los votos de las posiciones ya recorridas:
+  -- el invariante dice que las claves siguen siendo las de `s` y que de la
+  -- posicion `start` en adelante los votos todavia son los de `s`.
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
-       x.2.claves.val = m0.claves.val ++
-         (marcados cons.val x.1.start.val).filterMap (fun i => cl.val[i]?) ∧
-       x.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-         (marcados cons.val x.1.start.val).map
-           (votosDe { claves := cl, valores := vl }))
+       x.2.1.claves = s.claves ∧
+       (∀ j, x.1.start.val ≤ j → votosDe x.2.1 j = votosDe s j) ∧
+       x.2.2.claves.val = m0.claves.val ++
+         (marcados cons.val x.1.start.val).filterMap (fun i => s.claves.val[i]?) ∧
+       x.2.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+         (marcados cons.val x.1.start.val).map (votosDe s))
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨rfl, by simp, by simp [marcados], by simp [marcados]⟩
+  · exact ⟨rfl, by simp, rfl, fun _ _ => rfl, by simp [marcados], by simp [marcados]⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
-    obtain ⟨hend, hle, hc, hv⟩ := hinv
-    simp only at hend hle hc hv
+    obtain ⟨hend, hle, hcl, hvd, hc, hv⟩ := hinv
+    simp only at hend hle hcl hvd hc hv
     subst hend
     unfold mapa.MapaVotos.filtrado_loop.body
     hax_mvcgen
@@ -14592,31 +14700,51 @@ theorem filtrado_loop_exacta (n : Std.Usize)
     all_goals try first
       | rfl
       | trivial
-      | simp [PostCond.mayThrow]
+      | (simp [PostCond.mayThrow]; done)
     -- 1. la posicion esta marcada: se agregan su clave y sus votos
-    · rename_i hlt s hs b hbt hb c hc' cl2 hcl2 w hw vl2 hvl2
-      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
+    · rename_i hlt j hj b hbt hb c hc' cl2 hcl2 tv htv vl2 hvl2
+      rw [hcl] at hc'
+      have e : s.claves.val[desde.val]? = some c :=
+        ORD.leido s.claves.val desde.val c (by omega) hc'
       have hflag : cons.val[desde.val]? = some true := hb.mp hbt
-      refine ⟨by omega, ?_, ?_⟩
-      · rw [hcl2, hc, hs, marcados_succ, if_pos hflag, List.filterMap_append]
+      obtain ⟨htc, htw, htv'⟩ := htv
+      have hw : tv.1.val = votosDe s desde.val := by
+        rw [← hvd desde.val (Nat.le_refl _)]
+        exact htw
+      refine ⟨trivial, ?_, htc.trans hcl, ?_, ?_, ?_⟩
+      · show j.val ≤ hasta.val
+        omega
+      · intro i hi
+        show votosDe tv.2 i = votosDe s i
+        rw [tomado_votosDe s1 tv.2 desde.val i htv' (by omega)]
+        exact hvd i (by omega)
+      · show cl2.val = _
+        rw [hcl2, hc, hj, marcados_succ, if_pos hflag, List.filterMap_append]
         simp [e]
-      · rw [hvl2, List.map_append, hv, hs, marcados_succ, if_pos hflag, List.map_append]
+      · show vl2.val.map (·.val) = _
+        rw [hvl2, List.map_append, hv, hj, marcados_succ, if_pos hflag, List.map_append]
         simp [hw]
     -- 2. no esta marcada
-    · rename_i hlt s hs b hbf hb
+    · rename_i hlt j hj b hbf hb
       have hflag : ¬ cons.val[desde.val]? = some true := fun h => hbf (hb.mpr h)
-      refine ⟨by omega, ?_, ?_⟩
-      · rw [hs, marcados_succ, if_neg hflag]
+      refine ⟨trivial, ?_, hcl, ?_, ?_, ?_⟩
+      · show j.val ≤ hasta.val
+        omega
+      · intro i hi
+        exact hvd i (by omega)
+      · show m.claves.val = _
+        rw [hj, marcados_succ, if_neg hflag]
         simpa using hc
-      · rw [hs, marcados_succ, if_neg hflag]
+      · show m.valores.val.map (·.val) = _
+        rw [hj, marcados_succ, if_neg hflag]
         simpa using hv
     -- 3. se termino el rango
     · rename_i hge
       have he : hasta.val = desde.val := by omega
       show m.claves.val = m0.claves.val ++
-          (marcados cons.val hasta.val).filterMap (fun i => cl.val[i]?) ∧
+          (marcados cons.val hasta.val).filterMap (fun i => s.claves.val[i]?) ∧
         m.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-          (marcados cons.val hasta.val).map (votosDe { claves := cl, valores := vl })
+          (marcados cons.val hasta.val).map (votosDe s)
       rw [he]
       exact ⟨hc, hv⟩
 end
@@ -16523,36 +16651,37 @@ theorem distintos_succ (cl : List tipos.H256) (k : tipos.H256) (n : ℕ) :
 
 section
 attribute [local spec] ORD.clave_contenido ne_exacta_spec MV.push_largo_spec
-  votos_exacta_spec
+  tomar_votos_total
 
-theorem sin_loop_exacta (n : Std.Usize)
-    (cl : alloc.vec.Vec tipos.H256) (vl : alloc.vec.Vec (alloc.vec.Vec Bool))
-    (k : tipos.H256) (m0 : mapa.MapaVotos) (hn : n.val ≤ cl.val.length) :
+theorem sin_loop_exacta (n : Std.Usize) (s : mapa.MapaVotos)
+    (k : tipos.H256) (m0 : mapa.MapaVotos) (hn : n.val ≤ s.claves.val.length) :
     ⦃ ⌜ True ⌝ ⦄
-    mapa.MapaVotos.sin_loop { start := 0#usize, «end» := n } cl vl k m0
+    mapa.MapaVotos.sin_loop { start := 0#usize, «end» := n } s k m0
     ⦃ PostCond.mayThrow (fun r =>
         ⌜ r.claves.val = m0.claves.val ++
-            (distintos cl.val k n.val).filterMap (fun i => cl.val[i]?) ∧
+            (distintos s.claves.val k n.val).filterMap (fun i => s.claves.val[i]?) ∧
           r.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-            (distintos cl.val k n.val).map
-              (votosDe { claves := cl, valores := vl }) ⌝) ⦄ := by
+            (distintos s.claves.val k n.val).map (votosDe s) ⌝) ⦄ := by
   unfold mapa.MapaVotos.sin_loop
+  -- El mismo invariante que en `filtrado`: las claves del mapa viejo no
+  -- cambian, y de `start` en adelante sus votos siguen siendo los de `s`.
   apply Aeneas.Std.loop_spec
-    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos =>
+    (inv := fun x : (core.ops.range.Range Std.Usize) × mapa.MapaVotos × mapa.MapaVotos =>
        x.1.«end» = n ∧ x.1.start.val ≤ n.val ∧
-       x.2.claves.val = m0.claves.val ++
-         (distintos cl.val k x.1.start.val).filterMap (fun i => cl.val[i]?) ∧
-       x.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-         (distintos cl.val k x.1.start.val).map
-           (votosDe { claves := cl, valores := vl }))
+       x.2.1.claves = s.claves ∧
+       (∀ j, x.1.start.val ≤ j → votosDe x.2.1 j = votosDe s j) ∧
+       x.2.2.claves.val = m0.claves.val ++
+         (distintos s.claves.val k x.1.start.val).filterMap (fun i => s.claves.val[i]?) ∧
+       x.2.2.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
+         (distintos s.claves.val k x.1.start.val).map (votosDe s))
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨rfl, by simp, by simp [distintos], by simp [distintos]⟩
+  · exact ⟨rfl, by simp, rfl, fun _ _ => rfl, by simp [distintos], by simp [distintos]⟩
   · intro x hinv
-    obtain ⟨iter, m⟩ := x
+    obtain ⟨iter, s1, m⟩ := x
     obtain ⟨desde, hasta⟩ := iter
-    obtain ⟨hend, hle, hc, hv⟩ := hinv
-    simp only at hend hle hc hv
+    obtain ⟨hend, hle, hcl, hvd, hc, hv⟩ := hinv
+    simp only at hend hle hcl hvd hc hv
     subst hend
     unfold mapa.MapaVotos.sin_loop.body
     hax_mvcgen
@@ -16560,40 +16689,62 @@ theorem sin_loop_exacta (n : Std.Usize)
     all_goals try first
       | rfl
       | trivial
-      | simp [PostCond.mayThrow]
-    -- 1. la clave no es `k`: se copian la clave y sus votos
-    · rename_i hlt s hs c hc' b hbt hb cl2 hcl2 w hw vl2 hvl2
-      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
-      have hflag : cl.val[desde.val]? ≠ some k := by
+      | (simp [PostCond.mayThrow]; done)
+    -- 1. la clave no es `k`: se pasan la clave y sus votos
+    · rename_i hlt j hj c hc' b hbt hb cl2 hcl2 tv htv vl2 hvl2
+      rw [hcl] at hc'
+      have e : s.claves.val[desde.val]? = some c :=
+        ORD.leido s.claves.val desde.val c (by omega) hc'
+      have hflag : s.claves.val[desde.val]? ≠ some k := by
         rw [e]
         intro h
         exact hb.mp hbt (Option.some.inj h)
-      refine ⟨by omega, ?_, ?_⟩
-      · rw [hcl2, hc, hs, distintos_succ, if_pos hflag, List.filterMap_append]
+      obtain ⟨htc, htw, htv'⟩ := htv
+      have hw : tv.1.val = votosDe s desde.val := by
+        rw [← hvd desde.val (Nat.le_refl _)]
+        exact htw
+      refine ⟨trivial, ?_, htc.trans hcl, ?_, ?_, ?_⟩
+      · show j.val ≤ hasta.val
+        omega
+      · intro i hi
+        show votosDe tv.2 i = votosDe s i
+        rw [tomado_votosDe s1 tv.2 desde.val i htv' (by omega)]
+        exact hvd i (by omega)
+      · show cl2.val = _
+        rw [hcl2, hc, hj, distintos_succ, if_pos hflag, List.filterMap_append]
         simp [e]
-      · rw [hvl2, List.map_append, hv, hs, distintos_succ, if_pos hflag, List.map_append]
+      · show vl2.val.map (·.val) = _
+        rw [hvl2, List.map_append, hv, hj, distintos_succ, if_pos hflag, List.map_append]
         simp [hw]
     -- 2. es `k`: se saltea
-    · rename_i hlt s hs c hc' b hbf hb
-      have e : cl.val[desde.val]? = some c := ORD.leido cl.val desde.val c (by omega) hc'
+    · rename_i hlt j hj c hc' b hbf hb
+      rw [hcl] at hc'
+      have e : s.claves.val[desde.val]? = some c :=
+        ORD.leido s.claves.val desde.val c (by omega) hc'
       have hck : c = k := by
         by_contra hne
         exact hbf (hb.mpr hne)
-      have hflag : ¬ cl.val[desde.val]? ≠ some k := by
+      have hflag : ¬ s.claves.val[desde.val]? ≠ some k := by
         rw [e, hck]
         simp
-      refine ⟨by omega, ?_, ?_⟩
-      · rw [hs, distintos_succ, if_neg hflag]
+      refine ⟨trivial, ?_, hcl, ?_, ?_, ?_⟩
+      · show j.val ≤ hasta.val
+        omega
+      · intro i hi
+        exact hvd i (by omega)
+      · show m.claves.val = _
+        rw [hj, distintos_succ, if_neg hflag]
         simpa using hc
-      · rw [hs, distintos_succ, if_neg hflag]
+      · show m.valores.val.map (·.val) = _
+        rw [hj, distintos_succ, if_neg hflag]
         simpa using hv
     -- 3. se termino el rango
     · rename_i hge
       have he : hasta.val = desde.val := by omega
       show m.claves.val = m0.claves.val ++
-          (distintos cl.val k hasta.val).filterMap (fun i => cl.val[i]?) ∧
+          (distintos s.claves.val k hasta.val).filterMap (fun i => s.claves.val[i]?) ∧
         m.valores.val.map (·.val) = m0.valores.val.map (·.val) ++
-          (distintos cl.val k hasta.val).map (votosDe { claves := cl, valores := vl })
+          (distintos s.claves.val k hasta.val).map (votosDe s)
       rw [he]
       exact ⟨hc, hv⟩
 end

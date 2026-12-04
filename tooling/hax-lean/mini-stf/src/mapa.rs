@@ -249,35 +249,51 @@ impl MapaVotos {
         n
     }
 
-    /// Devuelve el mapa sin la clave `k`.
+    /// Saca del mapa los votos de la entrada `i` y los devuelve. En su lugar
+    /// queda una lista vacia.
     ///
-    /// Reconstruye en vez de usar `Vec::remove`, que no sabemos si traduce.
-    pub fn sin(&self, k: &H256) -> MapaVotos {
+    /// Es `votos` sin la copia: mueve la lista en vez de clonarla. Sirve
+    /// cuando la entrada no se va a volver a leer.
+    ///
+    /// `mem::replace` y no `mem::take`: el primero tiene modelo en la
+    /// biblioteca de hax, y el segundo lo tendriamos que suponer nosotros.
+    pub fn tomar_votos(&mut self, i: usize) -> Vec<bool> {
+        match self.valores.get_mut(i) {
+            Some(v) => core::mem::replace(v, Vec::new()),
+            None => Vec::new(),
+        }
+    }
+
+    /// Saca del mapa la clave `k`.
+    ///
+    /// Arma el mapa de nuevo sin esa clave, moviendo los votos de las demas
+    /// en vez de copiarlos. No usa `Vec::remove`: asi el resultado es el
+    /// mismo que el de filtrar, haya o no claves repetidas.
+    pub fn sin(&mut self, k: &H256) {
         let mut m = MapaVotos::nuevo();
         for i in 0..self.claves.len() {
             let c = self.clave(i);
             if c != *k {
                 m.claves.push(c);
-                m.valores.push(self.votos(i));
+                m.valores.push(self.tomar_votos(i));
             }
         }
-        m
+        *self = m;
     }
 
-    /// Devuelve el mapa quedandose solo con las posiciones marcadas en
-    /// `conservar`.
+    /// Deja en el mapa solo las posiciones marcadas en `conservar`.
     ///
     /// Reemplaza al `retain` con closure del original: el que llama decide
-    /// afuera, con un loop, cuales se quedan.
-    pub fn filtrado(&self, conservar: &[bool]) -> MapaVotos {
+    /// afuera, con un loop, cuales se quedan. Mueve los votos, no los copia.
+    pub fn filtrado(&mut self, conservar: &[bool]) {
         let mut m = MapaVotos::nuevo();
         for i in 0..self.claves.len() {
             if bandera(conservar, i) {
                 m.claves.push(self.clave(i));
-                m.valores.push(self.votos(i));
+                m.valores.push(self.tomar_votos(i));
             }
         }
-        m
+        *self = m;
     }
 
     /// Las claves ordenadas, para que todos los nodos produzcan la misma

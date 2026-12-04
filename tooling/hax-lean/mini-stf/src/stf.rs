@@ -866,7 +866,7 @@ fn process_attestations(
                     );
 
                     // CAMBIADO: era `justifications.remove(&target.root)`.
-                    justifications = justifications.sin(&target.root);
+                    justifications.sin(&target.root);
 
                     try_finalize(state, source, target, &mut justifications, &root_to_slot);
                 }
@@ -1019,8 +1019,7 @@ fn try_finalize(
         };
         conservar.push(queda);
     }
-    let filtrado = justifications.filtrado(&conservar);
-    *justifications = filtrado;
+    justifications.filtrado(&conservar);
 }
 
 /// Convert the in-memory vote HashMap back into SSZ-compatible state fields.

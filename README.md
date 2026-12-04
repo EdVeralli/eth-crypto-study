@@ -519,8 +519,11 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    viejo y el código de ethlambda toma el target.
 
    Queda, en el orden que ellos recomiendan:
-   - del costo: `sin` y `filtrado` siguen copiando el mapa, que es lineal,
-     y nada del costo está demostrado, sólo medido. El caso cuadrático que
+   - del costo: nada está demostrado, sólo medido. `sin` y `filtrado`
+     dejaron de copiar el mapa el 3 dic (pasan cada lista de votos sin
+     copiarla; justificar costaba el doble que ethlambda y ahora tarda lo
+     mismo; mismos enunciados y los mismos doscientos noventa y cinco
+     resultados). El caso cuadrático que
      quedaba, un estado con las raíces pendientes desordenadas, que la STF
      no escribe pero un ancla de checkpoint-sync puede traer (38 segundos
      con 65.536 raíces, casi once minutos con 262.100), se sacó el 3 dic

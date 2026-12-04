@@ -246,14 +246,16 @@ aun vacío, arma el mapa de votos desde el estado y lo vuelve a escribir.
 | 16.384 raíces, ocho votos a raíces nuevas | 5,8 ms | 4,6 ms |
 | 65.536 raíces, ocho votos a raíces nuevas | 33,4 ms | 21,3 ms |
 | 262.100 raíces, ocho votos a raíces nuevas | 181 ms | 92,4 ms |
-| 4.096 raíces, ocho justificaciones | 1,2 ms | 2,4 ms |
-| 16.384 raíces, ocho justificaciones | 5,5 ms | 10,2 ms |
-| 4.096 raíces y 1.024 validadores, ocho justificaciones | 9,4 ms | 17,3 ms |
+| 4.096 raíces, ocho justificaciones | 1,2 ms | 1,1 ms |
+| 16.384 raíces, ocho justificaciones | 4,9 ms | 4,4 ms |
+| 4.096 raíces y 1.024 validadores, ocho justificaciones | 8,3 ms | 8,2 ms |
 
 Antes de sacar las búsquedas repetidas, con 65.536 raíces y el bloque vacío
 `mini-stf` tardaba 8.065 ms: 256 veces lo de ethlambda, y crecía con el
-cuadrado. Justificar sigue costando el doble porque `sin` y `filtrado` arman
-un mapa nuevo en vez de sacar una entrada.
+cuadrado. Justificar costaba el doble (2,4, 10,2 y 17,3 ms en las tres
+últimas filas) porque `sin` y `filtrado` copiaban cada lista de votos al armar
+el mapa nuevo; ahora la pasan sin copiarla. Esas tres filas son de una corrida
+posterior a las demás.
 
 **Las búsquedas que ahora cortan.**
 
