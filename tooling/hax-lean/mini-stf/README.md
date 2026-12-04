@@ -3639,5 +3639,15 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   que rehacer fue la unicidad del header, donde un `exact` con `by`
    >   adentro de un `first` dejaba pasar el error en vez de probar la
    >   alternativa siguiente.
+   >
+   > Cuarta nota del 4 dic 2026: **`verificar.sh` sobre un clon limpio**
+   >
+   > - La respuesta decia que desde el 2 dic no se corria sobre un clon
+   >   limpio. Se corrio: clon nuevo de lo publicado, commit `240d368`, y
+   >   `bash verificar.sh` adentro del contenedor.
+   > - 19 tests de Rust. `Build completed successfully (1759 jobs).` (uno
+   >   mas que en la carpeta de trabajo, como toda primera vez). 311
+   >   resultados, 16 axiomas, ninguno fuera de lo esperado. Salida 0.
+   > - El clon queda sin cambios en lo versionado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

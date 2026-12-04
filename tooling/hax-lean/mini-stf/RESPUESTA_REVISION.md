@@ -196,11 +196,11 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   Falla también ante un `sorry` y ante una declaración `axiom` u `opaque`
   nueva en los archivos escritos a mano.
 - `verificar.sh`: tests de Rust, extracción, build de Lean y chequeo de
-  axiomas en un solo comando, con un solo código de salida. Probado el 2 dic
-  sobre un clon limpio del repositorio, con el paquete de ese día: 18 tests,
-  build de 1759 jobs, 277 resultados, salida 0. Con un test roto a
-  propósito, sale con error. Después de esa fecha se corrió en la carpeta de
-  trabajo, no sobre un clon limpio.
+  axiomas en un solo comando, con un solo código de salida. Probado sobre un
+  clon limpio del repositorio dos veces. El 2 dic, con el paquete de ese día:
+  18 tests, build de 1759 jobs, 277 resultados, salida 0; con un test roto a
+  propósito, sale con error. Y el 4 dic, con el commit `240d368`: 19 tests,
+  build de 1759 jobs, 311 resultados, 16 axiomas, salida 0.
 
 **Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
 mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.
