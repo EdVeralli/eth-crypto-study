@@ -3680,5 +3680,16 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   intento costo dos minutos y no un build entero. Cerro en cinco.
    > - Un tropiezo: `fun h => by cases h, ?_` adentro de un constructor
    >   anonimo. `cases` se come la coma. Va entre parentesis.
+   >
+   > Nota del 10 dic 2026: **`verificar.sh` sobre un clon limpio, con el
+   > teorema 69**
+   >
+   > - Faltaba desde la quinta nota del 4 dic. Clon nuevo de lo publicado,
+   >   commit `b17bde9`, y `bash verificar.sh` adentro del contenedor.
+   > - 20 tests de Rust. `Build completed successfully (1759 jobs).` 320
+   >   resultados, 16 axiomas, ninguno fuera de lo esperado. Salida 0.
+   > - El clon queda sin cambios en lo versionado.
+   > - Un primer intento se corto a mitad del build y no dejo registro; se
+   >   corrio de nuevo entero.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.
