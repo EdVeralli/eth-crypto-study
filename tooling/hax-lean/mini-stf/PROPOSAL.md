@@ -507,13 +507,14 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3887 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3895 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
 | `../mini-stf-diferencial/` | 1750 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command, and the report of that comparison in `INFORME_MODELO_LEAN.md`. |
 | `../ejecutar-todo.sh` | 390 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
 | `../Dockerfile.paquete` | 36 | ours, and outside this crate — the `mini-stf-todo` image: the tools, this folder and Python. Running it runs `ejecutar-todo.sh` inside. `../armar-paquete.sh` (25 lines) builds it. |
+| `../QUE-SE-EJECUTA.md` | — | ours, and outside this crate — the map of what `ejecutar-todo.sh` runs: for each step, which script launches it, which code it runs and where it is. In Spanish. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 

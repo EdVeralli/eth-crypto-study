@@ -166,6 +166,9 @@ ejecutarla corre `ejecutar-todo.sh` con `DENTRO=1` (cada paso ahí mismo, sin
 levantar contenedores). Un paso nuevo en `ejecutar-todo.sh` necesita sus dos
 ramas, la de afuera y la de adentro. La imagen es una foto del código: si
 cambia, hay que rearmarla. No está publicada en ningún registro.
+`QUE-SE-EJECUTA.md`, también ahí, es el mapa para quien lo ejecuta: por cada
+paso, qué script lo lanza y qué código corre, con las líneas de cada archivo.
+Si cambia un paso o el tamaño de un archivo, se actualiza.
 
 Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
 tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29

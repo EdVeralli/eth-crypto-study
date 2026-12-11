@@ -3883,5 +3883,13 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   de un pipe; ahora se lo lleva al cortarlo. `VERBOSO=1` con `copia`:
    >   muestra todo. Despues de ese arreglo la imagen se rearmo y se corrio
    >   solo con `copia`; la corrida entera es la de antes del arreglo.
+   >
+   > Cuarta nota del 11 dic 2026: **el mapa de lo que se ejecuta.** No habia
+   > un documento que dijera, para quien corre la imagen, que codigo hay
+   > detras de cada paso. `../QUE-SE-EJECUTA.md`: por cada uno de los siete
+   > pasos, el script que lo lanza, los archivos que ejecuta con sus lineas,
+   > y lo que se baja de otros repositorios. Enlazado desde `../README.md`.
+   > Las lineas de cada archivo son las de `wc -l` de hoy; los enlaces se
+   > comprobaron contra el arbol.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

@@ -33,6 +33,9 @@ bash ejecutar-todo.sh
 Corre siete pasos en orden y termina con un resumen y un solo código de
 salida: 0 si todos dieron bien, 1 si alguno falló o no se pudo correr.
 
+Qué código ejecuta cada paso, dónde está y de qué trata:
+[`QUE-SE-EJECUTA.md`](QUE-SE-EJECUTA.md).
+
 | Paso | Qué comprueba | Desde cero |
 |---|---|---|
 | `imagen` | arma la imagen del `Dockerfile`, si no está | unos 8 min |
