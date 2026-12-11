@@ -3761,5 +3761,8 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - Otras traducciones del Python a Lean: no se encontro ninguna de
    >   terceros. `lean4-client-proto`, tambien de Nyx y anterior, arma el
    >   mapa de votos de la misma manera; no se ejecuto.
+   > - `../mini-stf-diferencial/INFORME_MODELO_LEAN.md`: el informe de esta
+   >   comparacion para ethlambda, en un solo documento. Resume el README
+   >   de esa carpeta; no agrega resultados.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

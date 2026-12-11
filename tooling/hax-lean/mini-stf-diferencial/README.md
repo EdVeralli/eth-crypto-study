@@ -338,6 +338,9 @@ de `mini-stf`, no del código de ethlambda: acá el que se compara con la
 especificación es ethlambda. Y el modelo en Lean se cree fiel al Python: acá
 se los corre a los dos sobre las mismas entradas.
 
+El resumen de lo que dio, en un solo documento y con el comando para
+comprobarlo, está en [`INFORME_MODELO_LEAN.md`](INFORME_MODELO_LEAN.md).
+
 ### Cómo correrlo
 
 Son tres pasos, desde `tooling/hax-lean`. El primero es la comparación de
@@ -523,6 +526,7 @@ entre una fecha y la otra la transición de estado no cambió.
 | `medir.sh` | el comando de las mediciones de costo |
 | `python.sh` | corre los casos por la especificación en Python |
 | `python/correr_spec.py` | el programa que hace eso, y la comparación con ethlambda |
+| `INFORME_MODELO_LEAN.md` | el informe de la comparación con la especificación, en un solo documento |
 | `raiz-repetida/reproducir.sh` | corre el ejemplo mínimo de la raíz pendiente repetida por el Python y por el modelo en Lean |
 | `raiz-repetida/ejemplo.py` | el ejemplo, para el Python |
 | `raiz-repetida/Ejemplo.lean` | el ejemplo, para el modelo en Lean |
