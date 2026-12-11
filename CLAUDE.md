@@ -160,6 +160,13 @@ cada paso. Si se suma una comprobación nueva al paquete, se suma ahí como
 paso, con su renglón en el resumen y en la tabla del `README.md` de
 `tooling/hax-lean`.
 
+`Dockerfile.paquete` y `armar-paquete.sh`, en la misma carpeta, arman la
+imagen `mini-stf-todo`: herramientas, código y Python adentro, y al
+ejecutarla corre `ejecutar-todo.sh` con `DENTRO=1` (cada paso ahí mismo, sin
+levantar contenedores). Un paso nuevo en `ejecutar-todo.sh` necesita sus dos
+ramas, la de afuera y la de adentro. La imagen es una foto del código: si
+cambia, hay que rearmarla. No está publicada en ningún registro.
+
 Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
 tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29
 nov 2026). Es a propósito, para que ningún teorema dependa de qué hash es, y

@@ -85,6 +85,45 @@ arquitectura corre emulado y no sabemos cuánto tarda. Y en Linux los archivos
 que el contenedor deja en el clon (`proofs/`, `target/`, `salida/`) quedan a
 nombre de `root`.
 
+### Sin clonar nada: la imagen con todo adentro
+
+Lo mismo, empaquetado. `Dockerfile.paquete` arma una imagen,
+`mini-stf-todo`, con las herramientas, el código de esta carpeta y Python.
+Al ejecutarla corre los mismos pasos adentro del contenedor, sin montar
+nada y sin levantar otros contenedores.
+
+Armarla, desde un clon:
+
+```bash
+bash armar-paquete.sh
+```
+
+Ejecutarla:
+
+```bash
+docker run --rm --platform linux/amd64 mini-stf-todo
+```
+
+Termina con el mismo resumen y el mismo código de salida. Para correr sólo
+algunos pasos se agregan al final: `... mini-stf-todo verificar copia`.
+
+- **Pide red.** La imagen no trae lo pesado que es de otros: Mathlib ya
+  compilada, el crate de ethlambda con su compilador, las dos
+  especificaciones. Lo baja al ejecutarse. Con eso adentro pesaría unos
+  30 GB; así pesa 5,6.
+- **No deja nada en el disco de quien la corre.** Todo queda en el contenedor
+  y se va con él. Cuánto ocupa mientras corre no se midió; la corrida de
+  afuera, desde cero, usó unos 25 GB entre volúmenes y clon.
+- **Los logs se van con el contenedor.** Si un paso falla, muestra las últimas
+  40 líneas de su log. Para quedarse con todos:
+  `-v "$PWD/salida:/hax/salida"`.
+- **La imagen es una foto del código** del día en que se armó. Si el
+  repositorio cambia, hay que volver a armarla.
+
+Corrida el 11 dic 2026, recién armada: los siete pasos en `ok`, salida 0, 28
+minutos y medio. No está publicada en ningún registro: hoy hay que armarla
+desde un clon.
+
 ## Por qué Docker y no la Mac directamente
 
 hax publica binarios precompilados de Charon y Aeneas sólo para tres

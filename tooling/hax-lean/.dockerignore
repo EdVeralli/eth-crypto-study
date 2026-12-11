@@ -1,0 +1,7 @@
+# Lo que no entra a ninguna imagen: lo que se regenera (varios GB) y las
+# salidas de corridas anteriores. Es lo mismo que ignora git.
+*/proofs
+*/target
+*/salida
+salida
+**/.lake

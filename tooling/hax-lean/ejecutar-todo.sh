@@ -35,6 +35,11 @@
 #   VOLUMENES  prefijo para los volumenes de Docker, para no mezclarlos con
 #              otros. Por defecto, ninguno
 #
+#   DENTRO     DENTRO=1 corre cada paso aca mismo, sin levantar
+#              contenedores. Es como lo usa la imagen "todo adentro"
+#              (Dockerfile.paquete), donde este script ya esta adentro de
+#              un contenedor con las herramientas. Ahi no se usa DOCKER.
+#
 # Las mediciones de costo (mini-stf-diferencial/medir.sh) no entran: dan
 # tiempos, no un si o un no.
 set -uo pipefail   # sin -e a proposito: un paso que falla no corta el script
@@ -64,8 +69,18 @@ done
 
 # --- los pasos ---------------------------------------------------------------
 
+DENTRO="${DENTRO:-}"
+if [ "$DENTRO" = 1 ]; then
+  CASOS="$AQUI/mini-stf-diferencial/salida/casos.txt"
+  PYTHON="$AQUI/mini-stf-diferencial/salida/python.txt"
+  export SPEC_DIR="${SPEC_DIR:-/spec}"
+  mkdir -p "$SPEC_DIR"
+fi
+
 paso_imagen() {
-  if $DOCKER image inspect "$IMAGEN" > /dev/null 2>&1; then
+  if [ "$DENTRO" = 1 ]; then
+    echo "se corre adentro de la imagen"
+  elif $DOCKER image inspect "$IMAGEN" > /dev/null 2>&1; then
     echo "la imagen $IMAGEN ya esta"
   else
     $DOCKER build $PLATAFORMA -t "$IMAGEN" .
@@ -73,6 +88,9 @@ paso_imagen() {
 }
 
 paso_verificar() {
+  if [ "$DENTRO" = 1 ]; then
+    (cd "$AQUI/mini-stf" && bash verificar.sh); return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI/mini-stf:/work" \
     -v "${V}hax-cargo:/root/.cargo/registry" \
@@ -82,6 +100,10 @@ paso_verificar() {
 }
 
 paso_diferencial() {
+  if [ "$DENTRO" = 1 ]; then
+    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/target}" VOLCAR_CASOS="$CASOS" \
+      bash "$AQUI/mini-stf-diferencial/correr.sh"; return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI:/hax" \
     -v "${V}dif-target:/target" -e CARGO_TARGET_DIR=/target \
@@ -93,24 +115,36 @@ paso_diferencial() {
 }
 
 paso_python() {
+  if [ "$DENTRO" = 1 ]; then
+    bash "$AQUI/mini-stf-diferencial/python.sh"; return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI:/hax" -v "${V}spec-python:/spec" \
     "$UV" bash /hax/mini-stf-diferencial/python.sh
 }
 
 paso_modelo() {
+  if [ "$DENTRO" = 1 ]; then
+    bash "$AQUI/mini-stf/oraculo.sh" "$CASOS" "$PYTHON"; return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI:/hax" -v "${V}hax-elan:/root/.elan" \
     "$IMAGEN" bash /hax/mini-stf/oraculo.sh "$CASOS" "$PYTHON"
 }
 
 paso_ejemplo() {
+  if [ "$DENTRO" = 1 ]; then
+    bash "$AQUI/mini-stf-diferencial/raiz-repetida/reproducir.sh"; return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI:/hax:ro" -v "${V}raiz-repetida:/spec" \
     "$UV" bash /hax/mini-stf-diferencial/raiz-repetida/reproducir.sh
 }
 
 paso_copia() {
+  if [ "$DENTRO" = 1 ]; then
+    bash "$AQUI/mini-stf/chequear-copia.sh"; return
+  fi
   $DOCKER run --rm $PLATAFORMA \
     -v "$AQUI/mini-stf:/work:ro" \
     "$IMAGEN" bash /work/chequear-copia.sh
@@ -182,6 +216,12 @@ for p in $PEDIDOS; do
     eval "estado_$p=FALLO"
     fallo=1
     printf '%-12s %-9s %s  [%s]\n' "$p" "FALLO" "codigo $codigo; ver salida/$p.log" "$duracion" | tee -a salida/resumen.txt
+    if [ "$DENTRO" = 1 ]; then
+      # Adentro de la imagen el log se va con el contenedor: se muestra el final.
+      echo "--- las ultimas 40 lineas de salida/$p.log ---"
+      tail -40 "salida/$p.log"
+      echo "--- fin de salida/$p.log ---"
+    fi
   fi
 done
 

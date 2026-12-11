@@ -3833,5 +3833,31 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - No probado: otra maquina. En Linux lo que el contenedor escribe en el
    >   clon queda a nombre de root.
    > - Sigue sin haber CI. Esto es lo que una CI correria.
+   >
+   > Segunda nota del 11 dic 2026: **la imagen con todo adentro.** ethlambda
+   > pidio un paquete que se ejecute solo. Se eligio una imagen de Docker.
+   >
+   > - `../Dockerfile.paquete`: parte de `hax-lean`, suma uv 0.9.30 y Python
+   >   3.12.12 (los instala uv; Ubuntu 24.04 no trae `python`), copia
+   >   `tooling/hax-lean` a `/hax` y deja `ejecutar-todo.sh` como entrada.
+   >   `../armar-paquete.sh` la construye; arma `hax-lean` antes si falta.
+   > - `../.dockerignore`: `proofs`, `target`, `salida` y `.lake` no entran.
+   >   Adentro, `/hax` pesa 3 MB.
+   > - `ejecutar-todo.sh` con `DENTRO=1` corre cada paso ahi mismo. Si un
+   >   paso falla muestra las ultimas 40 lineas de su log, porque el log se
+   >   va con el contenedor.
+   > - La imagen pesa 5,57 GB; `hax-lean`, 5,42.
+   > - `docker run --rm --platform linux/amd64 mini-stf-todo`, recien
+   >   armada, sin volumenes: siete en `ok`, salida 0. `verificar` 15 min 6 s
+   >   (20 tests, 1759 jobs, 320 resultados, 16 axiomas); `diferencial` 8 min
+   >   32 s; `python` 27 s; `modelo` 2 min 29 s; `ejemplo` 1 min 54 s;
+   >   `copia` 6 s. En total 28 minutos y medio.
+   > - Tardo menos que la corrida desde cero de la manana (45 min). No se
+   >   midio por que; lo que cambia es que no hay volumenes ni carpeta
+   >   montada, y la red.
+   > - Despues del cambio, afuera: `bash ejecutar-todo.sh imagen copia` da
+   >   `ok` y salida 0. La corrida completa de afuera no se repitio.
+   > - No se metio adentro lo que se baja de terceros: daria unos 30 GB.
+   > - No esta publicada en ningun registro. No probada en otra maquina.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

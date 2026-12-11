@@ -1,0 +1,36 @@
+# La imagen "todo adentro": las herramientas de `Dockerfile`, mas el codigo
+# de esta carpeta, mas Python y uv. Con ella no hace falta clonar el
+# repositorio ni montar nada: se la ejecuta y corre sola las comprobaciones
+# de `ejecutar-todo.sh`, adentro del contenedor.
+#
+# Construir, desde tooling/hax-lean (arma primero `hax-lean` si falta):
+#
+#     bash armar-paquete.sh
+#
+# Ejecutar:
+#
+#     docker run --rm --platform linux/amd64 mini-stf-todo
+#
+# Lo que NO trae adentro, y baja al ejecutarse: Mathlib ya compilada, el
+# crate de ethlambda con sus dependencias y su compilador, leanSpec y el
+# modelo en Lean. Por eso pide red y tarda lo mismo que una corrida desde
+# cero. Meterlo adentro daria una imagen de unos 30 GB.
+ARG BASE=hax-lean
+FROM ghcr.io/astral-sh/uv:0.9.30 AS uv
+FROM ${BASE}
+
+# Python 3.12, para correr leanSpec. Lo instala uv: Ubuntu 24.04 no trae
+# `python`, y los scripts lo llaman por ese nombre.
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_PYTHON_INSTALL_DIR=/opt/python
+RUN uv python install 3.12.12 \
+ && ln -s "$(uv python find 3.12.12)" /usr/local/bin/python \
+ && python --version
+
+COPY . /hax
+WORKDIR /hax
+
+# DENTRO=1 hace que ejecutar-todo.sh corra cada paso aca mismo, en vez de
+# levantar un contenedor por paso.
+ENV DENTRO=1
+ENTRYPOINT ["bash", "/hax/ejecutar-todo.sh"]
