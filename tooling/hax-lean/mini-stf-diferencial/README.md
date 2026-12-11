@@ -323,6 +323,194 @@ en el ordenamiento por inserción de la serialización.
 Las filas de 262.100 raíces, que es el tamaño máximo con el historial lleno,
 salen sólo con `COSTO_MAXIMO=1` adelante de `bash`.
 
+## Los mismos casos, por la especificación
+
+Los casos que compara este crate se pueden correr también por la
+especificación, que existe dos veces: el original en Python
+([`leanEthereum/leanSpec`](https://github.com/leanEthereum/leanSpec)) y el
+modelo en Lean que usa `mini-stf` para sus teoremas
+([`NyxFoundation/formal-leanSpec`](https://github.com/NyxFoundation/formal-leanSpec)),
+que es una traducción a mano de ese Python. Con eso cada bloque tiene cuatro
+respuestas: ethlambda, `mini-stf`, el Python y el modelo en Lean.
+
+Sirve para dos cosas que las demostraciones no alcanzan. Los teoremas hablan
+de `mini-stf`, no del código de ethlambda: acá el que se compara con la
+especificación es ethlambda. Y el modelo en Lean se cree fiel al Python: acá
+se los corre a los dos sobre las mismas entradas.
+
+### Cómo correrlo
+
+Son tres pasos, desde `tooling/hax-lean`. El primero es la comparación de
+siempre con una variable más, que deja cada caso en `salida/casos.txt`:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" \
+  -v dif-target:/target -e CARGO_TARGET_DIR=/target \
+  -e VOLCAR_CASOS=/hax/mini-stf-diferencial/salida/casos.txt \
+  -v dif-cargo-registry:/root/.cargo/registry \
+  -v dif-cargo-git:/root/.cargo/git \
+  -v dif-rustup:/root/.rustup \
+  hax-lean bash /hax/mini-stf-diferencial/correr.sh
+```
+
+El segundo corre el Python y deja lo que dio en `salida/python.txt`. Usa otra
+imagen, con Python 3.12 y `uv`:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" -v spec-python:/spec \
+  ghcr.io/astral-sh/uv:python3.12-bookworm-slim \
+  bash /hax/mini-stf-diferencial/python.sh
+```
+
+El tercero corre el modelo en Lean y compara. Necesita el build de Lean de
+`mini-stf` ya hecho (`regenerar.sh`), que es el que baja y compila el modelo:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax" -v hax-elan:/root/.elan \
+  hax-lean bash /hax/mini-stf/oraculo.sh \
+  /hax/mini-stf-diferencial/salida/casos.txt \
+  /hax/mini-stf-diferencial/salida/python.txt
+```
+
+Los dos últimos salen con error si aparece una diferencia que no está entre
+las esperadas. El Python tarda unos veinte segundos y el modelo en Lean unos
+dos minutos; la primera vez el Python además baja leanSpec y sus
+dependencias. `salida/` no se versiona.
+
+### Qué dio
+
+Son 26.144 casos. Son más que las 16.009 transiciones de arriba porque acá
+entran todas las llamadas a la comparación, también las que los tests hacen
+para llegar a un estado y no suman en sus totales. Dos casos del límite del
+historial no se vuelcan, por tamaño.
+
+ethlambda contra el Python:
+
+| Casos | ethlambda | Python |
+|---:|---|---|
+| 16.089 | acepta | acepta, con la misma raíz del estado final |
+| 9.967 | rechaza | rechaza, con el motivo que corresponde |
+| 87 | acepta | llega al final con otro estado |
+| 1 | rechaza por el tope del historial | excepción al armar la lista |
+
+El modelo en Lean contra el Python:
+
+| Casos | Python | Modelo en Lean |
+|---:|---|---|
+| 16.048 | acepta | acepta, con el mismo estado |
+| 41 | acepta | acepta, con otro estado |
+| 8.482 | rechaza, sin hash de por medio | rechaza, con el error que corresponde |
+| 1.572 | rechaza por una raíz que no coincide | no tiene ese chequeo: no se compara |
+| 1 | excepción | no se compara |
+
+El modelo en Lean contra ethlambda da lo mismo que contra el Python en los
+16.048, y fuera de eso difiere en 128 casos, todos sobre estados que no
+cumplen las hipótesis del teorema que une `mini-stf` con el modelo
+(`MOD.transicion_modelo`).
+
+**En los estados alcanzables desde el génesis no hay ninguna diferencia entre
+los tres.** Todas las de abajo salen de `estados_mal_formados`, que rompe un
+invariante a propósito.
+
+### Las diferencias, una por una
+
+- **Los 41: el modelo en Lean no es fiel al Python.** Pasa cuando el estado
+  de entrada trae una raíz pendiente más de una vez. El Python arma un
+  diccionario de raíz a votos, así que la raíz queda una sola vez, con los
+  votos de su última aparición. El modelo arma una lista
+  (`unpackJustifications`) y no saca las repetidas: la raíz sale dos veces en
+  el estado final, las dos con los votos de la primera. ethlambda hace lo
+  mismo que el Python. Los 41 casos tienen todos una raíz pendiente repetida
+  en la entrada; es lo único que encontró esta comparación sobre el modelo.
+  No toca lo demostrado: el teorema ya pide que las raíces pendientes no se
+  repitan, y en un estado alcanzable no se repiten.
+- **Los 87: el empate de slots.** ethlambda acepta y el Python llega al final
+  con otro estado, así que la raíz que trae el bloque, que calculó ethlambda,
+  no le coincide. Es la diferencia que ya estaba documentada: cuando el slot
+  del checkpoint justificado no figura como justificado en la ventana, un voto
+  con ese mismo slot hace que ethlambda tome el checkpoint nuevo y la
+  especificación conserve el viejo. Son 87 también los casos en que el modelo
+  en Lean deja otro justificado que ethlambda.
+- **El tope del historial.** ethlambda rechaza el bloque antes de hacer crecer
+  el historial; en el Python salta una excepción al armar la lista, y el
+  modelo en Lean no tiene topes de tamaño.
+- **Los chequeos de hash.** El modelo en Lean no calcula ningún hash, así que
+  no tiene los dos rechazos que comparan una raíz, la del padre y la del
+  estado final. Ante un bloque así acepta, o rechaza más adelante por otra
+  cosa.
+
+### El ejemplo mínimo, con un solo comando
+
+La diferencia de los 41 se puede comprobar sin correr nada de lo anterior.
+[`raiz-repetida/reproducir.sh`](raiz-repetida/reproducir.sh) baja las dos
+especificaciones en sus commits y el compilador de Lean que fija el modelo, y
+corre el mismo ejemplo por las dos. No usa `mini-stf` ni ethlambda. Desde
+`tooling/hax-lean`:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD:/hax:ro" -v raiz-repetida:/spec \
+  ghcr.io/astral-sh/uv:python3.12-bookworm-slim \
+  bash /hax/mini-stf-diferencial/raiz-repetida/reproducir.sh
+```
+
+El repositorio se monta de sólo lectura; lo que baja y compila queda en el
+volumen `raiz-repetida`. El ejemplo es un validador, la misma raíz pendiente
+dos veces, los votos `[true, false]` y ninguna attestation: está en
+[`raiz-repetida/ejemplo.py`](raiz-repetida/ejemplo.py) para el Python y en
+[`raiz-repetida/Ejemplo.lean`](raiz-repetida/Ejemplo.lean) para el modelo, y
+cada uno llama a `process_attestations` de su lado. Da:
+
+```text
+  leanSpec en Python  (cce7955):  raices=1 votos=[false]
+  modelo en Lean      (ba72845):  raices=2 votos=[true, true]
+
+Reproducido: el Python junta la raiz repetida y el modelo en Lean no.
+```
+
+Sale con 0 si da eso y con 1 si da otra cosa. Corrido el 10 dic 2026 con el
+volumen vacío: 109 segundos, salida 0; la segunda vez, 2 segundos. Como
+control, el mismo ejemplo con la raíz una sola vez en el lado de Lean da
+`raices=1 votos=[false]` en los dos, y el script sale con 1.
+
+El Python de este ejemplo es leanSpec sin tocar los tipos: las claves son de
+52 bytes, como las declara. Lo único reemplazado es la biblioteca de firmas.
+
+### Lo que no es la especificación tal cual
+
+El Python se corre con dos adaptaciones, declaradas en
+[`python/correr_spec.py`](python/correr_spec.py):
+
+- **La biblioteca de firmas se reemplaza por un módulo vacío.** leanSpec la
+  importa al cargar sus tipos y compilarla pide Rust. La transición de estado
+  no verifica firmas y no la llama.
+- **Las claves de los validadores se leen de 32 bytes**, que es lo que usa
+  ethlambda en `35c074b`; leanSpec las declara de 52. La transición no mira
+  las claves: sólo entran en la raíz del estado. Con 32 bytes las raíces del
+  Python son las de ethlambda y se pueden comparar.
+
+El Python es leanSpec en el commit `cce7955`, del 30 jul 2026, que es la fecha
+del modelo en Lean. El repositorio de leanSpec se archivó el 29 nov 2026;
+entre una fecha y la otra la transición de estado no cambió.
+
+### Qué no dice
+
+- **No es una demostración.** Son 26.144 casos. Que el modelo en Lean es fiel
+  al Python sigue sin estar demostrado: ahora está probado sobre esos casos,
+  con una diferencia encontrada.
+- **Del modelo se compara lo que el modelo tiene.** El slot, el último header
+  sin sus dos raíces, los dos checkpoints, el historial, la ventana, las
+  raíces pendientes y los votos. Contra el Python, ethlambda se compara por
+  la raíz del estado entero.
+- **El oráculo es un programa nuestro.** `Oraculo.lean` no demuestra nada: lee
+  los casos, llama a `State.transition` del modelo y compara. Si lee mal un
+  campo, compara mal.
+- **No hay un control negativo armado.** Lo que hubo fue un error nuestro al
+  escribir los bits del Python, que hizo saltar los 16.089 casos aceptados.
+
 ## Archivos
 
 | Archivo | Qué es |
@@ -333,10 +521,16 @@ salen sólo con `COSTO_MAXIMO=1` adelante de `bash`.
 | `build.rs` | prende `hash_real` |
 | `correr.sh` | el comando de la comparación |
 | `medir.sh` | el comando de las mediciones de costo |
+| `python.sh` | corre los casos por la especificación en Python |
+| `python/correr_spec.py` | el programa que hace eso, y la comparación con ethlambda |
+| `raiz-repetida/reproducir.sh` | corre el ejemplo mínimo de la raíz pendiente repetida por el Python y por el modelo en Lean |
+| `raiz-repetida/ejemplo.py` | el ejemplo, para el Python |
+| `raiz-repetida/Ejemplo.lean` | el ejemplo, para el modelo en Lean |
 | `src/lib.rs` | incluye los fuentes de `../mini-stf/src` |
 | `src/puente.rs` | conversión entre los dos juegos de tipos, y el hash real |
 | `src/comparar.rs` | la comparación de una transición |
 | `src/generador.rs` | bloques, attestations y estados mal formados |
 | `src/azar.rs` | números al azar con semilla |
+| `src/volcar.rs` | escribe cada caso comparado en un archivo, si se lo piden |
 | `src/pruebas.rs` | los nueve tests |
 | `src/costo.rs` | las mediciones de costo |

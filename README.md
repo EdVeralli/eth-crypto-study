@@ -344,7 +344,13 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      formados, sin ninguna diferencia. Costó cinco líneas `cfg` en
      `src/tipos.rs`, y la traducción a Lean sale byte a byte igual. Desde el
      4 dic compara también la poda con raíces repetidas en el historial, que
-     estaba en la lista de la revisión y faltaba.
+     estaba en la lista de la revisión y faltaba. Desde el 10 dic los casos
+     de esa comparación (26.144, contando los que los tests usan para llegar
+     a un estado) se corren además por la especificación en Python y por el
+     modelo en Lean. En estados alcanzables los tres coinciden. Fuera de
+     ellos apareció una diferencia nueva: con una raíz pendiente repetida en
+     el estado, el modelo en Lean no hace lo que hace el Python. No responde
+     a la revisión: salió de validar el modelo antes de apoyarse más en él.
 
    - las tres primeras especificaciones funcionales (teoremas 28, 29 y 30,
      namespace `EX`): qué devuelven `slot_is_justifiable_after`,

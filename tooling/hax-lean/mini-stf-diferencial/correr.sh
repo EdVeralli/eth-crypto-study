@@ -15,6 +15,11 @@
 # el repo de ethlambda en 35c074b y sus dependencias. Esa primera compilacion
 # tarda unos diez minutos y ocupa varios GB; los volumenes hacen que las
 # siguientes tarden segundos.
+#
+# Con -e VOLCAR_CASOS=/hax/mini-stf-diferencial/salida/casos.txt deja cada caso
+# comparado en ese archivo, para correrlos despues por la especificacion en
+# Python (python.sh) y por el modelo en Lean (../mini-stf/oraculo.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
+mkdir -p salida
 cargo test --locked -- --nocapture

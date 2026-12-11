@@ -59,6 +59,16 @@ pub fn capturar<T, F: FnOnce() -> Result<T, String>>(f: F) -> (Salida, Option<T>
     }
 }
 
+/// El mensaje de un error sin sus numeros: alcanza para saber que error es.
+pub fn clase(m: &str) -> String {
+    let fin = m
+        .char_indices()
+        .find(|(i, c)| c.is_ascii_digit() || *c == ':' || m[*i..].starts_with("0x"))
+        .map(|(i, _)| i)
+        .unwrap_or(m.len());
+    m[..fin].trim().to_string()
+}
+
 /// Dos salidas coinciden si son la misma, o si las dos son panicos. De un
 /// panico no se compara el mensaje: lleva adentro el `Debug` del error de
 /// cada biblioteca de listas, que no tiene por que decir lo mismo.
@@ -99,5 +109,6 @@ pub fn comparar(pre: &State, bloque: &Block) -> (Salida, State) {
             "ESTADO FINAL DISTINTO (salida {s:?})\n  ethlambda: {suyo:?}\n  mini-stf:  {nuestro_final:?}\n  bloque: {bloque:?}\n  estado: {pre:?}"
         );
     }
+    crate::volcar::volcar(pre, bloque, &s, &suyo);
     (s, suyo)
 }

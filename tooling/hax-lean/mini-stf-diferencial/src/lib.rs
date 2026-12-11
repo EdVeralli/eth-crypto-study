@@ -26,6 +26,7 @@ pub mod azar;
 pub mod comparar;
 pub mod generador;
 pub mod puente;
+pub mod volcar;
 
 #[cfg(test)]
 mod costo;

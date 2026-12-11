@@ -277,8 +277,14 @@ a 61, más el 64, que cierra la última hipótesis y está en
   Quedan afuera la config, el contenido de los validadores, y las raíces y el
   proponente del último header.
 - Se compara aceptar contra rechazar, no el tipo de error.
-- El modelo es de terceros. Que sea fiel al leanSpec en Python no se prueba
-  acá.
+- El modelo es de terceros. Que sea fiel al leanSpec en Python no se
+  demuestra acá. Desde el 10 dic se los corre a los dos sobre los 26.144
+  casos de la comparación ejecutada, con leanSpec en `cce7955`: dejan el mismo
+  estado en 16.048 bloques aceptados y otro en 41, que traen una raíz
+  pendiente repetida en el estado de entrada. Ahí el modelo no hace lo que
+  hace el Python. No pasa en un estado alcanzable, y el teorema ya pide
+  raíces pendientes sin repetir. El detalle está en
+  [`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md).
 
 ### 5. Los tests no comparaban las dos implementaciones
 
@@ -370,7 +376,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Pedido | Estado |
 |---|---|
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
-| Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese |
+| Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese. Desde el 10 dic el Python también se ejecuta, fijado en `cce7955` |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
 | Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 25.753 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |

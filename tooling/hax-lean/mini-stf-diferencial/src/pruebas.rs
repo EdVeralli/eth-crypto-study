@@ -14,7 +14,7 @@ use ethlambda_types::{
 };
 
 use crate::azar::Azar;
-use crate::comparar::{capturar, coinciden, comparar, Salida};
+use crate::comparar::{capturar, clase, coinciden, comparar, Salida};
 use crate::generador::*;
 use crate::puente::*;
 
@@ -22,16 +22,6 @@ use crate::puente::*;
 /// mas semillas.
 fn factor() -> u64 {
     std::env::var("ARNES_CASOS").ok().and_then(|v| v.parse().ok()).unwrap_or(1)
-}
-
-/// El mensaje de un error sin sus numeros: alcanza para saber que error es.
-fn clase(m: &str) -> String {
-    let fin = m
-        .char_indices()
-        .find(|(i, c)| c.is_ascii_digit() || *c == ':' || m[*i..].starts_with("0x"))
-        .map(|(i, _)| i)
-        .unwrap_or(m.len());
-    m[..fin].trim().to_string()
 }
 
 #[derive(Default)]

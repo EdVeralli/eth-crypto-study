@@ -7,7 +7,9 @@ archivo de ethlambda que tradujo), [`mini-stf/`](mini-stf/) (el paquete de la ST
 completa, con trescientos veinte resultados demostrados encima; se entra por su
 [`PROPUESTA.md`](mini-stf/PROPUESTA.md)),
 [`mini-stf-diferencial/`](mini-stf-diferencial/) (la comparación ejecutada entre
-`mini-stf` y el crate real de ethlambda, y las mediciones de costo; no se traduce a Lean) y
+`mini-stf` y el crate real de ethlambda, las mediciones de costo y, desde el 10 dic 2026,
+los mismos casos corridos por la especificación en Python y por su modelo en Lean; no se
+traduce a Lean) y
 [`prueba-types/`](prueba-types/) (el crate chico con el que se probó si los tipos de
 una dependencia salen emitidos).
 

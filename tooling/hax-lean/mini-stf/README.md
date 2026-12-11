@@ -3691,5 +3691,75 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - El clon queda sin cambios en lo versionado.
    > - Un primer intento se corto a mitad del build y no dejo registro; se
    >   corrio de nuevo entero.
+   >
+   > Segunda nota del 10 dic 2026: **los casos de la comparacion, por la
+   > especificacion en Python y por el modelo en Lean**
+   >
+   > - No responde a la revision: salio de una pregunta de ethlambda sobre
+   >   que mas hacer con Lean. La idea: Lean se ejecuta, asi que el modelo
+   >   de `formal-leanSpec` puede correr los casos de la comparacion. Y
+   >   antes de apoyarse mas en ese modelo, correr tambien el Python del
+   >   que es traduccion.
+   > - `mini-stf-diferencial/src/volcar.rs`: con `VOLCAR_CASOS` cada caso
+   >   que pasa por `comparar` va a un archivo de texto. 26.144 casos (mas
+   >   que las 16.009 transiciones: entran tambien las llamadas que los
+   >   tests hacen para llegar a un estado). Dos no se vuelcan, por tamano.
+   > - `teoremas/Oraculo.lean`: un programa, sin teoremas. Lee los casos y
+   >   corre `State.transition` del modelo con `lake env lean --run`, sin
+   >   compilar un ejecutable: dos minutos. `oraculo.sh` lo llama. No entra
+   >   en `regenerar.sh` ni en `verificar.sh`.
+   > - El modelo corre sin hashes: no los calcula. Lo que parecia la traba
+   >   no lo fue.
+   > - `mini-stf-diferencial/python.sh` y `python/correr_spec.py`: leanSpec
+   >   en `cce7955` (30 jul 2026, la fecha del modelo). Otra imagen, con
+   >   Python 3.12 y `uv`.
+   > - Dos tropiezos con el Python. La biblioteca de firmas se baja de git
+   >   y pide Rust: se la reemplaza por un modulo vacio, la transicion no
+   >   la llama. Y las claves de validador son de 52 bytes en leanSpec y de
+   >   32 en ethlambda `35c074b`: con un `Validator` de 32 las raices del
+   >   estado dan iguales.
+   > - ethlambda contra el Python: 16.089 aceptados con la misma raiz del
+   >   estado, 9.967 rechazos con el mismo motivo, 87 distintos (el empate
+   >   de slots, en estados rotos a proposito) y 1 por el tope del
+   >   historial.
+   > - El modelo contra el Python: 16.048 aceptados con el mismo estado y
+   >   41 con otro.
+   > - HALLAZGO: esos 41 traen una raiz pendiente repetida en el estado de
+   >   entrada. El Python arma un dict y la deja una vez;
+   >   `unpackJustifications` del modelo arma una lista y la deja dos. El
+   >   modelo no es fiel al Python ahi. No pasa en un estado alcanzable, y
+   >   `MOD.transicion_modelo` ya pide raices sin repetir.
+   > - El modelo contra ethlambda: los mismos 16.048, y 128 distintos,
+   >   todos fuera de las hipotesis del teorema.
+   > - En estados alcanzables, ninguna diferencia entre los tres.
+   > - Un error mio sirvio de control: el Python escribia mal los bits
+   >   (iteraba el contenedor y no su `.data`) y saltaron los 16.089.
+   > - De paso: leanSpec se archivo el 29 nov 2026 y apunta a
+   >   `ethereum/EthLib`, en Lean 4. Al 10 dic no trae la transicion de
+   >   Lean Ethereum.
+   >
+   > Tercera nota del 10 dic 2026: **el ejemplo minimo de la raiz pendiente
+   > repetida, con un solo comando.** Para que la diferencia entre el modelo
+   > en Lean y el Python la pueda comprobar otro sin correr la comparacion.
+   >
+   > - `../mini-stf-diferencial/raiz-repetida/reproducir.sh` baja leanSpec
+   >   (`cce7955`), formal-leanSpec (`ba72845`) y el compilador que fija el
+   >   modelo (Lean 4.29.1), y corre el mismo ejemplo por los dos. No usa
+   >   `mini-stf` ni ethlambda. El repositorio se monta de solo lectura.
+   > - El ejemplo: un validador, la misma raiz pendiente dos veces, votos
+   >   `[true, false]`, ninguna attestation. El Python deja 1 raiz con
+   >   `[false]`; el modelo deja 2 con `[true, true]`.
+   > - Con el volumen vacio: 109 segundos, salida 0. La segunda vez, 2.
+   > - Control: con la raiz una sola vez del lado de Lean, los dos dan
+   >   `raices=1 votos=[false]` y el script sale con 1.
+   > - `python.sh` tiene ahora `SOLO_PREPARAR=1`, que deja listo el Python y
+   >   no corre los casos. Se volvio a correr entero: diferencias no
+   >   esperadas 0.
+   > - Se busco si estaba reportado: en los 76 issues y PRs de Nyx, en sus
+   >   ramas y documentos, y en los issues del Python. No esta. El modelo no
+   >   cambia desde el 30 jul 2026.
+   > - Otras traducciones del Python a Lean: no se encontro ninguna de
+   >   terceros. `lean4-client-proto`, tambien de Nyx y anterior, arma el
+   >   mapa de votos de la misma manera; no se ejecuto.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

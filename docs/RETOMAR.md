@@ -1,6 +1,6 @@
 # Retomar trabajo
 
-_Ultima actualizacion: 2026-12-04_
+_Ultima actualizacion: 2026-12-10_
 
 > **Estado al 4 dic 2026.** Las entradas de abajo llegan hasta el 22 oct y no se
 > reescribieron. Lo que vino despues (23 oct - 6 nov) es el paquete
@@ -10,6 +10,12 @@ _Ultima actualizacion: 2026-12-04_
 > queda esta en el pendiente 10 del `README.md` de la raiz y, punto por punto, en
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
+>
+> El 10 dic 2026 se agrego algo que no responde a la revision: los casos de la
+> comparacion ejecutada (`tooling/hax-lean/mini-stf-diferencial/`) corren tambien
+> por leanSpec en Python y por el modelo en Lean de `formal-leanSpec`. En estados
+> alcanzables coinciden los tres. El modelo en Lean no es fiel al Python cuando el
+> estado trae una raiz pendiente repetida. Esta en el `README.md` de esa carpeta.
 >
 > El 15 nov el paquete se amplio: ese dia quedo con veintidos resultados demostrados y cubre
 > las siete proposiciones de transicion de estado del catalogo de `formal-leanSpec`

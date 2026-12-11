@@ -30,6 +30,7 @@ build/
 # verificamos moviendolo de lado y rearmandolo desde cero el 5 nov 2026.
 tooling/hax-lean/*/proofs/
 tooling/hax-lean/*/target/
+tooling/hax-lean/*/salida/
 
 # Los Cargo.lock SI van versionados, desde el 11 nov 2026. Fijan las versiones
 # de las dependencias del crate, que es la misma preocupacion por la que el

@@ -126,6 +126,18 @@ un cambio en esos fuentes hay que correrlo también ahí. Tiene además las
 mediciones de costo contra ethlambda (`medir.sh`, 29 nov 2026): si un cambio
 toca un loop de `mini-stf`, hay que volver a medir.
 
+Desde el 10 dic 2026 los casos de esa comparación se pueden correr también
+por la especificación: con `VOLCAR_CASOS` la comparación los deja en un
+archivo, `mini-stf-diferencial/python.sh` los corre por leanSpec en Python
+(commit `cce7955`, en otra imagen de Docker) y `mini-stf/oraculo.sh` por el
+modelo en Lean (`teoremas/Oraculo.lean`, que es un programa y no entra en
+`regenerar.sh` ni en `verificar.sh`). Los comandos y lo que dio están en el
+`README.md` de `mini-stf-diferencial`. Si cambia el formato de `volcar.rs`,
+cambian los dos lectores. Encontró que el modelo de `formal-leanSpec` no es
+fiel al Python cuando el estado trae una raíz pendiente repetida; no pasa en
+un estado alcanzable. `mini-stf-diferencial/raiz-repetida/reproducir.sh` lo
+muestra con un ejemplo mínimo y un solo comando, sin usar `mini-stf`.
+
 `verificar.sh` (2 dic 2026) junta `cargo test` y `regenerar.sh` en un solo
 comando. No hay CI para este paquete, a propósito: es un producto mínimo y
 una CI no agrega nada a lo demostrado.

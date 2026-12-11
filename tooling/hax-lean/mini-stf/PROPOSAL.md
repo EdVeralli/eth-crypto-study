@@ -439,21 +439,23 @@ Everything, with line counts as shipped.
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
 | `regenerar.sh` | 81 | ours — extract, restore, add the model of the spec, build, check the trust base. |
 | `verificar.sh` | 25 | ours — a single operation: the Rust tests and `regenerar.sh`. |
+| `oraculo.sh` | 26 | ours — runs `teoremas/Oraculo.lean` on a file of cases. Neither of the two above calls it. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
 | `teoremas/ProofObligations.lean` | 25753 | ours — the theorems. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `teoremas/Oraculo.lean` | 462 | ours — a program, not theorems: it runs the cases of the executed comparison through the Lean model of the spec and compares. It is not part of the build or of the axiom check. |
 | `axiomas.txt` | 4047 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3695 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3765 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
-| `../mini-stf-diferencial/` | 1513 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: eight Rust files, with its own `README.md`. It is not translated to Lean. |
+| `../mini-stf-diferencial/` | 1750 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 
@@ -697,6 +699,22 @@ exactly the same thing and the figures above are the ones it prints. The
 detail, and what this comparison does not say, is in
 [`../mini-stf-diferencial/README.md`](../mini-stf-diferencial/README.md) and
 under **Honest limits**.
+
+**The same cases, through the spec.** Since 10 Dec the cases of this
+comparison are also run through the Python spec (leanSpec at `cce7955`) and
+through the Lean model in `formal-leanSpec`, the one the bridge uses. There
+are 26,144 cases. Against the Python, ethlambda accepts 16,089 blocks with the
+same final state root and rejects 9,967 for the same reason; they differ in
+87, all on states with an invariant broken on purpose, because of the slot tie
+already described in this document. Against the Python, the Lean model leaves
+the same state in 16,048 accepted blocks and a different one in 41.
+
+Those 41 are a finding about the model, not about your code: with a pending
+root repeated in the input state, the Python keeps it once and the model
+twice. ethlambda does what the Python does. It does not happen in a reachable
+state and does not touch what is proved, which already asks for pending roots
+with no repeats. It is a test on those cases, not a proof. How to run it and
+the detail of each difference are in the comparison's `README.md`.
 
 ## What you get
 
@@ -4059,9 +4077,11 @@ for the whole transition, what the crate accepts is a transition of the spec.
 functions look at, they are not an equality of whole states: the config, the
 contents of the validators, and the roots and the proposer of the latest
 header are left out. The model is the one in `formal-leanSpec`: that it is
-faithful to the Python leanSpec is not proved here. And the error the model
-rejects with is not compared with the crate's: they are different types, and
-the model's does not carry the index.
+faithful to the Python leanSpec is not proved here. The two were run on the
+cases of the executed comparison and they agree, except when the input state
+carries a repeated pending root. And the error the model rejects with is not
+compared with the crate's: they are different types, and the model's does not
+carry the index.
 
 ### On a reachable state there is no slot tie
 
@@ -5110,9 +5130,11 @@ does not have the limit of the history. That is why for the whole transition
 what is proved goes one way: what the code accepts, the model accepts, and it
 leaves the corresponding state. Both directions are there only for
 `process_attestations`. The model is a third party's and is pinned to a
-commit; that it is faithful to the Python leanSpec is not proved here. It
-holds with a 64-bit `usize` and with the block's targets at slots below
-`2^62`.
+commit; that it is faithful to the Python leanSpec is not proved here. Run on
+26,144 cases, the two leave the same state except in 41, which carry a
+repeated pending root in the input state: there the model does not do what the
+Python does. It does not happen in a reachable state. It holds with a 64-bit
+`usize` and with the block's targets at slots below `2^62`.
 
 **The hash is not SSZ, and in Lean it is not defined.** In Rust,
 `hash_tree_root` here is a hand-written polynomial hash: it mixes the fields
