@@ -13,6 +13,78 @@ traduce a Lean) y
 [`prueba-types/`](prueba-types/) (el crate chico con el que se probó si los tipos de
 una dependencia salen emitidos).
 
+## Todo, con un solo comando
+
+Para comprobar lo que se entrega de `mini-stf` sin pasos a mano. Hace falta
+Docker y red; nada más.
+
+```bash
+git clone https://github.com/EdVeralli/eth-crypto-study.git
+```
+
+```bash
+cd eth-crypto-study/tooling/hax-lean
+```
+
+```bash
+bash ejecutar-todo.sh
+```
+
+Corre siete pasos en orden y termina con un resumen y un solo código de
+salida: 0 si todos dieron bien, 1 si alguno falló o no se pudo correr.
+
+| Paso | Qué comprueba | Desde cero |
+|---|---|---|
+| `imagen` | arma la imagen del `Dockerfile`, si no está | unos 8 min |
+| `verificar` | los tests de Rust, la traducción a Lean, el build de Lean y el chequeo de axiomas (`mini-stf/verificar.sh`) | 29 min |
+| `diferencial` | `mini-stf` contra el crate de ethlambda, sobre las mismas entradas (`mini-stf-diferencial/correr.sh`) | 11 min |
+| `python` | esos mismos casos, por la especificación en Python | 33 s |
+| `modelo` | esos mismos casos, por el modelo en Lean de la especificación | 3 min |
+| `ejemplo` | el ejemplo mínimo de la raíz pendiente repetida | 2 min |
+| `copia` | los siete archivos copiados de ethlambda siguen siendo los mismos (`mini-stf/chequear-copia.sh`) | 6 s |
+
+Lo que tiene que salir al final:
+
+```text
+=== resumen ===
+imagen       ok        la imagen hax-lean ya esta  [0 min 0 s]
+verificar    ok        20 tests; 1759 jobs; 320 resultados, 16 axiomas  [29 min 4 s]
+diferencial  ok        29 passed; 0 failed; 6 ignored  [11 min 12 s]
+python       ok        diferencias no esperadas: 0  [0 min 33 s]
+modelo       ok        contra ethlambda, diferencias no esperadas: 0; contra el Python, diferencias: 0  [2 min 42 s]
+ejemplo      ok        Reproducido: el Python junta la raiz repetida y el modelo en Lean no.  [1 min 56 s]
+copia        ok        los siete estan iguales o revisados  [0 min 6 s]
+TODO BIEN
+```
+
+Cosas que conviene saber:
+
+- **No agrega ningún chequeo.** Cada paso es un comando que ya existía y está
+  documentado en su README. El script los corre en orden y mira el código de
+  salida de cada uno.
+- **La salida completa de cada paso** queda en `salida/<paso>.log`, y el
+  resumen en `salida/resumen.txt`. Mientras corre casi no muestra nada: para
+  seguir un paso largo, `tail -f salida/verificar.log` desde otra terminal.
+- **Si un paso falla**, los que dependen de él no se corren y figuran como
+  `SALTEADO`; los demás se corren igual.
+- **Se pueden pedir sólo algunos**: `bash ejecutar-todo.sh verificar copia`.
+- **Si Docker pide `sudo`**: `DOCKER="sudo docker" bash ejecutar-todo.sh`.
+- **Disco**: unos 17 GB en volúmenes de Docker, 5,4 GB de imagen y 8 GB en la
+  carpeta del clon, casi todo la Mathlib ya compilada que baja `lake`.
+- **Las mediciones de costo** (`mini-stf-diferencial/medir.sh`) no entran: dan
+  tiempos, no un sí o un no.
+
+Corrido el 11 dic 2026 sobre un clon limpio del repositorio y con volúmenes
+de Docker nuevos: los siete pasos en `ok`, salida 0, 45 minutos y medio con la
+imagen ya armada. La imagen se había reconstruido desde cero el día anterior.
+Con Docker fallando a propósito sale con 1 y marca como `SALTEADO` lo que
+depende de lo que falló.
+
+Lo que no está probado: otra máquina. El contenedor es `linux/amd64`; en otra
+arquitectura corre emulado y no sabemos cuánto tarda. Y en Linux los archivos
+que el contenedor deja en el clon (`proofs/`, `target/`, `salida/`) quedan a
+nombre de `root`.
+
 ## Por qué Docker y no la Mac directamente
 
 hax publica binarios precompilados de Charon y Aeneas sólo para tres

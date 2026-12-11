@@ -151,6 +151,15 @@ que rehacer ese archivo y volver a correr `verificar.sh`. Aparte,
 `verificar.sh`. Si avisa de un cambio, hay que mirarlo antes de anotarlo como
 revisado.
 
+`tooling/hax-lean/ejecutar-todo.sh` (11 dic 2026) es lo que se le da a
+ethlambda para ejecutar: un solo comando, afuera del contenedor, que arma la
+imagen si falta y corre en orden `verificar.sh`, la comparación contra el
+crate, los casos por la especificación (Python y modelo en Lean), el ejemplo
+mínimo y `chequear-copia.sh`. No agrega chequeos: mira el código de salida de
+cada paso. Si se suma una comprobación nueva al paquete, se suma ahí como
+paso, con su renglón en el resumen y en la tabla del `README.md` de
+`tooling/hax-lean`.
+
 Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
 tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29
 nov 2026). Es a propósito, para que ningún teorema dependa de qué hash es, y

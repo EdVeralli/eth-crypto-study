@@ -421,6 +421,25 @@ eighteen tests, `Build completed successfully (1759 jobs).`, the axiom check
 at `ok` with 277 results, and exit 0. With a Rust test broken on purpose, the
 command exits with an error and does not get to build Lean.
 
+Since 11 Dec there is also a command that runs outside the container and
+puts that operation together with everything else that is delivered. It builds
+the image if it is missing, runs `verificar.sh`, the comparison against your
+crate, the same cases through the spec in Python and through its Lean model,
+the minimal example of the duplicate pending root, and the check of the seven
+copied files. From `tooling/hax-lean`:
+
+```bash
+bash ejecutar-todo.sh
+```
+
+It needs Docker and the network, nothing else. It ends with one line per step
+and a single exit code: 0 if all seven passed. It adds no check: each step is
+a command that was already there, and the script looks at its exit code. Run
+on a clean clone and with fresh Docker volumes: all seven at `ok`, exit 0, 45
+and a half minutes with the image already built. It is still not a CI: it
+does not run by itself, whoever wants to check runs it. The steps, the times
+and the disk it needs are in [`../README.md`](../README.md).
+
 ### The comparison against your crate
 
 It is a separate command, because it needs network and far more disk. From
@@ -477,11 +496,12 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3805 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3837 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
 | `../mini-stf-diferencial/` | 1750 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command, and the report of that comparison in `INFORME_MODELO_LEAN.md`. |
+| `../ejecutar-todo.sh` | 196 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
 
 The two files marked **required** are not optional extras; see **Run it**.
 

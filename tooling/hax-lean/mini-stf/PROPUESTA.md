@@ -427,6 +427,25 @@ tests, `Build completed successfully (1759 jobs).`, el chequeo de axiomas en
 `ok` con 277 resultados, y salida 0. Con un test de Rust roto a propósito, el
 comando sale con error y no llega a compilar Lean.
 
+Desde el 11 dic hay además un comando que se corre afuera del contenedor y
+junta esa operación con todo lo demás que se entrega. Arma la imagen si no
+está, corre `verificar.sh`, la comparación contra su crate, los mismos casos
+por la especificación en Python y por su modelo en Lean, el ejemplo mínimo de
+la raíz pendiente repetida y el chequeo de los siete archivos copiados. Desde
+`tooling/hax-lean`:
+
+```bash
+bash ejecutar-todo.sh
+```
+
+Pide Docker y red, nada más. Termina con un renglón por paso y un solo código
+de salida: 0 si los siete dieron bien. No agrega ningún chequeo: cada paso es
+un comando que ya estaba, y el script mira su código de salida. Corrido sobre
+un clon limpio y con volúmenes de Docker nuevos: los siete en `ok`, salida 0,
+45 minutos y medio con la imagen ya armada. Sigue sin ser una CI: no corre
+solo, lo corre quien quiera comprobarlo. Los pasos, los tiempos y el disco que
+pide están en [`../README.md`](../README.md).
+
 ### La comparación contra su crate
 
 Es un comando aparte, porque necesita red y mucho más disco. Desde
@@ -483,11 +502,12 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 374 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3805 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3837 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
 | `../mini-stf-diferencial/` | 1750 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: nueve archivos de Rust, con su propio `README.md`. No se traduce a Lean. Aparte, un programa en Python de 374 líneas que corre los mismos casos por leanSpec, y en `raiz-repetida/` un ejemplo mínimo de la diferencia con el modelo en Lean, que se corre con un comando, y el informe de esa comparación en `INFORME_MODELO_LEAN.md`. |
+| `../ejecutar-todo.sh` | 196 | nuestro, y fuera de este crate — un solo comando, afuera del contenedor, que corre todo lo de arriba en orden y arma el resumen. No agrega chequeos. |
 
 Los dos archivos marcados **imprescindible** no son extras opcionales; ver
 **Cómo correrlo**.

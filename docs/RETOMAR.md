@@ -1,6 +1,6 @@
 # Retomar trabajo
 
-_Ultima actualizacion: 2026-12-10_
+_Ultima actualizacion: 2026-12-11_
 
 > **Estado al 4 dic 2026.** Las entradas de abajo llegan hasta el 22 oct y no se
 > reescribieron. Lo que vino despues (23 oct - 6 nov) es el paquete
@@ -10,6 +10,10 @@ _Ultima actualizacion: 2026-12-10_
 > queda esta en el pendiente 10 del `README.md` de la raiz y, punto por punto, en
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
+>
+> El 11 dic 2026: todo lo que se entrega de `mini-stf` se comprueba con un solo
+> comando, `bash ejecutar-todo.sh` en `tooling/hax-lean`. Esta en el `README.md`
+> de esa carpeta.
 >
 > El 10 dic 2026 se agrego algo que no responde a la revision: los casos de la
 > comparacion ejecutada (`tooling/hax-lean/mini-stf-diferencial/`) corren tambien

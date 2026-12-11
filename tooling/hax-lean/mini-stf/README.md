@@ -3801,5 +3801,37 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - No entra en `verificar.sh`: necesita red y depende de lo que haga
    >   ethlambda en su rama.
    > - De la lista de mantenimiento queda partir `ProofObligations.lean`.
+   >
+   > Nota del 11 dic 2026: **un solo comando para comprobar todo lo que se
+   > entrega.** ethlambda pidio algo automatizado que pudieran ejecutar. Hasta
+   > aca cada comprobacion era un comando de Docker distinto, con sus
+   > volumenes, y la imagen habia que armarla antes.
+   >
+   > - `../ejecutar-todo.sh`, afuera del contenedor. Siete pasos en orden:
+   >   `imagen`, `verificar`, `diferencial`, `python`, `modelo`, `ejemplo`,
+   >   `copia`. Pide Docker y red. No agrega chequeos: cada paso es un comando
+   >   que ya estaba y el script mira su codigo de salida. La salida de cada
+   >   paso va a `salida/<paso>.log` y el resumen a `salida/resumen.txt`.
+   > - Si un paso falla, los que dependen de el quedan `SALTEADO` y los demas
+   >   se corren. Sale con 0 solo si todos dieron bien; con 2 si se pide un
+   >   paso que no existe.
+   > - En el arbol de trabajo, con todo ya bajado: siete en `ok`, salida 0,
+   >   unos siete minutos.
+   > - Con Docker fallando a proposito (`DOCKER=false`): `imagen` y `ejemplo`
+   >   en `FALLO`, los otros cinco `SALTEADO`, salida 1.
+   > - Desde cero, sobre un clon limpio de `9d978ef` y con volumenes nuevos
+   >   (`VOLUMENES=cero-`): siete en `ok`, salida 0. `verificar` 29 min 4 s
+   >   (20 tests, 1759 jobs, 320 resultados, 16 axiomas); `diferencial` 11
+   >   min 12 s (29 passed, 6 ignored); `python` 33 s; `modelo` 2 min 42 s;
+   >   `ejemplo` 1 min 56 s; `copia` 6 s. En total 45 minutos y medio. El
+   >   clon queda sin cambios en lo versionado.
+   > - Esa corrida uso la imagen que ya estaba. La imagen se habia
+   >   reconstruido desde cero el dia anterior, en unos ocho minutos.
+   > - Disco de la corrida desde cero: 16,7 GB en volumenes de Docker, 5,4 GB
+   >   de imagen, 8,2 GB en el clon (7,8 son `proofs/`, casi todo Mathlib).
+   > - Para hacerle lugar hubo que vaciar la cache de construccion de Docker.
+   > - No probado: otra maquina. En Linux lo que el contenedor escribe en el
+   >   clon queda a nombre de root.
+   > - Sigue sin haber CI. Esto es lo que una CI correria.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

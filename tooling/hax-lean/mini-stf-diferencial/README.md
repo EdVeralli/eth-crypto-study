@@ -35,6 +35,10 @@ comparación pide igualdad, no parecido:
 
 ## Cómo correrlo
 
+Para correr esto junto con todo lo demás, sin armar nada a mano, está
+`bash ejecutar-todo.sh` en `tooling/hax-lean` (ver
+[`../README.md`](../README.md)). Lo que sigue es cada comando por separado.
+
 Desde `tooling/hax-lean`, con la imagen `hax-lean` ya armada (ver
 [`../README.md`](../README.md)):
 

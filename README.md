@@ -331,7 +331,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      producto mínimo. Desde el 10 dic la imagen base de Docker va fijada por
      digest, `regenerar.sh` chequea los binarios de Charon y Aeneas, y
      `chequear-copia.sh` compara los siete archivos copiados contra
-     ethlambda;
+     ethlambda. Y desde el 11 dic todo eso, más la comparación contra el
+     crate y contra la especificación, se corre con un solo comando desde
+     afuera del contenedor: `bash ejecutar-todo.sh` en `tooling/hax-lean`;
    - cinco tests por caminos que ninguno ejercitaba (con esos eran 18;
      desde el 3 dic son 19);
    - los textos de la propuesta: "copia adaptada" en vez de "no es una

@@ -212,6 +212,13 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   build de 1759 jobs, 311 resultados, 16 axiomas, salida 0. Y el 10 dic,
   con el commit `b17bde9`, que ya trae el teorema 69: 20 tests, build de
   1759 jobs, 320 resultados, 16 axiomas, salida 0.
+- `../ejecutar-todo.sh` (11 dic): un comando que se corre afuera del
+  contenedor y no pide más que Docker y red. Arma la imagen si no está,
+  corre `verificar.sh` y después las demás comprobaciones que se entregan (la
+  comparación contra su crate, los mismos casos por la especificación y el
+  chequeo de los archivos copiados), y sale con 0 sólo si todas dieron bien.
+  No agrega chequeos. Probado sobre un clon limpio y con volúmenes de Docker
+  nuevos: siete pasos en `ok`, salida 0, 45 minutos y medio.
 
 **Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
 mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.
@@ -380,7 +387,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Hecho.** La imagen base va por digest en el `Dockerfile`. Los binarios de Charon y de Aeneas tienen su SHA-256 en `herramientas-esperadas.txt`, y `regenerar.sh` corta si no son esos. El 10 dic la imagen se reconstruyó desde cero y `verificar.sh` pasa con ella. No quedan fijados los paquetes de `apt` ni las versiones de Rust estable y de `elan` que se instalan al construir. Sin hash propio quedan los instaladores de `rustup` y de `elan` y el compilador de Lean, que va fijado por versión en `lean-toolchain` |
 | Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 25.753 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
-| Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
+| Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`), y desde el 11 dic `../ejecutar-todo.sh` la corre junto con las demás comprobaciones, desde afuera del contenedor y sin pasos a mano; la CI no. Ver el punto 3 |
 
 ## El orden de trabajo que recomendaba la revisión
 
