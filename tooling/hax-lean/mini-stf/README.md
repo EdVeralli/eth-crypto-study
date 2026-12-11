@@ -3859,5 +3859,29 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   `ok` y salida 0. La corrida completa de afuera no se repitio.
    > - No se metio adentro lo que se baja de terceros: daria unos 30 GB.
    > - No esta publicada en ningun registro. No probada en otra maquina.
+   >
+   > Tercera nota del 11 dic 2026: **el comando cuenta lo que hace.** El
+   > autor corrio la imagen desde un clon nuevo (siete en `ok`, 27 minutos
+   > y medio) y objeto que no se veia nada: no servia para mostrarlo andar.
+   >
+   > - `ejecutar-todo.sh` dice al empezar cuantos pasos son; antes de cada
+   >   paso, que hace, para que y cuanto tarda (`explicar`); mientras corre
+   >   muestra lo principal de su salida (`mostrar`): titulos de etapa,
+   >   tests uno por uno, avance del build, tablas de resultados, y de lo
+   >   repetitivo un renglon cada tanto. Cada dos minutos avisa que sigue
+   >   (`latido`). `VERBOSO=1` muestra todo sin filtrar.
+   > - No cambia que se chequea: el codigo de salida de cada paso se toma
+   >   igual, ahora de `PIPESTATUS`, y el log entero sigue en `salida/`.
+   > - Afuera, `imagen copia python`: `ok`, salida 0.
+   > - La imagen rearmada y corrida entera, sin volumenes: siete en `ok`,
+   >   salida 0, 376 renglones en pantalla. `verificar` 13 min 14 s;
+   >   `diferencial` 8 min 1 s; `python` 23 s; `modelo` 2 min 32 s;
+   >   `ejemplo` 1 min 16 s; `copia` 5 s.
+   > - El tramo mas largo sin novedades: compilar `ProofObligations`, 368 s.
+   > - Con Docker fallando a proposito: `FALLO`, `SALTEADO`, salida 1. Ahi
+   >   aparecio que `latido` dejaba vivo su `sleep` y demoraba a quien leia
+   >   de un pipe; ahora se lo lleva al cortarlo. `VERBOSO=1` con `copia`:
+   >   muestra todo. Despues de ese arreglo la imagen se rearmo y se corrio
+   >   solo con `copia`; la corrida entera es la de antes del arreglo.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

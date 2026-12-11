@@ -63,8 +63,16 @@ Cosas que conviene saber:
   documentado en su README. El script los corre en orden y mira el código de
   salida de cada uno.
 - **La salida completa de cada paso** queda en `salida/<paso>.log`, y el
-  resumen en `salida/resumen.txt`. Mientras corre casi no muestra nada: para
-  seguir un paso largo, `tail -f salida/verificar.log` desde otra terminal.
+  resumen en `salida/resumen.txt`.
+- **Va contando lo que hace.** Antes de cada paso dice qué hace, para qué
+  sirve y cuánto tarda. Mientras corre muestra lo principal: los títulos de
+  cada etapa, los tests uno por uno, el avance de la compilación y las
+  tablas de resultados; de lo repetitivo, un renglón cada tanto. Cada dos
+  minutos avisa que sigue corriendo. El tramo más largo sin novedades es la
+  compilación del archivo de teoremas, de 6 a 10 minutos.
+- **Para verlo todo, sin filtrar**: `VERBOSO=1 bash ejecutar-todo.sh`. Con la
+  imagen: `docker run --rm -e VERBOSO=1 --platform linux/amd64 mini-stf-todo`.
+  Son decenas de miles de renglones.
 - **Si un paso falla**, los que dependen de él no se corren y figuran como
   `SALTEADO`; los demás se corren igual.
 - **Se pueden pedir sólo algunos**: `bash ejecutar-todo.sh verificar copia`.
