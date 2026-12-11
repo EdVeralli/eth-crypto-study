@@ -142,6 +142,15 @@ muestra con un ejemplo mínimo y un solo comando, sin usar `mini-stf`.
 comando. No hay CI para este paquete, a propósito: es un producto mínimo y
 una CI no agrega nada a lo demostrado.
 
+Desde el 10 dic 2026 la imagen base del `Dockerfile` va por digest, y
+`regenerar.sh` corta si los binarios de Charon y Aeneas no son los de
+`herramientas-esperadas.txt`: si se sube la versión de hax o la imagen, hay
+que rehacer ese archivo y volver a correr `verificar.sh`. Aparte,
+`chequear-copia.sh` compara los siete archivos copiados de ethlambda contra
+`35c074b` y contra `main` (`copia-esperada.txt`); necesita red y no entra en
+`verificar.sh`. Si avisa de un cambio, hay que mirarlo antes de anotarlo como
+revisado.
+
 Del lado de Lean el hash no está definido: `regenerar.sh` lo extrae con un
 tercer `--opaque` y `supuestos/FunsExternal.lean` lo declara con `opaque` (29
 nov 2026). Es a propósito, para que ningún teorema dependa de qué hash es, y

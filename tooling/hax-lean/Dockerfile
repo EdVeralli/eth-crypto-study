@@ -7,7 +7,15 @@
 # Construir:  docker build --platform linux/amd64 -t hax-lean .
 # Usar:       ver README.md
 
-FROM --platform=linux/amd64 ubuntu:24.04
+# La imagen base va por digest, no por etiqueta: `ubuntu:24.04` se mueve cada
+# pocas semanas. Este digest es el de `noble-20261110`, la que tenia la
+# etiqueta el 12 nov 2026, cuando se construyo la imagen con la que esta
+# medido y demostrado todo. Docker usa el digest; la etiqueta queda escrita
+# para que se lea que version es.
+#
+# Para subirla: `docker pull ubuntu:24.04`, copiar el digest que muestra,
+# reconstruir, y volver a correr `verificar.sh` antes de tocar nada mas.
+FROM --platform=linux/amd64 ubuntu:24.04@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

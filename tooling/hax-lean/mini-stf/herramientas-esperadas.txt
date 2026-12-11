@@ -1,0 +1,8 @@
+# Los binarios de Charon y Aeneas que baja hax 0.4.2, para linux-x86_64.
+# regenerar.sh corta si los que hay no son estos. Las rutas son relativas a
+# ~/.cache/hax/tools. Aeneas trae su propia copia de Charon: es la misma.
+60ac6a5c4bf9151f0d6db961009268b91ea445e3a5c93bdb8dbfe5b48da36ebc  charon/nightly-2026.09.02/charon
+1197ae18c6b5231ccd5bc2cfa91cb763c3bb69e83f2e4b8b310627488f0cb571  charon/nightly-2026.09.02/charon-driver
+a3e9ad3ac06ea50c1b66862ed8434ec431baf1b77498fa93871d073263a32044  aeneas/build-183e4f0/aeneas
+60ac6a5c4bf9151f0d6db961009268b91ea445e3a5c93bdb8dbfe5b48da36ebc  aeneas/build-183e4f0/charon
+1197ae18c6b5231ccd5bc2cfa91cb763c3bb69e83f2e4b8b310627488f0cb571  aeneas/build-183e4f0/charon-driver

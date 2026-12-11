@@ -3764,5 +3764,42 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - `../mini-stf-diferencial/INFORME_MODELO_LEAN.md`: el informe de esta
    >   comparacion para ethlambda, en un solo documento. Resume el README
    >   de esa carpeta; no agrega resultados.
+   >
+   > Cuarta nota del 10 dic 2026: **lo de mantenimiento que pedia la revision
+   > y faltaba: el digest de Docker, los hashes de las herramientas y el
+   > chequeo automatico de los siete archivos copiados.** Antes, `verificar.sh`
+   > sobre el arbol de trabajo, que no se habia vuelto a correr desde que
+   > `teoremas/` tiene `Oraculo.lean`: salida 0, 20 tests, 1758 jobs, 320
+   > resultados, 16 axiomas.
+   >
+   > - `Dockerfile`: `FROM ubuntu:24.04@sha256:73b99939...`. Es
+   >   `noble-20261110`. Se identifico comparando la primera capa de la
+   >   imagen `hax-lean` (construida el 12 nov) contra las versiones
+   >   fechadas de Ubuntu: la etiqueta `24.04` ya se movio dos veces desde
+   >   entonces.
+   > - `herramientas-esperadas.txt`: SHA-256 de `charon`, `charon-driver` y
+   >   `aeneas`, y de la copia de Charon que trae Aeneas. `regenerar.sh`,
+   >   paso 1b, corta si no son esos; con `--strict`, tambien si un renglon
+   >   esta mal escrito. Probado aparte: bien 0; un hash alterado, un
+   >   archivo que falta y un renglon mal formado, 1 los tres.
+   > - Reconstruccion desde cero con la base fijada, bajo otro nombre de
+   >   imagen: construye. Trae Rust 1.100.1 y elan 4.5.0 (la original, 1.100.0
+   >   y 4.2.4): eso no esta fijado. `verificar.sh` con esa imagen y sin el
+   >   volumen de hax, o sea con el Charon y el Aeneas bajados hoy: salida 0,
+   >   el paso 1b pasa, 1758 jobs, 320 resultados, 16 axiomas. El build de
+   >   Lean no recompilo nada: la extraccion salio igual. No es un build de
+   >   Lean desde cero con la imagen nueva; ese se hizo el mismo dia sobre
+   >   el clon limpio, con la imagen original.
+   > - `chequear-copia.sh` + `copia-esperada.txt`: baja los siete archivos de
+   >   ethlambda en `35c074b` y en `main`, y sale con 0 solo si cada uno esta
+   >   igual o tiene un cambio anotado como revisado. Contra `main` en
+   >   `1ef0c62`: seis iguales. `primitives.rs` cambio otra vez desde el 27
+   >   nov (los tres escritores en hexadecimal de `H256`, y un test); la
+   >   definicion de `H256` es la misma. Tres controles: sin las lineas
+   >   `revisado` sale con 1, con un hash fijado alterado sale con 1, con
+   >   una rama que no existe sale con 2.
+   > - No entra en `verificar.sh`: necesita red y depende de lo que haga
+   >   ethlambda en su rama.
+   > - De la lista de mantenimiento queda partir `ProofObligations.lean`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

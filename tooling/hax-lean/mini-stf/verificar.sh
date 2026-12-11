@@ -16,7 +16,8 @@ echo "=== A. tests de Rust ==="
 cargo test
 
 echo "=== B. extraccion, build de Lean y chequeo de axiomas ==="
-# `regenerar.sh` corta si la extraccion falla, si `lake build` falla, si el
+# `regenerar.sh` corta si la extraccion falla, si Charon o Aeneas no son los
+# binarios de herramientas-esperadas.txt, si `lake build` falla, si el
 # modelo de la especificacion no es el del commit fijado, o si la base de
 # confianza no es la de axiomas-esperados.txt (un axioma nuevo, un resultado
 # que cambia de que depende, uno que falta o sobra, o un `sorryAx`).

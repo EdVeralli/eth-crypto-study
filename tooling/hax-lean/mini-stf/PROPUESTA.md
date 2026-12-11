@@ -169,9 +169,31 @@ Si los dos hashes de `lib.rs` o de `justified_slots_ops.rs` difieren, toda cifra
 de abajo está vieja y el diff hay que rehacerlo. Si difiere uno de los de tipos,
 hay que mirar si cambió una definición que `src/tipos.rs` copia.
 
+Desde el 10 dic 2026 ese chequeo es un script, `chequear-copia.sh`. Baja los
+siete archivos en `35c074b` y en `main`, los compara contra los hashes
+completos de `copia-esperada.txt`, y sale con 0 sólo si cada uno está igual o
+tiene un cambio ya revisado y anotado ahí. Corrido el 10 dic contra `main` en
+`1ef0c62`: los mismos seis iguales. `primitives.rs` volvió a cambiar desde el
+27 nov — `H256` se escribe en hexadecimal sin un `String` intermedio, con un
+test nuevo — y la definición de `H256` sigue siendo la misma. No entra en
+`verificar.sh`: depende de la red y de lo que pase en `main`.
+
 Cadena de herramientas: `cargo-hax 0.4.2`, `charon nightly-2026.09.02`,
 `aeneas build-183e4f0`, y `elan` para Lean. Corrimos todo en x86-64 Linux; la
 cadena de herramientas no soporta macOS Intel, así que usamos un contenedor `linux/amd64`.
+
+La imagen base del contenedor va fijada por digest en el `Dockerfile`:
+`ubuntu:24.04` en `noble-20261110`, la que tenía la etiqueta cuando se
+construyó la imagen con la que está medido todo. Los binarios de Charon y de
+Aeneas que baja hax tienen su SHA-256 en `herramientas-esperadas.txt`, y
+`regenerar.sh` corta si no son esos. El 10 dic 2026 la imagen se reconstruyó
+desde cero con la base fijada, y `verificar.sh` pasó con ella: los binarios
+bajados ese día son byte a byte los mismos, y la extracción salió igual, así
+que `lake` no recompiló nada. No quedan fijados los paquetes de `apt`, ni las
+versiones de Rust estable y de `elan` que el `Dockerfile` instala al
+construir: en la imagen original son Rust 1.100.0 y `elan` 4.2.4, y en la
+reconstruida, 1.100.1 y 4.5.0. La traducción no usa ese Rust sino la nightly
+que fija Charon; el Lean lo fija `lean-toolchain`.
 
 ## Háganle el diff ustedes
 
@@ -317,7 +339,8 @@ bash regenerar.sh
 
 Hace cinco cosas en orden, y **la segunda no es opcional**:
 
-1. extraer — `cargo hax into lean`, con los dos flags de abajo;
+1. extraer — `cargo hax into lean`, con los dos flags de abajo — y chequear
+   que Charon y Aeneas sean los binarios de `herramientas-esperadas.txt`;
 2. restaurar el Lean escrito a mano;
 3. agregar al proyecto Lean el modelo de la especificación, `formal-leanSpec`,
    fijado a un commit — ver **El puente contra el modelo en Lean de la
@@ -443,8 +466,11 @@ Todo, con las líneas tal como se entrega.
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
-| `regenerar.sh` | 81 | nuestro — extraer, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
-| `verificar.sh` | 25 | nuestro — una sola operación: los tests de Rust y `regenerar.sh`. |
+| `regenerar.sh` | 91 | nuestro — extraer, chequear Charon y Aeneas, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
+| `verificar.sh` | 26 | nuestro — una sola operación: los tests de Rust y `regenerar.sh`. |
+| `herramientas-esperadas.txt` | 8 | nuestro — el SHA-256 de los binarios de Charon y Aeneas. `regenerar.sh` corta si no son esos. |
+| `chequear-copia.sh` | 73 | nuestro — compara los siete archivos copiados contra ethlambda, en `35c074b` y en `main`. Necesita red; va aparte de `verificar.sh`. |
+| `copia-esperada.txt` | 21 | nuestro — el SHA-256 de esos siete archivos, y el de cada cambio posterior ya revisado. |
 | `oraculo.sh` | 26 | nuestro — corre `teoremas/Oraculo.lean` sobre un archivo de casos. No lo llama ninguno de los dos de arriba. |
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
@@ -457,7 +483,7 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 374 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3768 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3805 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |

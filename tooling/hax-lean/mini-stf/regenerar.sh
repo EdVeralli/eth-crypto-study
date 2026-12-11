@@ -30,6 +30,16 @@ cargo hax into lean \
                  --opaque '{impl core::fmt::Display for _}' \
                  --opaque '{impl mini_stf::tipos::HashTreeRoot for _}'"
 
+echo "=== 1b. Charon y Aeneas son los esperados ==="
+# hax los baja segun su version y chequea lo que baja. Aca se chequea ademas
+# que sean los binarios con los que esta medido y demostrado todo: si no lo
+# son, se corta antes de compilar nada.
+grep -v '^#' herramientas-esperadas.txt \
+  | (cd "$HOME/.cache/hax/tools" && sha256sum -c --quiet --strict -) || {
+  echo "Charon o Aeneas no son los de herramientas-esperadas.txt" >&2
+  exit 1
+}
+
 echo "=== 2. restaurar lo escrito a mano ==="
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/

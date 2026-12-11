@@ -1,0 +1,21 @@
+# Los siete archivos de lambdaclass/ethlambda de los que sale este crate.
+# Lo lee chequear-copia.sh. Cada renglon: clase, SHA-256, ruta.
+#
+# fijado:   el SHA-256 del archivo en 35c074b, el commit del que se copio.
+# revisado: el SHA-256 de una version posterior que ya se miro y que no
+#           cambia nada de lo copiado. Arriba de cada una, que cambio.
+fijado 259d780d00000a3148f8a12d95ecc1efc6c49ab574d6877740488b1ecf79263b crates/blockchain/state_transition/src/lib.rs
+fijado 90f45203810beb6c92516a6f52acd9786acf7e15d315bad25df4adc9b1bfb05e crates/blockchain/state_transition/src/justified_slots_ops.rs
+fijado 248a46a211fcf623e86865f7b78b97b0a5142f153c7b378f00d8e4115c99738c crates/common/types/src/state.rs
+fijado 28071a1625d86c28210422e2a39968427eb75ab5d94d12da641cc04b691e8016 crates/common/types/src/checkpoint.rs
+fijado d9047c0d23f8aacfafdb05954fca1285c817e33d1403b9be8af7c20472b2b1d3 crates/common/types/src/attestation.rs
+fijado 8d47131e83fb540aa5f3894b425e677ab48bafd3c2fcedcc2090fab76489ae59 crates/common/types/src/block.rs
+fijado 861360620193c08030fef5643a53d39ff9d8d4c14f2a83bb8264ca9c5a7ac372 crates/common/types/src/primitives.rs
+# primitives.rs en 5ac5a48 (mirado el 27 nov 2026): el HashTreeRoot de H256
+# paso de derivado a escrito a mano, con tests nuevos. La definicion de H256,
+# que es lo que se copia, es la misma.
+revisado 80d9c03ff9ce1997b3543df03294c0e728b37ae1d47526f3608e4e0e26b6cbbd crates/common/types/src/primitives.rs
+# primitives.rs en 1ef0c62 (mirado el 10 dic 2026): ademas de lo anterior,
+# H256 se escribe en hexadecimal sin armar un String intermedio, con un test
+# nuevo. La definicion de H256 es la misma.
+revisado 209c800350add960cdb2175dd278eb980e602c6dcb073f8febf8c525f7ffe6aa crates/common/types/src/primitives.rs

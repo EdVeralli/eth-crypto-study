@@ -328,7 +328,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      `regenerar.sh` corre al final contra `axiomas-esperados.txt`). Desde
      el 2 dic hay además un comando único que junta los tests, el build y
      ese chequeo (`verificar.sh`). No está en CI, a propósito: es un
-     producto mínimo;
+     producto mínimo. Desde el 10 dic la imagen base de Docker va fijada por
+     digest, `regenerar.sh` chequea los binarios de Charon y Aeneas, y
+     `chequear-copia.sh` compara los siete archivos copiados contra
+     ethlambda;
    - cinco tests por caminos que ninguno ejercitaba (con esos eran 18;
      desde el 3 dic son 19);
    - los textos de la propuesta: "copia adaptada" en vez de "no es una

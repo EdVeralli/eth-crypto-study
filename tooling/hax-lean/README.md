@@ -138,3 +138,10 @@ El análisis completo de qué parte de ethlambda es candidata está en
 
 **Probado de punta a punta el 26 de octubre de 2026** en una MacBook Pro Intel:
 la imagen construye, el contenedor traduce y el `lake build` cierra en verde.
+
+**Reconstruido desde cero el 10 de diciembre de 2026**, con la imagen base
+fijada por digest (`ubuntu:24.04` en `noble-20261110`): `mini-stf/verificar.sh`
+pasa con esa imagen. Lo que el `Dockerfile` instala encima no va todo fijo:
+`cargo-hax` sí (0.4.2, y con él Charon y Aeneas, cuyos binarios chequea
+`mini-stf/regenerar.sh`); los paquetes de `apt`, el Rust estable y `elan`
+salen en la versión del día.

@@ -165,9 +165,31 @@ If the two hashes of `lib.rs` or of `justified_slots_ops.rs` differ, every
 figure below is stale and the diff has to be redone. If one of the type files
 differs, check whether a definition that `src/tipos.rs` copies has changed.
 
+Since 10 Dec 2026 that check is a script, `chequear-copia.sh`. It downloads
+the seven files at `35c074b` and at `main`, compares them against the full
+hashes in `copia-esperada.txt`, and exits 0 only if each one is identical or
+has a change already reviewed and recorded there. Run on 10 Dec against
+`main` at `1ef0c62`: the same six are identical. `primitives.rs` changed again
+since 27 Nov — `H256` is written in hex without an intermediate `String`, with
+a new test — and the definition of `H256` is still the same. It is not part of
+`verificar.sh`: it depends on the network and on what happens on `main`.
+
 Toolchain: `cargo-hax 0.4.2`, `charon nightly-2026.09.02`,
 `aeneas build-183e4f0`, and `elan` for Lean. We ran on x86-64 Linux; the
 toolchain does not support Intel macOS, so we used a `linux/amd64` container.
+
+The base image of the container is pinned by digest in the `Dockerfile`:
+`ubuntu:24.04` at `noble-20261110`, the one the tag pointed to when the image
+everything was measured with was built. The Charon and Aeneas binaries that
+hax downloads have their SHA-256 in `herramientas-esperadas.txt`, and
+`regenerar.sh` stops if they are not those. On 10 Dec 2026 the image was
+rebuilt from scratch with the pinned base, and `verificar.sh` passed with it:
+the binaries downloaded that day are byte-identical, and the extraction came
+out the same, so `lake` recompiled nothing. Not pinned: the `apt` packages,
+and the versions of stable Rust and of `elan` that the `Dockerfile` installs
+at build time: in the original image they are Rust 1.100.0 and `elan` 4.2.4,
+and in the rebuilt one, 1.100.1 and 4.5.0. The translation does not use that
+Rust but the nightly that Charon pins; Lean is pinned by `lean-toolchain`.
 
 ## Diff it yourself
 
@@ -311,7 +333,8 @@ bash regenerar.sh
 
 It does five things in order, and **the second one is not optional**:
 
-1. extract — `cargo hax into lean`, with the two flags below;
+1. extract — `cargo hax into lean`, with the two flags below — and check
+   that Charon and Aeneas are the binaries in `herramientas-esperadas.txt`;
 2. restore the hand-written Lean;
 3. add the model of the spec, `formal-leanSpec`, to the Lean project, pinned
    to a commit — see **The bridge against the Lean model of the spec**. The
@@ -437,8 +460,11 @@ Everything, with line counts as shipped.
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
-| `regenerar.sh` | 81 | ours — extract, restore, add the model of the spec, build, check the trust base. |
-| `verificar.sh` | 25 | ours — a single operation: the Rust tests and `regenerar.sh`. |
+| `regenerar.sh` | 91 | ours — extract, check Charon and Aeneas, restore, add the model of the spec, build, check the trust base. |
+| `verificar.sh` | 26 | ours — a single operation: the Rust tests and `regenerar.sh`. |
+| `herramientas-esperadas.txt` | 8 | ours — the SHA-256 of the Charon and Aeneas binaries. `regenerar.sh` stops if they are not those. |
+| `chequear-copia.sh` | 73 | ours — compares the seven copied files against ethlambda, at `35c074b` and at `main`. Needs the network; kept apart from `verificar.sh`. |
+| `copia-esperada.txt` | 21 | ours — the SHA-256 of those seven files, and of each later change already reviewed. |
 | `oraculo.sh` | 26 | ours — runs `teoremas/Oraculo.lean` on a file of cases. Neither of the two above calls it. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
@@ -451,7 +477,7 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3768 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3805 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |

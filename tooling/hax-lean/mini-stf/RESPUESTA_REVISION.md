@@ -24,7 +24,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto**: se corrigió la redacción. Ahora dice que el resultado es sobre el programa traducido, bajo sus hipótesis, y lista lo que no cubre |
 | 7 | `ST-5` no debía contarse como transferida | **Resuelto**: se corrigió la redacción. La matriz tiene una columna "sobre el código de producción", y ahí `ST-5` figura como no enunciada y no demostrada |
 | — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta |
-| — | Mantenimiento y reproducibilidad | Dos de seis hechas y dos en parte. Faltan el digest de Docker y partir el archivo de teoremas |
+| — | Mantenimiento y reproducibilidad | Cuatro de seis hechas y una en parte. Falta partir el archivo de teoremas |
 
 ## Hallazgos principales
 
@@ -375,9 +375,9 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 
 | Pedido | Estado |
 |---|---|
-| Fijar y chequear el hash de toda la superficie copiada | **Hecho en parte.** La propuesta lista los siete archivos copiados con su SHA-256 y el comando para compararlos. No es un chequeo automático |
+| Fijar y chequear el hash de toda la superficie copiada | **Hecho.** `copia-esperada.txt` tiene el SHA-256 completo de los siete archivos en `35c074b`. `chequear-copia.sh` los baja en ese commit y en `main`, compara, y sale distinto de cero si alguno cambió sin que el cambio esté revisado y anotado. Necesita red y por eso va aparte de `verificar.sh`. Corrido el 10 dic contra `main` en `1ef0c62`: seis iguales; `primitives.rs` cambió otra vez y no toca lo copiado |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese. Desde el 10 dic el Python también se ejecuta, fijado en `cce7955` |
-| Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Pendiente.** Las versiones están fijadas (`cargo-hax 0.4.2`, que determina las de Charon y Aeneas); la imagen base va por etiqueta |
+| Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Hecho.** La imagen base va por digest en el `Dockerfile`. Los binarios de Charon y de Aeneas tienen su SHA-256 en `herramientas-esperadas.txt`, y `regenerar.sh` corta si no son esos. El 10 dic la imagen se reconstruyó desde cero y `verificar.sh` pasa con ella. No quedan fijados los paquetes de `apt` ni las versiones de Rust estable y de `elan` que se instalan al construir. Sin hash propio quedan los instaladores de `rustup` y de `elan` y el compilador de Lean, que va fijado por versión en `lean-toolchain` |
 | Separar `ProofObligations.lean` en módulos por dominio | **Pendiente.** Hoy tiene 25.753 líneas. El puente contra el modelo sí está en un archivo aparte |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`); la CI no. Ver el punto 3 |
@@ -456,9 +456,7 @@ Se puede hacer. No lo hicimos.
 | 2 | Un enunciado de qué contiene el mapa de votos cuando hay raíces pendientes repetidas. Gana la última aparición, como en el `collect` de ustedes, y lo cubren los tests y la comparación ejecutada. Ningún estado alcanzable las tiene repetidas |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
-| Mantenimiento | Fijar la imagen de Docker por digest y documentar los hashes de las herramientas |
 | Mantenimiento | Partir `ProofObligations.lean` en módulos |
-| Mantenimiento | Chequear automáticamente los hashes de los siete archivos copiados; hoy es un comando documentado |
 
 ### Lo que no se puede cerrar de nuestro lado
 
