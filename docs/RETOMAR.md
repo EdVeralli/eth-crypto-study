@@ -15,6 +15,11 @@ _Ultima actualizacion: 2026-12-14_
 > en `teoremas/ProofObligations/`. Era lo ultimo de mantenimiento que pedia la
 > revision. Sin cambios en enunciados ni demostraciones.
 >
+> Ese mismo dia se sumo el teorema 70 (modulo `RaicesRepetidas`, cinco
+> resultados): que contiene el mapa de votos con raices pendientes repetidas.
+> Era lo que quedaba pendiente de nuestro lado en el punto 2 de la revision.
+> El paquete queda en 325 resultados, 16 axiomas, catorce modulos.
+>
 > El 13 dic 2026 ethlambda devolvio un reporte: corrieron la imagen en otra
 > maquina, todo en `ok`, e implementaron en una copia local, sin commit, las
 > seis mejoras que quedaban de su lado. Cuando las publiquen hay que portarlas

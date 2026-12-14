@@ -72,7 +72,8 @@ dice que sea correcto.
 
 **Las demostraciones son de propiedades puntuales.** Un programa no "se
 demuestra": se demuestran afirmaciones sobre él. Acá hay trescientas
-veinte, listadas en **Qué recibe**. Cada una dice una cosa precisa, con sus
+veinticinco, listadas en **Qué recibe**. Cada una dice una cosa precisa, con
+sus
 hipótesis a la vista.
 
 Lo que **no** está demostrado, dicho de una vez:
@@ -273,14 +274,14 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1771 jobs).`, después `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
-| 6 | `320` — un bloque de axiomas por resultado — y `0` |
+| 5 | `Build completed successfully (1772 jobs).`, después `chequeo de axiomas: ok (325 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 6 | `325` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
-los trece módulos de `teoremas/ProofObligations/` y en
+los catorce módulos de `teoremas/ProofObligations/` y en
 `teoremas/ContraLeanSpec.lean`; el paso 5 copia esos archivos adentro del
 proyecto Lean y `lake build` los chequea enteros. Si el build termina en verde,
-Lean aceptó las trescientas veinte demostraciones. Al final imprime de
+Lean aceptó las trescientas veinticinco demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
@@ -391,7 +392,7 @@ biblioteca de tácticas de hax, lo que tarda un rato; los siguientes no.
 
 Una corrida exitosa termina en `Build completed successfully`, sin `sorry` y
 con las doce funciones presentes como `def` en
-`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1771: los 1742 de este paquete, trece de los módulos de teoremas, quince del modelo de la
+`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1772: los 1742 de este paquete, catorce de los módulos de teoremas, quince del modelo de la
 especificación y uno del puente. El primer build sobre un checkout limpio da
 uno más que todos los que le siguen.
 
@@ -508,8 +509,8 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations/` | 25714 | nuestro — los teoremas, en trece módulos por tema: `Base.lean` (102): sin namespace: la regla de los números pronic y una herramienta; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, y el comienzo de `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`. |
-| `teoremas/ProofObligations.lean` | 280 | nuestro — el índice: importa los trece módulos y trae los `#print axioms`. |
+| `teoremas/ProofObligations/` | 26329 | nuestro — los teoremas, en catorce módulos por tema: `Base.lean` (102): sin namespace: la regla de los números pronic y una herramienta; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, y el comienzo de `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
+| `teoremas/ProofObligations.lean` | 287 | nuestro — el índice: importa los catorce módulos y trae los `#print axioms`. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
 | `teoremas/Oraculo.lean` | 462 | nuestro — un programa, no teoremas: corre los casos de la comparación ejecutada por el modelo en Lean de la especificación y compara. No entra en el build ni en el chequeo de axiomas. |
 | `axiomas.txt` | 4047 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
@@ -517,7 +518,7 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 185 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 374 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3983 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 4037 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
@@ -791,7 +792,7 @@ detalle de cada diferencia están en el `README.md` de la comparación.
 ## Qué recibe
 
 Entre `teoremas/ProofObligations/` y `teoremas/ContraLeanSpec.lean` hay
-trescientos veinte resultados con nombre:
+trescientos veinticinco resultados con nombre:
 
 | Resultado | Qué es |
 |---|---|
@@ -1114,6 +1115,11 @@ trescientos veinte resultados con nombre:
 | `NP6.ordenar_datos_total` | ordenar los datos no entra en pánico y devuelve tantos índices como attestations hay |
 | `NP6.contar_corridas_total` | contar las corridas no entra en pánico |
 | `NP6.pasa_el_tope_total` | preguntar si los datos distintos pasan de ocho no entra en pánico |
+| `REP.construir_mapa_ultima` | **en cualquier estado, el mapa de votos no repite claves, sus claves son las raíces pendientes, y los votos de cada raíz son el segmento de su última aparición** |
+| `REP.construir_mapa_desde_orden_ultima` | lo mismo para el camino que recorre las raíces en un orden dado, si ese orden va por raíz y a igual raíz por índice |
+| `REP.entradas_de_ultima` | sin raíces repetidas, ese enunciado es el de antes (`SEG.Entradas`) |
+| `REP.construir_mapa_desde_orden_loop_ultima` | el invariante del lazo: después de cada vuelta, los votos de cada clave son los de la última vuelta en la que esa raíz apareció |
+| `REP.poner_al_final_exacta_spec` | qué hace `poner_al_final`, exacto: agrega la clave si es mayor que la última, le reemplaza los votos si es la última, y si no, no toca nada |
 | `bind_da_ok` | una herramienta: abre un bind de `RustM` |
 
 No se eligieron por cantidad. Entre todos cubren aritmética, ramificación y
@@ -4294,8 +4300,8 @@ Los ocho resultados dependen sólo de los tres axiomas de Lean.
 **Lo que no está.** Que el ordenamiento por mezcla ordena está aparte, en la
 sección que sigue. Nada sobre el costo: que el segundo camino es `n log n` es
 lectura del código y medición. Y con raíces pendientes repetidas gana la
-última aparición, igual que en el `collect` del original: lo cubren los tests
-y la comparación ejecutada, sin enunciado.
+última aparición, igual que en el `collect` del original: eso tiene enunciado
+desde el 14 dic, en **El mapa de votos con raíces pendientes repetidas**.
 
 ### El ordenamiento por mezcla ordena
 
@@ -4381,9 +4387,9 @@ el camino que busca en lugar del que arma desde el orden, la igualdad no sale.
 Los siete resultados dependen sólo de los tres axiomas de Lean.
 
 **Lo que no está.** Nada sobre el costo: que el camino que queda es `n log n`
-es lectura del código y medición. Y qué contiene el mapa cuando hay raíces
-pendientes repetidas sigue sin enunciado: gana la última aparición, como en el
-`collect` del original, y lo cubren los tests y la comparación ejecutada.
+es lectura del código y medición. Qué contiene el mapa cuando hay raíces
+pendientes repetidas se enunció después, el 14 dic: está en **El mapa de
+votos con raíces pendientes repetidas**.
 
 ### La transición entera, especificada sin estructuras de datos
 
@@ -4556,6 +4562,70 @@ Los nueve dependen sólo de los tres axiomas de Lean.
 **Lo que no está.** Cuánto tarda: es una medición, no una cota. Que
 `ordenar_datos` ordena. Y con ocho datos distintos o menos corre el camino de
 antes, que compara cada dato con los distintos ya vistos.
+
+### El mapa de votos con raíces pendientes repetidas
+
+Es lo que la revisión dejaba marcado en el punto 2 y hasta el 14 dic no tenía
+enunciado. `SEG.construir_mapa_entradas` dice qué contiene el mapa que la STF
+arma desde el estado, pero pide que las raíces pendientes no se repitan. Con
+una raíz repetida el original se queda con los votos de la última aparición,
+porque arma un `HashMap` con `.collect()`. Que nuestro Rust hace lo mismo lo
+cubrían un test y la comparación ejecutada.
+
+Ahora es un teorema, y no tiene hipótesis sobre el estado:
+
+```lean
+def EntradasUltima (st : tipos.State) (vc : ℕ) (m : mapa.MapaVotos) : Prop :=
+  m.claves.val.Nodup ∧ m.claves.val.length = m.valores.val.length ∧
+  (∀ r, r ∈ m.claves.val ↔ r ∈ st.justifications_roots.items.val) ∧
+  ∀ (p i : ℕ) (r : tipos.H256), m.claves.val[p]? = some r →
+    st.justifications_roots.items.val[i]? = some r →
+    (∀ j, i < j → st.justifications_roots.items.val[j]? ≠ some r) →
+    (m.valores.val[p]?).map (·.val) =
+      some (segmento st.justifications_validators.bits.val i vc)
+
+theorem construir_mapa_ultima (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m) :
+    EntradasUltima st vc.val m
+```
+
+En palabras: el mapa no repite claves; sus claves son exactamente las raíces
+pendientes del estado; y los votos de cada raíz son el segmento de la
+posición `i` tal que ninguna posición posterior tiene esa raíz. Sin raíces
+repetidas la última aparición es la única, y el enunciado es el de antes
+(`REP.entradas_de_ultima`).
+
+Cómo sale. Con una raíz repetida `raices_en_orden` responde que no, y por el
+teorema del ordenamiento por mezcla corre el camino que recorre las raíces en
+el orden que dio ese ordenamiento: por raíz y, a igual raíz, por índice. Las
+apariciones de una misma raíz quedan juntas y la de índice más alto llega
+última. `poner_al_final` le reemplaza los votos a la última clave cuando la
+raíz que llega es esa, así que queda la de índice más alto. Hizo falta decir
+exactamente qué hace `poner_al_final` (antes alcanzaba con saber qué formas
+puede tomar el mapa) y un invariante del lazo que habla de la última vuelta
+en la que apareció cada raíz.
+
+| Resultado | Qué dice |
+|---|---|
+| `REP.construir_mapa_ultima` | **en cualquier estado, el mapa de votos no repite claves, sus claves son las raíces pendientes, y los votos de cada raíz son el segmento de su última aparición** |
+| `REP.construir_mapa_desde_orden_ultima` | lo mismo para el camino que recorre las raíces en un orden dado, si ese orden va por raíz y a igual raíz por índice |
+| `REP.entradas_de_ultima` | sin raíces repetidas, ese enunciado es el de antes (`SEG.Entradas`) |
+| `REP.construir_mapa_desde_orden_loop_ultima` | el invariante del lazo: después de cada vuelta, los votos de cada clave son los de la última vuelta en la que esa raíz apareció |
+| `REP.poner_al_final_exacta_spec` | qué hace `poner_al_final`, exacto: agrega la clave si es mayor que la última, le reemplaza los votos si es la última, y si no, no toca nada |
+
+Controles negativos, tres. Diciendo que gana la primera aparición, no sale.
+Diciendo que `poner_al_final` deja los votos como estaban cuando la raíz es
+la última clave, no sale. Y sin pedir que a igual raíz el orden vaya por
+índice, no sale: ahí se usa que el ordenamiento es estable.
+
+Los cinco dependen sólo de los tres axiomas de Lean.
+
+**Lo que no está.** Ningún estado alcanzable tiene raíces pendientes
+repetidas, así que este teorema habla de estados que la STF no escribe: dice
+qué hace el código si se lo llama con uno. Y es sobre nuestro Rust: que el
+`.collect()` del original deja la última aparición es lectura de su código y
+lo que muestra la comparación ejecutada.
 
 ### Qué es esto contra el catálogo, dicho exacto
 
@@ -4864,7 +4934,7 @@ nosotros y no medirla a la herramienta.
 
 **El build frena si esta base cambia.** `#print axioms` informa, no frena: con
 un axioma nuevo el build seguiría en verde, la cuenta seguiría en trescientos
-veinte y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
+veinticinco y no habría ningún `sorryAx`. Por eso `regenerar.sh` termina
 corriendo `chequear-axiomas.sh`, que arma tres listas a partir del build y
 las compara contra `axiomas-esperados.txt`: los axiomas que usa algún resultado, las
 declaraciones `axiom` escritas a mano en `supuestos/` y `teoremas/`, y cada

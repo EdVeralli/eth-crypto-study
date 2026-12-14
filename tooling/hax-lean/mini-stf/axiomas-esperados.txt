@@ -51,7 +51,7 @@ supuestos/FunsExternal.lean: tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.has
 supuestos/FunsExternal.lean: tipos.Block.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 supuestos/FunsExternal.lean: tipos.State.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
 
-== RESULTADOS, CADA UNO CON SUS AXIOMAS (320) ==
+== RESULTADOS, CADA UNO CON SUS AXIOMAS (325) ==
 pronic_iff_cuadrado: Classical.choice, Quot.sound, propext
 chequeo_de_paridad_redundante: Classical.choice, Quot.sound, propext
 bind_da_ok: propext
@@ -298,6 +298,11 @@ DAT.dato_antes_da: Classical.choice, Quot.sound, propext
 DAT.datoAntes_estricto: Classical.choice, Quot.sound, propext
 DAT.corridas_nodup: Classical.choice, Quot.sound, propext
 DAT.contar_corridas_exacta: Classical.choice, Quot.sound, propext
+REP.poner_al_final_exacta_spec: Classical.choice, Quot.sound, propext
+REP.construir_mapa_desde_orden_loop_ultima: Classical.choice, Quot.sound, propext
+REP.entradas_de_ultima: Classical.choice, Quot.sound, propext
+REP.construir_mapa_desde_orden_ultima: Classical.choice, Quot.sound, propext
+REP.construir_mapa_ultima: Classical.choice, Quot.sound, propext
 MOD.indice_modelo: Quot.sound, propext
 MOD.consulta_modelo: Quot.sound, propext
 MOD.justificado_modelo: Classical.choice, Quot.sound, propext

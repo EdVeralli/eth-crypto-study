@@ -20,7 +20,7 @@ Acá hay tres cosas:
 
 1. **`mini-stf/`**: una copia de esa función, adaptada lo mínimo para que una
    cadena de herramientas (hax, Charon y Aeneas) la pueda traducir a Lean.
-   Sobre el Lean traducido hay 320 resultados demostrados a mano.
+   Sobre el Lean traducido hay 325 resultados demostrados a mano.
 2. **`mini-stf-diferencial/`**: programas que ejecutan la copia y el
    original sobre las mismas entradas, para comprobar que hacen lo mismo. Y
    que pasan esas mismas entradas por la especificación, en Python y en
@@ -82,14 +82,14 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 
 | Archivo | Líneas | Qué es |
 |---|---:|---|
-| [`teoremas/ProofObligations/`](mini-stf/teoremas/ProofObligations/) | 25714 | los teoremas sobre el código traducido, en trece módulos por tema (abajo) |
-| [`teoremas/ProofObligations.lean`](mini-stf/teoremas/ProofObligations.lean) | 280 | el índice: importa los trece módulos y pide de qué axiomas depende cada resultado |
+| [`teoremas/ProofObligations/`](mini-stf/teoremas/ProofObligations/) | 26329 | los teoremas sobre el código traducido, en catorce módulos por tema (abajo) |
+| [`teoremas/ProofObligations.lean`](mini-stf/teoremas/ProofObligations.lean) | 287 | el índice: importa los catorce módulos y pide de qué axiomas depende cada resultado |
 | [`teoremas/ContraLeanSpec.lean`](mini-stf/teoremas/ContraLeanSpec.lean) | 3959 | los teoremas que relacionan el código traducido con la especificación en Lean de Nyx |
 | [`supuestos/FunsExternal.lean`](mini-stf/supuestos/FunsExternal.lean) | 465 | modelos de las funciones de la biblioteca estándar de Rust que la traducción no trae, y el hash declarado sin definición |
 | [`supuestos/TypesExternal.lean`](mini-stf/supuestos/TypesExternal.lean) | 49 | modelos de `HashMap` y `RandomState` |
 | [`supuestos/RevisarAxiomas.lean`](mini-stf/supuestos/RevisarAxiomas.lean) | 26 | imprime de qué axiomas depende cada función traducida |
 
-**Los trece módulos de teoremas**, en
+**Los catorce módulos de teoremas**, en
 [`mini-stf/teoremas/ProofObligations/`](mini-stf/teoremas/ProofObligations/):
 
 | Módulo | Líneas | De qué trata |
@@ -107,6 +107,7 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 | [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3539 | el lazo de attestations, una por una, y el mapa como diccionario |
 | [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1308 | la transición especificada sin estructuras de datos |
 | [`OrdenamientoPorMezcla.lean`](mini-stf/teoremas/ProofObligations/OrdenamientoPorMezcla.lean) | 1141 | que el ordenamiento por mezcla ordena |
+| [`RaicesRepetidas.lean`](mini-stf/teoremas/ProofObligations/RaicesRepetidas.lean) | 615 | qué contiene el mapa de votos cuando hay raíces pendientes repetidas |
 
 Para leer qué dice cada teorema sin compilar nada:
 [`mini-stf/axiomas.txt`](mini-stf/axiomas.txt) lista cada resultado con los

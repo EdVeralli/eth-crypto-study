@@ -212,11 +212,11 @@ FIN
              D. comprueba de que axiomas depende cada resultado, contra
                 la lista esperada.
   Para que:  es el nucleo de lo que se entrega. Si termina bien, Lean
-             acepto los 320 resultados y ninguno se apoya en un axioma
+             acepto los 325 resultados y ninguno se apoya en un axioma
              que no este declarado.
   Tarda:     unos 15 a 30 minutos la primera vez. Casi todo es bajar
              Mathlib ya compilada (varios GB) y compilar los teoremas,
-             que son trece modulos: se ve cuando termina cada uno, y el
+             que son catorce modulos: se ve cuando termina cada uno, y el
              mas largo tarda unos dos minutos.
 FIN
     ;;

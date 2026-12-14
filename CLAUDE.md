@@ -82,7 +82,7 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 320 resultados (veintiocho,
+comentario del código de ethlambda verificado. Son 325 resultados (veintiocho,
 del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
 attestations; cuatro, del 29 nov, dicen que los atajos de costo no
@@ -111,7 +111,9 @@ ningún estado; y nueve, también del 4 dic, especifican la transición entera
 sin estructuras de datos, aceptando y rechazando, y prueban que eso determina
 el resultado y el estado; y nueve más, del mismo día, son sobre contar los
 datos distintos de un bloque rechazado ordenándolos en vez de comparar cada
-uno contra los anteriores: da el mismo número). Se entregó
+uno contra los anteriores: da el mismo número; y cinco, del 14 dic, dicen
+qué contiene el mapa de votos con raíces pendientes repetidas: los votos de
+la última aparición, en cualquier estado). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
 9 y 10 del `README.md` y, punto por punto, en
@@ -166,7 +168,7 @@ ejecutarla corre `ejecutar-todo.sh` con `DENTRO=1` (cada paso ahí mismo, sin
 levantar contenedores). Un paso nuevo en `ejecutar-todo.sh` necesita sus dos
 ramas, la de afuera y la de adentro. La imagen es una foto del código: si
 cambia, hay que rearmarla. No está publicada en ningún registro.
-Los teoremas de `mini-stf` están partidos desde el 14 dic 2026 en trece
+Los teoremas de `mini-stf` están partidos desde el 14 dic 2026 en catorce
 módulos por tema, en `mini-stf/teoremas/ProofObligations/`;
 `ProofObligations.lean` es el índice: los importa y trae todos los
 `#print axioms`. Un teorema nuevo va en el módulo de su tema, y su

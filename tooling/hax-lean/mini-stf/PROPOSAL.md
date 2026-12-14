@@ -69,7 +69,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are three hundred and twenty here, listed under **What
+about it are. There are three hundred and twenty-five here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -267,15 +267,15 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1771 jobs).`, then `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `320` — one axiom block per result — and `0` |
+| 5 | `Build completed successfully (1772 jobs).`, then `chequeo de axiomas: ok (325 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `325` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
-the thirteen modules of `teoremas/ProofObligations/` and in
+the fourteen modules of `teoremas/ProofObligations/` and in
 `teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
-three hundred and twenty proofs. At the end it prints which axioms each one
+three hundred and twenty-five proofs. At the end it prints which axioms each one
 depends on, and the same step 5 compares that output against
 `axiomas-esperados.txt`: if an axiom shows up that was not there, or a result
 changes what it depends on, it fails. Step 6 counts the same thing by hand.
@@ -385,7 +385,7 @@ and the hax tactic library, which takes a while; later ones do not.
 
 A successful run ends in `Build completed successfully`, with no `sorry` and
 the twelve functions present as `def`s in
-`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1771: this package's 1742, thirteen for the theorem modules, fifteen for the model of the spec
+`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1772: this package's 1742, fourteen for the theorem modules, fifteen for the model of the spec
 and one for the bridge. The very first build on a clean checkout reports one
 more than every build after it.
 
@@ -503,8 +503,8 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations/` | 25714 | ours — the theorems, in thirteen modules by topic: `Base.lean` (102): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`. |
-| `teoremas/ProofObligations.lean` | 280 | ours — the index: imports the thirteen modules and holds the `#print axioms`. |
+| `teoremas/ProofObligations/` | 26329 | ours — the theorems, in fourteen modules by topic: `Base.lean` (102): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
+| `teoremas/ProofObligations.lean` | 287 | ours — the index: imports the fourteen modules and holds the `#print axioms`. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
 | `teoremas/Oraculo.lean` | 462 | ours — a program, not theorems: it runs the cases of the executed comparison through the Lean model of the spec and compares. It is not part of the build or of the axiom check. |
 | `axiomas.txt` | 4047 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
@@ -512,7 +512,7 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 185 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3983 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 4037 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -783,7 +783,7 @@ the detail of each difference are in the comparison's `README.md`.
 ## What you get
 
 Between them, `teoremas/ProofObligations/` and
-`teoremas/ContraLeanSpec.lean` hold three hundred and twenty named results:
+`teoremas/ContraLeanSpec.lean` hold three hundred and twenty-five named results:
 
 | Result | What it is |
 |---|---|
@@ -1106,6 +1106,11 @@ Between them, `teoremas/ProofObligations/` and
 | `NP6.ordenar_datos_total` | sorting the data does not panic and returns as many indices as there are attestations |
 | `NP6.contar_corridas_total` | counting the runs does not panic |
 | `NP6.pasa_el_tope_total` | asking whether the distinct data exceed eight does not panic |
+| `REP.construir_mapa_ultima` | **in any state, the vote map has no repeated keys, its keys are the pending roots, and the votes of each root are the segment of its last occurrence** |
+| `REP.construir_mapa_desde_orden_ultima` | the same for the path that walks the roots in a given order, if that order goes by root and, for equal roots, by index |
+| `REP.entradas_de_ultima` | with no repeated roots, that statement is the earlier one (`SEG.Entradas`) |
+| `REP.construir_mapa_desde_orden_loop_ultima` | the loop invariant: after each iteration, the votes of each key are those of the last iteration in which that root showed up |
+| `REP.poner_al_final_exacta_spec` | what `poner_al_final` does, exactly: it appends the key if it is greater than the last one, replaces the votes if it is the last one, and otherwise touches nothing |
 | `bind_da_ok` | a tool: opens one `RustM` bind |
 
 They were not picked for count. Between them they cover arithmetic, branching
@@ -4305,8 +4310,8 @@ The eight results depend only on Lean's three axioms.
 **What is not there.** That the merge sort sorts is separate, in the next
 section. Nothing about cost: that the second path is `n log n` comes from
 reading the code and from measurement. And with repeated pending roots the
-last occurrence wins, as in the original's `collect`: the tests and the
-executed comparison cover it, with no statement.
+last occurrence wins, as in the original's `collect`: that has a statement
+since 14 Dec, under **The vote map with repeated pending roots**.
 
 ### The merge sort sorts
 
@@ -4393,10 +4398,10 @@ does not follow.
 The seven results depend only on Lean's three axioms.
 
 **What is not there.** Nothing about cost: that the remaining path is
-`n log n` comes from reading the code and from measurement. And what the map
-holds when pending roots repeat still has no statement: the last occurrence
-wins, as in the original's `collect`, and the tests and the executed
-comparison cover it.
+`n log n` comes from reading the code and from measurement. What the map
+holds when pending roots repeat was stated later, on 14 Dec: it is under
+**The vote map with repeated pending roots**. The last occurrence wins, as
+in the original's `collect`.
 
 ### The whole transition, specified with no data structures
 
@@ -4573,6 +4578,71 @@ All nine depend only on Lean's three axioms.
 That `ordenar_datos` sorts. And with eight distinct data or fewer the path
 from before runs, which compares each datum with the distinct ones already
 seen.
+
+### The vote map with repeated pending roots
+
+This is what the review flagged under point 2 and, until 14 Dec, had no
+statement. `SEG.construir_mapa_entradas` says what the map the STF builds
+from the state holds, but asks that pending roots do not repeat. With a
+repeated root the original keeps the votes of the last occurrence, because
+it builds a `HashMap` with `.collect()`. That our Rust does the same was
+covered by one test and by the executed comparison.
+
+It is now a theorem, with no hypothesis on the state:
+
+```lean
+def EntradasUltima (st : tipos.State) (vc : ℕ) (m : mapa.MapaVotos) : Prop :=
+  m.claves.val.Nodup ∧ m.claves.val.length = m.valores.val.length ∧
+  (∀ r, r ∈ m.claves.val ↔ r ∈ st.justifications_roots.items.val) ∧
+  ∀ (p i : ℕ) (r : tipos.H256), m.claves.val[p]? = some r →
+    st.justifications_roots.items.val[i]? = some r →
+    (∀ j, i < j → st.justifications_roots.items.val[j]? ≠ some r) →
+    (m.valores.val[p]?).map (·.val) =
+      some (segmento st.justifications_validators.bits.val i vc)
+
+theorem construir_mapa_ultima (st : tipos.State) (vc : Std.Usize)
+    (m : mapa.MapaVotos)
+    (h : stf.construir_mapa_de_votos st vc = ok m) :
+    EntradasUltima st vc.val m
+```
+
+In words: the map has no repeated keys; its keys are exactly the pending
+roots of the state; and the votes of each root are the segment of the
+position `i` such that no later position holds that root. With no repeated
+roots the last occurrence is the only one, and the statement is the earlier
+one (`REP.entradas_de_ultima`).
+
+How it goes. With a repeated root `raices_en_orden` answers no, and by the
+merge sort theorem the path that runs is the one that walks the roots in the
+order that sort gave: by root and, for equal roots, by index. The occurrences
+of one root end up together and the one with the highest index comes last.
+`poner_al_final` replaces the votes of the last key when the incoming root is
+that key, so the one with the highest index stays. It took stating exactly
+what `poner_al_final` does (before, knowing which shapes the map can take
+was enough) and a loop invariant that talks about the last iteration in
+which each root showed up.
+
+| Result | What it says |
+|---|---|
+| `REP.construir_mapa_ultima` | **in any state, the vote map has no repeated keys, its keys are the pending roots, and the votes of each root are the segment of its last occurrence** |
+| `REP.construir_mapa_desde_orden_ultima` | the same for the path that walks the roots in a given order, if that order goes by root and, for equal roots, by index |
+| `REP.entradas_de_ultima` | with no repeated roots, that statement is the earlier one (`SEG.Entradas`) |
+| `REP.construir_mapa_desde_orden_loop_ultima` | the loop invariant: after each iteration, the votes of each key are those of the last iteration in which that root showed up |
+| `REP.poner_al_final_exacta_spec` | what `poner_al_final` does, exactly: it appends the key if it is greater than the last one, replaces the votes if it is the last one, and otherwise touches nothing |
+
+Negative controls, three. Claiming the first occurrence wins, it does not go
+through. Claiming `poner_al_final` leaves the votes as they were when the
+root is the last key, it does not go through. And without asking that, for
+equal roots, the order goes by index, it does not go through: that is where
+the stability of the sort is used.
+
+All five depend only on Lean's three axioms.
+
+**What is not there.** No reachable state has repeated pending roots, so
+this theorem is about states the STF does not write: it says what the code
+does if called with one. And it is about our Rust: that the original's
+`.collect()` keeps the last occurrence comes from reading its code and from
+what the executed comparison shows.
 
 ### What this is against the catalog, stated exactly
 
@@ -4881,7 +4951,8 @@ tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
 stop anything: with a new axiom the build would stay green, the count would
-stay at three hundred and twenty and there would be no `sorryAx`. So `regenerar.sh`
+stay at three hundred and twenty-five and there would be no `sorryAx`. So
+`regenerar.sh`
 ends by running `chequear-axiomas.sh`, which builds three lists from the build
 and compares them against `axiomas-esperados.txt`: the axioms some result uses,
 the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and

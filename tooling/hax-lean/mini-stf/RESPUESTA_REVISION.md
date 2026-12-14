@@ -8,7 +8,7 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 20 tests de Rust, 320 resultados demostrados en Lean, cero
+El paquete hoy: 20 tests de Rust, 325 resultados demostrados en Lean, cero
 `sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 
@@ -162,15 +162,19 @@ copian, y cuatro búsquedas sin corte temprano.
   igual. Que este ordenamiento ordena no está demostrado ni hace falta: si
   el chequeo dijera que no, se cuenta por el camino de antes.
 - Escribir el costo completo en la propuesta, con los números.
+- Enunciar qué contiene el mapa de votos con raíces pendientes repetidas
+  (14 dic, teorema 70). `REP.construir_mapa_ultima` vale para cualquier
+  estado, sin hipótesis: el mapa no repite claves, sus claves son las raíces
+  pendientes, y los votos de cada raíz son el segmento de su última
+  aparición, como en el `collect` de ustedes. Antes lo cubrían sólo los
+  tests y la comparación ejecutada. Ningún estado alcanzable las tiene
+  repetidas, así que es sobre estados que la STF no escribe.
 
 **Qué quedó sin resolver.**
 
 - Los teoremas 63, 66, 67 y 69 dicen qué camino corre y qué deja, no cuánto
   tarda. El costo no está modelado en Lean: los tiempos salen de las
   mediciones.
-- Con raíces pendientes repetidas gana la última aparición, como en el
-  `collect` de ustedes. Lo cubren los tests y la comparación ejecutada; no
-  tiene enunciado. Ningún estado alcanzable las tiene repetidas.
 - Una raíz pendiente nueva recorre el mapa entero antes de agregarse. Son a
   lo sumo ocho por bloque: con 65.536 raíces pendientes y ocho nuevas, 21 ms
   contra 33 de ethlambda.
@@ -391,7 +395,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 | Fijar y chequear el hash de toda la superficie copiada | **Hecho.** `copia-esperada.txt` tiene el SHA-256 completo de los siete archivos en `35c074b`. `chequear-copia.sh` los baja en ese commit y en `main`, compara, y sale distinto de cero si alguno cambió sin que el cambio esté revisado y anotado. Necesita red y por eso va aparte de `verificar.sh`. Corrido el 10 dic contra `main` en `1ef0c62`: seis iguales; `primitives.rs` cambió otra vez y no toca lo copiado |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese. Desde el 10 dic el Python también se ejecuta, fijado en `cce7955` |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Hecho.** La imagen base va por digest en el `Dockerfile`. Los binarios de Charon y de Aeneas tienen su SHA-256 en `herramientas-esperadas.txt`, y `regenerar.sh` corta si no son esos. El 10 dic la imagen se reconstruyó desde cero y `verificar.sh` pasa con ella. No quedan fijados los paquetes de `apt` ni las versiones de Rust estable y de `elan` que se instalan al construir. Sin hash propio quedan los instaladores de `rustup` y de `elan` y el compilador de Lean, que va fijado por versión en `lean-toolchain` |
-| Separar `ProofObligations.lean` en módulos por dominio | **Hecho** (14 dic). Trece módulos en `teoremas/ProofObligations/`: `Base`, `Checkpoints`, `Ventana`, `TerminacionPiezas`, `MapaDeVotos`, `Terminacion`, `Genesis`, `Ordenamiento`, `Raices`, `Exactas`, `Lazo`, `Especificacion` y `OrdenamientoPorMezcla`. `ProofObligations.lean` queda como índice de 280 líneas. Es un corte sin cambios: ningún enunciado ni demostración se tocó, y el chequeo de axiomas pasa contra el mismo `axiomas-esperados.txt`. Dos temas quedaron en dos módulos porque dependen uno del otro por etapas |
+| Separar `ProofObligations.lean` en módulos por dominio | **Hecho** (14 dic). Trece módulos en `teoremas/ProofObligations/`: `Base`, `Checkpoints`, `Ventana`, `TerminacionPiezas`, `MapaDeVotos`, `Terminacion`, `Genesis`, `Ordenamiento`, `Raices`, `Exactas`, `Lazo`, `Especificacion` y `OrdenamientoPorMezcla`. `ProofObligations.lean` queda como índice de 280 líneas. Es un corte sin cambios: ningún enunciado ni demostración se tocó, y el chequeo de axiomas pasa contra el mismo `axiomas-esperados.txt`. Dos temas quedaron en dos módulos porque dependen uno del otro por etapas. Ese mismo día se sumó un módulo más, `RaicesRepetidas`, con el teorema nuevo del punto 2: son catorce |
 | Una matriz con columnas separadas | **Hecho** |
 | Tests, extracción, build de Lean y axiomas en CI, como una única operación | **Hecho en parte.** La operación única está (`verificar.sh`), y desde el 11 dic `../ejecutar-todo.sh` la corre junto con las demás comprobaciones, desde afuera del contenedor y sin pasos a mano; la CI no. Ver el punto 3 |
 
@@ -451,10 +455,9 @@ Por qué cada uno está donde está:
   no corre en ningún estado. El bloque rechazado por traer demasiados datos
   distintos, que costaba el doble que en ethlambda, tarda lo mismo, y está
   demostrado que contarlos ordenando da el mismo número. Queda que cuánto
-  tarda lo que sí corre no está demostrado: son mediciones. Y queda sin
-  enunciado
-  qué contiene el mapa de votos con raíces pendientes repetidas, que ningún
-  estado alcanzable tiene.
+  tarda lo que sí corre no está demostrado: son mediciones. Qué contiene el
+  mapa de votos con raíces pendientes repetidas, que ningún estado
+  alcanzable tiene, está enunciado y demostrado desde el 14 dic.
 
 Lo que sigue es todo lo que queda sin resolver, junto y ordenado por quién lo
 puede cerrar. Incluye también lo que la revisión proponía como ideal y no como
@@ -466,7 +469,6 @@ Se puede hacer. No lo hicimos.
 
 | Punto | Qué falta |
 |---|---|
-| 2 | Un enunciado de qué contiene el mapa de votos cuando hay raíces pendientes repetidas. Gana la última aparición, como en el `collect` de ustedes, y lo cubren los tests y la comparación ejecutada. Ningún estado alcanzable las tiene repetidas |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 

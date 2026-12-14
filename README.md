@@ -91,8 +91,9 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPUESTA.md`](tooling/hax-lean/mini-stf/PROPUESTA.md) (en castellano) o
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
-Al 4 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y trescientos veinte resultados demostrados encima. Veinte son sobre la
+Al 14 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
+`sorry` y trescientos veinticinco resultados demostrados encima. Veinte son
+sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -130,7 +131,9 @@ al 4 dic, son sobre el costo: qué camino corre al armar el mapa de votos,
 que el cuadrático que quedó escrito no corre en ningún estado, y que contar
 los datos distintos de un bloque rechazado ordenándolos da el mismo número;
 con ellos se
-fue uno de los cuatro del 29 nov, que dejó de ser cierto. El detalle de todo
+fue uno de los cuatro del 29 nov, que dejó de ser cierto. Cinco, del 14 dic,
+dicen qué contiene el mapa de votos cuando hay raíces pendientes repetidas:
+los votos de la última aparición. El detalle de todo
 esto está en el punto 10 de [Qué falta](#qué-falta). Los veintidós restantes
 cubren las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
@@ -582,9 +585,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      dic, teorema 63, cuatro
      resultados) se había demostrado que en todo estado alcanzable el mapa
      de votos se arma por el camino de una pasada. Qué contiene el mapa
-     cuando hay raíces pendientes repetidas sigue sin enunciado: ningún
-     estado alcanzable las tiene, y lo cubren los tests y la comparación
-     ejecutada. Y un bloque rechazado por traer demasiados datos distintos
+     cuando hay raíces pendientes repetidas tiene enunciado desde el 14
+     dic (teorema 70, cinco resultados): los votos de la última aparición,
+     en cualquier estado. Ningún estado alcanzable las tiene repetidas.
+     Y un bloque rechazado por traer demasiados datos distintos
      costaba el doble que en ethlambda (14,5 ms contra 7,8), porque el
      error informa cuántos son y los contaba cada uno contra los
      anteriores. Desde el 4 dic los ordena y cuenta dónde cambian (teorema

@@ -3979,5 +3979,59 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   archivo entero eran 368 s sin mostrar nada.
    > - De la lista de mantenimiento de la revision no queda nada de nuestro
    >   lado, salvo la CI, que es una decision.
+   >
+   > Nota del 14 dic 2026: **teorema 70, el mapa de votos con raices
+   > pendientes repetidas.** Era lo unico del punto 2 de la revision que
+   > quedaba de nuestro lado: "gana la ultima aparicion" lo cubrian un test
+   > y la comparacion ejecutada, sin enunciado.
+   >
+   > - El enunciado es `REP.construir_mapa_ultima`, en un modulo nuevo,
+   >   `teoremas/ProofObligations/RaicesRepetidas.lean` (615 lineas). Para
+   >   cualquier estado, sin hipotesis: el mapa no repite claves, sus claves
+   >   son las raices pendientes, y los votos de cada raiz son el segmento
+   >   de la posicion `i` tal que ninguna posterior tiene esa raiz.
+   > - Es `SEG.construir_mapa_entradas` (teorema 66) sin la hipotesis de que
+   >   las raices no se repiten. `REP.entradas_de_ultima` dice que sin
+   >   repetidas los dos enunciados son el mismo.
+   > - Por que camino pasa: con una raiz repetida `raices_en_orden` dice que
+   >   no, y por el teorema 67 corre `construir_mapa_desde_orden` sobre lo
+   >   que devuelve `ordenar_indices`. El camino que busca no hace falta
+   >   mirarlo: el 67 ya dice que no corre.
+   > - Lo que se usa del ordenamiento es `MZ.Antes`: por raiz y, a igual
+   >   raiz, por indice. `NP6.OrdenBien`, lo que comprueba `orden_valido`,
+   >   no alcanza: no dice nada del indice a igual raiz.
+   > - `MV.poner_al_final_formas_spec` tampoco alcanzaba: del reemplazo solo
+   >   decia que cada lista de votos era una de antes o la nueva. Hay una
+   >   exacta, `REP.poner_al_final_exacta_spec`: si la ultima clave es la
+   >   que llega, los valores son los de antes con la ultima posicion
+   >   cambiada (`List.set`).
+   > - El invariante del lazo (`REP.Inv`) no da una forma cerrada del mapa.
+   >   Dice: claves en orden estrictamente creciente; la ultima clave es la
+   >   raiz de la vuelta anterior; estan todas las raices que pasaron; y los
+   >   votos de cada clave son el segmento de la ultima vuelta en la que esa
+   >   raiz aparecio. Los dos pasos (agregar, reemplazar) estan demostrados
+   >   aparte, sin Rust: `inv_agrega`, `inv_reemplaza`.
+   > - De "ultima vuelta" a "ultima posicion en el estado": si la posicion
+   >   `i` del estado sale en una vuelta anterior a la que quedo, `Antes`
+   >   dice que la que quedo tiene indice mayor, y eso contradice que `i`
+   >   era la ultima.
+   > - Cinco resultados con `#print axioms`, los cinco solo con los tres
+   >   axiomas de Lean. `axiomas-esperados.txt` se rehizo con `--fijar`: el
+   >   diff son esos cinco renglones y la cuenta, de 320 a 325. Los 16
+   >   axiomas son los mismos.
+   > - Controles negativos, tres, cambiando el enunciado en la copia de
+   >   `proofs/` y compilando el modulo solo. Que gana la primera aparicion:
+   >   `Application type mismatch`. Que `poner_al_final` no cambia los votos
+   >   cuando la raiz es la ultima clave: falla la exacta. Con el orden solo
+   >   por raiz, sin el indice: `Type mismatch`. Restaurado, compila.
+   > - `verificar.sh`: 20 tests, 1772 jobs, 325 resultados, 16 axiomas.
+   > - La imagen rearmada y corrida entera, sin volumenes: siete pasos en
+   >   `ok`, salida 0, 28 minutos; `verificar` con 1773 jobs.
+   > - No se toco el Rust: no hay que recorrer la comparacion ni recontar
+   >   las tablas de `src/`.
+   > - No dice nada del `.collect()` del original: eso es lectura de su
+   >   codigo y la comparacion ejecutada. Y ningun estado alcanzable tiene
+   >   raices repetidas (teorema 63), asi que habla de estados que la STF no
+   >   escribe.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

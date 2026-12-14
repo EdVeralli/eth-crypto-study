@@ -26,6 +26,7 @@ import MiniStf.Verification.ProofObligations.Exactas
 import MiniStf.Verification.ProofObligations.Lazo
 import MiniStf.Verification.ProofObligations.Especificacion
 import MiniStf.Verification.ProofObligations.OrdenamientoPorMezcla
+import MiniStf.Verification.ProofObligations.RaicesRepetidas
 
 /- ===========================================================================
    De que dependen los teoremas. Si sale solo los tres estandar de Lean,
@@ -278,3 +279,9 @@ import MiniStf.Verification.ProofObligations.OrdenamientoPorMezcla
 #print axioms DAT.datoAntes_estricto
 #print axioms DAT.corridas_nodup
 #print axioms DAT.contar_corridas_exacta
+-- Teorema 70: el mapa de votos con raices pendientes repetidas.
+#print axioms REP.poner_al_final_exacta_spec
+#print axioms REP.construir_mapa_desde_orden_loop_ultima
+#print axioms REP.entradas_de_ultima
+#print axioms REP.construir_mapa_desde_orden_ultima
+#print axioms REP.construir_mapa_ultima
