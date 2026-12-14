@@ -267,11 +267,12 @@ What each step should give:
 | Step | Result |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, then `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 5 | `Build completed successfully (1771 jobs).`, then `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
 | 6 | `320` — one axiom block per result — and `0` |
 
 There is no separate "run the proofs" step. The theorems are in
-`teoremas/ProofObligations.lean` and `teoremas/ContraLeanSpec.lean`; step 5
+the thirteen modules of `teoremas/ProofObligations/` and in
+`teoremas/ContraLeanSpec.lean`; step 5
 copies those files into the Lean project and `lake build` checks all of
 them. If the build ends green, Lean accepted the
 three hundred and twenty proofs. At the end it prints which axioms each one
@@ -280,7 +281,7 @@ depends on, and the same step 5 compares that output against
 changes what it depends on, it fails. Step 6 counts the same thing by hand.
 
 To convince yourself the check is real, break a statement by hand. In
-`proofs/lean/MiniStf/Verification/ProofObligations.lean`, inside
+`proofs/lean/MiniStf/Verification/ProofObligations/Checkpoints.lean`, inside
 `ST3.state_transition_no_retrocede`, change the `≤` on `latest_justified.slot`
 to a `<` and run:
 
@@ -354,6 +355,7 @@ are tracked:
 supuestos/TypesExternal.lean    →  proofs/lean/MiniStf/Assumptions/
 supuestos/FunsExternal.lean     →  proofs/lean/MiniStf/Assumptions/
 teoremas/ProofObligations.lean  →  proofs/lean/MiniStf/Verification/
+teoremas/ProofObligations/      →  proofs/lean/MiniStf/Verification/
 ```
 
 `regenerar.sh` also copies `supuestos/RevisarAxiomas.lean` next to the lakefile.
@@ -370,6 +372,7 @@ cargo hax into lean \
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
+cp -R teoremas/ProofObligations proofs/lean/MiniStf/Verification/
 (cd proofs/lean && lake build 2>&1 | tee build.log)
 bash chequear-axiomas.sh proofs/lean/build.log
 ```
@@ -382,7 +385,7 @@ and the hax tactic library, which takes a while; later ones do not.
 
 A successful run ends in `Build completed successfully`, with no `sorry` and
 the twelve functions present as `def`s in
-`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1758: this package's 1742, fifteen for the model of the spec
+`proofs/lean/MiniStf/Extraction/Funs.lean`. The job count is 1771: this package's 1742, thirteen for the theorem modules, fifteen for the model of the spec
 and one for the bridge. The very first build on a clean checkout reports one
 more than every build after it.
 
@@ -491,7 +494,7 @@ Everything, with line counts as shipped.
 | `src/lib.rs` | 51 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
-| `regenerar.sh` | 91 | ours — extract, check Charon and Aeneas, restore, add the model of the spec, build, check the trust base. |
+| `regenerar.sh` | 95 | ours — extract, check Charon and Aeneas, restore, add the model of the spec, build, check the trust base. |
 | `verificar.sh` | 26 | ours — a single operation: the Rust tests and `regenerar.sh`. |
 | `herramientas-esperadas.txt` | 8 | ours — the SHA-256 of the Charon and Aeneas binaries. `regenerar.sh` stops if they are not those. |
 | `chequear-copia.sh` | 73 | ours — compares the seven copied files against ethlambda, at `35c074b` and at `main`. Needs the network; kept apart from `verificar.sh`. |
@@ -500,20 +503,21 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations.lean` | 25753 | ours — the theorems. |
+| `teoremas/ProofObligations/` | 25714 | ours — the theorems, in thirteen modules by topic: `Base.lean` (102): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`. |
+| `teoremas/ProofObligations.lean` | 280 | ours — the index: imports the thirteen modules and holds the `#print axioms`. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
 | `teoremas/Oraculo.lean` | 462 | ours — a program, not theorems: it runs the cases of the executed comparison through the Lean model of the spec and compares. It is not part of the build or of the axiom check. |
 | `axiomas.txt` | 4047 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
-| `chequear-axiomas.sh` | 183 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
+| `chequear-axiomas.sh` | 185 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 3927 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 3983 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
 | `../mini-stf-diferencial/` | 1750 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command, and the report of that comparison in `INFORME_MODELO_LEAN.md`. |
-| `../ejecutar-todo.sh` | 408 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
+| `../ejecutar-todo.sh` | 409 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
 | `../Dockerfile.paquete` | 36 | ours, and outside this crate — the `mini-stf-todo` image: the tools, this folder and Python. Running it runs `ejecutar-todo.sh` inside. `../armar-paquete.sh` (25 lines) builds it. |
 | `../QUE-SE-EJECUTA.md` | — | ours, and outside this crate — the map of what `ejecutar-todo.sh` runs: for each step, which script launches it, which code it runs and where it is. In Spanish. |
 
@@ -778,7 +782,7 @@ the detail of each difference are in the comparison's `README.md`.
 
 ## What you get
 
-Between them, `teoremas/ProofObligations.lean` and
+Between them, `teoremas/ProofObligations/` and
 `teoremas/ContraLeanSpec.lean` hold three hundred and twenty named results:
 
 | Result | What it is |

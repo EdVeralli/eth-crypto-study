@@ -123,7 +123,7 @@ El 4 es el que justifica todo el ejercicio.
 > exactamente "sacar los primeros `delta` bits", la ida y vuelta concluye que
 > `is_slot_justified` *devuelve* `Ok(true)`, y el compuesto vale para cualquier respuesta
 > y no sólo para "justificado". Están en el namespace `JS` de
-> [`ProofObligations.lean`](../tooling/hax-lean/mini-stf/teoremas/ProofObligations.lean)
+> [`ProofObligations/Ventana.lean`](../tooling/hax-lean/mini-stf/teoremas/ProofObligations/Ventana.lean)
 > y contados en la [`PROPUESTA.md`](../tooling/hax-lean/mini-stf/PROPUESTA.md), sección
 > "La ventana de slots justificados".
 >

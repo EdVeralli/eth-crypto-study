@@ -273,20 +273,20 @@ Qué tiene que dar cada paso:
 | Paso | Resultado |
 |---|---|
 | 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1758 jobs).`, después `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
+| 5 | `Build completed successfully (1771 jobs).`, después `chequeo de axiomas: ok (320 resultados, 16 axiomas, ninguno fuera de lo esperado)` y `=== listo ===` (un job más la primera vez sobre un checkout limpio) |
 | 6 | `320` — un bloque de axiomas por resultado — y `0` |
 
 No hay un paso aparte de "correr las pruebas". Los teoremas están en
-`teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean`; el paso 5
-copia esos archivos adentro del proyecto Lean y `lake build` los chequea
-enteros. Si el build termina en verde,
+los trece módulos de `teoremas/ProofObligations/` y en
+`teoremas/ContraLeanSpec.lean`; el paso 5 copia esos archivos adentro del
+proyecto Lean y `lake build` los chequea enteros. Si el build termina en verde,
 Lean aceptó las trescientas veinte demostraciones. Al final imprime de
 qué axiomas depende cada una, y el mismo paso 5 compara esa salida contra
 `axiomas-esperados.txt`: si aparece un axioma que no estaba, o un resultado
 cambia de qué depende, falla. El paso 6 cuenta lo mismo a mano.
 
 Para convencerse de que el chequeo es real, rompan un enunciado a mano. En
-`proofs/lean/MiniStf/Verification/ProofObligations.lean`, dentro de
+`proofs/lean/MiniStf/Verification/ProofObligations/Checkpoints.lean`, dentro de
 `ST3.state_transition_no_retrocede`, cambien el `≤` de `latest_justified.slot`
 por un `<` y corran:
 
@@ -360,6 +360,7 @@ esos archivos. Las tres copias que importan están versionadas:
 supuestos/TypesExternal.lean    →  proofs/lean/MiniStf/Assumptions/
 supuestos/FunsExternal.lean     →  proofs/lean/MiniStf/Assumptions/
 teoremas/ProofObligations.lean  →  proofs/lean/MiniStf/Verification/
+teoremas/ProofObligations/      →  proofs/lean/MiniStf/Verification/
 ```
 
 `regenerar.sh` copia además `supuestos/RevisarAxiomas.lean` al lado del
@@ -377,6 +378,7 @@ cargo hax into lean \
 cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
    proofs/lean/MiniStf/Assumptions/
 cp teoremas/ProofObligations.lean proofs/lean/MiniStf/Verification/
+cp -R teoremas/ProofObligations proofs/lean/MiniStf/Verification/
 (cd proofs/lean && lake build 2>&1 | tee build.log)
 bash chequear-axiomas.sh proofs/lean/build.log
 ```
@@ -389,7 +391,7 @@ biblioteca de tácticas de hax, lo que tarda un rato; los siguientes no.
 
 Una corrida exitosa termina en `Build completed successfully`, sin `sorry` y
 con las doce funciones presentes como `def` en
-`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1758: los 1742 de este paquete, quince del modelo de la
+`proofs/lean/MiniStf/Extraction/Funs.lean`. La cuenta de jobs es 1771: los 1742 de este paquete, trece de los módulos de teoremas, quince del modelo de la
 especificación y uno del puente. El primer build sobre un checkout limpio da
 uno más que todos los que le siguen.
 
@@ -497,7 +499,7 @@ Todo, con las líneas tal como se entrega.
 | `src/lib.rs` | 51 | nuestro — cableado de módulos. |
 | `Cargo.toml` | 15 | nuestro. |
 | `Cargo.lock` | 65 | nuestro, y versionado a propósito — fija las versiones de las dependencias, la misma preocupación que el pin de `cargo-hax` en el Dockerfile. |
-| `regenerar.sh` | 91 | nuestro — extraer, chequear Charon y Aeneas, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
+| `regenerar.sh` | 95 | nuestro — extraer, chequear Charon y Aeneas, restaurar, agregar el modelo de la especificación, compilar, chequear la base de confianza. |
 | `verificar.sh` | 26 | nuestro — una sola operación: los tests de Rust y `regenerar.sh`. |
 | `herramientas-esperadas.txt` | 8 | nuestro — el SHA-256 de los binarios de Charon y Aeneas. `regenerar.sh` corta si no son esos. |
 | `chequear-copia.sh` | 73 | nuestro — compara los siete archivos copiados contra ethlambda, en `35c074b` y en `main`. Necesita red; va aparte de `verificar.sh`. |
@@ -506,20 +508,21 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations.lean` | 25753 | nuestro — los teoremas. |
+| `teoremas/ProofObligations/` | 25714 | nuestro — los teoremas, en trece módulos por tema: `Base.lean` (102): sin namespace: la regla de los números pronic y una herramienta; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, y el comienzo de `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`. |
+| `teoremas/ProofObligations.lean` | 280 | nuestro — el índice: importa los trece módulos y trae los `#print axioms`. |
 | `teoremas/ContraLeanSpec.lean` | 3959 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
 | `teoremas/Oraculo.lean` | 462 | nuestro — un programa, no teoremas: corre los casos de la comparación ejecutada por el modelo en Lean de la especificación y compara. No entra en el build ni en el chequeo de axiomas. |
 | `axiomas.txt` | 4047 | nuestro — la salida de `#print axioms`, para poder leer la base de confianza sin compilar. En los dos sentidos: cada teorema con los axiomas que utiliza, y cada axioma con los teoremas donde aparece. |
 | `axiomas.py` | 215 | nuestro — arma `axiomas.txt` a partir del log del build. |
-| `chequear-axiomas.sh` | 183 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
+| `chequear-axiomas.sh` | 185 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 374 | nuestro — lo esperado: los dieciséis axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 3927 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 3983 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |
 | `../mini-stf-diferencial/` | 1750 | nuestro, y fuera de este crate — la comparación ejecutada contra el crate de ustedes y las mediciones de costo: nueve archivos de Rust, con su propio `README.md`. No se traduce a Lean. Aparte, un programa en Python de 374 líneas que corre los mismos casos por leanSpec, y en `raiz-repetida/` un ejemplo mínimo de la diferencia con el modelo en Lean, que se corre con un comando, y el informe de esa comparación en `INFORME_MODELO_LEAN.md`. |
-| `../ejecutar-todo.sh` | 408 | nuestro, y fuera de este crate — un solo comando, afuera del contenedor, que corre todo lo de arriba en orden y arma el resumen. No agrega chequeos. |
+| `../ejecutar-todo.sh` | 409 | nuestro, y fuera de este crate — un solo comando, afuera del contenedor, que corre todo lo de arriba en orden y arma el resumen. No agrega chequeos. |
 | `../Dockerfile.paquete` | 36 | nuestro, y fuera de este crate — la imagen `mini-stf-todo`: las herramientas, esta carpeta y Python. Ejecutarla corre `ejecutar-todo.sh` adentro. La arma `../armar-paquete.sh` (25 líneas). |
 | `../QUE-SE-EJECUTA.md` | — | nuestro, y fuera de este crate — el mapa de lo que corre `ejecutar-todo.sh`: por cada paso, qué script lo lanza, qué código ejecuta y dónde está. |
 
@@ -787,7 +790,7 @@ detalle de cada diferencia están en el `README.md` de la comparación.
 
 ## Qué recibe
 
-Entre `teoremas/ProofObligations.lean` y `teoremas/ContraLeanSpec.lean` hay
+Entre `teoremas/ProofObligations/` y `teoremas/ContraLeanSpec.lean` hay
 trescientos veinte resultados con nombre:
 
 | Resultado | Qué es |

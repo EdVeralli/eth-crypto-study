@@ -3923,5 +3923,61 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   y lo documentado de los 87 empates, y repetir todo contra el commit
    >   nuevo. Vuelven a sugerir CI.
    > - Hasta entonces todo lo de este paquete sigue contra `35c074b`.
+   >
+   > Nota del 14 dic 2026: **`ProofObligations.lean`, partido en modulos.**
+   > Era lo ultimo de mantenimiento de la revision: separarlo "en modulos
+   > por dominio". Tenia 25.753 lineas.
+   >
+   > - Como estaba: 52 secciones, una por teorema o grupo, cada una con sus
+   >   namespaces; fuera de los namespaces, solo cuatro `open` al principio
+   >   y los `#print axioms` al final. Ningun `private`, y todos los
+   >   atributos (`spec`, `simp`) son `local` a su namespace, salvo una
+   >   instancia en `ORD`. No habia nada que un corte de archivo rompiera.
+   > - Que secciones usa cada seccion se calculo buscando referencias
+   >   calificadas (`NP6.`), `open` de otro namespace y los once nombres
+   >   sin namespace.
+   > - Primer corte: 51 modulos, uno por seccion. Compilo a la primera,
+   >   1809 jobs, 320 resultados. Pero tardo 22 minutos contra unos 7 del
+   >   archivo entero: en el arbol de trabajo cada modulo gasta unos 21 s
+   >   en cargar las bibliotecas antes de empezar.
+   > - Segundo corte, el que quedo: 13 modulos por tema, en
+   >   `teoremas/ProofObligations/`. `Base` 102, `Checkpoints` 2536,
+   >   `Ventana` 2657, `TerminacionPiezas` 1227, `MapaDeVotos` 1200,
+   >   `Terminacion` 3383, `Genesis` 925, `Ordenamiento` 679, `Raices`
+   >   1457, `Exactas` 5560, `Lazo` 3539, `Especificacion` 1308,
+   >   `OrdenamientoPorMezcla` 1141. Son 25.714 lineas. El archivo
+   >   `ProofObligations.lean` queda como indice, 280 lineas: importa los
+   >   trece y trae los 246 `#print axioms` en el orden de antes.
+   > - No son siete temas limpios porque las secciones dependen unas de
+   >   otras por etapas: `Terminacion` necesita `MapaDeVotos`, que necesita
+   >   `TerminacionPiezas`. Juntarlas arma un ciclo.
+   > - Dentro de cada modulo las secciones van en el orden de antes. Se
+   >   movieron dos de lugar entre modulos, sin tocarlas: `GZ` (teorema 64)
+   >   a `Genesis` y `MZ` (teorema 67) a su propio modulo.
+   > - Que no se perdio nada: cada renglon del archivo original, fuera de
+   >   la cabecera y los `#print`, esta en algun modulo; el unico bloque
+   >   que cambio de lugar es el comentario que encabeza los `#print`.
+   > - `regenerar.sh` copia la carpeta (la borra antes, para no dejar un
+   >   modulo viejo). `chequear-axiomas.sh` mira tambien los modulos para
+   >   contar `#print axioms`, para los nombres tapados y para las
+   >   declaraciones `axiom` y `opaque`.
+   > - En el arbol de trabajo, 13 modulos desde cero: 660 s, 1771 jobs,
+   >   320 resultados. `verificar.sh`: chequeo de axiomas en `ok` contra
+   >   `axiomas-esperados.txt` sin tocarlo, o sea los mismos 320 resultados
+   >   con las mismas dependencias y los mismos 16 axiomas.
+   > - Controles del chequeo, sobre una copia: un `axiom` agregado en un
+   >   modulo, falla; un `def stf.truco` en un modulo, falla; un `#print
+   >   axioms` de mas en un modulo, falla.
+   > - El enunciado roto a mano de la propuesta, ahora en
+   >   `ProofObligations/Checkpoints.lean`: `Type mismatch`, build en error;
+   >   `verificar.sh` lo restaura y vuelve a `ok`.
+   > - La imagen rearmada y corrida entera, sin volumenes: siete pasos en
+   >   `ok`, salida 0, 27 minutos. `verificar` 14 min 25 s, 1772 jobs (uno
+   >   mas, como siempre en un arbol limpio). Antes del corte daba entre 13
+   >   y 14 minutos: adentro de la imagen cada modulo carga en unos 3 s y
+   >   no en 21. El modulo mas largo, `Terminacion`, 115 s; antes el
+   >   archivo entero eran 368 s sin mostrar nada.
+   > - De la lista de mantenimiento de la revision no queda nada de nuestro
+   >   lado, salvo la CI, que es una decision.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

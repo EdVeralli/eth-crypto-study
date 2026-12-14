@@ -51,7 +51,7 @@ Lo que tiene que salir al final:
 ```text
 === resumen ===
 imagen       ok        la imagen hax-lean ya esta  [0 min 0 s]
-verificar    ok        20 tests; 1759 jobs; 320 resultados, 16 axiomas  [29 min 4 s]
+verificar    ok        20 tests; 1772 jobs; 320 resultados, 16 axiomas  [29 min 4 s]
 diferencial  ok        29 passed; 0 failed; 6 ignored  [11 min 12 s]
 python       ok        diferencias no esperadas: 0  [0 min 33 s]
 modelo       ok        contra ethlambda, diferencias no esperadas: 0; contra el Python, diferencias: 0  [2 min 42 s]
@@ -71,8 +71,8 @@ Cosas que conviene saber:
   sirve y cuánto tarda. Mientras corre muestra lo principal: los títulos de
   cada etapa, los tests uno por uno, el avance de la compilación y las
   tablas de resultados; de lo repetitivo, un renglón cada tanto. Cada dos
-  minutos avisa que sigue corriendo. El tramo más largo sin novedades es la
-  compilación del archivo de teoremas, de 6 a 10 minutos.
+  minutos avisa que sigue corriendo. Los teoremas se compilan módulo por
+  módulo y se ve cuando termina cada uno; el más largo tarda unos dos minutos.
 - **Para verlo todo, sin filtrar**: `VERBOSO=1 bash ejecutar-todo.sh`. Con la
   imagen: `docker run --rm -e VERBOSO=1 --platform linux/amd64 mini-stf-todo`.
   Son decenas de miles de renglones.

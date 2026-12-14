@@ -38,7 +38,9 @@ LOG="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 
 cd "$(dirname "$0")"
 ESPERADO=axiomas-esperados.txt
-TEOREMAS="teoremas/ProofObligations.lean teoremas/ContraLeanSpec.lean"
+# `ProofObligations.lean` es el indice, con los `#print axioms`; los teoremas
+# estan en los modulos de `teoremas/ProofObligations/`.
+TEOREMAS="teoremas/ProofObligations.lean teoremas/ProofObligations/*.lean teoremas/ContraLeanSpec.lean"
 
 falla() {
   echo "" >&2
@@ -133,14 +135,14 @@ fi
 cut -d: -f2- "$T/teoremas" | tr ',' '\n' | sed 's/^ *//' | grep -v '^$' | sort -u > "$T/permitidos"
 
 : > "$T/declarados"
-for f in supuestos/*.lean teoremas/*.lean; do
+for f in supuestos/*.lean teoremas/*.lean teoremas/ProofObligations/*.lean; do
   { grep -E "^[[:space:]]*((private|protected|noncomputable|unsafe)[[:space:]]+|@\[[^]]*\][[:space:]]*)*axiom[[:space:]]" "$f" || true; } \
     | sed -E 's/^.*axiom[[:space:]]+//; s/[[:space:]:({].*$//' \
     | sed "s|^|$f: |" >> "$T/declarados"
 done
 
 : > "$T/opacos"
-for f in supuestos/*.lean teoremas/*.lean; do
+for f in supuestos/*.lean teoremas/*.lean teoremas/ProofObligations/*.lean; do
   { grep -E "^[[:space:]]*((private|protected|noncomputable|unsafe)[[:space:]]+|@\[[^]]*\][[:space:]]*)*opaque[[:space:]]" "$f" || true; } \
     | sed -E 's/^.*opaque[[:space:]]+//; s/[[:space:]:({].*$//' \
     | sed "s|^|$f: |" >> "$T/opacos"

@@ -46,6 +46,10 @@ cp supuestos/TypesExternal.lean supuestos/FunsExternal.lean \
 cp supuestos/RevisarAxiomas.lean proofs/lean/
 cp teoremas/ProofObligations.lean teoremas/ContraLeanSpec.lean \
    proofs/lean/MiniStf/Verification/
+# Los modulos de `ProofObligations`. Se borra la carpeta antes de copiarla
+# para que no quede un modulo viejo que ya no esta en `teoremas/`.
+rm -rf proofs/lean/MiniStf/Verification/ProofObligations
+cp -R teoremas/ProofObligations proofs/lean/MiniStf/Verification/
 
 echo "=== 2b. el modelo de la especificacion ==="
 # teoremas/ContraLeanSpec.lean compara lo traducido con el modelo en Lean de

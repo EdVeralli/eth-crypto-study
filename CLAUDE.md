@@ -166,6 +166,15 @@ ejecutarla corre `ejecutar-todo.sh` con `DENTRO=1` (cada paso ahí mismo, sin
 levantar contenedores). Un paso nuevo en `ejecutar-todo.sh` necesita sus dos
 ramas, la de afuera y la de adentro. La imagen es una foto del código: si
 cambia, hay que rearmarla. No está publicada en ningún registro.
+Los teoremas de `mini-stf` están partidos desde el 14 dic 2026 en trece
+módulos por tema, en `mini-stf/teoremas/ProofObligations/`;
+`ProofObligations.lean` es el índice: los importa y trae todos los
+`#print axioms`. Un teorema nuevo va en el módulo de su tema, y su
+`#print axioms` al final del índice. Un módulo nuevo se importa en el
+índice, y sólo importa los módulos que usa. Dos temas (`Terminacion` y
+`Ordenamiento`) están en dos módulos porque dependen de otros por etapas:
+no se pueden juntar sin armar un ciclo.
+
 `QUE-SE-EJECUTA.md`, también ahí, es el mapa para quien lo ejecuta: por cada
 paso, qué script lo lanza y qué código corre, con las líneas de cada archivo.
 Si cambia un paso o el tamaño de un archivo, se actualiza.

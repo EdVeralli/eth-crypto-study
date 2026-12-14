@@ -483,7 +483,7 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      justificado viejo y el crate toma el target. `sin_empate` muestra que
      la hipótesis sale de un invariante;
    - ese invariante (1 dic, teorema 51, namespace `JB`, cinco resultados,
-     en `ProofObligations.lean`): el slot del justificado vigente está
+     en `ProofObligations/Lazo.lean`): el slot del justificado vigente está
      marcado como justificado en todo estado alcanzable desde el génesis, y
      por eso ahí un voto que cuenta nunca tiene el target en ese slot. El
      empate no ocurre;

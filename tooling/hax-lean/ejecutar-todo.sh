@@ -215,8 +215,9 @@ FIN
              acepto los 320 resultados y ninguno se apoya en un axioma
              que no este declarado.
   Tarda:     unos 15 a 30 minutos la primera vez. Casi todo es bajar
-             Mathlib ya compilada (varios GB) y compilar el archivo de
-             teoremas, que solo tarda de 6 a 10 minutos sin mostrar nada.
+             Mathlib ya compilada (varios GB) y compilar los teoremas,
+             que son trece modulos: se ve cuando termina cada uno, y el
+             mas largo tarda unos dos minutos.
 FIN
     ;;
     diferencial) cat <<'FIN'
