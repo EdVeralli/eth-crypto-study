@@ -23,7 +23,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
 | 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto**: se corrigió la redacción. Ahora dice que el resultado es sobre el programa traducido, bajo sus hipótesis, y lista lo que no cubre |
 | 7 | `ST-5` no debía contarse como transferida | **Resuelto**: se corrigió la redacción. La matriz tiene una columna "sobre el código de producción", y ahí `ST-5` figura como no enunciada y no demostrada |
-| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta |
+| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta. El 13 dic nos informaron que implementaron las seis en una copia local, todavía sin commit; cuando estén publicadas hay que portarlas a este paquete y repetir la comparación |
 | — | Mantenimiento y reproducibilidad | Cuatro de seis hechas y una en parte. Falta partir el archivo de teoremas |
 
 ## Hallazgos principales
@@ -223,7 +223,8 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   herramientas y el código adentro. `docker run` sobre ella corre esos
   mismos pasos sin clonar ni montar nada. Corrida recién armada: siete
   pasos en `ok`, salida 0, 28 minutos y medio. No está publicada en un
-  registro: se arma con `bash armar-paquete.sh`.
+  registro: se arma con `bash armar-paquete.sh`. El 13 dic la corrieron
+  ustedes en otra máquina, con el commit `73174d9`: los siete pasos en `ok`.
 
 **Qué quedó sin resolver.** La CI. No la pusimos: el paquete es un producto
 mínimo y una CI no agrega nada a lo demostrado, sólo corre ese mismo comando.

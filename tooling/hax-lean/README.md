@@ -80,6 +80,12 @@ Cosas que conviene saber:
   `SALTEADO`; los demás se corren igual.
 - **Se pueden pedir sólo algunos**: `bash ejecutar-todo.sh verificar copia`.
 - **Si Docker pide `sudo`**: `DOCKER="sudo docker" bash ejecutar-todo.sh`.
+- **Si `diferencial` falla con `Killed signal terminated program cc1plus`**:
+  no es un test que falla, es el compilador de C++ sin memoria mientras
+  compila una dependencia de ethlambda. Se evita compilando de a un trabajo,
+  y tarda más: `CARGO_BUILD_JOBS=1 bash ejecutar-todo.sh`. Con la imagen:
+  `docker run --rm -e CARGO_BUILD_JOBS=1 --platform linux/amd64 mini-stf-todo`.
+  El script lo avisa si pasa.
 - **Disco**: unos 17 GB en volúmenes de Docker, 5,4 GB de imagen y 8 GB en la
   carpeta del clon, casi todo la Mathlib ya compilada que baja `lake`.
 - **Las mediciones de costo** (`mini-stf-diferencial/medir.sh`) no entran: dan
@@ -91,10 +97,14 @@ imagen ya armada. La imagen se había reconstruido desde cero el día anterior.
 Con Docker fallando a propósito sale con 1 y marca como `SALTEADO` lo que
 depende de lo que falló.
 
-Lo que no está probado: otra máquina. El contenedor es `linux/amd64`; en otra
-arquitectura corre emulado y no sabemos cuánto tarda. Y en Linux los archivos
-que el contenedor deja en el clon (`proofs/`, `target/`, `salida/`) quedan a
-nombre de `root`.
+En otra máquina lo corrió ethlambda, el 13 dic 2026, con el commit `73174d9`
+y la imagen de más abajo: los siete pasos en `ok`, salida 0, con los mismos
+números. Fue en otra arquitectura, con el contenedor `linux/amd64` emulado.
+La primera vez `diferencial` se les cayó por memoria; pasó con
+`CARGO_BUILD_JOBS=1`.
+
+Lo que no está probado: Linux. Ahí los archivos que el contenedor deja en el
+clon (`proofs/`, `target/`, `salida/`) quedan a nombre de `root`.
 
 ### Sin clonar nada: la imagen con todo adentro
 
@@ -132,8 +142,9 @@ algunos pasos se agregan al final: `... mini-stf-todo verificar copia`.
   repositorio cambia, hay que volver a armarla.
 
 Corrida el 11 dic 2026, recién armada: los siete pasos en `ok`, salida 0, 28
-minutos y medio. No está publicada en ningún registro: hoy hay que armarla
-desde un clon.
+minutos y medio. El 13 dic la armó y la corrió ethlambda en otra máquina,
+con el mismo resultado. No está publicada en ningún registro: hoy hay que
+armarla desde un clon.
 
 ## Por qué Docker y no la Mac directamente
 

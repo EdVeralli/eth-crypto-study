@@ -1,6 +1,6 @@
 # Retomar trabajo
 
-_Ultima actualizacion: 2026-12-11_
+_Ultima actualizacion: 2026-12-13_
 
 > **Estado al 4 dic 2026.** Las entradas de abajo llegan hasta el 22 oct y no se
 > reescribieron. Lo que vino despues (23 oct - 6 nov) es el paquete
@@ -10,6 +10,11 @@ _Ultima actualizacion: 2026-12-11_
 > queda esta en el pendiente 10 del `README.md` de la raiz y, punto por punto, en
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
+>
+> El 13 dic 2026 ethlambda devolvio un reporte: corrieron la imagen en otra
+> maquina, todo en `ok`, e implementaron en una copia local, sin commit, las
+> seis mejoras que quedaban de su lado. Cuando las publiquen hay que portarlas
+> a `mini-stf` y repetir la comparacion. Esta en la bitacora, nota del 13 dic.
 >
 > El 11 dic 2026: todo lo que se entrega de `mini-stf` se comprueba con un solo
 > comando, `bash ejecutar-todo.sh` en `tooling/hax-lean`. Esta en el `README.md`

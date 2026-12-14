@@ -3891,5 +3891,37 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > y lo que se baja de otros repositorios. Enlazado desde `../README.md`.
    > Las lineas de cada archivo son las de `wc -l` de hoy; los enlaces se
    > comprobaron contra el arbol.
+   >
+   > Nota del 13 dic 2026: **ethlambda lo corrio en otra maquina, y lo que
+   > cambia de su lado.** Devolvieron un reporte fechado ese dia.
+   >
+   > - Corrieron la imagen `mini-stf-todo` con el commit `73174d9`, en otra
+   >   arquitectura y con el contenedor emulado: siete pasos en `ok`, salida
+   >   0, 20 tests, 1759 jobs, 320 resultados, 16 axiomas, 29 passed, y cero
+   >   diferencias no esperadas contra el Python y contra el modelo en Lean.
+   >   Es la primera corrida fuera de la maquina donde se armo.
+   > - La primera vez `diferencial` se les cayo compilando RocksDB:
+   >   `c++: fatal error: Killed signal terminated program cc1plus`. Memoria,
+   >   no un test. Paso con `CARGO_BUILD_JOBS=1`.
+   > - Por eso: `ejecutar-todo.sh` le pasa `CARGO_BUILD_JOBS` a los
+   >   contenedores de `verificar` y `diferencial` si viene puesta (adentro
+   >   de la imagen ya se heredaba), y si el log de un paso que fallo trae
+   >   `Killed signal` o `signal: 9` muestra una pista con esa salida.
+   >   Probado: `CARGO_BUILD_JOBS=1 bash ejecutar-todo.sh diferencial`, `ok`,
+   >   29 passed. La pista no se vio disparar en una corrida real: se
+   >   comprobo el patron contra el renglon de su reporte.
+   > - Reprodujeron el ejemplo de la raiz pendiente repetida. No abrieron el
+   >   issue en Nyx: lo dejan a acordar.
+   > - Informan que implementaron en ethlambda, en una copia local y sin
+   >   commit, las seis mejoras que `RESPUESTA_REVISION.md` deja de su lado:
+   >   el empate de slots con `>` estricto (los 87 casos), el anclaje del
+   >   primer bloque con `slot = 0`, las validaciones antes de tocar los
+   >   checkpoints, aritmetica chequeada, conversiones a `usize` explicitas,
+   >   y 19 tests portados a su crate. No lo vimos: es lo que dice el reporte.
+   > - Lo que piden de este lado, y que depende de que publiquen ese commit:
+   >   portar las correcciones a `mini-stf`, actualizar `copia-esperada.txt`
+   >   y lo documentado de los 87 empates, y repetir todo contra el commit
+   >   nuevo. Vuelven a sugerir CI.
+   > - Hasta entonces todo lo de este paquete sigue contra `35c074b`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

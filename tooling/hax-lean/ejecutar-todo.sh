@@ -35,6 +35,11 @@
 #   VOLUMENES  prefijo para los volumenes de Docker, para no mezclarlos con
 #              otros. Por defecto, ninguno
 #
+#   CARGO_BUILD_JOBS  cuantos trabajos de compilacion de Rust corren a la
+#              vez. Por defecto, los que decida cargo. Con poca memoria
+#              el paso diferencial puede caerse compilando una dependencia
+#              de ethlambda ("Killed signal terminated program cc1plus"):
+#              CARGO_BUILD_JOBS=1 lo evita, y tarda mas
 #   VERBOSO    VERBOSO=1 muestra en pantalla la salida completa de cada
 #              paso, sin filtrar. Son decenas de miles de renglones
 #   DENTRO     DENTRO=1 corre cada paso aca mismo, sin levantar
@@ -56,6 +61,10 @@ PLATAFORMA="--platform linux/amd64"
 UV=ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 CASOS=/hax/mini-stf-diferencial/salida/casos.txt
 PYTHON=/hax/mini-stf-diferencial/salida/python.txt
+
+# Se le pasa a los contenedores que compilan Rust, si viene puesta.
+JOBS=""
+if [ -n "${CARGO_BUILD_JOBS:-}" ]; then JOBS="-e CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS"; fi
 
 TODOS="imagen verificar diferencial python modelo ejemplo copia"
 PEDIDOS="${*:-$TODOS}"
@@ -93,7 +102,7 @@ paso_verificar() {
   if [ "$DENTRO" = 1 ]; then
     (cd "$AQUI/mini-stf" && bash verificar.sh); return
   fi
-  $DOCKER run --rm $PLATAFORMA \
+  $DOCKER run --rm $PLATAFORMA $JOBS \
     -v "$AQUI/mini-stf:/work" \
     -v "${V}hax-cargo:/root/.cargo/registry" \
     -v "${V}hax-cache:/root/.cache/hax" \
@@ -106,7 +115,7 @@ paso_diferencial() {
     CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/target}" VOLCAR_CASOS="$CASOS" \
       bash "$AQUI/mini-stf-diferencial/correr.sh"; return
   fi
-  $DOCKER run --rm $PLATAFORMA \
+  $DOCKER run --rm $PLATAFORMA $JOBS \
     -v "$AQUI:/hax" \
     -v "${V}dif-target:/target" -e CARGO_TARGET_DIR=/target \
     -e VOLCAR_CASOS="$CASOS" \
@@ -370,6 +379,15 @@ for p in $PEDIDOS; do
     eval "estado_$p=FALLO"
     fallo=1
     printf '%-12s %-9s %s  [%s]\n' "$p" "FALLO" "codigo $codigo; ver salida/$p.log" "$duracion" | tee -a salida/resumen.txt
+    if grep -a -q 'Killed signal\|signal: 9' "salida/$p.log"; then
+      echo "  Pista: al compilador lo mataron, casi seguro por falta de memoria."
+      echo "         No es un test que falla. Probar de nuevo con CARGO_BUILD_JOBS=1"
+      if [ "$DENTRO" = 1 ]; then
+        echo "         (docker run --rm -e CARGO_BUILD_JOBS=1 ...)."
+      else
+        echo "         (CARGO_BUILD_JOBS=1 bash ejecutar-todo.sh)."
+      fi
+    fi
     if [ "$DENTRO" = 1 ]; then
       # Adentro de la imagen el log se va con el contenedor: se muestra el final.
       echo "--- las ultimas 40 lineas de salida/$p.log ---"
