@@ -446,8 +446,9 @@ Pide Docker y red, nada más. Termina con un renglón por paso y un solo código
 de salida: 0 si los siete dieron bien. No agrega ningún chequeo: cada paso es
 un comando que ya estaba, y el script mira su código de salida. Corrido sobre
 un clon limpio y con volúmenes de Docker nuevos: los siete en `ok`, salida 0,
-45 minutos y medio con la imagen ya armada. Sigue sin ser una CI: no corre
-solo, lo corre quien quiera comprobarlo. Los pasos, los tiempos y el disco que
+45 minutos y medio con la imagen ya armada. Repetido el 15 dic con el parche,
+armando también la imagen de cero: los siete en `ok`, 51 minutos. Sigue sin
+ser una CI: no corre solo, lo corre quien quiera comprobarlo. Los pasos, los tiempos y el disco que
 pide están en [`../README.md`](../README.md).
 
 Y hay una imagen con todo eso adentro, para no clonar ni montar nada:
@@ -519,7 +520,7 @@ Todo, con las líneas tal como se entrega.
 | `chequear-axiomas.sh` | 185 | nuestro — frena el build si la base de confianza no es la esperada. Lo corre `regenerar.sh`. |
 | `axiomas-esperados.txt` | 382 | nuestro — lo esperado: los quince axiomas, las veinte declaraciones `axiom` y las cinco `opaque` escritas a mano, y cada resultado con los axiomas de los que depende. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | nuestros — salida cruda de los primeros intentos de extracción, guardada para el registro. Las reglas que salieron de ahí están escritas en el `README.md`. |
-| `README.md` | 4123 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
+| `README.md` | 4135 | nuestro — la bitácora: cada obstáculo en el orden en que lo encontramos. |
 | `PROPUESTA.md` | — | nuestro — este documento. |
 | `PROPOSAL.md` | — | nuestro — el mismo documento en inglés; los dos se mantienen al día juntos. |
 | `RESPUESTA_REVISION.md` | — | nuestro — la revisión del 26 nov, punto por punto: qué objetaba, qué se hizo y qué quedó abierto. |

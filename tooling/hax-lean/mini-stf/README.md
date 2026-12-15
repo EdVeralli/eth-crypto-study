@@ -4119,5 +4119,17 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   esto.
    > - Lo que queda: sacar las hipotesis que el parche volvio innecesarias
    >   (`EnElHistorial` en `ST-7`; `hempate` y `hancla` en el puente).
+   >
+   > Nota del 15 dic 2026: **la corrida desde cero, con el parche**.
+   >
+   > - Clon limpio de `7dbc2b8` bajado de GitHub, volumenes nuevos y la
+   >   imagen armada sin reutilizar nada. `ejecutar-todo.sh`: siete pasos en
+   >   `ok`, salida 0, 51 minutos.
+   > - `imagen` 7 min 14 s; `verificar` 34 min 21 s; `diferencial` 4 min
+   >   50 s; `python` 27 s; `modelo` 2 min 56 s; `ejemplo` 1 min 14 s;
+   >   `copia` 6 s.
+   > - 30 tests, 1773 jobs (uno mas, como siempre en un arbol limpio), 329
+   >   resultados, 15 axiomas; 39 passed. `axiomas.txt` sale identico al
+   >   publicado.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

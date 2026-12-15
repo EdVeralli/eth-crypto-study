@@ -233,7 +233,9 @@ hacía falta un chequeo que fallara ante cuatro cosas, dentro de
   comparación contra su crate, los mismos casos por la especificación y el
   chequeo de los archivos copiados), y sale con 0 sólo si todas dieron bien.
   No agrega chequeos. Probado sobre un clon limpio y con volúmenes de Docker
-  nuevos: siete pasos en `ok`, salida 0, 45 minutos y medio.
+  nuevos: siete pasos en `ok`, salida 0, 45 minutos y medio. Repetido el
+  15 dic con el parche de ustedes, armando también la imagen de cero: siete
+  pasos en `ok`, salida 0, 51 minutos.
 - `../Dockerfile.paquete` (11 dic): una imagen, `mini-stf-todo`, con las
   herramientas y el código adentro. `docker run` sobre ella corre esos
   mismos pasos sin clonar ni montar nada. Corrida recién armada: siete

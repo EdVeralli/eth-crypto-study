@@ -438,8 +438,9 @@ It needs Docker and the network, nothing else. It ends with one line per step
 and a single exit code: 0 if all seven passed. It adds no check: each step is
 a command that was already there, and the script looks at its exit code. Run
 on a clean clone and with fresh Docker volumes: all seven at `ok`, exit 0, 45
-and a half minutes with the image already built. It is still not a CI: it
-does not run by itself, whoever wants to check runs it. The steps, the times
+and a half minutes with the image already built. Repeated on 15 Dec with the
+patch, building the image from scratch too: all seven at `ok`, 51 minutes. It
+is still not a CI: it does not run by itself, whoever wants to check runs it. The steps, the times
 and the disk it needs are in [`../README.md`](../README.md).
 
 And there is an image with all of that inside, so nothing is cloned or mounted:
@@ -511,7 +512,7 @@ Everything, with line counts as shipped.
 | `chequear-axiomas.sh` | 185 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 382 | ours — what is expected: the fifteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 4123 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 4135 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |

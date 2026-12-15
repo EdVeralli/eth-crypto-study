@@ -98,6 +98,11 @@ imagen ya armada. La imagen se había reconstruido desde cero el día anterior.
 Con Docker fallando a propósito sale con 1 y marca como `SALTEADO` lo que
 depende de lo que falló.
 
+Corrido de nuevo el 15 dic 2026, ya con el parche de ethlambda, sobre un clon
+limpio de `7dbc2b8`, con volúmenes nuevos y la imagen armada sin reutilizar
+nada: los siete pasos en `ok`, salida 0, 51 minutos con la imagen incluida.
+`verificar` tardó 34 minutos y `diferencial`, 5.
+
 En otra máquina lo corrió ethlambda, el 13 dic 2026, con el commit `73174d9`
 y la imagen de más abajo: los siete pasos en `ok`, salida 0, con los mismos
 números. Fue en otra arquitectura, con el contenedor `linux/amd64` emulado.
