@@ -270,8 +270,9 @@ pub fn bloque_al_azar(az: &mut Azar, pre: &State) -> Block {
 /// Un bloque donde todos los validadores votan, desde el finalizado, al slot
 /// del justificado con la raiz que el historial tiene ahi. Sobre un estado
 /// sano no hace nada: ese slot ya esta justificado. Sobre uno roto con
-/// "justificado fuera del historial" es el voto que cambia la raiz del
-/// justificado sin moverlo de slot.
+/// "justificado fuera del historial" era, hasta dic 2026, el voto que
+/// cambiaba la raiz del justificado sin moverlo de slot; con la comparacion
+/// estricta ya no la cambia, y el test lo exige.
 pub fn bloque_de_empate(pre: &State) -> Block {
     let slot = pre.slot + 1;
     let hist = historial_visto(pre, slot, raiz_del_padre(pre, slot));

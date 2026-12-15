@@ -11,11 +11,26 @@ use crate::stf::Error;
 
 /// Calculate relative index for a slot after finalization.
 /// Returns None if slot <= finalized_slot (implicitly justified).
-fn relative_index(target_slot: u64, finalized_slot: u64) -> Option<usize> {
-    target_slot
-        .checked_sub(finalized_slot)?
-        .checked_sub(1)
-        .map(|idx| idx as usize)
+fn relative_index(target_slot: u64, finalized_slot: u64) -> Option<u64> {
+    target_slot.checked_sub(finalized_slot)?.checked_sub(1)
+}
+
+fn out_of_range(slots: &JustifiedSlots, finalized_slot: u64, target_slot: u64) -> Error {
+    Error::JustifiedSlotOutOfRange {
+        slot: target_slot,
+        finalized_slot,
+        tracked_length: slots.len(),
+    }
+}
+
+/// CAMBIADO: reemplaza a `usize::try_from(x).ok()`. `None` si `x` no entra en
+/// un `usize`; en una maquina de 64 bits entra siempre.
+pub(crate) fn a_usize(x: u64) -> Option<usize> {
+    if x <= usize::MAX as u64 {
+        Some(x as usize)
+    } else {
+        None
+    }
 }
 
 /// Check if a slot is justified (finalized slots are implicitly justified).
@@ -35,38 +50,77 @@ pub fn is_slot_justified(
     let Some(idx) = relative_index(target_slot, finalized_slot) else {
         return Ok(true);
     };
-    slots.get(idx).ok_or(Error::JustifiedSlotOutOfRange {
-        slot: target_slot,
-        finalized_slot,
-        tracked_length: slots.len(),
-    })
+    // CAMBIADO: era
+    //     usize::try_from(idx).ok().and_then(|idx| slots.get(idx))
+    //         .ok_or_else(|| out_of_range(slots, finalized_slot, target_slot))
+    // Los closures se escriben como `match`.
+    match a_usize(idx) {
+        Some(i) => match slots.get(i) {
+            Some(b) => Ok(b),
+            None => Err(out_of_range(slots, finalized_slot, target_slot)),
+        },
+        None => Err(out_of_range(slots, finalized_slot, target_slot)),
+    }
 }
 
 /// Mark a slot as justified. No-op if slot is finalized.
-pub fn set_justified(slots: &mut JustifiedSlots, finalized_slot: u64, target_slot: u64) {
-    if let Some(idx) = relative_index(target_slot, finalized_slot) {
-        slots.set(idx, true).expect("index out of bounds");
+/// Returns an error if the target is outside the tracked window.
+pub fn set_justified(
+    slots: &mut JustifiedSlots,
+    finalized_slot: u64,
+    target_slot: u64,
+) -> Result<(), Error> {
+    let Some(idx) = relative_index(target_slot, finalized_slot) else {
+        return Ok(());
+    };
+    // CAMBIADO: era `usize::try_from(idx).map_err(|_| out_of_range(..))?` y
+    // despues `.map(|_| ()).map_err(|_| out_of_range(..))`.
+    let idx = match a_usize(idx) {
+        Some(i) => i,
+        None => return Err(out_of_range(slots, finalized_slot, target_slot)),
+    };
+    match slots.set(idx, true) {
+        Ok(_) => Ok(()),
+        Err(_) => Err(out_of_range(slots, finalized_slot, target_slot)),
     }
 }
 
 /// Extend capacity to cover slots up to target_slot relative to finalized boundary.
 /// New slots are initialized to false (unjustified).
-pub fn extend_to_slot(slots: &mut JustifiedSlots, finalized_slot: u64, target_slot: u64) {
+/// Returns an error if the target exceeds the window's capacity or addressable range.
+pub fn extend_to_slot(
+    slots: &mut JustifiedSlots,
+    finalized_slot: u64,
+    target_slot: u64,
+) -> Result<(), Error> {
     let Some(required_idx) = relative_index(target_slot, finalized_slot) else {
-        return;
+        return Ok(());
     };
-    let required_capacity = required_idx + 1;
+    // CAMBIADO: era
+    //     required_idx.checked_add(1).and_then(|idx| usize::try_from(idx).ok())
+    //         .ok_or_else(|| out_of_range(slots, finalized_slot, target_slot))?
+    let required_capacity = match required_idx.checked_add(1) {
+        Some(c) => match a_usize(c) {
+            Some(c) => c,
+            None => return Err(out_of_range(slots, finalized_slot, target_slot)),
+        },
+        None => return Err(out_of_range(slots, finalized_slot, target_slot)),
+    };
     if slots.len() >= required_capacity {
-        return;
+        return Ok(());
     }
-    let mut extended =
-        JustifiedSlots::with_length(required_capacity).expect("capacity limit exceeded");
+    // CAMBIADO: era `.map_err(|_| out_of_range(..))?`.
+    let mut extended = match JustifiedSlots::with_length(required_capacity) {
+        Ok(e) => e,
+        Err(_) => return Err(out_of_range(slots, finalized_slot, target_slot)),
+    };
     for i in 0..slots.len() {
         if slots.get(i) == Some(true) {
             extended.set(i, true).expect("index within capacity");
         }
     }
     *slots = extended;
+    Ok(())
 }
 
 /// Shift window by dropping finalized slots when finalization advances.
@@ -87,4 +141,30 @@ pub fn shift_window(slots: &mut JustifiedSlots, delta: usize) {
         }
     }
     *slots = new_bits;
+}
+
+#[cfg(test)]
+mod tests {
+    // CAMBIADO: la constante viene de este crate.
+    use crate::tipos::HISTORICAL_ROOTS_LIMIT;
+
+    use super::*;
+
+    #[test]
+    fn an_unrepresentable_or_unbounded_index_is_not_implicitly_justified() {
+        let mut slots = JustifiedSlots::new();
+        extend_to_slot(&mut slots, 0, 1).unwrap();
+        set_justified(&mut slots, 0, 1).unwrap();
+        let before = slots.clone();
+
+        for result in [
+            is_slot_justified(&slots, 0, u64::MAX).map(|_| ()),
+            set_justified(&mut slots, 0, u64::MAX),
+            extend_to_slot(&mut slots, 0, HISTORICAL_ROOTS_LIMIT as u64 + 1),
+        ] {
+            assert!(matches!(result, Err(Error::JustifiedSlotOutOfRange { .. })));
+        }
+        assert_eq!(slots, before);
+        assert!(is_slot_justified(&slots, 1, 1).unwrap());
+    }
 }

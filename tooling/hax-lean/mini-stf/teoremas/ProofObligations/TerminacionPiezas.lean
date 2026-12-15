@@ -207,8 +207,52 @@ theorem h256_eq_total (a b : tipos.H256) :
   unfold tipos.H256.Insts.CoreCmpPartialEqH256.eq
   exact array_eq_loop_total a b
 
+/-- `a_usize` devuelve siempre (dic 2026): es la conversion chequeada que
+    reemplazo a los `as usize`. Si da un indice, vale lo mismo que el numero. -/
+theorem a_usize_total (x : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
+    ⦃ ⇓ r => ⌜ ∀ i, r = some i → i.val = x.val ⌝ ⦄ :=
+  triple_total_of ⟨_, a_usize_eq x, fun i hi =>
+    a_usize_some_val x i (by rw [a_usize_eq]; exact congrArg ok hi)⟩
+
+/-- La suma chequeada de `usize` devuelve siempre: o nada, o la suma. -/
+theorem suma_usize_devuelve (x y : Std.Usize) :
+    ∃ r, core.num.Usize.checked_add x y = ok r := by
+  unfold core.num.Usize.checked_add core.num.Usize.overflowing_add
+    rust_primitives.arithmetic.overflowing_add_usize
+  generalize UScalar.overflowing_add x y = p
+  obtain ⟨a, b⟩ := p
+  cases b <;> exact ⟨_, rfl⟩
+
+theorem suma_usize_total (x y : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.Usize.checked_add x y
+    ⦃ ⇓ r => ⌜ ∀ s, r = some s → s.val = x.val + y.val ⌝ ⦄ := by
+  obtain ⟨r, hr⟩ := suma_usize_devuelve x y
+  refine triple_total_of ⟨r, hr, fun s hs => ?_⟩
+  rcases suma_chequeada_usize_da x y r hr with ⟨e, -⟩ | ⟨s', e, hval⟩
+  · rw [e] at hs; cases hs
+  · rw [e] at hs; injection hs with hs; rw [← hs]; exact hval
+
+/-- Lo mismo para la suma chequeada de `u64`. -/
+theorem suma_u64_devuelve (x y : Std.U64) :
+    ∃ r, core.num.U64.checked_add x y = ok r := by
+  unfold core.num.U64.checked_add core.num.U64.overflowing_add
+    rust_primitives.arithmetic.overflowing_add_u64
+  generalize UScalar.overflowing_add x y = p
+  obtain ⟨a, b⟩ := p
+  cases b <;> exact ⟨_, rfl⟩
+
+theorem suma_u64_total (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add x y
+    ⦃ ⇓ r => ⌜ ∀ s, r = some s → s.val = x.val + y.val ⌝ ⦄ := by
+  obtain ⟨r, hr⟩ := suma_u64_devuelve x y
+  refine triple_total_of ⟨r, hr, fun s hs => ?_⟩
+  rcases suma_chequeada_u64_da x y r hr with ⟨e, -⟩ | ⟨s', e, hval⟩
+  · rw [e] at hs; cases hs
+  · rw [e] at hs; injection hs with hs; rw [← hs]; exact hval
+
 section
-attribute [local spec] h256_eq_total
+attribute [local spec] h256_eq_total a_usize_total
 
 /-- `attestation_data_matches_chain` nunca entra en panico: cada indice se
     chequea contra el largo antes de leer. -/
@@ -497,11 +541,24 @@ theorem header_loop_total (n : Std.Usize) (v0 : alloc.vec.Vec tipos.H256)
       omega
 end
 
+/- Cuentas sueltas que usa la prueba de abajo. Van aparte porque dentro de
+   la prueba, con todo el contexto a la vista, `scalar_tac` no termina. -/
+theorem uno_u64 : (1#u64 : Std.U64).val = 1 := rfl
+theorem cero_u64 : (0#u64 : Std.U64).val = 0 := rfl
+theorem uno_usize : (1#usize : Std.Usize).val = 1 := by
+  first | rfl | scalar_tac
+theorem capacidad_usize : (262144#usize : Std.Usize).val = 262144 := by
+  first | rfl | scalar_tac
+theorem usize_max_grande : (1073741824 : Nat) ≤ Usize.max := by scalar_tac
+theorem slot_mayor (a b : Std.U64) (h : ¬ a ≤ b) : b.val < a.val := by scalar_tac
+theorem no_pasa_val (i l : Std.Usize) (h : ¬ i > l) : i.val ≤ l.val := by scalar_tac
+
 section
 attribute [local spec] ssz_len_total current_proposer_total_spec ok_or_total
   branch_total header_hash_total ne_default_total take_ssz_total
   into_inner_total push_total header_loop_total try_from_total expect_total
   extend_to_slot_total_spec body_hash_total from_residual_total
+  a_usize_total suma_usize_total
 
 theorem process_block_header_total_spec (state : tipos.State) (block : tipos.Block)
     (h64 : UScalarTy.Usize.numBits = 64)
@@ -517,13 +574,26 @@ theorem process_block_header_total_spec (state : tipos.State) (block : tipos.Blo
   all_goals (have hlim := limite_val)
   all_goals try subst_vars
   all_goals try simp only [cast_usize_64 h64] at *
+  all_goals try simp only [Option.some.injEq, forall_eq'] at *
   -- Lo que queda es aritmetica: ninguna resta baja de cero, ninguna suma
   -- desborda, y lo que se arma entra en la capacidad. La ultima meta es el
   -- error de `ok_or`, que se propaga tal cual.
+  all_goals (
+    have h1 := uno_u64
+    have h0 := cero_u64
+    have h1s := uno_usize
+    have hk := capacidad_usize
+    have hmax := usize_max_grande
+    have hs := slot_mayor _ _
+      (by assumption : ¬ block.slot ≤ state.latest_block_header.slot))
   all_goals first
-    | scalar_tac
-    | (exfalso; scalar_tac)
-    | simp_all
+    | omega
+    | (exact (by assumption :
+        ∀ res, core.ops.control_flow.ControlFlow.Break _ =
+          core.ops.control_flow.ControlFlow.Break res → ∃ e, res = _) _ rfl)
+    | (have hi := no_pasa_val _ _ (by assumption); omega)
+    | (exfalso; omega)
+    | (exfalso; have hi := no_pasa_val _ _ (by assumption); omega)
 end
 
 /-- `process_block_header` no entra en panico. -/

@@ -704,9 +704,14 @@ theorem shift_trivial_spec (b : ssz.SszBitlist 262144#usize) (d : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.shift_window b d
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
 
+theorem suma_u64_cualquiera_spec (a b : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add a b
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
+
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
   tf_loop_spec vec_deref_spec filtrado_acotados_spec shift_trivial_spec
+  suma_u64_cualquiera_spec ST3H.a_usize_spec
 
 /-- `try_finalize` no alarga ninguna lista de votos: o deja el mapa como
     estaba, o lo filtra. -/
@@ -721,7 +726,10 @@ theorem try_finalize_acotados_spec (state : tipos.State)
   hax_mvcgen
   -- el source no avanza, o hay un slot justificable en el medio: el mapa
   -- queda como estaba. Si se finaliza, es el `filtrado`.
-  all_goals assumption
+  all_goals first
+    | assumption
+    | exact fun _ h => h
+    | trivial
 end
 
 theorem raiz_just_trivial_spec (r : ssz.SszList tipos.H256 262144#usize)

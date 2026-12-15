@@ -836,10 +836,37 @@ theorem h256_eq_exacta_spec (a b : tipos.H256) :
 /-- El checkpoint coincide con el historial: su slot tiene entrada, y la raiz
     de esa entrada es la del checkpoint. -/
 def Coincide (hist : List tipos.H256) (c : tipos.Checkpoint) : Prop :=
-  hist[(UScalar.cast .Usize c.slot).val]? = some c.root
+  hist[c.slot.val]? = some c.root
+
+/-- Si `a_usize` no devuelve un indice, el numero no entra en un `usize`. -/
+theorem a_usize_none_val (x : Std.U64)
+    (h : justified_slots_ops.a_usize x = ok none) : Usize.max < x.val := by
+  by_contra hle
+  have he := (a_usize_entra x (by scalar_tac)).1
+  rw [h] at he
+  simp at he
+
+/-- `a_usize`, total y exacta, en la forma que sirve para leer una lista: si
+    no devuelve un indice, el numero cae fuera de cualquier lista que entre
+    en memoria; si lo devuelve, vale lo mismo. -/
+theorem a_usize_exacta_spec (x : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
+    ⦃ ⇓ r => ⌜ match r with
+        | none => ∀ l : List tipos.H256, l.length ≤ Usize.max → l[x.val]? = none
+        | some i => i.val = x.val ⌝ ⦄ := by
+  refine triple_total_of ⟨_, a_usize_eq x, ?_⟩
+  generalize hr : (if x ≤ UScalar.cast .U64 core.num.Usize.MAX
+      then some (UScalar.cast .Usize x) else none) = r
+  have h : justified_slots_ops.a_usize x = ok r := by rw [a_usize_eq, hr]
+  cases r with
+  | none =>
+    intro l hl
+    have := a_usize_none_val x h
+    exact List.getElem?_eq_none (by omega)
+  | some i => exact a_usize_some_val x i h
 
 section
-attribute [local spec] h256_eq_exacta_spec
+attribute [local spec] h256_eq_exacta_spec a_usize_exacta_spec
 
 theorem matches_chain_exacta_spec (s : Slice tipos.H256) (d : tipos.AttestationData) :
     ⦃ ⌜ True ⌝ ⦄ stf.attestation_data_matches_chain s d
@@ -851,6 +878,7 @@ theorem matches_chain_exacta_spec (s : Slice tipos.H256) (d : tipos.AttestationD
   simp only [core.slice.Slice.len]
   hax_mvcgen
   all_goals (
+    have hsl := s.property
     simp only [Coincide] at *
     try subst_vars
     simp_all)
@@ -867,12 +895,12 @@ theorem matches_chain_exacta (s : Slice tipos.H256) (d : tipos.AttestationData) 
         Coincide s.val d.source ∧ Coincide s.val d.target ∧ Coincide s.val d.head) :=
   of_triple_total (matches_chain_exacta_spec s d)
 
-/-- Con `usize` de 64 bits el `as usize` no trunca, y `Coincide` se lee
-    directo sobre el slot. -/
-theorem coincide_64 (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H256)
-    (c : tipos.Checkpoint) : Coincide hist c ↔ hist[c.slot.val]? = some c.root := by
-  unfold Coincide
-  rw [VI.cast_usize_64 h64]
+/-- `Coincide` se lee directo sobre el slot. Desde dic 2026 es la definicion:
+    el slot pasa por `a_usize`, que no trunca, y ya no hace falta pedir
+    `usize` de 64 bits. La hipotesis queda para no cambiar a quien lo usa. -/
+theorem coincide_64 (_h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H256)
+    (c : tipos.Checkpoint) : Coincide hist c ↔ hist[c.slot.val]? = some c.root :=
+  Iff.rfl
 
 /- ===========================================================================
    Teorema 30 — `is_valid_vote`: que devuelve, en funcion de sus cinco guardas
@@ -1008,9 +1036,12 @@ theorem is_slot_justified_exacta (h64 : UScalarTy.Usize.numBits = 64)
       have hnone : slots.bits.val[idx.val]? = none := List.getElem?_eq_none (by omega)
       have he : justified_slots_ops.is_slot_justified slots f s =
           ok (.Err (stf.Error.JustifiedSlotOutOfRange s f n)) := by
+        obtain ⟨k, hk, hak⟩ := hidx
+        obtain ⟨n', hn', hoor⟩ := out_of_range_eq slots f s
+        have hnn : n' = n := UScalar.eq_of_val_eq (by rw [hn', hnv])
+        subst hnn
         unfold justified_slots_ops.is_slot_justified
-        rw [hidx]
-        simp [get_eq, hn, hnone, core.option.Option.ok_or]
+        simp [hk, hak, get_eq, hnone, hoor]
       refine ⟨_, he, ?_, ?_, ?_⟩
       · rw [← hv, hnone]; simp; omega
       · rw [← hv, hnone]; simp
@@ -1707,6 +1738,23 @@ def Finaliza (state : tipos.State) (source target : tipos.Checkpoint) : Prop :=
   ¬ HayJustificable (source.slot.val + 1) target.slot.val
       state.latest_finalized.slot.val
 
+/-- La suma chequeada de `u64`, total y exacta: no devuelve nada solo si la
+    suma desborda, y si devuelve algo es la suma. -/
+theorem suma_u64_exacta_spec (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add x y
+    ⦃ ⇓ r => ⌜ (r = none → x.val + y.val > UScalar.max .U64) ∧
+        ∀ s, r = some s → s.val = x.val + y.val ⌝ ⦄ := by
+  obtain ⟨r, hr⟩ := suma_u64_devuelve x y
+  refine triple_total_of ⟨r, hr, ?_, ?_⟩
+  · intro hn
+    rcases suma_chequeada_u64_da x y r hr with ⟨-, hgt⟩ | ⟨s', e, -⟩
+    · exact hgt
+    · rw [e] at hn; cases hn
+  · intro s hs
+    rcases suma_chequeada_u64_da x y r hr with ⟨e, -⟩ | ⟨s', e, hval⟩
+    · rw [e] at hs; cases hs
+    · rw [e] at hs; injection hs with hs; rw [← hs]; exact hval
+
 theorem hay_slot_exacta_spec (a b f : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ stf.hay_slot_justificable a b f
     ⦃ ⇓ r => ⌜ r = true ↔ HayJustificable a.val b.val f.val ⌝ ⦄ :=
@@ -1715,11 +1763,13 @@ theorem hay_slot_exacta_spec (a b f : Std.U64) :
 section
 attribute [local spec] hay_slot_exacta_spec inc_fin_total JS.shift_window_spec
   vec_new_total largo_total tf_loop_exacta vec_deref_total filtrado_exacta_spec
+  suma_u64_exacta_spec VI.a_usize_64_spec
 
 theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
-             std.hash.random.RandomState alloc.alloc.Global) :
+             std.hash.random.RandomState alloc.alloc.Global)
+    (horden : source.slot.val < target.slot.val) :
     ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
     ⦃ PostCond.mayThrow (fun r => ⌜
         (¬ Finaliza state source target → r = (state, j)) ∧
@@ -1736,15 +1786,30 @@ theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
   -- 1. el source no supera al finalizado: no hace nada
   · rename_i hle
     exact ⟨fun _ => trivial, fun hf => absurd hf.1 (by scalar_tac)⟩
-  -- 2. hay un slot justificable en el medio: no hace nada
-  · rename_i hgt s1 hs1 b hbt hiff u
+  -- 2. `source.slot + 1` desborda: no hace nada. No pasa con el source
+  --    anterior al target, que es la hipotesis.
+  · rename_i hgt o ho u hsum
+    exact ⟨fun _ => trivial, fun _ => absurd hsum.1 (by scalar_tac)⟩
+  -- 3. hay un slot justificable en el medio: no hace nada
+  · rename_i hgt o s1 ho hsum b hbt hiff u
+    have hs1 := hsum.2 s1 rfl
     refine ⟨fun _ => trivial, fun hf => absurd (hiff.mp hbt) ?_⟩
     rw [hs1, h1]
     exact hf.2
-  -- 3. la lista de banderas tiene una por raiz
+  -- 4. la lista de banderas tiene una por raiz
   · omega
-  -- 4. finaliza
-  · rename_i hgt s1 hs1 b hbf hiff u i1 hi1 hle delta hdelta sb hdrop c0 hc0 n hn c1 hc1 cons hcons r h
+  -- 5. la distancia no entra en un `usize`: con 64 bits no pasa
+  · rename_i od hod hnone sb hdrop c0 hc0 n hn c1 hc1 cons hcons r h
+    exfalso
+    obtain ⟨d, hd, -⟩ := hod h64
+    rw [hnone] at hd
+    cases hd
+  -- 6. la lista de banderas tiene una por raiz
+  · omega
+  -- 7. finaliza
+  · rename_i hgt o s1 ho hsum b hbf hiff u i1 hi1 hle od hod delta hdelta sb hdrop
+      c0 hc0 n hn c1 hc1 cons hcons r h
+    have hs1 := hsum.2 s1 rfl
     have hfin : Finaliza state source target := by
       refine ⟨by scalar_tac, fun hh => hbf (hiff.mpr ?_)⟩
       rw [hs1, h1]
@@ -1752,8 +1817,12 @@ theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
     have hb : cons.val = j.claves.val.map (quedaB rts source.slot) := by
       rw [hcons, hc1, List.length_eq_zero_iff.mp hc0, hn, List.take_length]
       simp
+    obtain ⟨d, hd, hdv⟩ := hod h64
+    rw [hdelta] at hd
+    injection hd with hd
+    subst hd
     refine ⟨fun hn => absurd hfin hn, fun _ => ⟨trivial, ?_, ?_, ?_⟩⟩
-    · rw [hdrop, hdelta, VI.cast_usize_64 h64, hi1]
+    · rw [hdrop, hdv, hi1]
     · rw [h.1, hb]
       rfl
     · rw [h.2, hb]
@@ -1775,10 +1844,12 @@ theorem try_finalize_no_finaliza (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
+    (horden : source.slot.val < target.slot.val)
     (r : tipos.State × mapa.MapaVotos)
     (h : stf.try_finalize state source target j rts = ok r)
     (hno : ¬ Finaliza state source target) : r = (state, j) :=
-  (of_triple_mayThrow (try_finalize_exacta_spec h64 state source target j rts) h).1 hno
+  (of_triple_mayThrow
+    (try_finalize_exacta_spec h64 state source target j rts horden) h).1 hno
 
 /-- Cuando finaliza, lo que deja: el finalizado pasa a ser el source, la
     ventana pierde los bits de los slots que quedaron atras, el resto del
@@ -1788,6 +1859,7 @@ theorem try_finalize_finaliza (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
+    (horden : source.slot.val < target.slot.val)
     (r : tipos.State × mapa.MapaVotos)
     (h : stf.try_finalize state source target j rts = ok r)
     (hsi : Finaliza state source target) :
@@ -1797,7 +1869,8 @@ theorem try_finalize_finaliza (h64 : UScalarTy.Usize.numBits = 64)
       (source.slot.val - state.latest_finalized.slot.val) ∧
     r.2.claves.val = (quedan j rts source.slot).filterMap (fun i => j.claves.val[i]?) ∧
     r.2.valores.val.map (·.val) = (quedan j rts source.slot).map (votosDe j) :=
-  (of_triple_mayThrow (try_finalize_exacta_spec h64 state source target j rts) h).2 hsi
+  (of_triple_mayThrow
+    (try_finalize_exacta_spec h64 state source target j rts horden) h).2 hsi
 
 /-- Las raices que quedan, dicho sin posiciones: las del mapa que cumplen
     `Queda`, en el mismo orden. -/
@@ -1805,11 +1878,12 @@ theorem try_finalize_raices (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
+    (horden : source.slot.val < target.slot.val)
     (r : tipos.State × mapa.MapaVotos)
     (h : stf.try_finalize state source target j rts = ok r)
     (hsi : Finaliza state source target) :
     r.2.claves.val = j.claves.val.filter (quedaB rts source.slot) := by
-  rw [(try_finalize_finaliza h64 state source target j rts r h hsi).2.2.1]
+  rw [(try_finalize_finaliza h64 state source target j rts horden r h hsi).2.2.1]
   unfold quedan
   rw [marcados_filtra _ _ _ (Nat.le_refl _), List.take_length]
 
@@ -1830,9 +1904,12 @@ theorem try_finalize_exacta (h64 : UScalarTy.Usize.numBits = 64)
           (source.slot.val - state.latest_finalized.slot.val) ∧
         r.2.claves.val = j.claves.val.filter (quedaB rts source.slot)) := by
   obtain ⟨r, hr⟩ := try_finalize_devuelve state source target j rts horden hcap
-  refine ⟨r, hr, try_finalize_no_finaliza h64 state source target j rts r hr, fun hsi => ?_⟩
-  obtain ⟨h1, h2, -, -⟩ := try_finalize_finaliza h64 state source target j rts r hr hsi
-  exact ⟨by rw [h1], h2, try_finalize_raices h64 state source target j rts r hr hsi⟩
+  refine ⟨r, hr, try_finalize_no_finaliza h64 state source target j rts horden r hr,
+    fun hsi => ?_⟩
+  obtain ⟨h1, h2, -, -⟩ :=
+    try_finalize_finaliza h64 state source target j rts horden r hr hsi
+  exact ⟨by rw [h1], h2,
+    try_finalize_raices h64 state source target j rts horden r hr hsi⟩
 
 end FIN
 
@@ -2959,8 +3036,8 @@ theorem agregar_y_contar (m m' : mapa.MapaVotos) (p c : Std.Usize)
    - `vuelta_sin_supermayoria`: si `3 * c < 2 * vc`, la vuelta NO toca el
      estado. Quedan los votos sumados en el mapa y nada mas.
    - `vuelta_con_supermayoria`: si `3 * c >= 2 * vc`, el justificado pasa a
-     ser `elegido` (el target, salvo que su slot sea menor que el del
-     justificado que habia), se prende el bit del target en la ventana, la
+     ser `elegido` (el target, si su slot es mayor que el del justificado
+     que habia), se prende el bit del target en la ventana, la
      raiz del target sale del mapa de votos, y sobre eso corre
      `try_finalize` (teorema 31). El justificado que queda al final de la
      vuelta es `elegido`.
@@ -2968,9 +3045,15 @@ theorem agregar_y_contar (m m' : mapa.MapaVotos) (p c : Std.Usize)
    El umbral es `3 * c >= 2 * vc` con `c` y `vc` enteros: dos tercios
    exactos alcanzan. Con 3 validadores alcanzan 2; con 4 hacen falta 3.
 
-   `elegido` usa `>=`, no `>`: ante un target en el mismo slot que el
-   justificado, gana el target. Es el punto donde el codigo se aparta de
-   la especificacion (teorema 7).
+   `elegido` usa `>`, estricto: ante un target en el mismo slot que el
+   justificado, se queda el justificado que estaba. Hasta dic 2026 usaba
+   `>=` y ganaba el target; era el punto donde el codigo se apartaba de la
+   especificacion (teorema 7), y el parche de ethlambda lo corrigio.
+
+   Desde ese parche `set_justified` devuelve un error en vez de entrar en
+   panico. Si lo devuelve, la vuelta lo anota y no sigue (no corre
+   `try_finalize`); `vuelta_que_cuenta` lo dice. Con un voto que paso
+   `is_valid_vote` no pasa: el target esta dentro de la ventana.
 
    Como. `vuelta_que_cuenta` reduce el cuerpo del lazo, que es largo, a lo
    que queda despues de los pasos de `VotoQueCuenta`: un `if` sobre la
@@ -2979,10 +3062,12 @@ theorem agregar_y_contar (m m' : mapa.MapaVotos) (p c : Std.Usize)
    cuando devuelven, dan el producto.
    =========================================================================== -/
 
-/-- El justificado que queda al justificar `target`: el target, salvo que su
-    slot sea menor que el del justificado que habia. -/
+/-- El justificado que queda al justificar `target`: el target si su slot es
+    MAYOR que el del justificado que habia; si no, el que habia. Desde dic
+    2026 la comparacion es estricta, como en la especificacion: ante un
+    empate de slot se queda el justificado que estaba. -/
 def elegido (state : tipos.State) (target : tipos.Checkpoint) : tipos.Checkpoint :=
-  if target.slot ≥ state.latest_justified.slot then target else state.latest_justified
+  if target.slot > state.latest_justified.slot then target else state.latest_justified
 
 /-- Los pasos de una vuelta del lazo en la que el voto cuenta, con nombre
     para cada resultado intermedio: el voto pasa las guardas de
@@ -3028,33 +3113,41 @@ theorem vuelta_que_cuenta
     stf.process_attestations_loop.body atts vc rts iter state ap j none =
       if i1.val ≤ i.val then
         (do
-          let sb ← justified_slots_ops.set_justified state.justified_slots
+          let (r1, sb) ← justified_slots_ops.set_justified state.justified_slots
                      state.latest_finalized.slot datos.target.slot
-          let _ ← core.num.Usize.div_ceil i1 3#usize
-          let j3 ← mapa.MapaVotos.sin j2 datos.target.root
-          let (state1, j4) ←
-            stf.try_finalize
+          match r1 with
+          | .Ok _ => do
+            let _ ← core.num.Usize.div_ceil i1 3#usize
+            let j3 ← mapa.MapaVotos.sin j2 datos.target.root
+            let (state1, j4) ←
+              stf.try_finalize
+                { state with latest_justified := elegido state datos.target,
+                             justified_slots := sb }
+                datos.source datos.target j3 rts
+            ok (cont (iter1, state1, ap1, j4, none))
+          | .Err e =>
+            ok (cont (iter1,
               { state with latest_justified := elegido state datos.target,
-                           justified_slots := sb }
-              datos.source datos.target j3 rts
-          ok (cont (iter1, state1, ap1, j4, none)))
+                           justified_slots := sb }, ap1, j2, some e)))
       else ok (cont (iter1, state, ap1, j2, none)) := by
   obtain ⟨idx, b1, v, hnext, hdatos, hbits, hb1, hvalido, hfuera, hap, hvac, hpon, hmar,
     hcta, h3, h2⟩ := h
+  obtain ⟨r1, sb, hsj⟩ := NP.set_justified_devuelve state.justified_slots
+    state.latest_finalized.slot datos.target.slot
   unfold stf.process_attestations_loop.body
   simp [hnext, hdatos, hbits, hb1, hvalido, hfuera, hap, hvac, hpon, hmar, hcta, h3, h2,
-    core.option.Option.is_none, core.option.Option.is_some]
+    hsj, core.option.Option.is_none, core.option.Option.is_some]
   by_cases hu : i1.val ≤ i.val
   · rw [if_pos hu, if_pos hu]
-    by_cases hs : state.latest_justified.slot.val ≤ datos.target.slot.val
+    by_cases hs : state.latest_justified.slot.val < datos.target.slot.val
     · have he : elegido state datos.target = datos.target := by
         unfold elegido
         rw [if_pos (by scalar_tac)]
-      simp [hs, he]
+      cases r1 <;> simp [hs, he]
     · have he : elegido state datos.target = state.latest_justified := by
         unfold elegido
         rw [if_neg (by scalar_tac)]
-      simp [hs, he]
+      cases r1 <;> simp [hs, he]
   · rw [if_neg hu, if_neg hu]
 
 /-- Por debajo de la supermayoria, la vuelta no toca el estado: quedan los
@@ -3092,7 +3185,8 @@ theorem vuelta_con_supermayoria
     (sb : ssz.SszBitlist 262144#usize) (d : Std.Usize) (j3 j4 : mapa.MapaVotos)
     (st4 : tipos.State)
     (hset : justified_slots_ops.set_justified state.justified_slots
-              state.latest_finalized.slot datos.target.slot = ok sb)
+              state.latest_finalized.slot datos.target.slot =
+                ok (core.result.Result.Ok (), sb))
     (hdiv : core.num.Usize.div_ceil i1 3#usize = ok d)
     (hsin : mapa.MapaVotos.sin j2 datos.target.root = ok j3)
     (hfin : stf.try_finalize
@@ -3803,13 +3897,41 @@ theorem header_loop_exacta (n : Std.Usize) (v0 : alloc.vec.Vec tipos.H256) :
       exact hlen
 end
 
-/-- El estado con los dos checkpoints anclados a la raiz del padre, cuando el
-    padre es el header del genesis. Si no, el estado como esta. -/
+/-- El estado con los dos checkpoints anclados al genesis, cuando el padre
+    es el header del genesis: la raiz del padre y el slot 0. Si no, el estado
+    como esta. Desde dic 2026 el anclaje fija tambien el slot (antes solo la
+    raiz), como hace la especificacion. -/
 def anclado (state : tipos.State) (pr : tipos.H256) : tipos.State :=
   if state.latest_block_header.slot = 0#u64 then
-    { state with latest_justified := { state.latest_justified with root := pr },
-                 latest_finalized := { state.latest_finalized with root := pr } }
+    { state with latest_justified := { root := pr, slot := 0#u64 },
+                 latest_finalized := { root := pr, slot := 0#u64 } }
   else state
+
+/-- La ventana entra: `extend_to_slot` hasta el slot anterior al bloque,
+    contando desde el finalizado con que queda el estado, no devuelve error.
+    Desde dic 2026 es una condicion mas para aceptar el bloque: antes, si no
+    entraba, la funcion entraba en panico. -/
+def VentanaEntra (state : tipos.State) (block : tipos.Block) : Prop :=
+  ∃ (u : Std.U64) (sb : ssz.SszBitlist 262144#usize), u.val + 1 = block.slot.val ∧
+    justified_slots_ops.extend_to_slot state.justified_slots
+      (VC.FinTrasHeader state) u = ok (.Ok (), sb)
+
+/-- La suma chequeada de `usize`, exacta: no devuelve nada solo si la suma
+    desborda, y si devuelve algo es la suma. -/
+theorem suma_usize_exacta_spec (x y : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.Usize.checked_add x y
+    ⦃ PostCond.mayThrow (fun r => ⌜ (r = none → x.val + y.val > UScalar.max .Usize) ∧
+        ∀ s, r = some s → s.val = x.val + y.val ⌝ ) ⦄ :=
+  triple_mayThrow_of (fun r hr => by
+    refine ⟨?_, ?_⟩
+    · intro hn
+      rcases suma_chequeada_usize_da x y r hr with ⟨-, hgt⟩ | ⟨s', e, -⟩
+      · exact hgt
+      · rw [e] at hn; cases hn
+    · intro s hs
+      rcases suma_chequeada_usize_da x y r hr with ⟨e, -⟩ | ⟨s', e, hval⟩
+      · rw [e] at hs; cases hs
+      · rw [e] at hs; injection hs with hs; rw [← hs]; exact hval)
 
 /-- Lo que deja `process_block_header` cuando acepta. -/
 def HeaderDeja (state : tipos.State) (block : tipos.Block) (pr br : tipos.H256)
@@ -3827,7 +3949,7 @@ def HeaderDeja (state : tipos.State) (block : tipos.Block) (pr br : tipos.H256)
         (block.slot.val - state.latest_block_header.slot.val - 1) tipos.H256.ZERO ∧
   ∃ u : Std.U64, u.val + 1 = block.slot.val ∧
     justified_slots_ops.extend_to_slot state.justified_slots
-      state.latest_finalized.slot u = ok st'.justified_slots
+      (VC.FinTrasHeader state) u = ok (.Ok (), st'.justified_slots)
 
 /-- Todo lo que puede hacer `process_block_header`, rama por rama, en el
     orden en que chequea. -/
@@ -3856,11 +3978,18 @@ def HeaderHizo (state : tipos.State) (block : tipos.Block)
       (block.parent_root = pr ∧
          262144 < state.historical_block_hashes.items.val.length +
            (block.slot.val - state.latest_block_header.slot.val) ∧
-         (∃ g l : Std.Usize,
+         (∃ (g : Std.U64) (l : Std.Usize),
             g.val = block.slot.val - state.latest_block_header.slot.val - 1 ∧
             l.val = state.historical_block_hashes.items.val.length ∧
             res = .Err (.SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT)) ∧
-         st' = anclado state pr) ∨
+         st' = state) ∨
+      (block.parent_root = pr ∧
+         state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+         ∃ (u : Std.U64) (e : stf.Error), u.val + 1 = block.slot.val ∧
+           justified_slots_ops.extend_to_slot state.justified_slots
+             (VC.FinTrasHeader state) u = ok (.Err e, state.justified_slots) ∧
+           res = .Err e ∧ st' = state) ∨
       (block.parent_root = pr ∧
          state.historical_block_hashes.items.val.length +
            (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
@@ -3928,6 +4057,7 @@ attribute [local spec] HC.ssz_len_modelo_spec current_proposer_exacta_spec
   ST7.take_modelo_spec ST7.into_inner_modelo_spec HC.push_exacto_spec
   header_loop_exacta ST7.try_from_modelo_spec ST7.expect_modelo_spec
   VC.extend_eco_spec body_hash_refleja from_residual_exacta_spec
+  VI.a_usize_64_spec suma_usize_exacta_spec
 
 theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
@@ -3956,9 +4086,17 @@ theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
     have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
       by omega, by rw [hpi', hval, hnv'], Or.inl ⟨hb.mp hbt, rfl, rfl⟩⟩)))
-  -- 5. el hueco de slots no entra en el historial (padre del genesis)
-  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
-      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hgt h64
+  -- 5. el hueco no entra en un `usize`: con 64 bits no pasa
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og hognone hog h64
+    exfalso
+    obtain ⟨d', hd', -⟩ := hog h64
+    cases hd'
+  -- 6. el largo del historial mas uno desborda: el hueco no entra
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 ho2none ho2 h64
     have hnv' : nv.val = state.validators.items.val.length := by
       rw [hnv, cast_u64_de_usize h64, hn]
     obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
@@ -3966,17 +4104,26 @@ theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
     have hroot : block.parent_root = pr := by
       by_contra hne
       exact hbf (hb.mpr hne)
-    have hgv := VI.cast_usize_64 h64 g
     have hlim := HC.limite_val
-    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
-      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by scalar_tac,
-        ⟨UScalar.cast .Usize g, l, by scalar_tac, hl, rfl⟩, ?_⟩)⟩)))
-    unfold anclado
-    rw [if_pos hgen]
-  -- 6. acepta (padre del genesis)
-  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
-      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hle tk htk v hv v1 hv1 v2 hv2 tf htf
-      sl1 hsl1 u hu hu2 sb hsb br hbody h64
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.1
+    have hum : (1073741824 : Nat) ≤ UScalar.max UScalarTy.Usize := by scalar_tac
+    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by omega,
+        ⟨g, l, by omega, hl, rfl⟩, rfl⟩)⟩)))
+  -- 7. el total desborda: el hueco no entra
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 ho3none ho3 h64
     have hnv' : nv.val = state.validators.items.val.length := by
       rw [hnv, cast_u64_de_usize h64, hn]
     obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
@@ -3984,23 +4131,147 @@ theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
     have hroot : block.parent_root = pr := by
       by_contra hne
       exact hbf (hb.mpr hne)
-    have hgv := VI.cast_usize_64 h64 g
     have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.1
+    have hum : (1073741824 : Nat) ≤ UScalar.max UScalarTy.Usize := by scalar_tac
+    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by omega,
+        ⟨g, l, by omega, hl, rfl⟩, rfl⟩)⟩)))
+  -- 8. el total pasa del limite del historial: el hueco no entra
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 tot ho3s hgt ho3 h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.2 tot rfl
+    have hgt' : tipos.HISTORICAL_ROOTS_LIMIT.val < tot.val := by scalar_tac
+    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by omega,
+        ⟨g, l, by omega, hl, rfl⟩, rfl⟩)⟩)))
+  -- 9. acepta (padre del genesis): los dos checkpoints quedan anclados
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 tot ho3s hle ho3 hgen u hu hu2 rext hext
+      cf1 a1 hcf1 tk htk v hv v1 hv1 v2 hv2 tf htf sl1 hsl1 br hbody hbr1 htriv h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.2 tot rfl
+    have hi := NP3.no_pasa_val _ _ hle
     have hitems : sl1.items = v2 := htf sl1 hsl1
     have hgval : g.val = block.slot.val - state.latest_block_header.slot.val - 1 := by
-      scalar_tac
-    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
-      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr ⟨hroot, by scalar_tac, rfl,
-        br, hbody, ?_⟩)⟩)))
-    refine ⟨?_, ?_, ⟨u, by scalar_tac, hsb⟩⟩
-    · unfold anclado
+      omega
+    rcases rext with ⟨r1, sb⟩
+    cases r1 with
+    | Err e =>
+      have hx := hbr1.2 e rfl
+      cases hx
+    | Ok u' =>
+      refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+        by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr (Or.inr ⟨hroot, by omega, rfl,
+          br, hbody, ?_⟩))⟩)))
+      refine ⟨?_, ?_, ⟨u, by omega, ?_⟩⟩
+      · unfold anclado
+        rw [if_pos hgen]
+      · show sl1.items.val = _
+        rw [hitems, hv2, hv1, hv, htk, hdv, hgval]
+        simp
+      · unfold VC.FinTrasHeader
+        rw [if_pos hgen]
+        exact hext
+  -- 10. la ventana no entra (padre del genesis): devuelve el error
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 tot ho3s hle ho3 hgen u hu hu2 rext hext
+      cf1 residual hcf1 hbr1 res hres h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.2 tot rfl
+    have hi := NP3.no_pasa_val _ _ hle
+    rcases rext with ⟨r1, sb⟩
+    cases r1 with
+    | Ok u' =>
+      have hx := hbr1.1 u' rfl
+      cases hx
+    | Err e =>
+      have hx := hbr1.2 e rfl
+      injection hx with hx
+      have hres' := hres e hx
+      subst hres'
+      have hsb : sb = state.justified_slots := VC.extend_to_slot_error _ _ _ _ _ hext
+      subst hsb
+      refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+        by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr (Or.inl ⟨hroot, by omega,
+          u, e, by omega, ?_, rfl, rfl⟩))⟩)))
+      unfold VC.FinTrasHeader
       rw [if_pos hgen]
-    · show sl1.items.val = _
-      rw [hitems, hv2, hv1, hv, htk, hgv, hgval]
-      simp
-  -- 7. el hueco no entra (padre que no es el del genesis)
-  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
-      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hgt h64
+      exact hext
+  -- 11. acepta (padre que no es el del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 tot ho3s hle ho3 hgen u hu hu2 rext hext
+      cf1 a1 hcf1 tk htk v hv v1 hv1 v2 hv2 tf htf sl1 hsl1 br hbody hbr1 h64
     have hnv' : nv.val = state.validators.items.val.length := by
       rw [hnv, cast_u64_de_usize h64, hn]
     obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
@@ -4008,39 +4279,86 @@ theorem header_exacta_spec (state : tipos.State) (block : tipos.Block) :
     have hroot : block.parent_root = pr := by
       by_contra hne
       exact hbf (hb.mpr hne)
-    have hgv := VI.cast_usize_64 h64 g
     have hlim := HC.limite_val
-    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
-      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inl ⟨hroot, by scalar_tac,
-        ⟨UScalar.cast .Usize g, l, by scalar_tac, hl, rfl⟩, ?_⟩)⟩)))
-    unfold anclado
-    rw [if_neg hgen]
-  -- 8. acepta (padre que no es el del genesis)
-  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb hgen
-      d hd hd2 g hg hg2 l hl l1 hl1 tot htot hle tk htk v hv v1 hv1 v2 hv2 tf htf
-      sl1 hsl1 u hu hu2 sb hsb br hbody h64
-    have hnv' : nv.val = state.validators.items.val.length := by
-      rw [hnv, cast_u64_de_usize h64, hn]
-    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
-    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
-    have hroot : block.parent_root = pr := by
-      by_contra hne
-      exact hbf (hb.mpr hne)
-    have hgv := VI.cast_usize_64 h64 g
-    have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.2 tot rfl
+    have hi := NP3.no_pasa_val _ _ hle
     have hitems : sl1.items = v2 := htf sl1 hsl1
     have hgval : g.val = block.slot.val - state.latest_block_header.slot.val - 1 := by
-      scalar_tac
-    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, UScalar.eq_of_val_eq (by simpa using hs), by scalar_tac,
-      by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr ⟨hroot, by scalar_tac, rfl,
-        br, hbody, ?_⟩)⟩)))
-    refine ⟨?_, ?_, ⟨u, by scalar_tac, hsb⟩⟩
-    · unfold anclado
+      omega
+    rcases rext with ⟨r1, sb⟩
+    cases r1 with
+    | Err e =>
+      have hx := hbr1.2 e rfl
+      cases hx
+    | Ok u' =>
+      refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+        by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr (Or.inr ⟨hroot, by omega, rfl,
+          br, hbody, ?_⟩))⟩)))
+      refine ⟨?_, ?_, ⟨u, by omega, ?_⟩⟩
+      · unfold anclado
+        rw [if_neg hgen]
+      · show sl1.items.val = _
+        rw [hitems, hv2, hv1, hv, htk, hdv, hgval]
+        simp
+      · unfold VC.FinTrasHeader
+        rw [if_neg hgen]
+        exact hext
+  -- 12. la ventana no entra (padre que no es el del genesis)
+  · rename_i hs hps n hn nv hnv o ho r hr cf val hcf hpi hbr pr hpr b hbf hb
+      d hd hd2 g hg hg2 l hl
+      og n2 hogs hog o2 t1 ho2s ho2 o3 tot ho3s hle ho3 hgen u hu hu2 rext hext
+      cf1 residual hcf1 hbr1 res hres h64
+    have hnv' : nv.val = state.validators.items.val.length := by
+      rw [hnv, cast_u64_de_usize h64, hn]
+    obtain ⟨hn0, hval⟩ := sigue_es_proponente block.slot nv o r val ho hr hbr
+    have hpi' : block.proposer_index = val := UScalar.eq_of_val_eq (by simpa using hpi)
+    have hroot : block.parent_root = pr := by
+      by_contra hne
+      exact hbf (hb.mpr hne)
+    have hlim := HC.limite_val
+    have e1 := NP3.uno_u64
+    have e1s := NP3.uno_usize
+    have hmax := NP3.usize_max_grande
+    have hps' := NP3.slot_mayor _ _ hps
+    have hslot : block.slot = state.slot := UScalar.eq_of_val_eq (by simpa using hs)
+    clear ho
+    obtain ⟨d', hd', hdv⟩ := hog h64
+    injection hd' with hd'
+    subst hd'
+    clear hog
+    have h2 := ho2.2 t1 rfl
+    have h3 := ho3.2 tot rfl
+    have hi := NP3.no_pasa_val _ _ hle
+    rcases rext with ⟨r1, sb⟩
+    cases r1 with
+    | Ok u' =>
+      have hx := hbr1.1 u' rfl
+      cases hx
+    | Err e =>
+      have hx := hbr1.2 e rfl
+      injection hx with hx
+      have hres' := hres e hx
+      subst hres'
+      have hsb : sb = state.justified_slots := VC.extend_to_slot_error _ _ _ _ _ hext
+      subst hsb
+      refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, hslot, by omega,
+        by omega, by rw [hpi', hval, hnv'], Or.inr (Or.inr (Or.inl ⟨hroot, by omega,
+          u, e, by omega, ?_, rfl, rfl⟩))⟩)))
+      unfold VC.FinTrasHeader
       rw [if_neg hgen]
-    · show sl1.items.val = _
-      rw [hitems, hv2, hv1, hv, htk, hgv, hgval]
-      simp
-  -- 9. no hay validadores
+      exact hext
+  -- 13. no hay validadores
   · rename_i hs hps n hn nv hnv o ho r hr cf res0 hcf hbr res hres h64
     have hnv' : nv.val = state.validators.items.val.length := by
       rw [hnv, cast_u64_de_usize h64, hn]
@@ -4068,10 +4386,12 @@ def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) :
   block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
   block.parent_root = pr ∧
   state.historical_block_hashes.items.val.length +
-    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144
+    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+  VentanaEntra state block
 
 /-- `process_block_header` acepta EXACTAMENTE los bloques que cumplen las
-    seis condiciones. -/
+    siete condiciones. La septima, que la ventana entre, es de dic 2026:
+    antes, si no entraba, la funcion entraba en panico; ahora rechaza. -/
 theorem process_block_header_acepta_iff (h64 : UScalarTy.Usize.numBits = 64)
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error) (pr : tipos.H256)
@@ -4095,11 +4415,14 @@ theorem process_block_header_acepta_iff (h64 : UScalarTy.Usize.numBits = 64)
         rw [hpr'] at hpr
         simpa using hpr
       subst e
-      rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ | ⟨h5, h6, -, -⟩
+      rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ |
+        ⟨-, -, u, e, -, -, he, -⟩ | ⟨h5, h6, -, br, hbr, hd⟩
       · cases he
       · cases he
-      · exact ⟨h1, h2, h3, h4, h5, h6⟩
-  · rintro ⟨a1, a2, a3, a4, a5, a6⟩
+      · cases he
+      · obtain ⟨u, hu, hext⟩ := hd.2.2
+        exact ⟨h1, h2, h3, h4, h5, h6, u, _, hu, hext⟩
+  · rintro ⟨a1, a2, a3, a4, a5, a6, u', sb', hu', hext'⟩
     rcases hh with ⟨hne, -, -⟩ | ⟨-, hle, -, -⟩ | ⟨-, -, h0, -, -⟩ |
       ⟨-, -, -, x, hx, hpx, -, -⟩ | ⟨pr', hpr', -, -, -, -, hh⟩
     · exact absurd a1 hne
@@ -4110,12 +4433,17 @@ theorem process_block_header_acepta_iff (h64 : UScalarTy.Usize.numBits = 64)
         rw [hpr'] at hpr
         simpa using hpr
       subst e
-      rcases hh with ⟨hne, -, -⟩ | ⟨-, hgt, -, -⟩ | ⟨-, -, hok, -⟩
+      rcases hh with ⟨hne, -, -⟩ | ⟨-, hgt, -, -⟩ | ⟨-, -, u, e, hu, hext, -, -⟩ |
+        ⟨-, -, hok, -⟩
       · exact absurd a5 hne
       · omega
+      · have huu : u = u' := UScalar.eq_of_val_eq (by omega)
+        subst huu
+        rw [hext] at hext'
+        simp at hext'
       · exact hok
 
-/-- Cuando acepta, el bloque cumple las seis condiciones y el estado que
+/-- Cuando acepta, el bloque cumple las siete condiciones y el estado que
     queda es el de `HeaderDeja`. -/
 theorem process_block_header_deja (h64 : UScalarTy.Usize.numBits = 64)
     (state state' : tipos.State) (block : tipos.Block)
@@ -4133,35 +4461,35 @@ theorem process_block_header_deja (h64 : UScalarTy.Usize.numBits = 64)
   · cases he
   · cases he
   · cases he
-  · rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ | ⟨h5, h6, -, br, hbr, hd⟩
+  · rcases hh with ⟨-, he, -⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, -⟩ |
+      ⟨-, -, u, e, -, -, he, -⟩ | ⟨h5, h6, -, br, hbr, hd⟩
     · cases he
     · cases he
-    · exact ⟨pr, br, hpr, hbr, ⟨h1, h2, h3, h4, h5, h6⟩, hd⟩
+    · cases he
+    · obtain ⟨u, hu, hext⟩ := hd.2.2
+      exact ⟨pr, br, hpr, hbr, ⟨h1, h2, h3, h4, h5, h6, u, _, hu, hext⟩, hd⟩
 
-/-- Cuando rechaza, el estado queda como estaba, salvo en un caso: si el
-    hueco de slots no entra en el historial, los dos checkpoints ya quedaron
-    anclados a la raiz del padre. -/
+/-- Cuando rechaza, el estado queda como estaba, siempre. Hasta dic 2026
+    habia una excepcion: si el hueco de slots no entraba en el historial, los
+    dos checkpoints ya habian quedado anclados a la raiz del padre. Ahora el
+    chequeo del hueco va antes del anclaje. -/
 theorem process_block_header_rechaza (h64 : UScalarTy.Usize.numBits = 64)
     (state state' : tipos.State) (block : tipos.Block) (e : stf.Error)
     (h : stf.process_block_header state block = ok (.Err e, state')) :
-    state' = state ∨
-    ∃ pr g l,
-      tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
-        state.latest_block_header = ok pr ∧
-      e = .SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT ∧
-      state' = anclado state pr := by
+    state' = state := by
   have hh := process_block_header_exacta h64 state state' block _ h
   unfold HeaderHizo at hh
   rcases hh with ⟨-, -, hs⟩ | ⟨-, -, -, hs⟩ | ⟨-, -, -, -, hs⟩ |
     ⟨-, -, -, x, -, -, -, hs⟩ | ⟨pr, hpr, -, -, -, -, hh⟩
-  · exact Or.inl hs
-  · exact Or.inl hs
-  · exact Or.inl hs
-  · exact Or.inl hs
-  · rcases hh with ⟨-, -, hs⟩ | ⟨-, -, ⟨g, l, -, -, he⟩, hs⟩ | ⟨-, -, he, -⟩
-    · exact Or.inl hs
-    · cases he
-      exact Or.inr ⟨pr, g, l, hpr, rfl, hs⟩
+  · exact hs
+  · exact hs
+  · exact hs
+  · exact hs
+  · rcases hh with ⟨-, -, hs⟩ | ⟨-, -, -, hs⟩ | ⟨-, -, u, e', -, -, -, hs⟩ |
+      ⟨-, -, he, -⟩
+    · exact hs
+    · exact hs
+    · exact hs
     · cases he
 
 end HDR

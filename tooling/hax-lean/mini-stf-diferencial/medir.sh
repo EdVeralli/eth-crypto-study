@@ -16,4 +16,5 @@
 # tambien el tamano maximo de la lista de raices pendientes, que tarda mas.
 set -euo pipefail
 cd "$(dirname "$0")"
+bash ethlambda-con-parche.sh
 cargo test --release --locked -- --ignored --nocapture --test-threads=1 costo::

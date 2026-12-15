@@ -512,6 +512,7 @@ end
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
   tf_loop_spec vec_deref_spec filtrado_buenas_spec MV.shift_trivial_spec
+  MV.suma_u64_cualquiera_spec ST3H.a_usize_spec
 
 theorem try_finalize_claves_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
@@ -521,12 +522,15 @@ theorem try_finalize_claves_spec (state : tipos.State)
     ⦃ PostCond.mayThrow (fun r => ⌜ ∀ h, Buenas h j → Buenas h r.2 ⌝) ⦄ := by
   unfold stf.try_finalize
   hax_mvcgen
-  all_goals assumption
+  all_goals first
+    | assumption
+    | exact fun _ h => h
 end
 
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
   tf_loop_spec vec_deref_spec filtrado_spec shift_trivial_spec
+  MV.suma_u64_cualquiera_spec ST3H.a_usize_spec
 
 theorem try_finalize_raices_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
@@ -1117,7 +1121,7 @@ end
 
 section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
-  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec
+  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec
   ST3H.body_hash_spec ST3H.from_residual_spec
   take_modelo_spec into_inner_modelo_spec push_modelo_spec
   header_loop_prefijo_spec try_from_modelo_spec expect_modelo_spec

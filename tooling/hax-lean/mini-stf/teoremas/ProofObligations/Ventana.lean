@@ -143,14 +143,25 @@ theorem checked_sub_eq (x y : Std.U64) :
     rust_primitives.arithmetic.overflowing_sub_u64, uoverflowing_sub]
   split <;> simp_all
 
+/-- `out_of_range` arma el error con el largo de la lista; devuelve siempre. -/
+theorem out_of_range_eq (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64) :
+    ∃ n : Std.Usize, n.val = slots.bits.val.length ∧
+      justified_slots_ops.out_of_range slots f t =
+        ok (stf.Error.JustifiedSlotOutOfRange t f n) := by
+  obtain ⟨n, hn, hval⟩ := len_eq slots
+  refine ⟨n, hval, ?_⟩
+  unfold justified_slots_ops.out_of_range
+  rw [hn]
+  rfl
+
 /-- `relative_index`: nunca entra en panico; da `none` exactamente cuando el
     slot no esta por encima del finalizado, y si no el indice es la distancia
-    menos uno, pasada por el `as usize`. -/
+    menos uno. Desde dic 2026 lo devuelve como `u64`, sin pasarlo por
+    `as usize`: la conversion la hace despues `a_usize`, chequeada. -/
 theorem relative_index_eq (t f : Std.U64) :
     ∃ o, justified_slots_ops.relative_index t f = ok o ∧
       (o = none ↔ t.val ≤ f.val) ∧
-      (∀ i : Std.Usize, o = some i →
-         i.val = (t.val - f.val - 1) % 2 ^ UScalarTy.Usize.numBits) := by
+      (∀ i : Std.U64, o = some i → i.val = t.val - f.val - 1) := by
   unfold justified_slots_ops.relative_index
   rw [checked_sub_eq]
   by_cases h1 : t.val < f.val
@@ -163,75 +174,105 @@ theorem relative_index_eq (t f : Std.U64) :
     by_cases h2 : t.val = f.val
     · refine ⟨none, ?_, ?_, ?_⟩
       · simp [h1, core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
-          checked_sub_eq, hv, h2, core.option.Option.map]
+          checked_sub_eq, hv, h2]
       · simp; omega
       · intro i hi; cases hi
     · have h3 : ¬ ((⟨t.bv - f.bv⟩ : Std.U64)).val < (1#u64).val := by
         rw [hv]; simp; omega
       have hv2 := sub_val (⟨t.bv - f.bv⟩ : Std.U64) 1#u64 (by rw [hv]; simp; omega)
       have h4 : ¬ ((⟨t.bv - f.bv⟩ : Std.U64)).val = 0 := by rw [hv]; omega
-      refine ⟨some (UScalar.cast .Usize
-                (⟨(⟨t.bv - f.bv⟩ : Std.U64).bv - (1#u64).bv⟩ : Std.U64)), ?_, ?_, ?_⟩
+      refine ⟨some (⟨(⟨t.bv - f.bv⟩ : Std.U64).bv - (1#u64).bv⟩ : Std.U64), ?_, ?_, ?_⟩
       · simp [h1, core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
-          checked_sub_eq, h3, h4, core.option.Option.map,
-          justified_slots_ops.relative_index.closure.Insts.CoreOpsFunctionFnOnceTupleU64Usize.call_once]
+          checked_sub_eq, h3, h4]
       · simp; omega
       · intro i hi
         injection hi with hi
-        rw [← hi, UScalar.cast_val_eq, hv2, hv]
-        simp
+        rw [← hi, hv2, hv]
+        first | rfl | scalar_tac
+
+/-- El indice relativo de `t`, ya convertido a `usize`: lo que da
+    `relative_index` pasado por `a_usize`. Es la forma en que las cuatro
+    operaciones de la ventana llegan a una posicion de la lista. -/
+def IndiceEs (t f : Std.U64) (idx : Std.Usize) : Prop :=
+  ∃ k : Std.U64, justified_slots_ops.relative_index t f = ok (some k) ∧
+    justified_slots_ops.a_usize k = ok (some idx)
 
 /- ====================================================================
    Punto 2: ida y vuelta. Despues de `set_justified(s)`,
    `is_slot_justified(s)` devuelve `Ok(true)`.
    ==================================================================== -/
 
-/-- Lo que hace `set_justified` con la lista: o no la toca (el slot ya esta
-    finalizado), o prende el bit del indice relativo, que estaba en rango. -/
+/-- Lo que hace `set_justified` con la lista. Tres casos: no la toca porque
+    el slot ya esta finalizado; prende el bit del indice relativo, que estaba
+    en rango; o devuelve un error y la deja como estaba. Hasta dic 2026 el
+    tercer caso era un panico. -/
 theorem set_justified_eq (slots slots' : ssz.SszBitlist 262144#usize)
-    (f t : Std.U64)
-    (h : justified_slots_ops.set_justified slots f t = ok slots') :
-    (justified_slots_ops.relative_index t f = ok none ∧ slots' = slots) ∨
-    (∃ idx : Std.Usize, justified_slots_ops.relative_index t f = ok (some idx) ∧
+    (f t : Std.U64) (r : core.result.Result Unit stf.Error)
+    (h : justified_slots_ops.set_justified slots f t = ok (r, slots')) :
+    (justified_slots_ops.relative_index t f = ok none ∧
+       r = core.result.Result.Ok () ∧ slots' = slots) ∨
+    (∃ idx : Std.Usize, IndiceEs t f idx ∧ r = core.result.Result.Ok () ∧
        idx.val < slots.bits.val.length ∧
-       slots'.bits.val = slots.bits.val.set idx.val true) := by
+       slots'.bits.val = slots.bits.val.set idx.val true) ∨
+    ((∃ e, r = core.result.Result.Err e) ∧ slots'.bits.val = slots.bits.val) := by
   unfold justified_slots_ops.set_justified at h
   obtain ⟨o, ho, h⟩ := bind_da_ok h
   cases o with
   | none =>
     left
-    simp only [RustM.ok.injEq] at h
-    exact ⟨ho, h.symm⟩
-  | some idx =>
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    exact ⟨ho, h.1.symm, h.2.symm⟩
+  | some k =>
     right
-    obtain ⟨⟨r, s1⟩, hset, h⟩ := bind_da_ok h
-    obtain ⟨u, hexp, h⟩ := bind_da_ok h
-    simp only [RustM.ok.injEq] at h
-    subst h
-    obtain ⟨r', hr', hbits, hok⟩ := set_eq slots idx true
-    rw [hset] at hr'
-    simp only [RustM.ok.injEq] at hr'
-    subst hr'
-    have hr : r = core.result.Result.Ok () := by
-      unfold core.result.Result.expect at hexp
-      cases r with
-      | Ok x => rfl
-      | Err e => simp [core.panicking.internal.panic] at hexp
-    exact ⟨idx, ho, hok.mp hr, hbits⟩
+    obtain ⟨o1, ha, h⟩ := bind_da_ok h
+    cases o1 with
+    | none =>
+      right
+      obtain ⟨e, -, h⟩ := bind_da_ok h
+      simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+      exact ⟨⟨e, h.1.symm⟩, by rw [← h.2]⟩
+    | some i =>
+      obtain ⟨⟨r0, s1⟩, hset, h⟩ := bind_da_ok h
+      obtain ⟨r', hr', hbits, hok⟩ := set_eq slots i true
+      rw [hset] at hr'
+      simp only [RustM.ok.injEq] at hr'
+      subst hr'
+      cases r0 with
+      | Ok u =>
+        left
+        have h : (ok (core.result.Result.Ok (), s1) :
+            RustM (core.result.Result Unit stf.Error × ssz.SszBitlist 262144#usize)) =
+            ok (r, slots') := h
+        simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+        exact ⟨i, ⟨k, ho, ha⟩, h.1.symm, hok.mp rfl, by rw [← h.2]; exact hbits⟩
+      | Err u =>
+        right
+        obtain ⟨e, -, h⟩ := bind_da_ok h
+        simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+        refine ⟨⟨e, h.1.symm⟩, ?_⟩
+        have hno : ¬ i.val < slots.bits.val.length := fun hl => by
+          have := hok.mpr hl
+          cases this
+        rw [← h.2]
+        show s1.bits.val = slots.bits.val
+        rw [hbits]
+        exact List.set_eq_of_length_le (by omega)
 
 theorem set_luego_is_justified (slots slots' : ssz.SszBitlist 262144#usize)
     (f t : Std.U64)
-    (h : justified_slots_ops.set_justified slots f t = ok slots') :
+    (h : justified_slots_ops.set_justified slots f t =
+           ok (core.result.Result.Ok (), slots')) :
     justified_slots_ops.is_slot_justified slots' f t =
       ok (core.result.Result.Ok true) := by
-  rcases set_justified_eq slots slots' f t h with ⟨ho, -⟩ | ⟨idx, ho, hlt, hbits⟩
+  rcases set_justified_eq slots slots' f t _ h with
+    ⟨ho, -, -⟩ | ⟨idx, ⟨k, ho, ha⟩, -, hlt, hbits⟩ | ⟨⟨e, he⟩, -⟩
   · unfold justified_slots_ops.is_slot_justified
     rw [ho]
     rfl
   · unfold justified_slots_ops.is_slot_justified
     rw [ho]
-    obtain ⟨n, hn, -⟩ := len_eq slots'
-    simp [get_eq, hn, hbits, hlt, core.option.Option.ok_or]
+    simp [ha, get_eq, hbits, hlt]
+  · cases he
 
 /-- Invariante del loop de `extend_to_slot`: los primeros `k` bits de la lista
     nueva ya son los de la original, y de `k` en adelante siguen en `false`. -/
@@ -489,15 +530,28 @@ theorem relative_index_trivial_spec (t f : Std.U64) :
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
   triple_mayThrow_of (fun _ _ => trivial)
 
+theorem out_of_range_trivial_spec (b : ssz.SszBitlist 262144#usize) (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.out_of_range b x y
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ _ => trivial)
+
+theorem suma_chequeada_trivial_spec (a b : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add a b
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ _ => trivial)
+
 section
 attribute [local spec] relative_index_trivial_spec bl_len_spec
-  bl_with_length_spec ST7.expect_modelo_spec extend_loop_spec'
+  bl_with_length_spec extend_loop_spec' out_of_range_trivial_spec
+  suma_chequeada_trivial_spec ST3H.a_usize_spec
 
+/-- Desde dic 2026 `extend_to_slot` devuelve tambien un `Result`. Si es un
+    error, la lista sale como entro, asi que el enunciado vale igual. -/
 theorem extend_to_slot_spec (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄
     justified_slots_ops.extend_to_slot slots f t
-    ⦃ PostCond.mayThrow (fun r => ⌜ r.bits.val = slots.bits.val ++
-        List.replicate (r.bits.val.length - slots.bits.val.length) false ⌝) ⦄ := by
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.2.bits.val = slots.bits.val ++
+        List.replicate (r.2.bits.val.length - slots.bits.val.length) false ⌝) ⦄ := by
   unfold justified_slots_ops.extend_to_slot
   hax_mvcgen
   all_goals try first
@@ -505,8 +559,8 @@ theorem extend_to_slot_spec (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64
     | trivial
     | (simp; done)
   -- Queda la rama que arma la lista nueva y corre el loop de copia.
-  · rename_i o idx ho rc hrc n hnge hn r hwl ext hext res hloop
-    have hbits := hwl ext hext
+  · rename_i n hnge hn r ext hext hwl res hloop
+    have hbits := hwl ext rfl
     have h0 : Copiado slots.bits.val ext.bits.val 0 := by
       rw [hbits]
       exact copiado_ini _ _ (by scalar_tac)
@@ -657,8 +711,8 @@ end
 /-- Punto 1, forma exacta: `extend_to_slot` solo agrega bits en cero al
     final. -/
 theorem extend_to_slot_eq (slots slots' : ssz.SszBitlist 262144#usize)
-    (f t : Std.U64)
-    (h : justified_slots_ops.extend_to_slot slots f t = ok slots') :
+    (f t : Std.U64) (r : core.result.Result Unit stf.Error)
+    (h : justified_slots_ops.extend_to_slot slots f t = ok (r, slots')) :
     slots'.bits.val = slots.bits.val ++
       List.replicate (slots'.bits.val.length - slots.bits.val.length) false :=
   of_triple_mayThrow (extend_to_slot_spec slots f t) h
@@ -666,11 +720,11 @@ theorem extend_to_slot_eq (slots slots' : ssz.SszBitlist 262144#usize)
 /-- Punto 1: `extend_to_slot` no pierde bits. Todo bit que estaba en uno
     sigue en uno, en la misma posicion. -/
 theorem extend_to_slot_no_pierde_bits (slots slots' : ssz.SszBitlist 262144#usize)
-    (f t : Std.U64)
-    (h : justified_slots_ops.extend_to_slot slots f t = ok slots')
+    (f t : Std.U64) (r : core.result.Result Unit stf.Error)
+    (h : justified_slots_ops.extend_to_slot slots f t = ok (r, slots'))
     (j : Nat) (b : Bool) (hj : slots.bits.val[j]? = some b) :
     slots'.bits.val[j]? = some b := by
-  rw [extend_to_slot_eq slots slots' f t h]
+  rw [extend_to_slot_eq slots slots' f t r h]
   obtain ⟨hlt, _⟩ := List.getElem?_eq_some_iff.mp hj
   rw [List.getElem?_append_left hlt]
   exact hj
@@ -695,47 +749,64 @@ theorem shift_window_corre (slots slots' : ssz.SszBitlist 262144#usize)
     y responde `Ok b`, es porque el bit de su indice relativo vale `b`. -/
 theorem is_slot_justified_lee (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) (idx : Std.Usize) (b : Bool)
-    (ho : justified_slots_ops.relative_index s f = ok (some idx))
+    (ho : IndiceEs s f idx)
     (hj : justified_slots_ops.is_slot_justified slots f s =
             ok (core.result.Result.Ok b)) :
     slots.bits.val[idx.val]? = some b := by
+  obtain ⟨k, hk, ha⟩ := ho
+  obtain ⟨n, -, he⟩ := out_of_range_eq slots f s
   unfold justified_slots_ops.is_slot_justified at hj
-  rw [ho] at hj
-  obtain ⟨n, hn, -⟩ := len_eq slots
+  rw [hk] at hj
   cases hg : slots.bits.val[idx.val]? with
-  | none => simp [get_eq, hn, hg, core.option.Option.ok_or] at hj
+  | none => simp [ha, get_eq, hg, he] at hj
   | some v =>
-    simp [get_eq, hn, hg, core.option.Option.ok_or] at hj
+    simp [ha, get_eq, hg] at hj
     rw [hj]
 
 /-- Y al reves: si el bit del indice relativo vale `b`, responde `Ok b`. -/
 theorem is_slot_justified_de_bit (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) (idx : Std.Usize) (b : Bool)
-    (ho : justified_slots_ops.relative_index s f = ok (some idx))
+    (ho : IndiceEs s f idx)
     (hbit : slots.bits.val[idx.val]? = some b) :
     justified_slots_ops.is_slot_justified slots f s =
       ok (core.result.Result.Ok b) := by
+  obtain ⟨k, hk, ha⟩ := ho
   unfold justified_slots_ops.is_slot_justified
-  rw [ho]
-  obtain ⟨n, hn, -⟩ := len_eq slots
-  simp [get_eq, hn, hbit, core.option.Option.ok_or]
+  rw [hk]
+  simp [ha, get_eq, hbit]
 
-/-- Por encima del finalizado, `relative_index` da el indice, y si la
-    distancia entra en un `usize` el indice es la distancia menos uno. -/
+/-- Por encima del finalizado hay indice, y si la distancia entra en un
+    `usize` el indice es la distancia menos uno. -/
 theorem relative_index_arriba (s f : Std.U64) (hfs : f.val < s.val)
     (hfit : s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits) :
-    ∃ idx : Std.Usize, justified_slots_ops.relative_index s f = ok (some idx) ∧
-      idx.val = s.val - f.val - 1 := by
+    ∃ idx : Std.Usize, IndiceEs s f idx ∧ idx.val = s.val - f.val - 1 := by
   obtain ⟨o, ho, hnone, hval⟩ := relative_index_eq s f
   cases o with
   | none => have := hnone.mp rfl; omega
-  | some idx =>
-    exact ⟨idx, ho, by rw [hval idx rfl]; exact Nat.mod_eq_of_lt hfit⟩
+  | some k =>
+    have hk := hval k rfl
+    obtain ⟨ha, hv⟩ := a_usize_entra k (by rw [hk]; exact hfit)
+    exact ⟨_, ⟨k, ho, ha⟩, by rw [hv, hk]⟩
+
+/-- Lo que pasa cuando hay indice relativo pero no entra en un `usize`
+    (solo puede pasar con `usize` de menos de 64 bits): `is_slot_justified`
+    rechaza. -/
+theorem is_slot_justified_sin_indice (slots : ssz.SszBitlist 262144#usize)
+    (f s k : Std.U64) (b : Bool)
+    (hk : justified_slots_ops.relative_index s f = ok (some k))
+    (ha : justified_slots_ops.a_usize k = ok none) :
+    justified_slots_ops.is_slot_justified slots f s ≠
+      ok (core.result.Result.Ok b) := by
+  obtain ⟨n, -, he⟩ := out_of_range_eq slots f s
+  unfold justified_slots_ops.is_slot_justified
+  rw [hk]
+  simp [ha, he]
 
 /-- `extend_to_slot` no cambia ninguna respuesta que ya se podia leer. -/
 theorem extend_to_slot_conserva_respuestas
     (slots slots' : ssz.SszBitlist 262144#usize) (f t s : Std.U64) (b : Bool)
-    (hext : justified_slots_ops.extend_to_slot slots f t = ok slots')
+    (r : core.result.Result Unit stf.Error)
+    (hext : justified_slots_ops.extend_to_slot slots f t = ok (r, slots'))
     (hj : justified_slots_ops.is_slot_justified slots f s =
             ok (core.result.Result.Ok b)) :
     justified_slots_ops.is_slot_justified slots' f s =
@@ -746,10 +817,17 @@ theorem extend_to_slot_conserva_respuestas
     unfold justified_slots_ops.is_slot_justified at hj ⊢
     rw [ho] at hj ⊢
     exact hj
-  | some idx =>
-    have hbit := is_slot_justified_lee slots f s idx b ho hj
-    exact is_slot_justified_de_bit slots' f s idx b ho
-      (extend_to_slot_no_pierde_bits slots slots' f t hext idx.val b hbit)
+  | some k =>
+    cases ha : justified_slots_ops.a_usize k with
+    | ok o1 =>
+      cases o1 with
+      | none => exact absurd hj (is_slot_justified_sin_indice slots f s k b ho ha)
+      | some idx =>
+        have hbit := is_slot_justified_lee slots f s idx b ⟨k, ho, ha⟩ hj
+        exact is_slot_justified_de_bit slots' f s idx b ⟨k, ho, ha⟩
+          (extend_to_slot_no_pierde_bits slots slots' f t r hext idx.val b hbit)
+    | fail e => rw [a_usize_eq] at ha; cases ha
+    | div => rw [a_usize_eq] at ha; cases ha
 
 /-- Punto 4, el compuesto. Cuando la finalidad avanza de `f` a `f'` y la
     ventana se corre esa distancia, todo slot que sigue por encima del limite
@@ -1047,10 +1125,10 @@ theorem bl_new_total (N : Std.Usize) :
 theorem relative_index_total (t f : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.relative_index t f
     ⦃ ⇓ o => ⌜ justified_slots_ops.relative_index t f = ok o ∧
-        ∀ i : Std.Usize, o = some i → i.val ≤ t.val - f.val - 1 ⌝ ⦄ :=
+        ∀ i : Std.U64, o = some i → i.val = t.val - f.val - 1 ⌝ ⦄ :=
   triple_total_of (by
     obtain ⟨o, ho, -, hval⟩ := relative_index_eq t f
-    exact ⟨o, ho, ho, fun i hi => by rw [hval i hi]; exact Nat.mod_le _ _⟩)
+    exact ⟨o, ho, ho, hval⟩)
 
 section
 attribute [local spec] bl_len_total bl_with_length_total bl_new_total
@@ -1098,120 +1176,193 @@ theorem shift_window_total_spec (slots : ssz.SszBitlist 262144#usize)
   all_goals (exfalso; scalar_tac)
 end
 
-section
-attribute [local spec] relative_index_total bl_len_total bl_with_length_total
-  expect_total extend_loop_total
+/-- `extend_to_slot` no entra en panico ni se cuelga, y si el slot pedido
+    esta a lo sumo 262144 por encima del finalizado devuelve `Ok` y lo que
+    dice el teorema 1. Desde dic 2026 se demuestra como ecuacion, paso por
+    paso: la funcion tiene mas ramas de error que antes y todas devuelven. -/
+theorem extend_to_slot_total_eq (slots : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64) (hcap : t.val - f.val ≤ 262144) :
+    ∃ slots', justified_slots_ops.extend_to_slot slots f t =
+        ok (core.result.Result.Ok (), slots') ∧
+      slots'.bits.val = slots.bits.val ++
+        List.replicate (slots'.bits.val.length - slots.bits.val.length) false := by
+  obtain ⟨o, ho, -, hval⟩ := relative_index_eq t f
+  unfold justified_slots_ops.extend_to_slot
+  rw [bind_de_ok ho]
+  cases o with
+  | none => exact ⟨slots, rfl, by simp⟩
+  | some k =>
+    have hk := hval k rfl
+    obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
+    have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
+    obtain ⟨ha, hav⟩ := a_usize_entra c (by
+      have hb : UScalarTy.Usize.numBits = 32 ∨ UScalarTy.Usize.numBits = 64 :=
+        System.Platform.numBits_eq
+      rcases hb with hb | hb <;> rw [hb] <;> omega)
+    obtain ⟨n, hn, hnv⟩ := len_eq slots
+    try dsimp only
+    rw [bind_de_ok hc]
+    try dsimp only
+    rw [bind_de_ok ha]
+    try dsimp only
+    rw [bind_de_ok hn]
+    by_cases hge : n ≥ UScalar.cast .Usize c
+    · simp only [hge, ↓reduceIte]
+      exact ⟨slots, rfl, by simp⟩
+    · simp only [hge, ↓reduceIte]
+      obtain ⟨r, hr, hrb⟩ := with_length_total_eq 262144#usize (UScalar.cast .Usize c)
+      obtain ⟨ext, hext, hbits⟩ := hrb (by rw [hav]; scalar_tac)
+      subst hext
+      rw [bind_de_ok hr]
+      try dsimp only
+      have h0 : Copiado slots.bits.val ext.bits.val 0 := by
+        rw [hbits]
+        exact copiado_ini _ _ (by scalar_tac)
+      obtain ⟨res, hres, hcop⟩ := of_triple_total (extend_loop_total slots ext n hnv h0)
+      rw [bind_de_ok hres]
+      exact ⟨res, rfl, copiado_fin hcop⟩
 
-/-- `extend_to_slot` no entra en panico ni se cuelga, si el slot pedido esta
-    a lo sumo 262144 por encima del finalizado. Y devuelve lo que dice el
-    teorema 1. -/
+/-- Lo mismo como terna total, que es la forma que compone `mvcgen`. -/
 theorem extend_to_slot_total_spec (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) (hcap : t.val - f.val ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄
     justified_slots_ops.extend_to_slot slots f t
-    ⦃ ⇓ r => ⌜ r.bits.val = slots.bits.val ++
-        List.replicate (r.bits.val.length - slots.bits.val.length) false ⌝ ⦄ := by
-  unfold justified_slots_ops.extend_to_slot
-  hax_mvcgen
-  -- el slot ya esta finalizado: no se toca nada.
-  · simp
-  -- la lista ya alcanza: no se toca nada.
-  · simp
-  -- el `expect` de `with_length`: la capacidad pedida entra.
-  · rename_i o idx ho hri rc hrc n hnge hn r hwl
-    have h1 := hri.2 idx rfl
-    obtain ⟨b, hb, -⟩ := hwl (by scalar_tac)
-    exact ⟨b, hb⟩
-  -- lo que deja el loop es la lista vieja mas ceros.
-  · rename_i o idx ho hri rc hrc n hnge hn r hwl ext hext res hcop
-    exact copiado_fin hcop
-  -- las dos hipotesis del loop.
-  · rename_i o idx ho hri rc hrc n hnge hn r hwl ext hext
-    exact hn
-  · rename_i o idx ho hri rc hrc n hnge hn r hwl ext hext
-    have h1 := hri.2 idx rfl
-    have hbits : ext.bits.val = List.replicate rc.val false := by
-      obtain ⟨b, hb, hbb⟩ := hwl (by scalar_tac)
-      rw [hext] at hb
-      injection hb with hb
-      subst hb
-      exact hbb
-    rw [hbits]
-    exact copiado_ini _ _ (by scalar_tac)
-  -- `required_idx + 1` no desborda.
-  · rename_i o idx ho hri hov
-    have h1 := hri.2 idx rfl
-    exfalso
-    scalar_tac
-end
+    ⦃ ⇓ r => ⌜ r.1 = core.result.Result.Ok () ∧
+        r.2.bits.val = slots.bits.val ++
+          List.replicate (r.2.bits.val.length - slots.bits.val.length) false ⌝ ⦄ :=
+  triple_total_of (by
+    obtain ⟨s', h, hb⟩ := extend_to_slot_total_eq slots f t hcap
+    exact ⟨_, h, rfl, hb⟩)
 
 /-- `is_slot_justified` nunca entra en panico. -/
 theorem is_slot_justified_total (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) :
     ∃ r, justified_slots_ops.is_slot_justified slots f s = ok r := by
   obtain ⟨o, ho, -, -⟩ := relative_index_eq s f
+  obtain ⟨n, -, he⟩ := out_of_range_eq slots f s
   unfold justified_slots_ops.is_slot_justified
-  rw [ho]
+  rw [bind_de_ok ho]
   cases o with
   | none => exact ⟨_, rfl⟩
-  | some idx =>
-    obtain ⟨n, hn, -⟩ := len_eq slots
-    cases hg : slots.bits.val[idx.val]? <;>
-      simp [get_eq, hn, hg, core.option.Option.ok_or]
+  | some k =>
+    try dsimp only
+    have ha := a_usize_eq k
+    generalize (if k ≤ UScalar.cast .U64 core.num.Usize.MAX
+      then some (UScalar.cast .Usize k) else none) = o1 at ha
+    rw [bind_de_ok ha]
+    cases o1 with
+    | none =>
+      try dsimp only
+      rw [bind_de_ok he]
+      exact ⟨_, rfl⟩
+    | some i =>
+      try dsimp only
+      rw [bind_de_ok (get_eq slots i)]
+      split
+      · rw [bind_de_ok he]
+        exact ⟨_, rfl⟩
+      · exact ⟨_, rfl⟩
 
-/-- Si `is_slot_justified` responde (`Ok`), `set_justified` no entra en
-    panico. -/
+/-- `set_justified` tampoco entra en panico: desde dic 2026, donde antes
+    habia un `expect` ahora devuelve un error. -/
+theorem set_justified_devuelve (slots : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64) :
+    ∃ r slots', justified_slots_ops.set_justified slots f t = ok (r, slots') := by
+  obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
+  unfold justified_slots_ops.set_justified
+  rw [bind_de_ok ho]
+  cases o with
+  | none => exact ⟨_, _, rfl⟩
+  | some k =>
+    try dsimp only
+    have ha := a_usize_eq k
+    generalize (if k ≤ UScalar.cast .U64 core.num.Usize.MAX
+      then some (UScalar.cast .Usize k) else none) = o1 at ha
+    rw [bind_de_ok ha]
+    cases o1 with
+    | none =>
+      obtain ⟨n, -, he⟩ := out_of_range_eq slots f t
+      try dsimp only
+      rw [bind_de_ok he]
+      exact ⟨_, _, rfl⟩
+    | some i =>
+      obtain ⟨⟨r1, s1⟩, hset, -, -⟩ := set_eq slots i true
+      obtain ⟨n, -, he⟩ := out_of_range_eq s1 f t
+      try dsimp only
+      rw [bind_de_ok hset]
+      cases r1 with
+      | Ok u => exact ⟨_, _, rfl⟩
+      | Err u =>
+        refine ⟨core.result.Result.Err (stf.Error.JustifiedSlotOutOfRange t f n), s1, ?_⟩
+        show (justified_slots_ops.out_of_range s1 f t >>=
+          fun e => ok (core.result.Result.Err e, s1)) = _
+        rw [bind_de_ok he]
+
+/-- Si `is_slot_justified` responde (`Ok`), `set_justified` devuelve `Ok`. -/
 theorem set_justified_total (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) (b : Bool)
     (h : justified_slots_ops.is_slot_justified slots f t =
            ok (core.result.Result.Ok b)) :
-    ∃ slots', justified_slots_ops.set_justified slots f t = ok slots' := by
-  obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
-  cases o with
-  | none =>
-    unfold justified_slots_ops.set_justified
-    rw [ho]
-    exact ⟨slots, rfl⟩
-  | some idx =>
-    have hbit := is_slot_justified_lee slots f t idx b ho h
-    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hbit
-    obtain ⟨⟨r1, s1⟩, hset, -, hok⟩ := set_eq slots idx true
-    have hr1 : r1 = core.result.Result.Ok () := hok.mpr hlt
-    subst hr1
-    unfold justified_slots_ops.set_justified
-    rw [ho]
-    simp [hset, core.result.Result.expect]
+    ∃ slots', justified_slots_ops.set_justified slots f t =
+      ok (core.result.Result.Ok (), slots') := by
+  obtain ⟨r, slots', hs⟩ := set_justified_devuelve slots f t
+  rcases set_justified_eq slots slots' f t r hs with
+    ⟨-, hr, -⟩ | ⟨idx, -, hr, -, -⟩ | ⟨⟨e, he⟩, -⟩
+  · subst hr; exact ⟨slots', hs⟩
+  · subst hr; exact ⟨slots', hs⟩
+  · -- `set_justified` no puede rechazar si `is_slot_justified` respondio.
+    exfalso
+    subst he
+    obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
+    obtain ⟨n, -, hoor⟩ := out_of_range_eq slots f t
+    unfold justified_slots_ops.set_justified at hs
+    rw [bind_de_ok ho] at hs
+    cases o with
+    | none => simp at hs
+    | some k =>
+      try dsimp only at hs
+      by_cases hc : k ≤ UScalar.cast .U64 core.num.Usize.MAX
+      · have ha : justified_slots_ops.a_usize k =
+            ok (some (UScalar.cast .Usize k)) := by
+          rw [a_usize_eq]; simp only [hc, ↓reduceIte]
+        have hbit := is_slot_justified_lee slots f t _ b ⟨k, ho, ha⟩ h
+        obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hbit
+        obtain ⟨⟨r1, s1⟩, hset, -, hok⟩ := set_eq slots (UScalar.cast .Usize k) true
+        have hr1 : r1 = core.result.Result.Ok () := hok.mpr hlt
+        subst hr1
+        rw [bind_de_ok ha] at hs
+        try dsimp only at hs
+        rw [bind_de_ok hset] at hs
+        simp at hs
+      · have ha : justified_slots_ops.a_usize k = ok none := by
+          rw [a_usize_eq]; simp only [hc, ↓reduceIte]
+        exact is_slot_justified_sin_indice slots f t k b ho ha h
 
 /-- Y si `is_slot_justified` rechaza (`Err`: el slot esta fuera de la
-    ventana), `set_justified` ENTRA en panico. Los dos lemas juntos dicen
-    exactamente cuando se dispara el `expect("index out of bounds")`. -/
-theorem set_justified_panico (slots : ssz.SszBitlist 262144#usize)
+    ventana), `set_justified` tambien rechaza, y deja la lista como estaba.
+    Hasta dic 2026 este era el caso en que `set_justified` entraba en
+    panico; el teorema se llamaba `set_justified_panico`. -/
+theorem set_justified_rechaza (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) (e : stf.Error)
     (h : justified_slots_ops.is_slot_justified slots f t =
            ok (core.result.Result.Err e)) :
-    justified_slots_ops.set_justified slots f t = fail Error.panic := by
-  obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
-  cases o with
-  | none =>
+    ∃ e' slots', justified_slots_ops.set_justified slots f t =
+        ok (core.result.Result.Err e', slots') ∧
+      slots'.bits.val = slots.bits.val := by
+  obtain ⟨r, slots', hs⟩ := set_justified_devuelve slots f t
+  rcases set_justified_eq slots slots' f t r hs with
+    ⟨ho, -, -⟩ | ⟨idx, hidx, -, hlt, -⟩ | ⟨⟨e', he⟩, hb⟩
+  · exfalso
     unfold justified_slots_ops.is_slot_justified at h
-    rw [ho] at h
+    rw [bind_de_ok ho] at h
     simp at h
-  | some idx =>
-    obtain ⟨n, hn, -⟩ := len_eq slots
-    have hnone : ¬ idx.val < slots.bits.val.length := by
-      intro hlt
-      unfold justified_slots_ops.is_slot_justified at h
-      rw [ho] at h
-      simp [get_eq, hn, List.getElem?_eq_getElem hlt, core.option.Option.ok_or] at h
-    obtain ⟨⟨r1, s1⟩, hset, -, hok⟩ := set_eq slots idx true
-    have hr1 : r1 = core.result.Result.Err () := by
-      cases r1 with
-      | Ok u => exact absurd (hok.mp rfl) hnone
-      | Err u => rfl
-    subst hr1
-    unfold justified_slots_ops.set_justified
-    rw [ho]
-    simp [hset, core.result.Result.expect, core.panicking.internal.panic]
+  · exfalso
+    have hok := is_slot_justified_de_bit slots f t idx _ hidx
+      (List.getElem?_eq_getElem hlt)
+    rw [hok] at h
+    simp at h
+  · subst he
+    exact ⟨e', slots', hs, hb⟩
 
 /- ====================================================================
    Los enunciados.
@@ -1229,10 +1380,11 @@ theorem shift_window_devuelve (slots : ssz.SszBitlist 262144#usize)
     Sin condicional de panico. -/
 theorem extend_to_slot_devuelve (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) (hcap : t.val - f.val ≤ 262144) :
-    ∃ slots', justified_slots_ops.extend_to_slot slots f t = ok slots' ∧
+    ∃ slots', justified_slots_ops.extend_to_slot slots f t =
+        ok (core.result.Result.Ok (), slots') ∧
       slots'.bits.val = slots.bits.val ++
         List.replicate (slots'.bits.val.length - slots.bits.val.length) false :=
-  of_triple_total (extend_to_slot_total_spec slots f t hcap)
+  extend_to_slot_total_eq slots f t hcap
 
 /-- El compuesto (punto 4 del teorema 9), ahora sin condicional: `shift_window` devuelve
     y la respuesta se conserva. -/
@@ -1253,8 +1405,8 @@ theorem finalizar_conserva_justificados_total
     finalizar_conserva_justificados slots slots' f f' s delta b hff hfs hdelta hfit hj hsh⟩
 
 /- ====================================================================
-   En el punto de uso: el `expect` de `set_justified` no se dispara en
-   `process_attestations`.
+   En el punto de uso: `set_justified` no falla en `process_attestations`.
+   Hasta dic 2026 la falla era el panico de un `expect`; ahora es un error.
    ==================================================================== -/
 
 theorem is_slot_justified_eco_spec (b : ssz.SszBitlist 262144#usize) (x y : Std.U64) :
@@ -1303,13 +1455,15 @@ theorem is_valid_vote_ventana_spec (st : tipos.State) (d : tipos.AttestationData
     | grind
 end
 
-/-- Despues de un voto valido, `set_justified` sobre su target no entra en
-    panico. Es la llamada que hace el loop de `process_attestations`, con el
-    mismo estado entre las dos. -/
+/-- Despues de un voto valido, `set_justified` sobre su target devuelve
+    `Ok`: ni entra en panico (como podia hasta dic 2026) ni devuelve el
+    error que lo reemplazo. Es la llamada que hace el loop de
+    `process_attestations`, con el mismo estado entre las dos. -/
 theorem set_justified_tras_voto_valido (st : tipos.State) (d : tipos.AttestationData)
     (h : stf.is_valid_vote st d = ok (core.result.Result.Ok true)) :
     ∃ slots', justified_slots_ops.set_justified st.justified_slots
-        st.latest_finalized.slot d.target.slot = ok slots' :=
+        st.latest_finalized.slot d.target.slot =
+        ok (core.result.Result.Ok (), slots') :=
   set_justified_total _ _ _ false
     (of_triple_mayThrow (is_valid_vote_ventana_spec st d) h rfl)
 
@@ -1400,45 +1554,140 @@ theorem relative_index_eco_spec (t f : Std.U64) :
         ⌜ justified_slots_ops.relative_index t f = ok o ⌝) ⦄ :=
   triple_mayThrow_of (fun _ hv => hv)
 
-section
-attribute [local spec] relative_index_eco_spec bl_len_spec bl_with_length_spec
-  ST7.expect_modelo_spec extend_loop_largo_spec
+/-- El largo exacto que deja `extend_to_slot` cuando devuelve `Ok`. Desde
+    dic 2026 se demuestra como ecuacion, abriendo los binds: la funcion tiene
+    cuatro salidas con error y ninguna llega aca. -/
+theorem extend_to_slot_largo (slots slots' : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64)
+    (h : justified_slots_ops.extend_to_slot slots f t =
+           ok (core.result.Result.Ok (), slots')) :
+    (justified_slots_ops.relative_index t f = ok none → slots' = slots) ∧
+    (∀ k : Std.U64,
+       justified_slots_ops.relative_index t f = ok (some k) →
+       slots'.bits.val.length = max slots.bits.val.length (k.val + 1)) := by
+  obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
+  unfold justified_slots_ops.extend_to_slot at h
+  rw [bind_de_ok ho] at h
+  cases o with
+  | none =>
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    exact ⟨fun _ => h.2.symm, fun k hk => by rw [ho] at hk; simp at hk⟩
+  | some k =>
+    refine ⟨fun hn => by rw [ho] at hn; simp at hn, fun k' hk' => ?_⟩
+    rw [ho] at hk'
+    simp only [RustM.ok.injEq, Option.some.injEq] at hk'
+    subst hk'
+    try dsimp only at h
+    obtain ⟨o1, hc, h⟩ := bind_da_ok h
+    rcases suma_chequeada_u64_da _ _ _ hc with ⟨e1, -⟩ | ⟨c, e1, hcv⟩
+    · subst e1
+      try dsimp only at h
+      obtain ⟨e, -, h⟩ := bind_da_ok h
+      simp at h
+    subst e1
+    have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
+    try dsimp only at h
+    obtain ⟨o2, ha, h⟩ := bind_da_ok h
+    cases o2 with
+    | none =>
+      try dsimp only at h
+      obtain ⟨e, -, h⟩ := bind_da_ok h
+      simp at h
+    | some c1 =>
+      have hc1 := a_usize_some_val c c1 ha
+      try dsimp only at h
+      obtain ⟨n, hn, h⟩ := bind_da_ok h
+      have hnv : n.val = slots.bits.val.length := by
+        obtain ⟨n', hn', hv⟩ := len_eq slots
+        rw [hn] at hn'
+        simp only [RustM.ok.injEq] at hn'
+        subst hn'
+        exact hv
+      split at h
+      · rename_i hge
+        simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+        rw [← h.2]
+        have : c1.val ≤ n.val := by scalar_tac
+        exact (Nat.max_eq_left (by omega)).symm
+      · rename_i hnge
+        have hlt : n.val < c1.val := by scalar_tac
+        obtain ⟨r, hr, h⟩ := bind_da_ok h
+        cases r with
+        | Err u =>
+          try dsimp only at h
+          obtain ⟨e, -, h⟩ := bind_da_ok h
+          simp at h
+        | Ok e =>
+          try dsimp only at h
+          obtain ⟨res, hres, h⟩ := bind_da_ok h
+          simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+          have hbits := with_length_eq _ _ e hr
+          have hlen := of_triple_mayThrow (extend_loop_largo_spec slots e n) hres
+          rw [← h.2, hlen, hbits, List.length_replicate,
+            Nat.max_eq_right (by omega)]
+          omega
 
-/-- El largo exacto que deja `extend_to_slot`. -/
+/-- Y cuando devuelve un error, la lista sale como entro. -/
+theorem extend_to_slot_error (slots slots' : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64) (e : stf.Error)
+    (h : justified_slots_ops.extend_to_slot slots f t =
+           ok (core.result.Result.Err e, slots')) :
+    slots' = slots := by
+  obtain ⟨o, ho, -, -⟩ := relative_index_eq t f
+  unfold justified_slots_ops.extend_to_slot at h
+  rw [bind_de_ok ho] at h
+  cases o with
+  | none => simp at h
+  | some k =>
+    try dsimp only at h
+    obtain ⟨o1, hc, h⟩ := bind_da_ok h
+    cases o1 with
+    | none =>
+      try dsimp only at h
+      obtain ⟨e', -, h⟩ := bind_da_ok h
+      simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+      exact h.2.symm
+    | some c =>
+      try dsimp only at h
+      obtain ⟨o2, ha, h⟩ := bind_da_ok h
+      cases o2 with
+      | none =>
+        try dsimp only at h
+        obtain ⟨e', -, h⟩ := bind_da_ok h
+        simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+        exact h.2.symm
+      | some c1 =>
+        try dsimp only at h
+        obtain ⟨n, hn, h⟩ := bind_da_ok h
+        split at h
+        · simp at h
+        · obtain ⟨r, hr, h⟩ := bind_da_ok h
+          cases r with
+          | Ok e0 =>
+            try dsimp only at h
+            obtain ⟨res, -, h⟩ := bind_da_ok h
+            simp at h
+          | Err u =>
+            try dsimp only at h
+            obtain ⟨e', -, h⟩ := bind_da_ok h
+            simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+            exact h.2.symm
+
+/-- La forma de terna del mismo enunciado, sobre el par que devuelve. -/
 theorem extend_to_slot_largo_spec (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄
     justified_slots_ops.extend_to_slot slots f t
-    ⦃ PostCond.mayThrow (fun r => ⌜
-        (justified_slots_ops.relative_index t f = ok none → r = slots) ∧
-        (∀ idx : Std.Usize,
-           justified_slots_ops.relative_index t f = ok (some idx) →
-           r.bits.val.length = max slots.bits.val.length (idx.val + 1)) ⌝) ⦄ := by
-  unfold justified_slots_ops.extend_to_slot
-  hax_mvcgen
-  -- el slot ya esta finalizado: no se toca nada.
-  · rename_i o ho hri
-    exact ⟨fun _ => trivial, fun idx h => by rw [hri] at h; simp at h⟩
-  -- la lista ya alcanza: no se toca nada, y ya era mas larga.
-  · rename_i o idx ho hri rc hrc n hge hn
-    refine ⟨fun _ => trivial, fun idx' h => ?_⟩
-    rw [hri] at h
-    simp at h
-    subst h
-    have hle : idx.val + 1 ≤ slots.bits.val.length := by scalar_tac
-    omega
-  -- se arma la lista nueva: queda del largo pedido.
-  · rename_i o idx ho hri rc hrc n hnge hn r hwl ext hext res hlen
-    refine ⟨fun h => by rw [hri] at h; simp at h, fun idx' h => ?_⟩
-    rw [hri] at h
-    simp at h
-    subst h
-    have hbits := hwl ext hext
-    have hext_len : ext.bits.val.length = rc.val := by rw [hbits]; simp
-    have hlt : slots.bits.val.length < idx.val + 1 := by scalar_tac
-    rw [hlen, hext_len]
-    scalar_tac
-end
+    ⦃ PostCond.mayThrow (fun r => ⌜ r.1 = core.result.Result.Ok () →
+        (justified_slots_ops.relative_index t f = ok none → r.2 = slots) ∧
+        (∀ k : Std.U64,
+           justified_slots_ops.relative_index t f = ok (some k) →
+           r.2.bits.val.length = max slots.bits.val.length (k.val + 1)) ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hr => by
+    obtain ⟨r, s'⟩ := v
+    simp only at hr
+    subst hr
+    exact extend_to_slot_largo slots s' f t hv)
 
 theorem extend_eco_spec (b : ssz.SszBitlist 262144#usize) (x y : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.extend_to_slot b x y
@@ -1446,24 +1695,48 @@ theorem extend_eco_spec (b : ssz.SszBitlist 262144#usize) (x y : Std.U64) :
         ⌜ justified_slots_ops.extend_to_slot b x y = ok r ⌝) ⦄ :=
   triple_mayThrow_of (fun _ hv => hv)
 
+/-- El slot finalizado con el que queda el estado despues del header. Desde
+    dic 2026 el primer bloque (header anterior en el slot 0) ancla los dos
+    checkpoints en el slot 0, y la ventana se extiende contando desde ahi;
+    en cualquier otro bloque es el finalizado que ya tenia. -/
+def FinTrasHeader (state : tipos.State) : Std.U64 :=
+  if state.latest_block_header.slot = 0#u64 then 0#u64
+  else state.latest_finalized.slot
+
+/-- Cierre de las ramas del header que llegan al final: el testigo es el
+    slot hasta el que se extendio la ventana. -/
+theorem header_cierre (state : tipos.State) (block : tipos.Block)
+    (F u c : Std.U64)
+    (r8 : core.result.Result Unit stf.Error × ssz.SszBitlist 262144#usize)
+    (h1 : r8.1 = core.result.Result.Ok ())
+    (h2 : justified_slots_ops.extend_to_slot state.justified_slots F u = ok r8)
+    (hF : F = FinTrasHeader state) (hu : u.val + 1 = block.slot.val)
+    (hc : c = FinTrasHeader state) :
+    ∃ ultimo : Std.U64, ultimo.val + 1 = block.slot.val ∧
+      justified_slots_ops.extend_to_slot state.justified_slots
+        (FinTrasHeader state) ultimo = ok (core.result.Result.Ok (), r8.2) ∧
+      c = FinTrasHeader state :=
+  ⟨u, hu, by rw [← hF, h2]; exact congrArg ok (Prod.ext h1 rfl), hc⟩
+
 section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
-  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
+  branch_modelo_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
   ST3H.into_inner_spec ST3H.push_spec ST3H.header_loop_spec ST3H.try_from_spec
   ST3H.expect_spec ST3H.body_hash_spec ST7.from_residual_err_spec
-  extend_eco_spec
+  extend_eco_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec
 
 /-- Que ventana deja `process_block_header` cuando acepta: la que tenia,
-    pasada por `extend_to_slot` hasta `block.slot - 1`, con el mismo slot
-    finalizado. -/
+    pasada por `extend_to_slot` hasta `block.slot - 1`, contando desde
+    `FinTrasHeader`, que es tambien el slot finalizado con que queda. -/
 theorem header_ventana_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_block_header state block
     ⦃ PostCond.mayThrow (fun r => ⌜ r.1 = core.result.Result.Ok () →
         ∃ ultimo : Std.U64, ultimo.val + 1 = block.slot.val ∧
           justified_slots_ops.extend_to_slot state.justified_slots
-            state.latest_finalized.slot ultimo = ok r.2.justified_slots ∧
-          r.2.latest_finalized.slot = state.latest_finalized.slot ⌝) ⦄ := by
+            (FinTrasHeader state) ultimo =
+            ok (core.result.Result.Ok (), r.2.justified_slots) ∧
+          r.2.latest_finalized.slot = FinTrasHeader state ⌝) ⦄ := by
   unfold stf.process_block_header
   hax_mvcgen
   all_goals try first
@@ -1473,14 +1746,26 @@ theorem header_ventana_spec (state : tipos.State) (block : tipos.Block) :
   -- Las dos ramas que llegan al final (con y sin anclaje del genesis):
   -- el testigo es `block.slot - 1`.
   all_goals (
-    refine ⟨_, ?_, by assumption⟩
-    scalar_tac)
+    have h1 := (by assumption : ∀ v : Unit, _ = core.result.Result.Ok v) ()
+    have h2 := (by assumption : justified_slots_ops.extend_to_slot _ _ _ = ok _)
+    exact header_cierre state block _ _ _ _ h1 h2
+      (by
+        unfold FinTrasHeader
+        first
+          | rw [if_pos (by assumption : state.latest_block_header.slot = 0#u64)]
+          | rw [if_neg (by assumption : ¬ state.latest_block_header.slot = 0#u64)])
+      (by scalar_tac)
+      (by
+        unfold FinTrasHeader
+        first
+          | rw [if_pos (by assumption : state.latest_block_header.slot = 0#u64)]
+          | rw [if_neg (by assumption : ¬ state.latest_block_header.slot = 0#u64)]))
 end
 
 /-- Indice dentro de la lista: `is_slot_justified` responde. -/
 theorem is_slot_justified_dentro (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) (idx : Std.Usize)
-    (ho : justified_slots_ops.relative_index s f = ok (some idx))
+    (ho : IndiceEs s f idx)
     (hlt : idx.val < slots.bits.val.length) :
     ∃ b, justified_slots_ops.is_slot_justified slots f s =
       ok (core.result.Result.Ok b) :=
@@ -1489,14 +1774,15 @@ theorem is_slot_justified_dentro (slots : ssz.SszBitlist 262144#usize)
 /-- Indice fuera de la lista: `is_slot_justified` rechaza. -/
 theorem is_slot_justified_fuera (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) (idx : Std.Usize)
-    (ho : justified_slots_ops.relative_index s f = ok (some idx))
+    (ho : IndiceEs s f idx)
     (hge : slots.bits.val.length ≤ idx.val) :
     ∃ e, justified_slots_ops.is_slot_justified slots f s =
       ok (core.result.Result.Err e) := by
+  obtain ⟨k, hk, ha⟩ := ho
+  obtain ⟨n, -, he⟩ := out_of_range_eq slots f s
   unfold justified_slots_ops.is_slot_justified
-  rw [ho]
-  obtain ⟨n, hn, -⟩ := len_eq slots
-  simp [get_eq, hn, List.getElem?_eq_none hge, core.option.Option.ok_or]
+  rw [bind_de_ok hk]
+  simp [ha, get_eq, List.getElem?_eq_none hge, he]
 
 /-- Despues de `process_block_header`, la ventana cubre todos los slots
     anteriores al del bloque: `is_slot_justified` responde `Ok` sobre cada
@@ -1506,41 +1792,38 @@ theorem tras_header_cubre (state state' : tipos.State) (block : tipos.Block)
     (h : stf.process_block_header state block =
            ok (core.result.Result.Ok (), state'))
     (hs : s.val < block.slot.val)
-    (hfit : block.slot.val - state.latest_finalized.slot.val <
+    (hfit : block.slot.val - (FinTrasHeader state).val <
               2 ^ UScalarTy.Usize.numBits) :
     ∃ b, justified_slots_ops.is_slot_justified state'.justified_slots
         state'.latest_finalized.slot s = ok (core.result.Result.Ok b) := by
   obtain ⟨ult, hult, hext, hfin⟩ :=
     of_triple_mayThrow (header_ventana_spec state block) h rfl
   rw [hfin]
-  obtain ⟨-, hsome⟩ := of_triple_mayThrow
-    (extend_to_slot_largo_spec state.justified_slots state.latest_finalized.slot ult) hext
+  obtain ⟨-, hsome⟩ := extend_to_slot_largo _ _ _ _ hext
   obtain ⟨os, hos, hosnone, hosval⟩ :=
-    relative_index_eq s state.latest_finalized.slot
+    relative_index_eq s (FinTrasHeader state)
   cases os with
   | none =>
     refine ⟨true, ?_⟩
     unfold justified_slots_ops.is_slot_justified
-    rw [hos]
-    rfl
-  | some idx =>
-    have hsf : state.latest_finalized.slot.val < s.val := by
+    rw [bind_de_ok hos]
+  | some k =>
+    have hsf : (FinTrasHeader state).val < s.val := by
       by_contra hle
       have := hosnone.mpr (by omega)
       simp at this
-    have hidx : idx.val ≤ s.val - state.latest_finalized.slot.val - 1 := by
-      rw [hosval idx rfl]; exact Nat.mod_le _ _
+    have hk := hosval k rfl
+    obtain ⟨ha, hav⟩ := a_usize_entra k (by omega)
     obtain ⟨ou, hou, hounone, houval⟩ :=
-      relative_index_eq ult state.latest_finalized.slot
+      relative_index_eq ult (FinTrasHeader state)
     cases ou with
     | none => have := hounone.mp rfl; omega
     | some iu =>
-      have hiu : iu.val = ult.val - state.latest_finalized.slot.val - 1 := by
-        rw [houval iu rfl]; exact Nat.mod_eq_of_lt (by omega)
+      have hiu := houval iu rfl
       have hlen := hsome iu hou
       have hge : iu.val + 1 ≤ state'.justified_slots.bits.val.length := by
         rw [hlen]; exact Nat.le_max_right _ _
-      exact is_slot_justified_dentro _ _ _ idx hos (by omega)
+      exact is_slot_justified_dentro _ _ _ _ ⟨k, hos, ha⟩ (by rw [hav]; omega)
 
 /-- Y si la ventana de entrada no llegaba mas alla del slot anterior al
     bloque, del slot del bloque en adelante `is_slot_justified` rechaza. Es
@@ -1550,33 +1833,31 @@ theorem tras_header_rechaza (state state' : tipos.State) (block : tipos.Block)
     (h : stf.process_block_header state block =
            ok (core.result.Result.Ok (), state'))
     (hlen : state.justified_slots.bits.val.length +
-              state.latest_finalized.slot.val + 1 ≤ block.slot.val)
+              (FinTrasHeader state).val + 1 ≤ block.slot.val)
     (hs : block.slot.val ≤ s.val)
-    (hfit : s.val - state.latest_finalized.slot.val - 1 <
+    (hfit : s.val - (FinTrasHeader state).val - 1 <
               2 ^ UScalarTy.Usize.numBits) :
     ∃ e, justified_slots_ops.is_slot_justified state'.justified_slots
         state'.latest_finalized.slot s = ok (core.result.Result.Err e) := by
   obtain ⟨ult, hult, hext, hfin⟩ :=
     of_triple_mayThrow (header_ventana_spec state block) h rfl
   rw [hfin]
-  obtain ⟨hnone, hsome⟩ := of_triple_mayThrow
-    (extend_to_slot_largo_spec state.justified_slots state.latest_finalized.slot ult) hext
+  obtain ⟨hnone, hsome⟩ := extend_to_slot_largo _ _ _ _ hext
   obtain ⟨idx, hos, hidx⟩ :=
-    relative_index_arriba s state.latest_finalized.slot (by omega) hfit
+    relative_index_arriba s (FinTrasHeader state) (by omega) hfit
   obtain ⟨ou, hou, hounone, houval⟩ :=
-    relative_index_eq ult state.latest_finalized.slot
+    relative_index_eq ult (FinTrasHeader state)
   cases ou with
   | none =>
     have hule := hounone.mp rfl
     rw [hnone hou]
     exact is_slot_justified_fuera _ _ _ idx hos (by omega)
   | some iu =>
-    have hfu : state.latest_finalized.slot.val < ult.val := by
+    have hfu : (FinTrasHeader state).val < ult.val := by
       by_contra hle
       have := hounone.mpr (by omega)
       simp at this
-    have hiu : iu.val = ult.val - state.latest_finalized.slot.val - 1 := by
-      rw [houval iu rfl]; exact Nat.mod_eq_of_lt (by omega)
+    have hiu := houval iu rfl
     have hle : state.justified_slots.bits.val.length ≤ iu.val + 1 := by omega
     have hl' : state'.justified_slots.bits.val.length = iu.val + 1 := by
       rw [hsome iu hou]; exact Nat.max_eq_right hle
@@ -1683,11 +1964,16 @@ theorem set_justified_largo_spec (slots : ssz.SszBitlist 262144#usize)
     (f t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.set_justified slots f t
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ r.bits.val.length = slots.bits.val.length ⌝) ⦄ :=
-  triple_mayThrow_of (fun r hr => by
-    rcases set_justified_eq slots r f t hr with ⟨-, h⟩ | ⟨idx, -, -, hbits⟩
+        ⌜ r.2.bits.val.length = slots.bits.val.length ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hr => by
+    obtain ⟨r, s'⟩ := v
+    rcases set_justified_eq slots s' f t r hr with
+      ⟨-, -, h⟩ | ⟨idx, -, -, -, hbits⟩ | ⟨-, hbits⟩
     · rw [h]
-    · rw [hbits]; simp)
+    · show s'.bits.val.length = _
+      rw [hbits]; simp
+    · show s'.bits.val.length = _
+      rw [hbits])
 
 theorem shift_eco_spec (b : ssz.SszBitlist 262144#usize) (d : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.shift_window b d
@@ -1731,12 +2017,38 @@ theorem filtrado_spec (m : mapa.MapaVotos) (s : Slice Bool) :
     ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado m s
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
 
+/-- En 64 bits `a_usize` devuelve siempre un indice, y vale lo mismo. -/
+theorem a_usize_64_spec (x : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
+    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
+        ∃ d : Std.Usize, r = some d ∧ d.val = x.val ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv h64 => by
+    obtain ⟨ha, hav⟩ := a_usize_entra x (by rw [h64]; scalar_tac)
+    rw [hv] at ha
+    simp only [RustM.ok.injEq] at ha
+    exact ⟨_, ha, hav⟩)
+
+/-- La suma chequeada de `usize`: si devuelve algo, es la suma. -/
+theorem suma_usize_exacta_spec (a b : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.Usize.checked_add a b
+    ⦃ PostCond.mayThrow (fun r => ⌜ ∀ s, r = some s → s.val = a.val + b.val ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv s hs => by
+    rcases suma_chequeada_usize_da a b v hv with ⟨e, -⟩ | ⟨s', e, hval⟩
+    · rw [e] at hs; cases hs
+    · rw [e] at hs; injection hs with hs; rw [← hs]; exact hval)
+
+theorem suma_u64_trivial_spec (a b : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.U64.checked_add a b
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
+
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
-  tf_loop_spec vec_deref_spec filtrado_spec shift_eco_spec
+  tf_loop_spec vec_deref_spec filtrado_spec shift_eco_spec a_usize_64_spec
+  suma_u64_trivial_spec
 
 /-- Que le hace `try_finalize` a la ventana: o no toca nada, o pone la
-    finalidad en el `source` y corre la ventana esa distancia. -/
+    finalidad en el `source` y corre la ventana esa distancia. La distancia
+    pasa por `a_usize` desde dic 2026; en 64 bits es la resta tal cual. -/
 theorem try_finalize_ventana_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
@@ -1748,20 +2060,26 @@ theorem try_finalize_ventana_spec (state : tipos.State)
          r.1.latest_finalized = state.latest_finalized) ∨
         (r.1.latest_finalized = source ∧
          state.latest_finalized.slot.val < source.slot.val ∧
-         ∃ i1 : Std.U64, i1.val = source.slot.val - state.latest_finalized.slot.val ∧
-           justified_slots_ops.shift_window state.justified_slots
-             (UScalar.cast .Usize i1) = ok r.1.justified_slots) ⌝) ⦄ := by
+         ∃ delta : Std.Usize,
+           (UScalarTy.Usize.numBits = 64 →
+              delta.val = source.slot.val - state.latest_finalized.slot.val) ∧
+           justified_slots_ops.shift_window state.justified_slots delta =
+             ok r.1.justified_slots) ⌝) ⦄ := by
   unfold stf.try_finalize
   hax_mvcgen
-  -- el source no avanza: no se toca nada.
-  · exact Or.inl trivial
-  -- hay un slot justificable en el medio: tampoco.
-  · exact Or.inl trivial
+  all_goals try first
+    | exact Or.inl trivial
+    | exact Or.inl ⟨rfl, rfl⟩
   -- se finaliza: la ventana se corre `source.slot - finalizado`.
-  · subst_vars
+  all_goals (
     refine Or.inr ⟨trivial, ?_, _, ?_, by assumption⟩
     · scalar_tac
-    · assumption
+    · intro h64
+      obtain ⟨d, hd, hdv⟩ :=
+        (by assumption : _ = 64 → ∃ d : Std.Usize, _ = some d ∧ _) h64
+      first
+        | (simp_all; done)
+        | (simp_all; scalar_tac))
 end
 
 section
@@ -1791,22 +2109,20 @@ end
     `src - f`, la ventana nueva sigue llegando justo hasta `L` medida desde
     `src`. -/
 theorem ventana_tras_finalizar (js0 js js' : ssz.SszBitlist 262144#usize)
-    (f src i1 : Std.U64) (L : Nat)
+    (f src : Std.U64) (delta : Std.Usize) (L : Nat)
     (h64 : UScalarTy.Usize.numBits = 64)
     (hlen : js.bits.val.length = js0.bits.val.length)
     (hq : js0.bits.val.length + f.val + 1 = L)
     (hlt : f.val < src.val)
     (hsrc : justified_slots_ops.is_slot_justified js0 f src =
               ok (core.result.Result.Ok true))
-    (hi1 : i1.val = src.val - f.val)
-    (hsh : justified_slots_ops.shift_window js (UScalar.cast .Usize i1) = ok js') :
+    (hdelta : delta.val = src.val - f.val)
+    (hsh : justified_slots_ops.shift_window js delta = ok js') :
     js'.bits.val.length + src.val + 1 = L := by
   have hs : src.val < 2 ^ 64 := by scalar_tac
   obtain ⟨idx, ho, hidx⟩ := relative_index_arriba src f hlt (by rw [h64]; omega)
   have hbit := is_slot_justified_lee js0 f src idx true ho hsrc
   obtain ⟨hin, -⟩ := List.getElem?_eq_some_iff.mp hbit
-  have hdelta : (UScalar.cast .Usize i1).val = src.val - f.val := by
-    rw [cast_usize_64 h64, hi1]
   rw [shift_window_eq js js' _ hsh, List.length_drop, hdelta, hlen]
   omega
 
@@ -1828,16 +2144,18 @@ theorem cierre_ventana (st r : tipos.State) (sb : ssz.SszBitlist 262144#usize)
              r.latest_finalized = st.latest_finalized) ∨
             (r.latest_finalized = src ∧
              st.latest_finalized.slot.val < src.slot.val ∧
-             ∃ i1 : Std.U64, i1.val = src.slot.val - st.latest_finalized.slot.val ∧
-               justified_slots_ops.shift_window sb (UScalar.cast .Usize i1) =
+             ∃ delta : Std.Usize,
+               (UScalarTy.Usize.numBits = 64 →
+                  delta.val = src.slot.val - st.latest_finalized.slot.val) ∧
+               justified_slots_ops.shift_window sb delta =
                  ok r.justified_slots)) :
     r.justified_slots.bits.val.length + r.latest_finalized.slot.val + 1 = L := by
-  rcases hfin with ⟨e1, e2⟩ | ⟨e1, hlt, i1, hi1, hsh⟩
+  rcases hfin with ⟨e1, e2⟩ | ⟨e1, hlt, delta, hdelta, hsh⟩
   · rw [e1, e2, hset]; exact hinv
   · rw [e1]
     exact ventana_tras_finalizar st.justified_slots sb r.justified_slots
-      st.latest_finalized.slot src.slot i1 L h64 hset hinv hlt
-      (hvoto (by rw [hres, hv])) hi1 hsh
+      st.latest_finalized.slot src.slot delta L h64 hset hinv hlt
+      (hvoto (by rw [hres, hv])) (hdelta h64) hsh
 
 section
 attribute [local spec] is_none_spec dato_en_spec bits_en_uno_en_spec
@@ -1886,6 +2204,14 @@ theorem process_attestations_loop_ventana
     all_goals first
       | exact cierre_ventana _ _ _ _ _ _ _ h64 hinv (by assumption)
           (by assumption) (by assumption) (by assumption) (by assumption)
+      -- Dic 2026: `set_justified` devolvio error. No se llega a
+      -- `try_finalize`; la ventana tiene el mismo largo y la finalidad no
+      -- se movio.
+      | (have hl := (by assumption :
+           (_ : ssz.SszBitlist 262144#usize).bits.val.length =
+             st.justified_slots.bits.val.length)
+         simp only []
+         omega)
 end
 
 /-- Lo mismo sin `L`: el loop conserva la suma "largo de la ventana + slot
@@ -1948,12 +2274,49 @@ theorem process_attestations_ventana (state : tipos.State)
        rw [b1, b2]; exact a)
 end
 
+/-- `extend_to_slot`, con lo que hace falta para seguir las dos salidas del
+    header: lo que devolvio, y que si es un error la lista no cambio. -/
+theorem extend_dos_salidas_spec (b : ssz.SszBitlist 262144#usize) (x y : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.extend_to_slot b x y
+    ⦃ PostCond.mayThrow (fun r =>
+        ⌜ justified_slots_ops.extend_to_slot b x y = ok r ∧
+          (r.1 ≠ core.result.Result.Ok () → r.2 = b) ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv => by
+    obtain ⟨r, s'⟩ := v
+    refine ⟨hv, fun hne => ?_⟩
+    cases r with
+    | Ok u => exact absurd rfl hne
+    | Err e => exact extend_to_slot_error b s' x y e hv)
+
+/-- `branch` sobre un `Result`, las dos salidas: si sigue era `Ok`, y si
+    corta era `Err`. -/
+theorem branch_dos_salidas_spec {T E : Type} (r : core.result.Result T E) :
+    ⦃ ⌜ True ⌝ ⦄ core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    ⦃ PostCond.mayThrow (fun cf => ⌜
+        (∀ v, cf = core.ops.control_flow.ControlFlow.Continue v →
+           r = core.result.Result.Ok v) ∧
+        (∀ res, cf = core.ops.control_flow.ControlFlow.Break res →
+           ∀ v, r ≠ core.result.Result.Ok v) ⌝) ⦄ :=
+  triple_mayThrow_of (fun cf hcf => by
+    cases r with
+    | Ok x =>
+      simp [core.result.Result.Insts.CoreOpsTry_traitTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hcf
+      subst hcf
+      exact ⟨fun v hv => (by injection hv with hv; rw [hv]),
+             fun res hres => (by cases hres)⟩
+    | Err e =>
+      simp [core.result.Result.Insts.CoreOpsTry_traitTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hcf
+      subst hcf
+      exact ⟨fun v hv => (by cases hv), fun res _ v hv => (by cases hv)⟩)
+
 section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
-  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
+  branch_dos_salidas_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
   ST3H.into_inner_spec ST3H.push_spec ST3H.header_loop_spec ST3H.try_from_spec
   ST3H.expect_spec ST3H.body_hash_spec ST7.from_residual_err_spec
-  extend_eco_spec
+  extend_dos_salidas_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec
 
 /-- Todo lo que `process_block_header` le hace a la ventana, al slot
     finalizado y al slot del header, acepte o rechace. -/
@@ -1964,8 +2327,9 @@ theorem header_todo_spec (state : tipos.State) (block : tipos.Block) :
         (r.1 = core.result.Result.Ok () →
           ∃ ultimo : Std.U64, ultimo.val + 1 = block.slot.val ∧
             justified_slots_ops.extend_to_slot state.justified_slots
-              state.latest_finalized.slot ultimo = ok r.2.justified_slots ∧
-            r.2.latest_finalized.slot = state.latest_finalized.slot ∧
+              (FinTrasHeader state) ultimo =
+              ok (core.result.Result.Ok (), r.2.justified_slots) ∧
+            r.2.latest_finalized.slot = FinTrasHeader state ∧
             r.2.latest_block_header.slot = block.slot ∧
             state.latest_block_header.slot.val < block.slot.val) ∧
         (r.1 ≠ core.result.Result.Ok () →
@@ -1978,12 +2342,41 @@ theorem header_todo_spec (state : tipos.State) (block : tipos.Block) :
     | rfl
     | trivial
     | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
-  -- Las dos ramas que llegan al final, con y sin anclaje del genesis.
-  all_goals (
-    refine ⟨⟨_, ?_, by assumption, trivial, trivial, ?_⟩, fun h => absurd rfl h⟩
-    · scalar_tac
-    · scalar_tac)
+  -- Las ramas que llegan al final, con y sin anclaje del genesis.
+  all_goals try (
+    have h1 := (by assumption :
+      (∀ v : Unit, _ = core.result.Result.Ok v) ∧ _).1 ()
+    have h2 := (by assumption :
+      justified_slots_ops.extend_to_slot _ _ _ = ok _ ∧ _).1
+    obtain ⟨u, hu, hext, hc⟩ := header_cierre state block _ _ _ _ h1 h2
+      (by
+        unfold FinTrasHeader
+        first
+          | rw [if_pos (by assumption : state.latest_block_header.slot = 0#u64)]
+          | rw [if_neg (by assumption : ¬ state.latest_block_header.slot = 0#u64)])
+      (by scalar_tac)
+      (by
+        unfold FinTrasHeader
+        first
+          | rw [if_pos (by assumption : state.latest_block_header.slot = 0#u64)]
+          | rw [if_neg (by assumption : ¬ state.latest_block_header.slot = 0#u64)])
+    exact ⟨⟨u, hu, hext, hc, trivial, by scalar_tac⟩, fun h => absurd rfl h⟩)
 end
+
+/-- Si la ventana no pasa, `FinTrasHeader` vale lo mismo que el finalizado:
+    con el header en el slot 0 el invariante obliga al finalizado a estar en
+    el slot 0. -/
+theorem fin_tras_header_val (st : tipos.State)
+    (hp : st.justified_slots.bits.val.length + st.latest_finalized.slot.val ≤
+            st.latest_block_header.slot.val) :
+    (FinTrasHeader st).val = st.latest_finalized.slot.val := by
+  unfold FinTrasHeader
+  split
+  · rename_i h0
+    rw [h0] at hp
+    have : (0#u64 : Std.U64).val = 0 := rfl
+    omega
+  · rfl
 
 /-- La ventana no pasa del ultimo slot materializado. Vale en el genesis. -/
 def VentanaNoPasa (st : tipos.State) : Prop :=
@@ -2013,29 +2406,26 @@ theorem header_ventana (state state' : tipos.State) (block : tipos.Block)
     (res = core.result.Result.Ok () → VentanaJusta state') := by
   unfold VentanaNoPasa at hp
   obtain ⟨hok, hfail⟩ := of_triple_mayThrow (header_todo_spec state block) h
+  have hF := fin_tras_header_val state hp
   by_cases hres : res = core.result.Result.Ok ()
   · obtain ⟨ult, hult, hext, hf, hhs, hlt⟩ := hok hres
-    obtain ⟨hnone, hsome⟩ := of_triple_mayThrow
-      (extend_to_slot_largo_spec state.justified_slots
-        state.latest_finalized.slot ult) hext
+    obtain ⟨hnone, hsome⟩ := extend_to_slot_largo _ _ _ _ hext
     have hjusta : VentanaJusta state' := by
       unfold VentanaJusta
       rw [hf, hhs]
       obtain ⟨ou, hou, hounone, houval⟩ :=
-        relative_index_eq ult state.latest_finalized.slot
+        relative_index_eq ult (FinTrasHeader state)
       cases ou with
       | none =>
         have hule := hounone.mp rfl
         rw [hnone hou]
         omega
       | some iu =>
-        have hfu : state.latest_finalized.slot.val < ult.val := by
+        have hfu : (FinTrasHeader state).val < ult.val := by
           by_contra hle
           have := hounone.mpr (by omega)
           simp at this
-        have hub : ult.val < 2 ^ 64 := by scalar_tac
-        have hiu : iu.val = ult.val - state.latest_finalized.slot.val - 1 := by
-          rw [houval iu rfl, h64]; exact Nat.mod_eq_of_lt (by omega)
+        have hiu := houval iu rfl
         have hle : state.justified_slots.bits.val.length ≤ iu.val + 1 := by omega
         have hl' : state'.justified_slots.bits.val.length = iu.val + 1 := by
           rw [hsome iu hou]; exact Nat.max_eq_right hle
@@ -2223,7 +2613,8 @@ theorem tras_header_rechaza_inv (state state' : tipos.State) (block : tipos.Bloc
   obtain ⟨-, -, -, -, -, hlt⟩ :=
     (of_triple_mayThrow (header_todo_spec state block) h).1 rfl
   unfold VentanaNoPasa at hp
-  exact tras_header_rechaza state state' block s h (by omega) hs hfit
+  have hF := fin_tras_header_val state hp
+  exact tras_header_rechaza state state' block s h (by omega) hs (by omega)
 
 end VI
 
@@ -2310,7 +2701,7 @@ theorem push_exacto_spec {T : Type} (v : alloc.vec.Vec T) (x : T) :
     simp only [RustM.ok.injEq] at hr
     subst hr
     unfold rust_primitives.sequence.seq_push at hs
-    dsimp only at hs
+    try dsimp only at hs
     split at hs
     · simp only [RustM.ok.injEq] at hs
       subst hs
@@ -2364,7 +2755,8 @@ attribute [local spec] ssz_len_modelo_spec ST3H.current_proposer_spec
   ST3H.ok_or_spec ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec
   ST7.take_modelo_spec ST7.into_inner_modelo_spec push_exacto_spec
   header_loop_largo_spec ST7.try_from_modelo_spec ST7.expect_modelo_spec
-  ST3H.extend_spec ST3H.body_hash_spec ST7.from_residual_err_spec
+  ST3H.extend_spec a_usize_64_spec suma_usize_exacta_spec ST3H.body_hash_spec
+  ST7.from_residual_err_spec
 
 /-- Lo que `process_block_header` le hace al historial y al slot del header. -/
 theorem header_historial_spec (state : tipos.State) (block : tipos.Block) :
@@ -2402,7 +2794,16 @@ theorem header_historial_spec (state : tipos.State) (block : tipos.Block) :
           ssz.SszList tipos.H256 262144#usize)))
     have e4 := (by assumption : Prod.fst _ = state.historical_block_hashes)
     have hlim := limite_val
-    simp only [cast_usize_64 h64] at *
+    obtain ⟨d, hd, hdv⟩ :=
+      (by assumption : _ = 64 → ∃ d : Std.Usize, _ = some d ∧ _) h64
+    injection hd with hd
+    subst hd
+    have s1 := (by assumption :
+      ∀ s : Std.Usize, some _ = some s → s.val = _ + (1#usize : Std.Usize).val) _ rfl
+    have s2 := (by assumption :
+      ∀ s : Std.Usize, some _ = some s →
+        s.val = (_ : Std.Usize).val + (_ : Std.Usize).val) _ rfl
+    try simp only [cast_usize_64 h64] at *
     rw [e4] at e3
     simp at e2 e3
     refine ⟨⟨?_, trivial, ?_⟩, fun h => absurd rfl h⟩

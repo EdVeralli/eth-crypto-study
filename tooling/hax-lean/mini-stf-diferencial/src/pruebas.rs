@@ -265,7 +265,11 @@ fn estados_mal_formados() {
     c.imprimir("estados mal formados");
     eprintln!("   roturas aplicadas: {roturas:?}");
     assert!(roturas.len() == 12, "tenian que aplicarse las doce clases de rotura");
-    assert!(c.cambios_de_raiz_en_empate >= 10, "tenia que aparecer el cambio de raiz en empate");
+    // Hasta dic 2026 este test pedia que el cambio apareciera: un voto al
+    // slot del justificado con otra raiz la reemplazaba. Desde que la
+    // comparacion es estricta (`target.slot > latest_justified.slot`) no pasa
+    // ni sobre estados rotos.
+    assert_eq!(c.cambios_de_raiz_en_empate, 0, "la raiz del justificado no cambia en empate, tampoco sobre estados rotos");
     c.exigir_rechazos(&[
         "no validators in state",
         "zero hash found in justifications_roots",
@@ -468,10 +472,12 @@ fn funciones_publicas_sin_cambios() {
 }
 
 /// Las cuatro operaciones de la ventana de slots justificados, en secuencias
-/// al azar sobre la misma ventana. Incluye los pedidos que abortan.
+/// al azar sobre la misma ventana. Incluye los pedidos que no caben: hasta
+/// dic 2026 `extend_to_slot` y `set_justified` entraban en panico con ellos,
+/// ahora devuelven un error, y se compara tambien el mensaje.
 #[test]
 fn ventana_de_slots_justificados() {
-    let (mut operaciones, mut panicos, mut fuera_de_rango) = (0, 0, 0);
+    let (mut operaciones, mut panicos, mut no_caben, mut fuera_de_rango) = (0, 0, 0, 0);
     for semilla in 0..2000 * factor() {
         let mut az = Azar::nuevo(0x5107 + semilla);
         let mut suya = JustifiedSlots::new();
@@ -484,14 +490,22 @@ fn ventana_de_slots_justificados() {
                 _ => fin + az.hasta(60),
             };
             let (a, b) = match az.hasta(4) {
-                0 => (
-                    capturar(|| Ok(et::justified_slots_ops::extend_to_slot(&mut suya, fin, obj))).0,
-                    capturar(|| Ok(crate::justified_slots_ops::extend_to_slot(&mut nuestra, fin, obj))).0,
-                ),
-                1 => (
-                    capturar(|| Ok(et::justified_slots_ops::set_justified(&mut suya, fin, obj))).0,
-                    capturar(|| Ok(crate::justified_slots_ops::set_justified(&mut nuestra, fin, obj))).0,
-                ),
+                0 => {
+                    let a = capturar(|| et::justified_slots_ops::extend_to_slot(&mut suya, fin, obj).map_err(|e| e.to_string())).0;
+                    let b = capturar(|| crate::justified_slots_ops::extend_to_slot(&mut nuestra, fin, obj).map_err(|e| e.to_string())).0;
+                    if matches!(a, Salida::Rechaza(_)) {
+                        no_caben += 1;
+                    }
+                    (a, b)
+                }
+                1 => {
+                    let a = capturar(|| et::justified_slots_ops::set_justified(&mut suya, fin, obj).map_err(|e| e.to_string())).0;
+                    let b = capturar(|| crate::justified_slots_ops::set_justified(&mut nuestra, fin, obj).map_err(|e| e.to_string())).0;
+                    if matches!(a, Salida::Rechaza(_)) {
+                        no_caben += 1;
+                    }
+                    (a, b)
+                }
                 2 => {
                     let delta = az.indice(suya.len() + 3);
                     (
@@ -517,6 +531,7 @@ fn ventana_de_slots_justificados() {
             }
         }
     }
-    eprintln!("\n== ventana de slots justificados\n   operaciones: {operaciones}   panicos: {panicos}   lecturas fuera de rango: {fuera_de_rango}");
-    assert!(panicos > 100 && fuera_de_rango > 100);
+    eprintln!("\n== ventana de slots justificados\n   operaciones: {operaciones}   pedidos que no caben: {no_caben}   lecturas fuera de rango: {fuera_de_rango}   panicos: {panicos}");
+    assert!(no_caben > 100 && fuera_de_rango > 100);
+    assert_eq!(panicos, 0, "ninguna de las cuatro operaciones tiene que entrar en panico");
 }

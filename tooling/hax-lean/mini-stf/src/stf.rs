@@ -37,7 +37,7 @@ pub enum Error {
     StateRootMismatch { expected: H256, computed: H256 },
     #[error("slot gap {gap} would exceed historical roots limit (current: {current}, max: {max})")]
     SlotGapTooLarge {
-        gap: usize,
+        gap: u64,
         current: usize,
         max: usize,
     },
@@ -174,30 +174,74 @@ fn process_block_header(state: &mut State, block: &Block) -> Result<(), Error> {
         });
     }
 
+    // Guard: reject blocks whose slot gap would overflow historical_block_hashes.
+    // The spec relies on the SSZ list limit (HISTORICAL_ROOTS_LIMIT) to enforce
+    // this implicitly during serialization. We check explicitly before allocating
+    // to prevent OOM from a crafted block with a large slot gap.
+    let gap = block.slot - parent_header.slot - 1;
+    let current_len = state.historical_block_hashes.len();
+    // CAMBIADO: en el original el error se arma con un closure
+    // (`slot_gap_error`) y las cuentas van con `usize::try_from(..).map_err`,
+    // `checked_add(..).and_then(..).ok_or_else(..)`. Aca son `match`.
+    let num_empty_slots = match justified_slots_ops::a_usize(gap) {
+        Some(n) => n,
+        None => {
+            return Err(Error::SlotGapTooLarge {
+                gap,
+                current: current_len,
+                max: HISTORICAL_ROOTS_LIMIT,
+            });
+        }
+    };
+    let new_total = match current_len.checked_add(1) {
+        Some(total) => match total.checked_add(num_empty_slots) {
+            Some(total) => total,
+            None => {
+                return Err(Error::SlotGapTooLarge {
+                    gap,
+                    current: current_len,
+                    max: HISTORICAL_ROOTS_LIMIT,
+                });
+            }
+        },
+        None => {
+            return Err(Error::SlotGapTooLarge {
+                gap,
+                current: current_len,
+                max: HISTORICAL_ROOTS_LIMIT,
+            });
+        }
+    };
+    if new_total > HISTORICAL_ROOTS_LIMIT {
+        return Err(Error::SlotGapTooLarge {
+            gap,
+            current: current_len,
+            max: HISTORICAL_ROOTS_LIMIT,
+        });
+    }
+
     // State Updates
 
     // Special case: first block after genesis.
     // TODO: this could be moved to genesis state initialization
     let is_genesis_parent = parent_header.slot == 0;
-    if is_genesis_parent {
-        state.latest_justified.root = parent_root;
-        state.latest_finalized.root = parent_root;
-    }
+    let finalized_slot = if is_genesis_parent {
+        0
+    } else {
+        state.latest_finalized.slot
+    };
 
-    // Guard: reject blocks whose slot gap would overflow historical_block_hashes.
-    // The spec relies on the SSZ list limit (HISTORICAL_ROOTS_LIMIT) to enforce
-    // this implicitly during serialization. We check explicitly before allocating
-    // to prevent OOM from a crafted block with a large slot gap.
-    let num_empty_slots = (block.slot - parent_header.slot - 1) as usize;
-    let current_len = state.historical_block_hashes.len();
-    let new_total = current_len + 1 + num_empty_slots; // +1 for parent_root push
-    if new_total > HISTORICAL_ROOTS_LIMIT {
-        return Err(Error::SlotGapTooLarge {
-            gap: num_empty_slots,
-            current: current_len,
-            max: HISTORICAL_ROOTS_LIMIT,
-        });
-    }
+    // Extend justified_slots to cover slots up to (block.slot - 1)
+    //
+    // The storage is relative to the finalized boundary.
+    // The current block's slot is not materialized until processing completes,
+    // so we only extend up to the last materialized slot.
+    let last_materialized_slot = block.slot - 1;
+    justified_slots_ops::extend_to_slot(
+        &mut state.justified_slots,
+        finalized_slot,
+        last_materialized_slot,
+    )?;
 
     let mut historical_block_hashes: Vec<_> =
         std::mem::take(&mut state.historical_block_hashes).into_inner();
@@ -209,22 +253,24 @@ fn process_block_header(state: &mut State, block: &Block) -> Result<(), Error> {
     for _ in 0..num_empty_slots {
         historical_block_hashes.push(H256::ZERO);
     }
+    // CAMBIADO: el original tiene aca
+    //     debug_assert_eq!(historical_block_hashes.len(), new_total);
+    // que en una compilacion optimizada no hace nada. No se copia.
 
     state.historical_block_hashes = historical_block_hashes
         .try_into()
         .expect("pre-validated: total does not exceed limit");
 
-    // Extend justified_slots to cover slots up to (block.slot - 1)
-    //
-    // The storage is relative to the finalized boundary.
-    // The current block's slot is not materialized until processing completes,
-    // so we only extend up to the last materialized slot.
-    let last_materialized_slot = block.slot - 1;
-    justified_slots_ops::extend_to_slot(
-        &mut state.justified_slots,
-        state.latest_finalized.slot,
-        last_materialized_slot,
-    );
+    if is_genesis_parent {
+        state.latest_justified = Checkpoint {
+            slot: 0,
+            root: parent_root,
+        };
+        state.latest_finalized = Checkpoint {
+            slot: 0,
+            root: parent_root,
+        };
+    }
 
     let new_header = BlockHeader {
         slot: block.slot,
@@ -831,7 +877,15 @@ fn construir_mapa_desde_orden(
 /// `get` mas `insert`.
 fn construir_root_to_slot(state: &State) -> HashMap<H256, u64> {
     let mut m: HashMap<H256, u64> = HashMap::new();
-    for slot in (state.latest_finalized.slot + 1)..state.historical_block_hashes.len() as u64 {
+    // CAMBIADO: el original usa `saturating_add(1)`, `u64::try_from(len)
+    // .expect(..)` y `usize::try_from(slot).expect(..)`. El largo entra en un
+    // u64 y un slot menor que el largo entra en un usize, asi que las dos
+    // conversiones son las de antes.
+    let desde = match state.latest_finalized.slot.checked_add(1) {
+        Some(d) => d,
+        None => u64::MAX,
+    };
+    for slot in desde..state.historical_block_hashes.len() as u64 {
         match hash_historico_en(state, slot as usize) {
             Some(root) => {
                 let nuevo = match slot_de_raiz(&m, &root) {
@@ -1035,40 +1089,49 @@ fn process_attestations(
                 // threshold
                 let vote_count = justifications.cuenta_votos(p);
                 if 3 * vote_count >= 2 * validator_count {
-                    // If the slot is higher, update the latest justified.
-                    // CAMBIADO: era `std::cmp::max_by_key(a, b, |c| c.slot)`,
-                    // que ante empate se queda con el SEGUNDO -- de ahi el `>=`.
-                    if target.slot >= state.latest_justified.slot {
+                    // A tie keeps the current checkpoint, matching Checkpoint.advance_to.
+                    if target.slot > state.latest_justified.slot {
                         state.latest_justified = target;
                     }
-                    justified_slots_ops::set_justified(
+                    // CAMBIADO: en el original es `set_justified(..)?`, un
+                    // cuarto `return` adentro del loop. Va a `fallo`, como
+                    // los otros tres.
+                    match justified_slots_ops::set_justified(
                         &mut state.justified_slots,
                         state.latest_finalized.slot,
                         target.slot,
-                    );
+                    ) {
+                        Ok(_) => {}
+                        Err(e) => {
+                            fallo = Some(e);
+                        }
+                    }
 
-                    let justified_slot = target.slot;
-                    let threshold = (2 * validator_count).div_ceil(3);
-                    info!(
-                        justified_slot,
-                        justified_root = %ShortRoot(&target.root.0),
-                        vote_count,
-                        threshold,
-                        "Checkpoint justified"
-                    );
+                    if fallo.is_none() {
+                        let justified_slot = target.slot;
+                        let threshold = (2 * validator_count).div_ceil(3);
+                        info!(
+                            justified_slot,
+                            justified_root = %ShortRoot(&target.root.0),
+                            vote_count,
+                            threshold,
+                            "Checkpoint justified"
+                        );
 
-                    // CAMBIADO: era `justifications.remove(&target.root)`.
-                    justifications.sin(&target.root);
+                        // CAMBIADO: era `justifications.remove(&target.root)`.
+                        justifications.sin(&target.root);
 
-                    try_finalize(state, source, target, &mut justifications, &root_to_slot);
+                        try_finalize(state, source, target, &mut justifications, &root_to_slot);
+                    }
                 }
             }
         }
     }
 
-    // El original corta con `return Err(...)` adentro del loop, en tres
-    // lugares: el `?` de `is_valid_vote`, `EmptyAggregationBits` y
-    // `AggregationBitsOutOfBounds`. Aca no se puede: Aeneas rechaza los
+    // El original corta con `return Err(...)` adentro del loop, en cuatro
+    // lugares: el `?` de `is_valid_vote`, `EmptyAggregationBits`,
+    // `AggregationBitsOutOfBounds` y el `?` de `set_justified`. Aca no se
+    // puede: Aeneas rechaza los
     // early returns adentro de un loop, asi que el error se junta en
     // `fallo` y se propaga recien aca.
     //
@@ -1164,8 +1227,12 @@ fn try_finalize(
     }
 
     // Consider whether finalization can advance.
-    // CAMBIADO: era `((source.slot + 1)..target.slot).any(...)`.
-    if hay_slot_justificable(source.slot + 1, target.slot, state.latest_finalized.slot) {
+    let Some(first_open_slot) = source.slot.checked_add(1) else {
+        metrics::inc_finalizations("error");
+        return;
+    };
+    // CAMBIADO: era `(first_open_slot..target.slot).any(...)`.
+    if hay_slot_justificable(first_open_slot, target.slot, state.latest_finalized.slot) {
         metrics::inc_finalizations("error");
         return;
     }
@@ -1186,7 +1253,12 @@ fn try_finalize(
     );
 
     // Shift window to drop finalized slots from the front
-    let delta = (state.latest_finalized.slot - old_finalized_slot) as usize;
+    // CAMBIADO: era `usize::try_from(..).unwrap_or(usize::MAX)`.
+    let delta = match justified_slots_ops::a_usize(state.latest_finalized.slot - old_finalized_slot)
+    {
+        Some(d) => d,
+        None => usize::MAX,
+    };
     justified_slots_ops::shift_window(&mut state.justified_slots, delta);
 
     // Prune justifications whose roots are at or below the finalized slot.
@@ -1271,9 +1343,17 @@ pub fn attestation_data_matches_chain(
     {
         return false;
     }
-    let source_slot = data.source.slot as usize;
-    let target_slot = data.target.slot as usize;
-    let head_slot = data.head.slot as usize;
+    // CAMBIADO: era un `let (Ok(..), Ok(..), Ok(..)) = (usize::try_from(..),
+    // ..) else { return false; }`.
+    let Some(source_slot) = justified_slots_ops::a_usize(data.source.slot) else {
+        return false;
+    };
+    let Some(target_slot) = justified_slots_ops::a_usize(data.target.slot) else {
+        return false;
+    };
+    let Some(head_slot) = justified_slots_ops::a_usize(data.head.slot) else {
+        return false;
+    };
     if source_slot >= historical_block_hashes.len()
         || target_slot >= historical_block_hashes.len()
         || head_slot >= historical_block_hashes.len()
@@ -1499,9 +1579,9 @@ mod tests {
 
         let validators = make_validators(NUM_VALIDATORS);
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
         // Mark slot 3 as justified so source=(3, r3) passes is_valid_vote.
-        justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 3).unwrap();
 
         let mut state = State {
             config: StateConfig { genesis_time: 0 },
@@ -1572,7 +1652,7 @@ mod tests {
         let validators = make_validators(NUM_VALIDATORS);
         // Window is relative to finalized=4; cover up to slot 6 (slots 5 and 6).
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 4, 6);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 4, 6).unwrap();
 
         let mut state = State {
             config: StateConfig { genesis_time: 0 },
@@ -1684,8 +1764,8 @@ mod tests {
         let r2 = H256([2u8; 32]);
 
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 1);
-        justified_slots_ops::set_justified(&mut justified_slots, 0, 1);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 1).unwrap();
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 1).unwrap();
 
         let mut state = State {
             config: StateConfig { genesis_time: 0 },
@@ -1802,9 +1882,9 @@ mod tests {
         hashes[4] = r4;
 
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
         // Slot 3 justificado para que source=(3, r3) pase is_valid_vote.
-        justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 3).unwrap();
 
         let mut state = State {
             config: StateConfig { genesis_time: 0 },
@@ -1863,8 +1943,8 @@ mod tests {
         hashes[4] = r4;
 
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
-        justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 3).unwrap();
 
         let mut state = State {
             config: StateConfig { genesis_time: 0 },
@@ -1905,29 +1985,28 @@ mod tests {
         );
     }
 
-    /// NUEVO: no esta en la suite de ethlambda. Muestra la unica forma de
-    /// cambiarle la raiz a `latest_justified` sin subir de slot, que es lo que
-    /// prohibe la propiedad ST-7 del catalogo de formal-leanSpec.
+    /// NUEVO: no esta en la suite de ethlambda. Un voto con supermayoria cuyo
+    /// target tiene el MISMO slot que `latest_justified` y otra raiz no le
+    /// cambia la raiz: ante un empate queda el que estaba, igual que
+    /// `Checkpoint.advance_to` de la especificacion, que compara con `>`
+    /// estricto.
     ///
-    /// `max_by_key(latest_justified, target, |c| c.slot)` devuelve el SEGUNDO
-    /// argumento cuando los slots empatan, o sea el target. La especificacion
-    /// compara con `>` estricto (`Checkpoint.advance_to`) y ante un empate se
-    /// queda con el que estaba.
+    /// Hasta el cambio de ethlambda de dic 2026 el original usaba
+    /// `max_by_key(latest_justified, target, |c| c.slot)`, que ante un empate
+    /// devuelve el SEGUNDO argumento, o sea el target, y este test mostraba
+    /// que asi la raiz cambiaba sin subir de slot (lo que prohibe `ST-7`).
     ///
     /// El empate con raiz distinta se arma desde un estado incoherente:
     /// `latest_justified` apunta al slot 4 con una raiz que NO es la que
     /// `historical_block_hashes` guarda en el slot 4, y el slot 4 tampoco
-    /// figura como justificado en `justified_slots`. El teorema
-    /// `ST7.state_transition_adelante` demuestra que cuando la raiz
-    /// justificada SI es la del historial esto no pasa, y que esa coherencia
-    /// se conserva de un bloque al siguiente. Un estado asi puede entrar por
-    /// un ancla de checkpoint-sync mal formada: la decodificacion SSZ no
-    /// chequea invariantes entre campos.
+    /// figura como justificado en `justified_slots`. Un estado asi puede
+    /// entrar por un ancla de checkpoint-sync mal formada: la decodificacion
+    /// SSZ no chequea invariantes entre campos.
     ///
     /// La segunda mitad es el control: el mismo voto sobre el mismo estado,
     /// con la raiz coherente. No cambia nada.
     #[test]
-    fn same_slot_root_swap_needs_a_justified_root_off_the_chain() {
+    fn a_same_slot_tie_keeps_the_current_justified_root() {
         const NUM_VALIDATORS: usize = 4;
         let r3 = H256([3u8; 32]);
         let r4 = H256([4u8; 32]);
@@ -1939,10 +2018,10 @@ mod tests {
             hashes[4] = r4;
 
             let mut justified_slots = JustifiedSlots::new();
-            justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
+            justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
             // Slot 3 justificado para que source=(3, r3) pase is_valid_vote.
             // El slot 4 NO se marca, aunque `latest_justified` apunte a el.
-            justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+            justified_slots_ops::set_justified(&mut justified_slots, 0, 3).unwrap();
 
             State {
                 config: StateConfig { genesis_time: 0 },
@@ -1991,10 +2070,10 @@ mod tests {
             "el slot justificado no tenia que moverse"
         );
         assert_eq!(
-            state.latest_justified.root, r4,
-            "con el estado incoherente la raiz cambia en el mismo slot"
+            state.latest_justified.root, ajena,
+            "ante un empate de slots queda la raiz que estaba"
         );
-        assert_ne!(state.latest_justified.root, ajena);
+        assert_ne!(state.latest_justified.root, r4);
 
         // Control: la misma situacion con la raiz coherente. Nada cambia.
         let mut state = armar(r4);
@@ -2028,7 +2107,7 @@ mod tests {
         // `process_slots`.
         let armar = |slot_del_bloque: u64| {
             let mut justified_slots = JustifiedSlots::new();
-            justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 1);
+            justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 1).unwrap();
             State {
                 config: StateConfig { genesis_time: 0 },
                 slot: slot_del_bloque,
@@ -2159,7 +2238,7 @@ mod tests {
         let r3 = H256([3u8; 32]);
 
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
 
         // Dos tramos de cuatro votos: en el primero voto el validador 0, en el
         // segundo el validador 1.
@@ -2237,8 +2316,8 @@ mod tests {
         }
 
         let mut justified_slots = JustifiedSlots::new();
-        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9);
-        justified_slots_ops::set_justified(&mut justified_slots, 0, 3);
+        justified_slots_ops::extend_to_slot(&mut justified_slots, 0, 9).unwrap();
+        justified_slots_ops::set_justified(&mut justified_slots, 0, 3).unwrap();
 
         State {
             config: StateConfig { genesis_time: 0 },
@@ -2612,5 +2691,220 @@ mod tests {
         assert!(!orden_de_datos_valido(&atts, &vec![0, 0, 1]));
         assert!(!orden_de_datos_valido(&atts, &vec![0, 2]));
         assert!(!orden_de_datos_valido(&atts, &vec![0, 2, 3]));
+    }
+
+    // ---------------------------------------------------------------------
+    // DE ETHLAMBDA, del parche de dic 2026. Nueve tests que el parche agrega
+    // a su modulo y que no teniamos, copiados. Los otros que agrega son los
+    // nuestros de arriba, portados por ellos. Cambian los nombres de los
+    // auxiliares y, en uno, el tipo del mapa de votos.
+    // ---------------------------------------------------------------------
+
+    fn block_at(state: &State, slot: u64) -> Block {
+        Block {
+            slot,
+            proposer_index: slot % state.validators.len() as u64,
+            parent_root: state.latest_block_header.hash_tree_root(),
+            state_root: H256::ZERO,
+            body: BlockBody::default(),
+        }
+    }
+
+    #[test]
+    fn same_slot_supermajority_preserves_the_current_justified_checkpoint() {
+        let r4 = H256([4u8; 32]);
+        let foreign = H256([0xAAu8; 32]);
+
+        for current_root in [foreign, r4] {
+            let mut state =
+                estado_con_el_slot_3_justificado(&[(4, r4)], Vec::new(), JustificationValidators::new());
+            state.latest_justified = Checkpoint {
+                slot: 4,
+                root: current_root,
+            };
+            let atts: AggregatedAttestations = vec![make_attestation(
+                3,
+                (3, H256([3u8; 32])),
+                (4, r4),
+                (4, r4),
+                &[0, 1, 2],
+                4,
+            )]
+            .try_into()
+            .unwrap();
+
+            process_attestations(&mut state, &atts).unwrap();
+            assert_eq!(state.latest_justified.slot, 4);
+            assert_eq!(state.latest_justified.root, current_root);
+            assert_eq!(state.justified_slots.count_ones(), 1);
+            assert!(state.justifications_roots.is_empty());
+        }
+    }
+
+    #[test]
+    fn first_block_anchors_both_checkpoint_roots_at_slot_zero() {
+        let mut state = State::from_genesis(0, make_validators(4));
+        state.slot = 1;
+        state.latest_justified.slot = 9;
+        state.latest_finalized.slot = 7;
+        let block = block_at(&state, 1);
+        let parent_root = block.parent_root;
+
+        process_block_header(&mut state, &block).unwrap();
+
+        let expected = Checkpoint {
+            slot: 0,
+            root: parent_root,
+        };
+        assert_eq!(state.latest_justified, expected);
+        assert_eq!(state.latest_finalized, expected);
+    }
+
+    #[test]
+    fn slot_gap_rejection_leaves_the_header_input_untouched() {
+        let mut state = State::from_genesis(0, make_validators(4));
+        state.latest_justified.slot = 9;
+        state.latest_finalized.slot = 7;
+        state.slot = HISTORICAL_ROOTS_LIMIT as u64 + 1;
+        let block = block_at(&state, state.slot);
+        let before = state.clone();
+
+        let err = process_block_header(&mut state, &block).unwrap_err();
+        assert!(matches!(
+            err,
+            Error::SlotGapTooLarge { gap, current: 0, .. }
+                if gap == HISTORICAL_ROOTS_LIMIT as u64
+        ));
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn slot_gap_arithmetic_overflow_is_rejected_without_mutation() {
+        let mut state = State::from_genesis(0, make_validators(4));
+        state.historical_block_hashes = SszList::try_from(vec![H256::ZERO]).unwrap();
+        state.slot = u64::MAX;
+        let block = block_at(&state, state.slot);
+        let before = state.clone();
+
+        let err = process_block_header(&mut state, &block).unwrap_err();
+        assert!(matches!(
+            err,
+            Error::SlotGapTooLarge { gap, current: 1, .. } if gap == u64::MAX - 1
+        ));
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn finalization_at_the_maximum_slot_does_not_overflow() {
+        let mut state =
+            estado_con_el_slot_3_justificado(&[], Vec::new(), JustificationValidators::new());
+        let before = state.clone();
+        let source = Checkpoint {
+            slot: u64::MAX,
+            root: H256([3u8; 32]),
+        };
+        let target = Checkpoint {
+            slot: u64::MAX,
+            root: H256([4u8; 32]),
+        };
+        // CAMBIADO: el mapa de votos es el de este crate.
+        let mut justifications = MapaVotos::nuevo();
+        let root_to_slot = HashMap::new();
+
+        try_finalize(
+            &mut state,
+            source,
+            target,
+            &mut justifications,
+            &root_to_slot,
+        );
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn pruning_uses_the_latest_occurrence_of_a_repeated_historical_root() {
+        let root = |i| H256([i; 32]);
+        let a = root(0x21);
+        let b = root(0x22);
+        let mut hashes: Vec<_> = (0..9u8).map(|i| root(0x10 + i)).collect();
+        hashes[2] = a;
+        hashes[5] = a;
+        hashes[3] = b;
+        hashes[7] = b;
+        hashes.push(root(0x19));
+
+        let mut justified_slots = JustifiedSlots::with_length(9).unwrap();
+        justified_slots.set(5, true).unwrap();
+        let mut state = estado_con_el_slot_3_justificado(
+            &[],
+            vec![hashes[6], hashes[8], a, b],
+            votos_con(&[0, 5, 10, 12, 15], 16),
+        );
+        state.historical_block_hashes = SszList::try_from(hashes.clone()).unwrap();
+        state.justified_slots = justified_slots;
+        state.latest_justified = Checkpoint {
+            slot: 6,
+            root: hashes[6],
+        };
+        let atts: AggregatedAttestations = vec![make_attestation(
+            9,
+            (6, hashes[6]),
+            (9, root(0x19)),
+            (9, root(0x19)),
+            &[0, 1, 2],
+            4,
+        )]
+        .try_into()
+        .unwrap();
+
+        process_attestations(&mut state, &atts).unwrap();
+
+        assert_eq!(state.latest_justified.slot, 9);
+        assert_eq!(state.latest_finalized.slot, 6);
+        assert_eq!(&state.justifications_roots[..], &[hashes[8], b]);
+        assert_eq!(
+            prendidos_de(&state.justifications_validators),
+            vec![1, 4, 7]
+        );
+    }
+
+    #[test]
+    fn history_limit_accepts_the_exact_boundary_and_rejects_the_next_block() {
+        let limit = HISTORICAL_ROOTS_LIMIT as u64;
+        let mut state = State::from_genesis(0, make_validators(4));
+        state.slot = limit;
+        let block = block_at(&state, limit);
+        process_block_header(&mut state, &block).unwrap();
+        assert_eq!(state.historical_block_hashes.len(), HISTORICAL_ROOTS_LIMIT);
+
+        state.slot = limit + 1;
+        let block = block_at(&state, limit + 1);
+        let before = state.clone();
+        let err = process_block_header(&mut state, &block).unwrap_err();
+        assert!(matches!(err, Error::SlotGapTooLarge { .. }));
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn chain_matching_rejects_slots_that_do_not_fit_the_chain_index() {
+        let root = H256([1u8; 32]);
+        let data = AttestationData {
+            slot: u64::MAX,
+            source: Checkpoint {
+                slot: u64::MAX,
+                root,
+            },
+            target: Checkpoint { slot: 0, root },
+            head: Checkpoint { slot: 0, root },
+        };
+        assert!(!attestation_data_matches_chain(&[root], &data));
+    }
+
+    #[test]
+    fn justifiability_rejects_a_pronic_distance_when_four_delta_overflows() {
+        let large = (1u64 << 31) * ((1u64 << 31) + 1);
+        let previous = ((1u64 << 31) - 1) * (1u64 << 31);
+        assert!(!slot_is_justifiable_after(large, 0));
+        assert!(slot_is_justifiable_after(previous, 0));
     }
 }

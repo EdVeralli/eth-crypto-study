@@ -100,3 +100,143 @@ theorem bind_de_ok {α β : Type} {x : RustM α} {a : α} (h : x = ok a)
     (k : α → RustM β) : (x >>= k) = k a := by
   subst h
   rfl
+
+
+/- ===========================================================================
+   Herramienta: conversiones y sumas chequeadas (dic 2026)
+
+   Desde el porte del parche de ethlambda, el Rust ya no convierte con `as`
+   ni suma a secas en los lugares donde un estado mal formado podia hacerlo
+   desbordar: pasa por `a_usize` (el reemplazo de `usize::try_from`) y por
+   `checked_add`. Estos tres lemas dicen que devuelve cada una cuando
+   termina, para poder abrirlas como cualquier otro bind.
+   =========================================================================== -/
+
+open mini_stf in
+theorem a_usize_da (x : Std.U64) (r : core.option.Option Std.Usize)
+    (h : justified_slots_ops.a_usize x = ok r) :
+    (r = none ∧ ¬ x ≤ UScalar.cast .U64 core.num.Usize.MAX) ∨
+    (r = some (UScalar.cast .Usize x) ∧ x ≤ UScalar.cast .U64 core.num.Usize.MAX) := by
+  unfold justified_slots_ops.a_usize at h
+  simp only [lift] at h
+  obtain ⟨i, hi, h⟩ := bind_da_ok h
+  simp only [RustM.ok.injEq] at hi
+  subst hi
+  split at h
+  · obtain ⟨j, hj, h⟩ := bind_da_ok h
+    simp only [RustM.ok.injEq] at hj h
+    subst hj; subst h
+    exact Or.inr ⟨rfl, by assumption⟩
+  · simp only [RustM.ok.injEq] at h
+    subst h
+    exact Or.inl ⟨rfl, by assumption⟩
+
+
+
+
+
+theorem suma_chequeada_u64_da (x y : Std.U64) (r : core.option.Option Std.U64)
+    (h : core.num.U64.checked_add x y = ok r) :
+    (r = none ∧ x.val + y.val > UScalar.max .U64) ∨
+    (∃ s, r = some s ∧ s.val = x.val + y.val) := by
+  unfold core.num.U64.checked_add core.num.U64.overflowing_add
+    rust_primitives.arithmetic.overflowing_add_u64 at h
+  have he := UScalar.overflowing_add_eq x y
+  obtain ⟨p, hp, h⟩ := bind_da_ok h
+  simp only [RustM.ok.injEq] at hp
+  subst hp
+  generalize UScalar.overflowing_add x y = p at he h
+  obtain ⟨a, b⟩ := p
+  simp only at he h
+  split at he
+  · obtain ⟨-, h2⟩ := he
+    rw [h2] at h
+    simp at h
+    subst h
+    exact Or.inl ⟨rfl, by assumption⟩
+  · obtain ⟨h1, h2⟩ := he
+    rw [h2] at h
+    simp at h
+    subst h
+    exact Or.inr ⟨_, rfl, h1⟩
+
+theorem suma_chequeada_usize_da (x y : Std.Usize) (r : core.option.Option Std.Usize)
+    (h : core.num.Usize.checked_add x y = ok r) :
+    (r = none ∧ x.val + y.val > UScalar.max .Usize) ∨
+    (∃ s, r = some s ∧ s.val = x.val + y.val) := by
+  unfold core.num.Usize.checked_add core.num.Usize.overflowing_add
+    rust_primitives.arithmetic.overflowing_add_usize at h
+  have he := UScalar.overflowing_add_eq x y
+  obtain ⟨p, hp, h⟩ := bind_da_ok h
+  simp only [RustM.ok.injEq] at hp
+  subst hp
+  generalize UScalar.overflowing_add x y = p at he h
+  obtain ⟨a, b⟩ := p
+  simp only at he h
+  split at he
+  · obtain ⟨-, h2⟩ := he
+    rw [h2] at h
+    simp at h
+    subst h
+    exact Or.inl ⟨rfl, by assumption⟩
+  · obtain ⟨h1, h2⟩ := he
+    rw [h2] at h
+    simp at h
+    subst h
+    exact Or.inr ⟨_, rfl, h1⟩
+
+open mini_stf in
+/-- `a_usize` devuelve siempre, y que devuelve: la conversion de siempre si
+    el numero entra en un `usize`, y nada si no. -/
+theorem a_usize_eq (x : Std.U64) :
+    justified_slots_ops.a_usize x =
+      ok (if x ≤ UScalar.cast .U64 core.num.Usize.MAX
+          then some (UScalar.cast .Usize x) else none) := by
+  unfold justified_slots_ops.a_usize
+  simp only [lift]
+  change (if x ≤ UScalar.cast .U64 core.num.Usize.MAX
+          then ok (core.option.Option.Some (UScalar.cast .Usize x))
+          else ok core.option.Option.None) = _
+  split <;> rfl
+
+open mini_stf in
+/-- Si el numero entra en un `usize`, `a_usize` lo devuelve tal cual. -/
+theorem a_usize_entra (x : Std.U64) (h : x.val < 2 ^ UScalarTy.Usize.numBits) :
+    justified_slots_ops.a_usize x = ok (some (UScalar.cast .Usize x)) ∧
+    (UScalar.cast .Usize x).val = x.val := by
+  have hc : x ≤ UScalar.cast .U64 core.num.Usize.MAX := by
+    simp
+    scalar_tac
+  refine ⟨by rw [a_usize_eq]; simp only [hc, ↓reduceIte], ?_⟩
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt h
+
+/-- La suma chequeada devuelve siempre; si no desborda, da la suma. -/
+theorem suma_chequeada_u64_eq (x y : Std.U64)
+    (h : x.val + y.val ≤ UScalar.max .U64) :
+    ∃ s : Std.U64, core.num.U64.checked_add x y = ok (some s) ∧
+      s.val = x.val + y.val := by
+  unfold core.num.U64.checked_add core.num.U64.overflowing_add
+    rust_primitives.arithmetic.overflowing_add_u64
+  have he := UScalar.overflowing_add_eq x y
+  generalize UScalar.overflowing_add x y = p at he
+  obtain ⟨a, b⟩ := p
+  simp only at he
+  split at he
+  · omega
+  · obtain ⟨h1, h2⟩ := he
+    subst h2
+    exact ⟨a, rfl, h1⟩
+
+open mini_stf in
+/-- Si `a_usize` devuelve un indice, vale lo mismo que el numero. -/
+theorem a_usize_some_val (x : Std.U64) (i : Std.Usize)
+    (h : justified_slots_ops.a_usize x = ok (some i)) : i.val = x.val := by
+  rcases a_usize_da x _ h with ⟨e, -⟩ | ⟨e, hc⟩
+  · cases e
+  · injection e with e
+    subst e
+    have hlt : x.val < 2 ^ UScalarTy.Usize.numBits := by
+      simp at hc
+      scalar_tac
+    exact (a_usize_entra x hlt).2

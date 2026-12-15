@@ -9,10 +9,13 @@ se generaron las dos versiones coinciden; no dice que coincidan siempre.
 
 ## Qué compara
 
-`ethlambda-state-transition` en el commit `35c074b`, bajado por Cargo como
-dependencia de git, contra los archivos de `../mini-stf/src`. Esos archivos no
-se copian: `src/lib.rs` los incluye con `#[path]`, así que lo que se compara es
-lo mismo que se traduce a Lean.
+`ethlambda-state-transition` en el commit `db13562` **con el parche que
+ethlambda mandó en dic 2026**, contra los archivos de `../mini-stf/src`. El
+parche no está publicado como commit: está en [`parche/`](parche/LEEME.md), y
+`ethlambda-con-parche.sh` baja el commit, lo aplica y controla que los dos
+archivos que cambia den el hash esperado. Queda en `ethlambda/`, que no se
+versiona. Esos archivos no se copian: `src/lib.rs` los incluye con `#[path]`,
+así que lo que se compara es lo mismo que se traduce a Lean.
 
 Hay una sola diferencia entre lo que se compila acá y lo que se traduce: el
 hash. `mini-stf` trae un `hash_tree_root` sustituto, porque el de ethlambda
@@ -24,7 +27,7 @@ cinco que convierten el valor al tipo de ethlambda y le piden la raíz a su
 código.
 
 Con el mismo hash en los dos lados se compara `state_transition` entera, que
-es pública en los dos crates y pasa por las cuatro funciones reescritas. La
+es pública en los dos crates y pasa por las cinco funciones reescritas. La
 comparación pide igualdad, no parecido:
 
 - el mismo resultado: las dos aceptan, o las dos rechazan con el mismo error
@@ -52,7 +55,7 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-Tiene que terminar en `test result: ok. 29 passed`.
+Tiene que terminar en `test result: ok. 39 passed`.
 
 La primera vez necesita red y paciencia. Baja el compilador que fija
 ethlambda (Rust 1.97.1), el repo de ethlambda y sus dependencias, y las
@@ -67,7 +70,7 @@ volúmenes. Están más abajo, en "Cuánto tarda cada una".
 
 ## Qué corre
 
-Veintinueve tests. Veinte son los de `mini-stf`, que acá corren con el
+Treinta y nueve tests. Treinta son los de `mini-stf`, que acá corren con el
 hash real. Los otros nueve son la comparación:
 
 | Test | Qué compara | Casos |
@@ -80,7 +83,7 @@ hash real. Los otros nueve son la comparación:
 | `la_poda_en_el_borde` | un estado armado a mano donde la finalidad avanza con una raíz pendiente en el slot finalizado y otra en el siguiente: se poda una y queda la otra | 1 transición |
 | `la_poda_con_raices_repetidas_en_el_historial` | el mismo estado, con un historial que repite dos raíces: una las dos veces en el slot finalizado o antes, y otra una vez antes y otra después. Se poda la primera y queda la segunda | 1 transición |
 | `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` y `attestation_data_matches_chain`, llamadas directo | 450.000 llamadas |
-| `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar sobre la misma ventana | 80.000 operaciones |
+| `ventana_de_slots_justificados` | las cuatro operaciones de `justified_slots_ops`, en secuencias al azar sobre la misma ventana; las que no entran tienen que dar el mismo error | 80.000 operaciones |
 
 Son 16.009 transiciones comparadas: 9.579 aceptadas y 6.430 rechazadas. En
 ninguna hubo diferencia.
@@ -112,9 +115,10 @@ el finalizado cambiado, el historial de otro largo y el header más nuevo que
 el estado.
 
 **Los pánicos.** En las transiciones no apareció ninguno, ni en los estados
-mal formados: las guardas rechazan antes. Donde sí aparecen es en la ventana
-de slots, 14.414 veces, y coinciden. De un pánico se compara que ocurra, no su
-mensaje.
+mal formados: las guardas rechazan antes. En la ventana de slots tampoco: los
+14.414 pedidos que no caben, que antes del parche eran pánicos, ahora dan el
+mismo error en los dos lados, y el test exige que no haya ninguno. De un pánico
+se compararía que ocurra, no su mensaje.
 
 ## Los casos son siempre los mismos
 
@@ -125,8 +129,10 @@ exactamente los mismos casos, y las cifras de arriba son las que imprime.
 ## Controles
 
 Una comparación que nunca falla no dice nada si tampoco fallaría con el código
-roto. Sembramos catorce diferencias en los fuentes de `mini-stf`, una por vez,
-y corrimos esto. Las catorce se detectan:
+roto. Los controles que siguen son de antes del parche y no se repitieron, así
+que las cuentas de tests son las de entonces. Sembramos catorce diferencias en
+los fuentes de `mini-stf`, una por vez, y corrimos esto. Las catorce se
+detectan:
 
 | Diferencia sembrada | La detecta |
 |---|---|
@@ -149,11 +155,11 @@ Cuatro de las catorce no las detecta ninguno de los veinte tests de
 `mini-stf`: la supermayoría estricta, el slot justificable en el medio, el bit
 fuera de rango y la poda del slot siguiente.
 
-El empate de slots sólo se ve sobre estados mal formados, y tiene que ser así:
-en `mini-stf` está demostrado que desde el génesis esa diferencia no se puede
-observar (`G7.st7_alcanzable`). En las 11.784 transiciones sobre estados
-alcanzables el justificado nunca cambió de raíz sin cambiar de slot; sobre los
-mal formados lo hizo 87 veces, igual en las dos versiones.
+El empate de slots sólo se veía sobre estados mal formados, y tenía que ser así:
+en `mini-stf` está demostrado que desde el génesis no se da
+(`JB.sin_empate_alcanzable`). Antes del parche, sobre los mal formados el
+justificado cambió de raíz sin cambiar de slot 87 veces, igual en las dos
+versiones. Con el parche no pasa en ninguno, y el test lo exige.
 
 La primera versión del generador dejaba pasar dos de las catorce. Por eso
 existe `la_poda_en_el_borde`, y por eso los votos pueden traer varios bits
@@ -194,9 +200,10 @@ veintiocho pasan: hasta ese día nada la detectaba.
 - **No es una demostración.** Son 16.009 transiciones, no todas. Lo que queda
   demostrado está en Lean, sobre `mini-stf`; esto es evidencia de que
   `mini-stf` hace lo mismo que el original, no una prueba.
-- **Es contra un commit.** `35c074b`, el mismo contra el que está hecho
-  `mini-stf`. Si el código de ethlambda cambia, hay que mover el `rev` de
-  `Cargo.toml` y volver a correr.
+- **Es contra una versión.** `db13562` con el parche, la misma de la que sale
+  `mini-stf`. Si el código de ethlambda cambia, hay que mover el commit y los
+  hashes de `ethlambda-con-parche.sh` y de `../mini-stf/copia-esperada.txt`, y
+  volver a correr.
 - **El hash sustituto no se ejercita.** Acá las dos versiones usan el hash de
   ethlambda. El sustituto sólo corre en los tests de `mini-stf` y en la
   traducción.
@@ -238,9 +245,9 @@ Compila con optimización, que es otra compilación entera del crate de
 ethlambda: la primera vez tarda unos ocho minutos. Después, un minuto.
 
 Son seis tests marcados `#[ignore]`: no corren con `correr.sh` y no cuentan
-entre los veintinueve. Cada medición exige además el mismo resultado y el mismo
-estado final en las dos versiones, así que son también la comparación sobre
-estados grandes que el generador no produce.
+entre los treinta y nueve. Cada medición exige además el mismo resultado y el
+mismo estado final en las dos versiones, así que son también la comparación
+sobre estados grandes que el generador no produce.
 
 Se mide `process_block` y no `state_transition` para dejar afuera el hash del
 estado, que es el mismo código en los dos lados. Lo que sí queda adentro es el
@@ -250,6 +257,12 @@ conversión es parte de lo que se le cuenta a `mini-stf`.
 
 Los tiempos dependen de la máquina. Lo que importa es la razón entre las dos
 columnas y cómo crece con el tamaño.
+
+Las tablas de abajo son de antes del parche de ethlambda. El 14 dic se repitió
+todo con el parche: mismo resultado y mismo estado final en cada caso, tiempos
+algo más altos en las dos columnas y la misma relación entre ellas. La excepción
+son las ocho justificaciones lejanas: 35,4 ms ethlambda y 47,5 `mini-stf`, un
+34 % más en lugar de un 15 %. Es una sola corrida.
 
 **Raíces pendientes, que es donde estaba el problema.** El estado tiene `R`
 raíces esperando justificación, en orden, con 4 validadores. Cualquier bloque,
@@ -398,24 +411,23 @@ ethlambda contra el Python:
 
 | Casos | ethlambda | Python |
 |---:|---|---|
-| 16.089 | acepta | acepta, con la misma raíz del estado final |
+| 16.176 | acepta | acepta, con la misma raíz del estado final |
 | 9.967 | rechaza | rechaza, con el motivo que corresponde |
-| 87 | acepta | llega al final con otro estado |
 | 1 | rechaza por el tope del historial | excepción al armar la lista |
 
 El modelo en Lean contra el Python:
 
 | Casos | Python | Modelo en Lean |
 |---:|---|---|
-| 16.048 | acepta | acepta, con el mismo estado |
-| 41 | acepta | acepta, con otro estado |
+| 16.132 | acepta | acepta, con el mismo estado |
+| 44 | acepta | acepta, con otro estado |
 | 8.482 | rechaza, sin hash de por medio | rechaza, con el error que corresponde |
-| 1.572 | rechaza por una raíz que no coincide | no tiene ese chequeo: no se compara |
+| 1.485 | rechaza por una raíz que no coincide | no tiene ese chequeo: no se compara |
 | 1 | excepción | no se compara |
 
 El modelo en Lean contra ethlambda da lo mismo que contra el Python en los
-16.048, y fuera de eso difiere en 128 casos, todos sobre estados que no
-cumplen las hipótesis del teorema que une `mini-stf` con el modelo
+16.132, y fuera de eso difiere en los mismos 44 casos, todos sobre estados que
+no cumplen las hipótesis del teorema que une `mini-stf` con el modelo
 (`MOD.transicion_modelo`).
 
 **En los estados alcanzables desde el génesis no hay ninguna diferencia entre
@@ -424,23 +436,22 @@ invariante a propósito.
 
 ### Las diferencias, una por una
 
-- **Los 41: el modelo en Lean no es fiel al Python.** Pasa cuando el estado
+- **Los 44: el modelo en Lean no es fiel al Python.** Pasa cuando el estado
   de entrada trae una raíz pendiente más de una vez. El Python arma un
   diccionario de raíz a votos, así que la raíz queda una sola vez, con los
   votos de su última aparición. El modelo arma una lista
   (`unpackJustifications`) y no saca las repetidas: la raíz sale dos veces en
   el estado final, las dos con los votos de la primera. ethlambda hace lo
-  mismo que el Python. Los 41 casos tienen todos una raíz pendiente repetida
+  mismo que el Python. Los 44 casos tienen todos una raíz pendiente repetida
   en la entrada; es lo único que encontró esta comparación sobre el modelo.
   No toca lo demostrado: el teorema ya pide que las raíces pendientes no se
   repitan, y en un estado alcanzable no se repiten.
-- **Los 87: el empate de slots.** ethlambda acepta y el Python llega al final
-  con otro estado, así que la raíz que trae el bloque, que calculó ethlambda,
-  no le coincide. Es la diferencia que ya estaba documentada: cuando el slot
-  del checkpoint justificado no figura como justificado en la ventana, un voto
-  con ese mismo slot hace que ethlambda tome el checkpoint nuevo y la
-  especificación conserve el viejo. Son 87 también los casos en que el modelo
-  en Lean deja otro justificado que ethlambda.
+- **El empate de slots, que ya no está.** Antes del parche había 87 casos en que
+  ethlambda aceptaba y el Python llegaba al final con otro estado: ante un voto
+  al mismo slot que el justificado, ethlambda tomaba el checkpoint nuevo y la
+  especificación conservaba el viejo. Con la comparación estricta coinciden los
+  87. Tres de ellos traen además una raíz pendiente repetida, y por eso los del
+  punto anterior pasaron de 41 a 44.
 - **El tope del historial.** ethlambda rechaza el bloque antes de hacer crecer
   el historial; en el Python salta una excepción al armar la lista, y el
   modelo en Lean no tiene topes de tamaño.
@@ -451,7 +462,7 @@ invariante a propósito.
 
 ### El ejemplo mínimo, con un solo comando
 
-La diferencia de los 41 se puede comprobar sin correr nada de lo anterior.
+La diferencia de los 44 se puede comprobar sin correr nada de lo anterior.
 [`raiz-repetida/reproducir.sh`](raiz-repetida/reproducir.sh) baja las dos
 especificaciones en sus commits y el compilador de Lean que fija el modelo, y
 corre el mismo ejemplo por las dos. No usa `mini-stf` ni ethlambda. Desde
@@ -495,7 +506,7 @@ El Python se corre con dos adaptaciones, declaradas en
   importa al cargar sus tipos y compilarla pide Rust. La transición de estado
   no verifica firmas y no la llama.
 - **Las claves de los validadores se leen de 32 bytes**, que es lo que usa
-  ethlambda en `35c074b`; leanSpec las declara de 52. La transición no mira
+  ethlambda; leanSpec las declara de 52. La transición no mira
   las claves: sólo entran en la raíz del estado. Con 32 bytes las raíces del
   Python son las de ethlambda y se pueden comparar.
 
@@ -516,13 +527,16 @@ entre una fecha y la otra la transición de estado no cambió.
   los casos, llama a `State.transition` del modelo y compara. Si lee mal un
   campo, compara mal.
 - **No hay un control negativo armado.** Lo que hubo fue un error nuestro al
-  escribir los bits del Python, que hizo saltar los 16.089 casos aceptados.
+  escribir los bits del Python, que hizo saltar los 16.089 casos que aceptaban
+  entonces.
 
 ## Archivos
 
 | Archivo | Qué es |
 |---|---|
-| `Cargo.toml` | las dos dependencias de ethlambda, fijadas en `35c074b` |
+| `Cargo.toml` | las dos dependencias de ethlambda, leídas de `ethlambda/` |
+| `ethlambda-con-parche.sh` | baja ethlambda en `db13562`, le aplica el parche y controla los hashes; lo llaman `correr.sh` y `medir.sh` |
+| `parche/` | el parche de ethlambda, sin tocar, y un `LEEME.md` que dice de dónde salió |
 | `Cargo.lock` | versionado: parte del de ethlambda en ese commit, así las dependencias son las suyas |
 | `rust-toolchain.toml` | el compilador que fija ethlambda |
 | `build.rs` | prende `hash_real` |

@@ -82,7 +82,7 @@ transición de estado de `lambdaclass/ethlambda`. El resultado es el crate
 las siete proposiciones de transición de estado del catálogo de
 formal-leanSpec (`ST-1` a `ST-7`) y, el 17 nov, con los cuatro teoremas sobre
 la ventana de slots justificados, la ausencia de pánico de ese módulo y un
-comentario del código de ethlambda verificado. Son 325 resultados (veintiocho,
+comentario del código de ethlambda verificado. Son 329 resultados (veintiocho,
 del 27 nov, son especificaciones exactas: qué devuelve o qué deja
 cada función, de `slot_is_justifiable_after` a la vuelta del lazo de
 attestations; cuatro, del 29 nov, dicen que los atajos de costo no
@@ -113,15 +113,24 @@ el resultado y el estado; y nueve más, del mismo día, son sobre contar los
 datos distintos de un bloque rechazado ordenándolos en vez de comparar cada
 uno contra los anteriores: da el mismo número; y cinco, del 14 dic, dicen
 qué contiene el mapa de votos con raíces pendientes repetidas: los votos de
-la última aparición, en cualquier estado). Se entregó
+la última aparición, en cualquier estado; y cuatro, también del 14 dic, son de
+incorporar el parche de ethlambda: cuándo dan error `set_justified` y
+`extend_to_slot`, que antes abortaban). Se entregó
 a LambdaClass el 25 nov 2026 (commit `ecf1c53`) y el 26 nov devolvieron una
 revisión; qué se hizo con ella y qué quedó abierto está en los pendientes 8,
 9 y 10 del `README.md` y, punto por punto, en
 `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Desde la entrega, lo que
 llega a `master` lo lee gente de afuera.
 
+Desde el 14 dic 2026 `mini-stf` es copia de ethlambda en `db13562` **con un
+parche que ellos mandaron como archivo y no van a publicar como commit**. El
+parche está copiado sin tocar en `mini-stf-diferencial/parche/`, y
+`mini-stf-diferencial/ethlambda-con-parche.sh` baja el commit y lo aplica (deja
+el resultado en `mini-stf-diferencial/ethlambda/`, que no se versiona). "El
+original", para cualquier diff o comparación, es ese árbol y no `main`.
+
 Al lado está `tooling/hax-lean/mini-stf-diferencial/` (27 nov 2026): corre los
-fuentes de `mini-stf` contra el crate real de ethlambda en `35c074b` y compara
+fuentes de `mini-stf` contra el crate real de ethlambda (`db13562` con el parche) y compara
 resultado y estado final. No se traduce a Lean ni forma parte de
 `regenerar.sh`. Incluye los archivos de `mini-stf/src` con `#[path]`, así que
 un cambio en esos fuentes hay que correrlo también ahí. Tiene además las
@@ -149,7 +158,7 @@ Desde el 10 dic 2026 la imagen base del `Dockerfile` va por digest, y
 `herramientas-esperadas.txt`: si se sube la versión de hax o la imagen, hay
 que rehacer ese archivo y volver a correr `verificar.sh`. Aparte,
 `chequear-copia.sh` compara los siete archivos copiados de ethlambda contra
-`35c074b` y contra `main` (`copia-esperada.txt`); necesita red y no entra en
+`db13562` y contra `main` (`copia-esperada.txt`); necesita red y no entra en
 `verificar.sh`. Si avisa de un cambio, hay que mirarlo antes de anotarlo como
 revisado.
 

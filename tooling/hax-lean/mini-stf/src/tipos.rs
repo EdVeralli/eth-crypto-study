@@ -435,7 +435,7 @@ impl HashTreeRoot for State {
 // ---------------------------------------------------------------------------
 
 // AGREGADO el 19 nov 2026. Es `State::from_genesis` de ethlambda
-// (crates/common/types/src/state.rs, en `35c074b`), copiada sin cambios. No
+// (crates/common/types/src/state.rs, en `db13562`), copiada sin cambios. No
 // es parte de la STF: es el estado del que la STF parte. Hace falta para
 // poder enunciar los invariantes "desde el estado inicial" y no solo "de un
 // bloque al siguiente".

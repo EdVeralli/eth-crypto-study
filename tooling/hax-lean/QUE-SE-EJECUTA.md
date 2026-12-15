@@ -20,7 +20,7 @@ Acá hay tres cosas:
 
 1. **`mini-stf/`**: una copia de esa función, adaptada lo mínimo para que una
    cadena de herramientas (hax, Charon y Aeneas) la pueda traducir a Lean.
-   Sobre el Lean traducido hay 325 resultados demostrados a mano.
+   Sobre el Lean traducido hay 329 resultados demostrados a mano.
 2. **`mini-stf-diferencial/`**: programas que ejecutan la copia y el
    original sobre las mismas entradas, para comprobar que hacen lo mismo. Y
    que pasan esas mismas entradas por la especificación, en Python y en
@@ -55,13 +55,13 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 
 | Archivo | Líneas | Qué es |
 |---|---:|---|
-| [`stf.rs`](mini-stf/src/stf.rs) | 2616 | la transición de estado: copia de `state_transition/src/lib.rs` de ethlambda, con cuatro funciones reescritas, más sus tests |
-| [`justified_slots_ops.rs`](mini-stf/src/justified_slots_ops.rs) | 90 | la ventana de slots justificados, copiada sin cambios |
+| [`stf.rs`](mini-stf/src/stf.rs) | 2910 | la transición de estado: copia de `state_transition/src/lib.rs` de ethlambda, con el parche que mandaron y cinco funciones reescritas, más sus tests |
+| [`justified_slots_ops.rs`](mini-stf/src/justified_slots_ops.rs) | 170 | la ventana de slots justificados: tres funciones copiadas sin cambios y tres reescritas, también con el parche |
 | [`tipos.rs`](mini-stf/src/tipos.rs) | 529 | los tipos de ethlambda (estado, bloque, checkpoint, attestation), sin la serialización |
 | [`ssz.rs`](mini-stf/src/ssz.rs) | 154 | sustitutos de las listas SSZ |
 | [`mapa.rs`](mini-stf/src/mapa.rs) | 362 | una lista de asociación que reemplaza un `HashMap` |
 | [`stubs.rs`](mini-stf/src/stubs.rs) | 49 | registro y métricas que no hacen nada |
-| [`lib.rs`](mini-stf/src/lib.rs) | 51 | une los módulos |
+| [`lib.rs`](mini-stf/src/lib.rs) | 54 | une los módulos |
 
 **Lo que hace `regenerar.sh`**, en orden:
 
@@ -83,8 +83,8 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 | Archivo | Líneas | Qué es |
 |---|---:|---|
 | [`teoremas/ProofObligations/`](mini-stf/teoremas/ProofObligations/) | 26329 | los teoremas sobre el código traducido, en catorce módulos por tema (abajo) |
-| [`teoremas/ProofObligations.lean`](mini-stf/teoremas/ProofObligations.lean) | 287 | el índice: importa los catorce módulos y pide de qué axiomas depende cada resultado |
-| [`teoremas/ContraLeanSpec.lean`](mini-stf/teoremas/ContraLeanSpec.lean) | 3959 | los teoremas que relacionan el código traducido con la especificación en Lean de Nyx |
+| [`teoremas/ProofObligations.lean`](mini-stf/teoremas/ProofObligations.lean) | 291 | el índice: importa los catorce módulos y pide de qué axiomas depende cada resultado |
+| [`teoremas/ContraLeanSpec.lean`](mini-stf/teoremas/ContraLeanSpec.lean) | 3950 | los teoremas que relacionan el código traducido con la especificación en Lean de Nyx |
 | [`supuestos/FunsExternal.lean`](mini-stf/supuestos/FunsExternal.lean) | 465 | modelos de las funciones de la biblioteca estándar de Rust que la traducción no trae, y el hash declarado sin definición |
 | [`supuestos/TypesExternal.lean`](mini-stf/supuestos/TypesExternal.lean) | 49 | modelos de `HashMap` y `RandomState` |
 | [`supuestos/RevisarAxiomas.lean`](mini-stf/supuestos/RevisarAxiomas.lean) | 26 | imprime de qué axiomas depende cada función traducida |
@@ -94,18 +94,18 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 
 | Módulo | Líneas | De qué trata |
 |---|---:|---|
-| [`Base.lean`](mini-stf/teoremas/ProofObligations/Base.lean) | 102 | la regla de los números pronic y una herramienta |
-| [`Checkpoints.lean`](mini-stf/teoremas/ProofObligations/Checkpoints.lean) | 2536 | justificado y finalizado no retroceden: `ST-1` a `ST-7` |
-| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 2657 | la ventana de slots justificados |
-| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1227 | que las funciones chicas no entran en pánico |
-| [`MapaDeVotos.lean`](mini-stf/teoremas/ProofObligations/MapaDeVotos.lean) | 1200 | la forma del mapa de votos |
-| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3383 | que `process_attestations` y la transición entera no entran en pánico |
-| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 925 | el génesis y los estados alcanzables |
+| [`Base.lean`](mini-stf/teoremas/ProofObligations/Base.lean) | 242 | la regla de los números pronic y una herramienta |
+| [`Checkpoints.lean`](mini-stf/teoremas/ProofObligations/Checkpoints.lean) | 2745 | justificado y finalizado no retroceden: `ST-1` a `ST-7` |
+| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 3058 | la ventana de slots justificados |
+| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1297 | que las funciones chicas no entran en pánico |
+| [`MapaDeVotos.lean`](mini-stf/teoremas/ProofObligations/MapaDeVotos.lean) | 1208 | la forma del mapa de votos |
+| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3395 | que `process_attestations` y la transición entera no entran en pánico |
+| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 931 | el génesis y los estados alcanzables |
 | [`Ordenamiento.lean`](mini-stf/teoremas/ProofObligations/Ordenamiento.lean) | 679 | que el ordenamiento de raíces ordena |
-| [`Raices.lean`](mini-stf/teoremas/ProofObligations/Raices.lean) | 1457 | la cota de raíces pendientes, como invariante |
-| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5560 | qué devuelve exactamente cada función |
-| [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3539 | el lazo de attestations, una por una, y el mapa como diccionario |
-| [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1308 | la transición especificada sin estructuras de datos |
+| [`Raices.lean`](mini-stf/teoremas/ProofObligations/Raices.lean) | 1461 | la cota de raíces pendientes, como invariante |
+| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5888 | qué devuelve exactamente cada función |
+| [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3609 | el lazo de attestations, una por una, y el mapa como diccionario |
+| [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1434 | la transición especificada sin estructuras de datos |
 | [`OrdenamientoPorMezcla.lean`](mini-stf/teoremas/ProofObligations/OrdenamientoPorMezcla.lean) | 1141 | que el ordenamiento por mezcla ordena |
 | [`RaicesRepetidas.lean`](mini-stf/teoremas/ProofObligations/RaicesRepetidas.lean) | 615 | qué contiene el mapa de votos cuando hay raíces pendientes repetidas |
 
@@ -116,15 +116,17 @@ axiomas que usa.
 ### 3. `diferencial`: la copia contra el original
 
 [`mini-stf-diferencial/`](mini-stf-diferencial/) es un crate de Rust aparte,
-que no se traduce a Lean. Depende del crate real de ethlambda, bajado de su
-repositorio en el commit `35c074b` (ver su
-[`Cargo.toml`](mini-stf-diferencial/Cargo.toml)), e incluye los fuentes de
+que no se traduce a Lean. Depende del crate real de ethlambda:
+[`ethlambda-con-parche.sh`](mini-stf-diferencial/ethlambda-con-parche.sh) lo
+baja de su repositorio en el commit `db13562` y le aplica el parche que
+mandaron, que está en [`parche/`](mini-stf-diferencial/parche/LEEME.md) porque
+no está publicado. Incluye además los fuentes de
 `mini-stf/src`. Sus tests corren las mismas entradas por los dos y comparan.
 
 | Archivo | Líneas | Qué es |
 |---|---:|---|
-| [`src/pruebas.rs`](mini-stf-diferencial/src/pruebas.rs) | 522 | los nueve tests: qué casos se generan y se comparan |
-| [`src/generador.rs`](mini-stf-diferencial/src/generador.rs) | 406 | arma bloques, attestations y estados mal formados |
+| [`src/pruebas.rs`](mini-stf-diferencial/src/pruebas.rs) | 537 | los nueve tests: qué casos se generan y se comparan |
+| [`src/generador.rs`](mini-stf-diferencial/src/generador.rs) | 407 | arma bloques, attestations y estados mal formados |
 | [`src/comparar.rs`](mini-stf-diferencial/src/comparar.rs) | 114 | compara una transición de un lado y del otro |
 | [`src/puente.rs`](mini-stf-diferencial/src/puente.rs) | 169 | convierte entre los tipos de ethlambda y los de `mini-stf` |
 | [`src/azar.rs`](mini-stf-diferencial/src/azar.rs) | 38 | números al azar con semilla fija |
@@ -169,7 +171,7 @@ SHA-256 con [`copia-esperada.txt`](mini-stf/copia-esperada.txt).
 
 | Qué | De dónde | Versión |
 |---|---|---|
-| el crate de ethlambda | `github.com/lambdaclass/ethlambda` | `35c074b` |
+| el crate de ethlambda | `github.com/lambdaclass/ethlambda` | `db13562`, más el parche de `mini-stf-diferencial/parche/` |
 | leanSpec, la especificación en Python | `github.com/leanEthereum/leanSpec` | `cce7955` |
 | `formal-leanSpec`, la especificación en Lean | `github.com/NyxFoundation/formal-leanSpec` | `ba72845` |
 | Mathlib, Aeneas y hax del lado de Lean | sus repositorios | las que pide el proyecto generado |

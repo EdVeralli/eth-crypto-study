@@ -393,6 +393,7 @@ theorem largo_total (m : mapa.MapaVotos) :
 section
 attribute [local spec] hay_slot_loop_total inc_fin_total shift_window_total_spec
   vec_new_total largo_total tf_loop_total vec_deref_total filtrado_total
+  suma_u64_total a_usize_total
 
 theorem try_finalize_total_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
@@ -407,7 +408,11 @@ theorem try_finalize_total_spec (state : tipos.State)
   -- Tres cuentas: la lista de banderas entra en un `Vec`; la resta
   -- `source.slot - finalizado` esta protegida por el chequeo de arriba; y
   -- `source.slot + 1` no desborda porque el source es anterior al target.
-  all_goals scalar_tac
+  -- Desde dic 2026 esa suma es chequeada y la resta pasa por `a_usize`.
+  all_goals try simp only [Option.some.injEq, forall_eq'] at *
+  all_goals first
+    | scalar_tac
+    | trivial
 end
 
 /-- `try_finalize` no entra en panico. -/
@@ -2713,8 +2718,9 @@ theorem construir_rts_total (st : tipos.State)
     (hfin : st.latest_finalized.slot.val < U64.max) :
     ⦃ ⌜ True ⌝ ⦄ stf.construir_root_to_slot st ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.construir_root_to_slot
-  hax_mvcgen [construir_rts_loop_total]
+  hax_mvcgen [construir_rts_loop_total, suma_u64_total]
   all_goals first
+    | trivial
     | scalar_tac
     | (exfalso; scalar_tac)
 end
@@ -2857,7 +2863,8 @@ theorem is_valid_vote_loop_spec (st : tipos.State) (d : tipos.AttestationData) :
     ⦃ ⇓ r => ⌜ r = core.result.Result.Ok true →
         d.source.slot.val < d.target.slot.val ∧
         ∃ sb, justified_slots_ops.set_justified st.justified_slots
-                st.latest_finalized.slot d.target.slot = ok sb ∧
+                st.latest_finalized.slot d.target.slot =
+                  ok (core.result.Result.Ok (), sb) ∧
               sb.bits.val.length = st.justified_slots.bits.val.length ⌝ ⦄ := by
   obtain ⟨r, hr⟩ := is_valid_vote_total st d
   refine triple_total_of ⟨r, hr, fun h => ?_⟩
@@ -2868,11 +2875,14 @@ theorem is_valid_vote_loop_spec (st : tipos.State) (d : tipos.AttestationData) :
     of_triple_mayThrow (set_justified_largo_spec _ _ _) hsb⟩
 
 theorem set_justified_dado (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64)
-    (h : ∃ sb, justified_slots_ops.set_justified slots f t = ok sb ∧
+    (h : ∃ sb, justified_slots_ops.set_justified slots f t =
+             ok (core.result.Result.Ok (), sb) ∧
            sb.bits.val.length = slots.bits.val.length) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.set_justified slots f t
-    ⦃ ⇓ r => ⌜ r.bits.val.length = slots.bits.val.length ⌝ ⦄ :=
-  triple_total_of h
+    ⦃ ⇓ r => ⌜ r.1 = core.result.Result.Ok () ∧
+        r.2.bits.val.length = slots.bits.val.length ⌝ ⦄ := by
+  obtain ⟨sb, hsb, hl⟩ := h
+  exact triple_total_of ⟨_, hsb, rfl, hl⟩
 
 theorem div_ceil_total (a : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ core.num.Usize.div_ceil a 3#usize ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
@@ -2933,6 +2943,7 @@ end
 section
 attribute [local spec] hay_slot_loop_total inc_fin_total shift_window_total_spec
   vec_new_total largo_total tf_loop_total vec_deref_total filtrado_tam
+  suma_u64_total a_usize_total
 
 /-- `try_finalize`, con lo que el loop necesita saber de lo que devuelve: la
     ventana no crece, y el mapa no crece. -/
@@ -2949,6 +2960,7 @@ theorem try_finalize_tam_spec (state : tipos.State)
                   r.2.claves.val.length ≤ c ∧ r.2.valores.val.length ≤ c ⌝ ⦄ := by
   unfold stf.try_finalize
   hax_mvcgen
+  all_goals try simp only [Option.some.injEq, forall_eq'] at *
   all_goals first
     | scalar_tac
     | (refine ⟨Nat.le_refl _, ?_⟩; intro c h1 h2; exact ⟨h1, h2⟩)
@@ -3231,7 +3243,7 @@ attribute [local spec] ssz_len_modelo_spec ST3H.current_proposer_spec
   ST3H.ok_or_spec ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec
   ST7.take_modelo_spec ST7.into_inner_modelo_spec push_exacto_spec
   header_loop_largo_spec ST7.try_from_modelo_spec ST7.expect_modelo_spec
-  ST3H.extend_spec ST3H.body_hash_spec ST7.from_residual_err_spec
+  ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec ST3H.body_hash_spec ST7.from_residual_err_spec
 
 /-- `process_block_header` no toca los validadores ni las raices pendientes. -/
 theorem header_registro_spec (state : tipos.State) (block : tipos.Block) :

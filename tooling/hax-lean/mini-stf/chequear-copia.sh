@@ -9,6 +9,14 @@
 #   1. lo baja en el commit fijado y ve que tenga el hash anotado;
 #   2. lo baja en <ref> y ve que sea el mismo, o una version ya revisada.
 #
+# Desde dic 2026 dos de los siete (lib.rs y justified_slots_ops.rs de
+# state_transition) no se copian tal como estan en el commit fijado, sino
+# con el parche de ../mini-stf-diferencial/parche/ aplicado. Esa version no
+# esta publicada, asi que no se puede bajar: la arma y la comprueba
+# ../mini-stf-diferencial/ethlambda-con-parche.sh, contra los renglones
+# `parchado` de copia-esperada.txt. Aca se sigue mirando lo publicado: si
+# ethlambda cambia uno de esos dos en su rama, hay que saberlo igual.
+#
 # Sale con 0 si los siete estan iguales o revisados, con 1 si alguno cambio
 # y no esta revisado (o si un hash anotado esta mal), y con 2 si no pudo
 # bajar algo.
@@ -21,7 +29,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-FIJADO=35c074badf975210a7ab3668040aabdd1d80c20f
+FIJADO=db135626264b9af5c491c178ad051dbf500c5de8
 REF="${1:-main}"
 BASE=https://raw.githubusercontent.com/lambdaclass/ethlambda
 

@@ -1,3 +1,3 @@
-# El mismo compilador que fija ethlambda en 35c074b.
+# El mismo compilador que fija ethlambda en db13562.
 [toolchain]
 channel = "1.97.1"

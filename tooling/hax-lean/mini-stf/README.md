@@ -38,7 +38,7 @@ crate que se extrae**. De ahí este crate.
 | `mapa` | **nuestro**: lista de asociación que reemplaza un `HashMap` | 245 |
 | `stubs` | **nuestro**: `tracing` y `metrics` sin efecto | 49 |
 
-(Líneas al 15 nov 2026.)
+(Tabla al 15 nov 2026. Cómo está hoy: `PROPUESTA.md`, "Qué contiene el crate".)
 
 Lo copiado viene de [lambdaclass/ethlambda](https://github.com/lambdaclass/ethlambda)
 (MIT): `crates/blockchain/state_transition/src/{lib,justified_slots_ops}.rs` y
@@ -4033,5 +4033,91 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   codigo y la comparacion ejecutada. Y ningun estado alcanzable tiene
    >   raices repetidas (teorema 63), asi que habla de estados que la STF no
    >   escribe.
+   >
+   > Segunda nota del 14 dic 2026: **el parche de ethlambda, portado.**
+   > Mandaron el parche como archivo (base `db13562` de su `main`) y no lo
+   > van a publicar como commit. Se porto a `src/`, se rehicieron las
+   > demostraciones y el parche quedo copiado, sin tocar, en
+   > `../mini-stf-diferencial/parche/`.
+   >
+   > - Que cambia en el Rust, del lado de ellos y ahora del nuestro:
+   >   - el empate de slots: `target.slot > latest_justified.slot`,
+   >     estricto, como la especificacion. Un voto al slot del justificado
+   >     ya no le cambia la raiz;
+   >   - el primer bloque ancla los dos checkpoints con `slot = 0`, no solo
+   >     la raiz;
+   >   - `process_block_header` chequea el hueco (`SlotGapTooLarge`) y que
+   >     la ventana entre ANTES de tocar el estado: un header rechazado deja
+   >     el estado como estaba, siempre;
+   >   - `extend_to_slot` y `set_justified` devuelven `Result`: donde
+   >     entraban en panico ahora sale `JustifiedSlotOutOfRange`;
+   >   - sumas chequeadas (`checked_add`) y conversiones a `usize`
+   >     explicitas (`a_usize`), sin `as`.
+   > - Los 14 modulos, el indice y `ContraLeanSpec.lean` compilan. Hubo que
+   >   rehacer demostraciones en 11 de los 14.
+   > - Enunciados que cambiaron, lo que importa para quien los lea:
+   >   - `ST-3` y `ST-6` sobre la transicion entera llevan una hipotesis
+   >     nueva, `EnGenesisEnCero`: con el header en el slot 0 los dos
+   >     checkpoints estan en el slot 0. Sin ella son falsas ahora: el
+   >     anclaje pone `slot = 0`, y si un checkpoint estaba mas adelante,
+   >     retrocede. Es la misma condicion que `MOD.AnclaBien`, que vale en
+   >     todo estado alcanzable (`MOD.alcanzable_ancla`);
+   >   - `NP.set_justified_panico` paso a `NP.set_justified_rechaza`: donde
+   >     `is_slot_justified` da error, `set_justified` da error y no toca la
+   >     lista. Nuevos `NP.set_justified_devuelve` (devuelve siempre) y
+   >     `VC.extend_to_slot_error` (si da error, la lista queda igual);
+   >   - `HDR.process_block_header_rechaza`: un header rechazado deja el
+   >     estado igual, sin excepcion. Antes habia una: `SlotGapTooLarge` en
+   >     el genesis dejaba los checkpoints anclados;
+   >   - `HDR.process_block_header_acepta_iff`: una septima condicion, que
+   >     la ventana entre. Y una rama de rechazo nueva en la descripcion
+   >     exacta. `TRA.extiende_no_cabe` y `TRA.extiende_cabe` dicen cuando:
+   >     si y solo si harian falta mas bits de los que tiene y mas de
+   >     262144;
+   >   - `FIN.try_finalize_exacta` y las tres que salen de ella piden
+   >     `source.slot < target.slot`;
+   >   - `EX.Coincide` ya no necesita `usize` de 64 bits;
+   >   - contra el modelo: el anclaje ahora es el mismo de los dos lados
+   >     (`slot = 0`), y la regla del empate tambien. Las hipotesis
+   >     `hancla` y `hempate` de esos teoremas siguen puestas: no se
+   >     revisaron para sacarlas.
+   > - `ST-7` no se toco: sigue pidiendo `EnElHistorial`. Con la comparacion
+   >   estricta esa hipotesis ya no haria falta para el justificado. No esta
+   >   hecho.
+   > - Axiomas: 329 resultados (4 nuevos), 15 axiomas (eran 16). No hay
+   >   ninguno de otra clase: cambian los `_native.decide` de Aeneas, que
+   >   llevan el nombre de la funcion donde aparece la constante. Se fueron
+   >   los de `extend_to_slot` y `set_justified`, entro uno de
+   >   `shift_window`, y el de `process_block_header` cambio de numero.
+   >   `axiomas-esperados.txt` rehecho con `--fijar` y `axiomas.txt` con
+   >   `axiomas.py`.
+   > - Los tests: se sumaron diez de los que trae el parche (nueve en
+   >   `stf.rs`, uno en `justified_slots_ops.rs`). Los otros nueve son
+   >   versiones de los que ya estaban aca. Quedan 30.
+   > - La comparacion ejecutada: `ethlambda-con-parche.sh` baja `db13562`,
+   >   controla el SHA-256 del parche, lo aplica y controla el de los dos
+   >   archivos que cambia. `Cargo.toml` lee de ahi. 39 passed, las mismas
+   >   16.009 transiciones, sin diferencias. Dos tests se reescribieron
+   >   porque pedian el comportamiento viejo: `estados_mal_formados` exigia
+   >   al menos 10 cambios de raiz en empate y ahora exige cero;
+   >   `ventana_de_slots_justificados` exigia panicos y ahora exige el mismo
+   >   error y ningun panico (14.414 pedidos que no caben sobre 80.000
+   >   operaciones).
+   > - Contra el Python: 16.176 aceptados con la misma raiz (eran 16.089) y
+   >   9.967 rechazos con el mismo motivo. Los 87 del empate desaparecieron.
+   >   El modelo en Lean contra el Python: 16.132 iguales y 44 distintos, por
+   >   la raiz pendiente repetida (eran 41: tres de los 87 la traen tambien).
+   > - `copia-esperada.txt` y `chequear-copia.sh` pasan a `db13562`, con el
+   >   hash de los dos archivos ya con el parche.
+   > - `ejecutar-todo.sh`, los siete pasos en `ok`: 30 tests, 1772 jobs, 329
+   >   resultados, 15 axiomas; 39 passed. Corrida sobre volumenes ya armados,
+   >   no de cero.
+   > - `medir.sh` no armaba ethlambda con el parche: en un clon limpio
+   >   fallaba. Corregido, y medido de nuevo: 6 passed, la misma relacion de
+   >   tiempos salvo ocho justificaciones lejanas (35,4 contra 47,5 ms).
+   > - `PROPUESTA.md`, `PROPOSAL.md` y `RESPUESTA_REVISION.md` al dia con todo
+   >   esto.
+   > - Lo que queda: sacar las hipotesis que el parche volvio innecesarias
+   >   (`EnElHistorial` en `ST-7`; `hempate` y `hancla` en el puente).
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

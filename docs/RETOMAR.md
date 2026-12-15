@@ -11,6 +11,14 @@ _Ultima actualizacion: 2026-12-14_
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
 >
+> **Lo ultimo, 14 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
+> el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta
+> copiado en `tooling/hax-lean/mini-stf-diferencial/parche/`). Queda en 329
+> resultados, 15 axiomas, 30 tests de Rust, y la comparacion en 39 tests. Con el
+> parche desaparecen el empate de slots y los 87 casos en que el Python diferia.
+> Esta en la bitacora, segunda nota del 14 dic. Lo que se puede hacer todavia:
+> sacar las hipotesis que el parche volvio innecesarias en `ST-7` y en el puente.
+>
 > El 14 dic 2026 se partio `ProofObligations.lean` en trece modulos por tema,
 > en `teoremas/ProofObligations/`. Era lo ultimo de mantenimiento que pedia la
 > revision. Sin cambios en enunciados ni demostraciones.
@@ -18,12 +26,11 @@ _Ultima actualizacion: 2026-12-14_
 > Ese mismo dia se sumo el teorema 70 (modulo `RaicesRepetidas`, cinco
 > resultados): que contiene el mapa de votos con raices pendientes repetidas.
 > Era lo que quedaba pendiente de nuestro lado en el punto 2 de la revision.
-> El paquete queda en 325 resultados, 16 axiomas, catorce modulos.
+> El paquete quedo en 325 resultados, 16 axiomas, catorce modulos.
 >
 > El 13 dic 2026 ethlambda devolvio un reporte: corrieron la imagen en otra
 > maquina, todo en `ok`, e implementaron en una copia local, sin commit, las
-> seis mejoras que quedaban de su lado. Cuando las publiquen hay que portarlas
-> a `mini-stf` y repetir la comparacion. Esta en la bitacora, nota del 13 dic.
+> seis mejoras que quedaban de su lado. Esta en la bitacora, nota del 13 dic.
 >
 > El 11 dic 2026: todo lo que se entrega de `mini-stf` se comprueba con un solo
 > comando, `bash ejecutar-todo.sh` en `tooling/hax-lean`. Esta en el `README.md`

@@ -205,14 +205,14 @@ explicar() {
 FIN
     ;;
     verificar) cat <<'FIN'
-  Que hace:  A. corre los 20 tests del Rust de mini-stf;
+  Que hace:  A. corre los 30 tests del Rust de mini-stf;
              B. traduce ese Rust a Lean (hax + Charon + Aeneas);
              C. compila el Lean: ahi Lean revisa, una por una, las
                 demostraciones escritas a mano sobre el codigo traducido;
              D. comprueba de que axiomas depende cada resultado, contra
                 la lista esperada.
   Para que:  es el nucleo de lo que se entrega. Si termina bien, Lean
-             acepto los 325 resultados y ninguno se apoya en un axioma
+             acepto los 329 resultados y ninguno se apoya en un axioma
              que no este declarado.
   Tarda:     unos 15 a 30 minutos la primera vez. Casi todo es bajar
              Mathlib ya compilada (varios GB) y compilar los teoremas,
@@ -221,9 +221,11 @@ FIN
 FIN
     ;;
     diferencial) cat <<'FIN'
-  Que hace:  baja el crate real de ethlambda (commit 35c074b) y corre
-             las mismas entradas por ese crate y por mini-stf: 26.144
-             casos (estado + bloque), validos, invalidos y mal formados.
+  Que hace:  baja el crate real de ethlambda (commit db13562), le aplica
+             el parche que mandaron en dic 2026 (esta en
+             mini-stf-diferencial/parche/) y corre las mismas entradas
+             por ese crate y por mini-stf: 26.144 casos (estado +
+             bloque), validos, invalidos y mal formados.
   Para que:  mini-stf es una copia adaptada del codigo de ethlambda. Esto
              comprueba, ejecutando, que la copia hace lo mismo que el
              original: acepta y rechaza los mismos casos y deja el mismo
@@ -247,7 +249,7 @@ FIN
              ethlambda y despues contra el Python.
   Para que:  los teoremas de mini-stf se apoyan en ese modelo en Lean.
              Esto comprueba, ejecutando, si el modelo hace lo mismo que
-             el Python. Coinciden salvo en 41 casos, que estan
+             el Python. Coinciden salvo en 44 casos, que estan
              documentados: estados con una raiz pendiente repetida.
   Tarda:     unos 3 minutos.
 FIN

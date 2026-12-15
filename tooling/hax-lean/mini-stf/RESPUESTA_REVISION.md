@@ -1,6 +1,6 @@
 # Respuesta a la revisión de `mini-stf`, punto por punto
 
-Estado al **4 dic 2026**.
+Estado al **14 dic 2026**, con el parche de ethlambda incorporado.
 
 Este documento recorre la revisión que nos devolvieron el 26 nov 2026, en el
 mismo orden y con los mismos números, y dice para cada punto qué objetaba, qué
@@ -8,9 +8,17 @@ hicimos y qué quedó sin resolver. El detalle de cada cosa está en
 [`PROPUESTA.md`](PROPUESTA.md) ([`PROPOSAL.md`](PROPOSAL.md) en inglés); acá va
 sólo lo necesario para ubicarlo.
 
-El paquete hoy: 20 tests de Rust, 325 resultados demostrados en Lean, cero
-`sorry`, y una base de confianza de 16 axiomas distintos, listada y chequeada
+El paquete hoy: 30 tests de Rust, 329 resultados demostrados en Lean, cero
+`sorry`, y una base de confianza de 15 axiomas distintos, listada y chequeada
 en cada build. Cuando se entregó eran 13 tests y 102 resultados.
+
+**Contra qué código.** Desde el 14 dic todo está rehecho contra su código **con
+el parche que nos mandaron**: `ethlambda` en `db13562` más el parche, que está
+copiado sin tocar en
+[`../mini-stf-diferencial/parche/`](../mini-stf-diferencial/parche/). Lo
+traducido, las demostraciones, la comparación ejecutada y los casos por la
+especificación son de esa versión. Lo que abajo tiene una fecha anterior se
+corrió contra `35c074b`, sin el parche.
 
 ## Resumen
 
@@ -23,7 +31,7 @@ en cada build. Cuando se entregó eran 13 tests y 102 resultados.
 | 5 | Los tests no comparaban las dos implementaciones | **Resuelto** |
 | 6 | "No entra en pánico" necesitaba una formulación más precisa | **Resuelto**: se corrigió la redacción. Ahora dice que el resultado es sobre el programa traducido, bajo sus hipótesis, y lista lo que no cubre |
 | 7 | `ST-5` no debía contarse como transferida | **Resuelto**: se corrigió la redacción. La matriz tiene una columna "sobre el código de producción", y ahí `ST-5` figura como no enunciada y no demostrada |
-| — | Cinco mejoras para el código de ethlambda | Son de ustedes. Dos tienen ahora un teorema que las respalda, y apareció una sexta. El 13 dic nos informaron que implementaron las seis en una copia local, todavía sin commit; cuando estén publicadas hay que portarlas a este paquete y repetir la comparación |
+| — | Cinco mejoras para el código de ethlambda, y una sexta que apareció después | **Hechas por ustedes, en el parche, e incorporadas acá.** Las seis están en la versión que este paquete traduce, con las demostraciones y la comparación rehechas. El parche no está publicado en su repositorio |
 | — | Mantenimiento y reproducibilidad | Cinco de seis hechas y una en parte: la CI |
 
 ## Hallazgos principales
@@ -45,9 +53,10 @@ producción, el Rust adaptado y lo extraído a Lean.
   tipo y nada más, así que ningún teorema puede depender de qué hash es.
 - La comparación ejecutada contra su crate
   ([`../mini-stf-diferencial/`](../mini-stf-diferencial/)): los fuentes de
-  `mini-stf` al lado de `ethlambda-state-transition` en `35c074b`, con el hash
-  de ustedes enchufado. Son 16.009 transiciones, sobre estados alcanzables y
-  mal formados, comparando resultado y estado final, sin ninguna diferencia.
+  `mini-stf` al lado de `ethlambda-state-transition` en `db13562` con el parche,
+  con el hash de ustedes enchufado. Son 16.009 transiciones, sobre estados
+  alcanzables y mal formados, comparando resultado y estado final, sin ninguna
+  diferencia.
 - Una especificación sin estructuras de datos (teorema 62, namespace `ABS`).
   `ABS.DejaA` dice qué deja un bloque que `process_attestations` acepta sin
   nombrar el mapa de votos del crate ni el `HashMap` de la biblioteca estándar.
@@ -79,8 +88,10 @@ producción, el Rust adaptado y lo extraído a Lean.
 **Qué quedó sin resolver, y por qué.**
 
 - Que el código de producción cumple la especificación abstracta. No se puede
-  enunciar desde acá: ese código no está en Lean. Cuatro de sus funciones no
-  se traducen, y por eso se reescribieron.
+  enunciar desde acá: ese código no está en Lean. Cinco de las doce funciones
+  de la transición y tres de las seis de la ventana no se traducen tal cual, y
+  por eso se reescribieron. Antes del parche eran cuatro y ninguna: los chequeos
+  que agrega usan `usize::try_from` y closures, que no se traducen.
 - "Para todo hash". Las funciones de la STF no reciben el hash como argumento,
   así que en Lean no hay sobre qué cuantificar. Pide cambiar el Rust.
 - La serialización y la merkleización SSZ reales. Los teoremas hablan de las
@@ -297,7 +308,7 @@ a 61, más el 64, que cierra la última hipótesis y está en
 - El modelo es de terceros. Que sea fiel al leanSpec en Python no se
   demuestra acá. Desde el 10 dic se los corre a los dos sobre los 26.144
   casos de la comparación ejecutada, con leanSpec en `cce7955`: dejan el mismo
-  estado en 16.048 bloques aceptados y otro en 41, que traen una raíz
+  estado en 16.132 bloques aceptados y otro en 44, que traen una raíz
   pendiente repetida en el estado de entrada. Ahí el modelo no hace lo que
   hace el Python. No pasa en un estado alcanzable, y el teorema ya pide
   raíces pendientes sin repetir. El detalle está en
@@ -310,11 +321,12 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
 
 **Qué hicimos.**
 
-- Cinco tests nuevos por caminos que ninguno ejercitaba; con el del
-  ordenamiento del punto 2 son 19. Entre esos cinco están
-  los dos que nombraba la revisión: el error que propaga `is_valid_vote`
-  (`JustifiedSlotOutOfRange`), y `TooManyAttestationData` con duplicados, con
-  ocho datos distintos y con nueve, mirando el `count` del error.
+- Cinco tests nuevos por caminos que ninguno ejercitaba; con el del ordenamiento
+  del punto 2 eran 19. Hoy son 30, con diez de los que trae el parche de
+  ustedes. Entre esos cinco están los dos que nombraba la revisión: el error que
+  propaga `is_valid_vote` (`JustifiedSlotOutOfRange`), y
+  `TooManyAttestationData` con duplicados, con ocho datos distintos y con nueve,
+  mirando el `count` del error.
 - El arnés diferencial, que era la primera prioridad de la revisión. Contra
   cada cosa pedida:
 
@@ -324,15 +336,16 @@ faltaban dos caminos concretos, y que hacía falta un arnés diferencial.
   | el estado completo, también al rechazar | sí: de 6.430 rechazos, 5.116 dejan el estado modificado, y se compara |
   | raíces duplicadas | sí, entre los estados mal formados |
   | targets en el mismo slot | sí: el empate se ejercita sobre estados mal formados, que es donde puede darse |
-  | ventanas cortas | sí |
+  | ventanas cortas | sí; y 14.414 pedidos que no caben en la ventana, que con el parche tienen que dar el mismo error en los dos lados |
   | bits vacíos y fuera de rango | sí |
   | límites de capacidad | sí: un bloque que llena el historial justo y dos que lo pasarían |
   | finalización y poda con raíces repetidas en el historial | sí, con dos casos armados a mano: la poda en el borde, y un historial que repite dos raíces, una las dos veces antes del slot que se finaliza y otra una vez antes y otra después |
 
   El último renglón se completó el 4 dic: el caso con raíces repetidas en el
   historial no estaba, y se sumó. Con la regla rota a propósito (de una raíz
-  repetida, quedarse con el primer slot) es el único de los 29 tests que
-  falla.
+  repetida, quedarse con el primer slot) era el único de los 29 tests de
+  entonces que fallaba. Hoy son 39, porque la comparación corre también los de
+  `mini-stf` con el hash real.
 
 **Qué quedó sin resolver.** La generación es al azar con semilla fija, sobre
 estados de hasta 9 validadores y unas decenas de slots; no es un framework
@@ -340,7 +353,8 @@ property-based con reducción de casos. Las raíces repetidas en el historial
 no salen del generador: son un solo caso armado a mano. Qué hace este crate
 con cualquier historial está demostrado (`RTS.construir_rts_exacta`: a cada
 raíz le toca el último slot posterior al finalizado donde aparece). Y es una
-comparación ejecutada contra un commit, `35c074b`: no es una demostración.
+comparación ejecutada contra una versión, `db13562` con el parche: no es una
+demostración.
 
 ### 6. "No entra en pánico ni se cuelga" necesitaba una formulación más precisa
 
@@ -373,26 +387,24 @@ mismo que en el punto 1: ese código no está en Lean.
 
 ## Mejoras que la revisión sugiere para `ethlambda`
 
-Las cinco son sobre su código y son de ustedes. Lo que sumamos de nuestro lado:
+Las cinco son sobre su código. Las implementaron ustedes en el parche, junto con
+una sexta que apareció al comparar con el modelo de la especificación, y acá
+están incorporadas. Qué cambió en lo demostrado:
 
-| # | Mejora | Lo que aportamos |
-|---|---|---|
-| 1 | Alinear el empate de checkpoints con la especificación | Demostrado que en todo estado alcanzable el empate no se da (teorema 51, `JB.sin_empate_alcanzable`). La diferencia existe sólo sobre estados mal formados |
-| 2 | No modificar checkpoints antes de terminar las validaciones del header | Demostrado que `SlotGapTooLarge` es el **único** rechazo del header que modifica el estado (teorema 38) |
-| 3 | Aritmética chequeada antes de calcular capacidades | Nada nuevo. La propuesta ya señalaba el desborde de `source.slot + 1` |
-| 4 | Eliminar la dependencia implícita de `usize` de 64 bits | Nada que cambie su código. En nuestros teoremas esa dependencia va como hipótesis explícita |
-| 5 | Llevar los tests nuevos al crate real | Los tests están en `mini-stf` y la comparación diferencial los corre con el hash de ustedes. Portarlos es de ustedes |
-
-Al comparar con el modelo de la especificación apareció un punto más del mismo
-tipo que el 1. Al anclar los checkpoints en el primer bloque, el código les
-cambia la raíz y les deja el slot; la especificación les pone el slot en 0.
-Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
+| # | Mejora | Qué hace el parche | Qué cambió en lo demostrado |
+|---|---|---|---|
+| 1 | Alinear el empate de checkpoints con la especificación | `>` estricto en lugar de `max_by_key` | Ante un empate queda el justificado vigente. Los 87 casos en que el Python difería desaparecieron. `ST-7` y el puente conservan una hipótesis cada uno que con esto debería sobrar; no rehicimos esas demostraciones sin ella |
+| 2 | No modificar checkpoints antes de terminar las validaciones del header | el anclaje va después de todos los chequeos | `HDR.process_block_header_rechaza`: un header rechazado deja el estado como estaba, sin excepciones. Antes `SlotGapTooLarge` era la excepción |
+| 3 | Aritmética chequeada antes de calcular capacidades | `checked_add` en el header y en `source.slot + 1` | Los dos desbordes que la propuesta señalaba dejaron de existir |
+| 4 | Eliminar la dependencia implícita de `usize` de 64 bits | `usize::try_from`, y un índice que no entra da un error en vez de leerse como "ya finalizado" | La consulta, el marcado y la extensión de la ventana devuelven un error donde las dos últimas abortaban: `NP.set_justified_devuelve`, `TRA.extiende_no_cabe`. Los teoremas siguen pidiendo 64 bits donde lo pedían: en 32 no están demostrados |
+| 5 | Llevar los tests nuevos al crate real | 18 tests nuevos en `lib.rs` y uno en `justified_slots_ops.rs` | Los que no teníamos están copiados acá, diez en total, y pasan |
+| — | Al anclar los checkpoints en el primer bloque, poner el slot en 0 | lo pone | `ST-3` y `ST-6` piden ahora la misma condición que el catálogo, `AnchorWF`: que con el último header en el slot 0 los checkpoints también lo estén. Vale en todo estado alcanzable (`MOD.alcanzable_ancla`) |
 
 ## Mejoras de mantenimiento y reproducibilidad
 
 | Pedido | Estado |
 |---|---|
-| Fijar y chequear el hash de toda la superficie copiada | **Hecho.** `copia-esperada.txt` tiene el SHA-256 completo de los siete archivos en `35c074b`. `chequear-copia.sh` los baja en ese commit y en `main`, compara, y sale distinto de cero si alguno cambió sin que el cambio esté revisado y anotado. Necesita red y por eso va aparte de `verificar.sh`. Corrido el 10 dic contra `main` en `1ef0c62`: seis iguales; `primitives.rs` cambió otra vez y no toca lo copiado |
+| Fijar y chequear el hash de toda la superficie copiada | **Hecho.** `copia-esperada.txt` tiene el SHA-256 completo de los siete archivos en `db13562`, y el de los dos que el parche cambia, ya con el parche. `chequear-copia.sh` los baja en ese commit y en `main`, compara, y sale distinto de cero si alguno cambió sin que el cambio esté revisado y anotado. Necesita red y por eso va aparte de `verificar.sh`. Corrido el 14 dic, `main` era ese mismo commit |
 | Fijar el commit de leanSpec usado para las comparaciones | **Hecho.** Además `regenerar.sh` fija el commit del modelo en Lean y corta si no es ese. Desde el 10 dic el Python también se ejecuta, fijado en `cce7955` |
 | Fijar la imagen base de Docker por digest y documentar los hashes de las herramientas | **Hecho.** La imagen base va por digest en el `Dockerfile`. Los binarios de Charon y de Aeneas tienen su SHA-256 en `herramientas-esperadas.txt`, y `regenerar.sh` corta si no son esos. El 10 dic la imagen se reconstruyó desde cero y `verificar.sh` pasa con ella. No quedan fijados los paquetes de `apt` ni las versiones de Rust estable y de `elan` que se instalan al construir. Sin hash propio quedan los instaladores de `rustup` y de `elan` y el compilador de Lean, que va fijado por versión en `lean-toolchain` |
 | Separar `ProofObligations.lean` en módulos por dominio | **Hecho** (14 dic). Trece módulos en `teoremas/ProofObligations/`: `Base`, `Checkpoints`, `Ventana`, `TerminacionPiezas`, `MapaDeVotos`, `Terminacion`, `Genesis`, `Ordenamiento`, `Raices`, `Exactas`, `Lazo`, `Especificacion` y `OrdenamientoPorMezcla`. `ProofObligations.lean` queda como índice de 280 líneas. Es un corte sin cambios: ningún enunciado ni demostración se tocó, y el chequeo de axiomas pasa contra el mismo `axiomas-esperados.txt`. Dos temas quedaron en dos módulos porque dependen uno del otro por etapas. Ese mismo día se sumó un módulo más, `RaicesRepetidas`, con el teorema nuevo del punto 2: son catorce |
@@ -405,7 +417,7 @@ Está demostrado que en todo estado alcanzable da lo mismo (teorema 60).
 |---|---|---|
 | 1 | Equivalencia diferencial y tests faltantes | Hecho |
 | 2 | Lista permitida de axiomas en CI | La lista permitida, hecha, y frena el build. En CI no está |
-| 3 | Correcciones pequeñas en `ethlambda` | Son de ustedes |
+| 3 | Correcciones pequeñas en `ethlambda` | Hechas por ustedes en el parche, e incorporadas acá |
 | 4 | Abstracción y refinamiento de hash, mapas y SSZ | Hecho para los mapas: la especificación de la transición entera no nombra ninguno, y el Rust adaptado la cumple. El hash quedó sin definición del lado de Lean; "para todo hash", SSZ y el eslabón hacia producción no se pueden cerrar de nuestro lado |
 | 5 | Especificaciones funcionales contra leanSpec | Hecho |
 | 6 | Revisión de complejidad antes de cualquier integración productiva | Hecho con mediciones: el caso de raíces desordenadas dejó de ser cuadrático, y justificar y el bloque rechazado por demasiados datos distintos ya no cuestan el doble. Está demostrado qué camino corre, no cuánto tarda: no hay cota demostrada |
@@ -432,12 +444,12 @@ Por qué cada uno está donde está:
   refinamiento está completo para `process_attestations`. Para la transición
   entera va en una sola dirección, porque el modelo de la especificación no
   calcula hashes; ese límite no es de este paquete.
-- **1.** Tiene dos partes. La primera no la podemos cerrar nosotros. La
-  revisión pedía demostrar que el Rust de producción hace lo mismo que
-  nuestro Rust adaptado, y para demostrar algo sobre un programa en Lean ese
-  programa tiene que estar en Lean. El de producción no está: cuatro de sus
-  funciones no se traducen, y por eso se reescribieron. Entre el original y
-  nuestro Rust adaptado hay una comparación ejecutada, que es evidencia y no
+- **1.** Tiene dos partes. La primera no la podemos cerrar nosotros. La revisión
+  pedía demostrar que el Rust de producción hace lo mismo que nuestro Rust
+  adaptado, y para demostrar algo sobre un programa en Lean ese programa tiene
+  que estar en Lean. El de producción no está: ocho de sus funciones no se
+  traducen tal cual, y por eso se reescribieron. Entre el original y nuestro
+  Rust adaptado hay una comparación ejecutada, que es evidencia y no
   demostración.
 
   La segunda sí estaba a nuestro alcance, y está hecha. Es una
@@ -469,6 +481,7 @@ Se puede hacer. No lo hicimos.
 
 | Punto | Qué falta |
 |---|---|
+| — | Sacar las hipótesis que el parche volvió innecesarias, entre ellas el justificado en el historial en `ST-7` y la ausencia de empate en el puente. Los teoremas valen; piden más de lo necesario |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 
@@ -483,7 +496,7 @@ Se puede hacer. No lo hicimos.
 | 2 | Cuánto tardan las funciones, demostrado | Un modelo de costo en Lean. Hoy los tiempos salen de mediciones |
 | 4 | "Válido según la especificación, entonces aceptado" para la transición entera | Un modelo de la especificación que calcule hashes. El que usamos no chequea la raíz del padre ni la del estado |
 | 4 | Que el modelo en Lean es fiel al leanSpec en Python | Es de quienes mantienen ese modelo |
-| 5 | Que la comparación ejecutada valga para otra versión del código | Volver a correrla. Está hecha contra el commit `35c074b` |
+| 5 | Que la comparación ejecutada valga para otra versión del código | Volver a correrla. Está hecha contra `db13562` con el parche |
 
 En el punto 4 quedan además cuatro condiciones del resultado, que no son
 tareas: vale con `usize` de 64 bits; vale con los targets del bloque en slots
@@ -495,14 +508,6 @@ proponente del último header.
 
 ### Lo que es de ustedes
 
-Las cinco mejoras que la revisión sugiere para el código de ethlambda, y una
-más que apareció al comparar con el modelo de la especificación.
-
-| # | Mejora |
-|---|---|
-| 1 | Alinear el empate de checkpoints con la especificación |
-| 2 | No modificar checkpoints antes de terminar las validaciones del header |
-| 3 | Usar aritmética chequeada antes de calcular capacidades |
-| 4 | Eliminar la dependencia implícita de `usize` de 64 bits |
-| 5 | Llevar los tests nuevos al crate real |
-| — | Al anclar los checkpoints en el primer bloque, el código les deja el slot; la especificación lo pone en 0 |
+Las seis mejoras están hechas en el parche. Queda publicarlo en su repositorio,
+si deciden hacerlo. `chequear-copia.sh` lo va a notar: compara `main` contra los
+hashes de la versión con el parche.

@@ -4,7 +4,7 @@ Traducir Rust a Lean con **hax + Charon + Aeneas**, desde una Mac.
 
 Al lado de este README hay cuatro crates: [`ejemplo-jsops/`](ejemplo-jsops/) (el primer
 archivo de ethlambda que tradujo), [`mini-stf/`](mini-stf/) (el paquete de la STF
-completa, con trescientos veinticinco resultados demostrados encima; se entra
+completa, con trescientos veintinueve resultados demostrados encima; se entra
 por su
 [`PROPUESTA.md`](mini-stf/PROPUESTA.md)),
 [`mini-stf-diferencial/`](mini-stf-diferencial/) (la comparación ejecutada entre
@@ -52,8 +52,8 @@ Lo que tiene que salir al final:
 ```text
 === resumen ===
 imagen       ok        la imagen hax-lean ya esta  [0 min 0 s]
-verificar    ok        20 tests; 1773 jobs; 325 resultados, 16 axiomas  [29 min 4 s]
-diferencial  ok        29 passed; 0 failed; 6 ignored  [11 min 12 s]
+verificar    ok        30 tests; 1773 jobs; 329 resultados, 15 axiomas  [29 min 4 s]
+diferencial  ok        39 passed; 0 failed; 6 ignored  [11 min 12 s]
 python       ok        diferencias no esperadas: 0  [0 min 33 s]
 modelo       ok        contra ethlambda, diferencias no esperadas: 0; contra el Python, diferencias: 0  [2 min 42 s]
 ejemplo      ok        Reproducido: el Python junta la raiz repetida y el modelo en Lean no.  [1 min 56 s]

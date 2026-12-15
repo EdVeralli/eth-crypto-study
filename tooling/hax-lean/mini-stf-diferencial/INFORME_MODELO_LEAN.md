@@ -5,6 +5,12 @@ Informe del 10 dic 2026, para ethlambda. Trabajo posterior a la revisión de
 documento, de la sección "Los mismos casos, por la especificación" del
 [`README.md`](README.md) de esta carpeta.
 
+> **Nota del 14 dic 2026.** Los números de este informe son los del 10 dic,
+> contra ethlambda en `35c074b`. Con el parche que ethlambda mandó después, los
+> 87 casos del empate de slots coinciden con el Python, y los de la raíz
+> repetida son 44 en lugar de 41. La conclusión sobre el modelo en Lean no
+> cambia. Las cifras al día están en el [`README.md`](README.md).
+
 ## Resumen
 
 Corrimos la especificación en Lean de Nyx

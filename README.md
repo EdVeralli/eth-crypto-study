@@ -92,8 +92,8 @@ hax + Charon + Aeneas, de Rust a Lean. Se entra por
 [`PROPOSAL.md`](tooling/hax-lean/mini-stf/PROPOSAL.md) (en inglés).
 
 Al 14 dic 2026 el paquete tiene las doce funciones de la STF traducidas sin
-`sorry` y trescientos veinticinco resultados demostrados encima. Veinte son
-sobre la
+`sorry` y trescientos veintinueve resultados demostrados encima. Veinticuatro
+son sobre la
 ventana de slots justificados: los cuatro teoremas que se habían propuesto al
 principio, el 22 de octubre, la demostración de que ese módulo no entra en
 pánico, un comentario del código de ethlambda sobre esa ventana, verificado, el
@@ -142,8 +142,10 @@ cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
 desde el génesis se cumple (demostrado el 19 nov). Esa hipótesis no es un
 tecnicismo: al demostrar `ST-7` apareció que, cuando un voto justifica un target
 en el mismo slot que el checkpoint justificado, **ethlambda y la especificación
-eligen distinto** (`max_by_key` se queda con el target; leanSpec compara con `>`
-estricto y se queda con el que estaba). Hay un test en Rust que lo muestra.
+elegían distinto** (`max_by_key` se quedaba con el target; leanSpec compara con
+`>` estricto y se queda con el que estaba). En dic 2026 ethlambda mandó un parche
+que lo corrige, junto con otras cinco mejoras, y desde el 14 dic todo esto está
+hecho sobre el código con ese parche.
 
 El mapa es la vista de arriba y cada guía baja a un archivo. Se estudian de
 abajo hacia arriba, porque cada piso usa al anterior:
@@ -347,7 +349,8 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    - la comparación ejecutada contra el crate real, que era su primera
      prioridad: [`tooling/hax-lean/mini-stf-diferencial/`](tooling/hax-lean/mini-stf-diferencial/)
      corre los fuentes de `mini-stf` al lado de `ethlambda-state-transition`
-     en `35c074b`, con el hash de ellos enchufado, y compara resultado y
+     (desde el 14 dic, en `db13562` con el parche que mandaron; antes, en
+     `35c074b`), con el hash de ellos enchufado, y compara resultado y
      estado final. Son 16.009 transiciones, sobre estados alcanzables y mal
      formados, sin ninguna diferencia. Costó cinco líneas `cfg` en
      `src/tipos.rs`, y la traducción a Lean sale byte a byte igual. Desde el
@@ -413,7 +416,7 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    - lo que quedaba de las especificaciones exactas (29 nov, teoremas 37, 38
      y 39, namespaces `MVX`, `HDR` y `CMP`, dieciséis resultados):
      `poner_si_falta` y `sin`; `process_block_header`, que acepta exactamente
-     los bloques que cumplen seis condiciones, con el estado que deja y el
+     los bloques que cumplen seis condiciones (siete, desde el parche), con el estado que deja y el
      error de cada rechazo; y `process_attestations` entera: las seis vueltas
      del lazo que faltaban, que el primer error corta y lo que sigue no toca
      nada, y los cuatro rechazos previos al lazo con su condición exacta. De
@@ -597,7 +600,13 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
 
    Las cinco mejoras que proponen para el código de ethlambda (el empate de
    `max_by_key`, el anclaje antes de `SlotGapTooLarge`, las sumas chequeadas,
-   los `as usize`, llevar los tests a su crate) son de ellos.
+   los `as usize`, llevar los tests a su crate) las hicieron ellos, más una
+   sexta, el slot de los checkpoints en el primer bloque. Mandaron el parche
+   como archivo; no lo van a publicar como commit. El 14 dic se incorporó a
+   `mini-stf`: se rehicieron las demostraciones y se repitió la comparación,
+   sin diferencias. Contra la especificación en Python tampoco queda ninguna.
+   Lo que se puede hacer todavía: sacar las hipótesis que el parche volvió
+   innecesarias (`ST-7` y el puente).
 
 ## Entorno
 

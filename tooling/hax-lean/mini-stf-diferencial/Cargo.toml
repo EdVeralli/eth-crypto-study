@@ -11,6 +11,8 @@ publish = false
 # La misma que usa ../mini-stf, cuyos fuentes se compilan aca adentro.
 thiserror = "2"
 
-# El codigo de ethlambda, fijado en el commit contra el que esta hecho mini-stf.
-ethlambda-state-transition = { git = "https://github.com/lambdaclass/ethlambda", rev = "35c074badf975210a7ab3668040aabdd1d80c20f" }
-ethlambda-types = { git = "https://github.com/lambdaclass/ethlambda", rev = "35c074badf975210a7ab3668040aabdd1d80c20f" }
+# El codigo de ethlambda contra el que esta hecho mini-stf: su commit db13562
+# con el parche de parche/ aplicado. Lo arma ethlambda-con-parche.sh en
+# ./ethlambda, que no se versiona. Ver parche/LEEME.md.
+ethlambda-state-transition = { path = "ethlambda/crates/blockchain/state_transition" }
+ethlambda-types = { path = "ethlambda/crates/common/types" }

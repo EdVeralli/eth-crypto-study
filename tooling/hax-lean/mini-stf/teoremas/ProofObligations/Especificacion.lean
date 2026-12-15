@@ -765,13 +765,14 @@ set_option maxHeartbeats 8000000
 def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
   if t ≤ f then w else w ++ List.replicate (max w.length (t - f) - w.length) false
 
-/-- `extend_to_slot` deja exactamente `ventanaTras`. -/
+/-- `extend_to_slot` deja exactamente `ventanaTras`, cuando no da error. -/
 theorem extiende_pura (h64 : UScalarTy.Usize.numBits = 64)
     (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
-    (h : justified_slots_ops.extend_to_slot slots f t = ok slots') :
+    (h : justified_slots_ops.extend_to_slot slots f t =
+           ok (core.result.Result.Ok (), slots')) :
     slots'.bits.val = ventanaTras slots.bits.val f.val t.val := by
   obtain ⟨o, ho, hnone, hsome⟩ := JS.relative_index_eq t f
-  obtain ⟨l1, l2⟩ := of_triple_mayThrow (VC.extend_to_slot_largo_spec slots f t) h
+  obtain ⟨l1, l2⟩ := VC.extend_to_slot_largo slots slots' f t h
   unfold ventanaTras
   cases o with
   | none =>
@@ -782,13 +783,98 @@ theorem extiende_pura (h64 : UScalarTy.Usize.numBits = 64)
       have := hnone.mpr hle
       cases this
     have hi := hsome idx rfl
-    rw [h64] at hi
     have hlen := l2 idx ho
-    have hb : t.val - f.val - 1 < 2 ^ 64 := by scalar_tac
-    rw [Nat.mod_eq_of_lt hb] at hi
-    rw [if_neg hgt, JS.extend_to_slot_eq slots slots' f t h, hlen]
+    rw [if_neg hgt, JS.extend_to_slot_eq slots slots' f t _ h, hlen]
     congr 2
     omega
+
+/-- La ventana no cabe (dic 2026): para llegar al slot `t` contando desde el
+    finalizado `f` harian falta mas bits de los que tiene y mas de los que
+    admite. Es exactamente cuando `extend_to_slot` devuelve un error; antes
+    de ese parche entraba en panico. -/
+def NoCabe (len f t : Nat) : Prop :=
+  f < t ∧ len < t - f ∧ 262144 < t - f
+
+/-- Pedir un bitlist mas largo que su capacidad devuelve el error. -/
+theorem with_length_no_entra (N l : Std.Usize) (h : N.val < l.val) :
+    ssz.SszBitlist.with_length N l = ok (core.result.Result.Err ()) := by
+  unfold ssz.SszBitlist.with_length
+  simp [h]
+
+/-- Si la ventana no cabe, `extend_to_slot` devuelve el error
+    `JustifiedSlotOutOfRange` con el slot, el finalizado y el largo que
+    tenia, y no toca la lista. -/
+theorem extiende_no_cabe (h64 : UScalarTy.Usize.numBits = 64)
+    (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64)
+    (hno : NoCabe slots.bits.val.length f.val t.val) :
+    ∃ n : Std.Usize, n.val = slots.bits.val.length ∧
+      justified_slots_ops.extend_to_slot slots f t =
+        ok (core.result.Result.Err (stf.Error.JustifiedSlotOutOfRange t f n), slots) := by
+  obtain ⟨hft, hlen, hcap⟩ := hno
+  obtain ⟨o, ho, hnone, hval⟩ := JS.relative_index_eq t f
+  obtain ⟨n, hn, hoor⟩ := JS.out_of_range_eq slots f t
+  refine ⟨n, hn, ?_⟩
+  unfold justified_slots_ops.extend_to_slot
+  rw [bind_de_ok ho]
+  cases o with
+  | none =>
+    have := hnone.mp rfl
+    omega
+  | some k =>
+    have hk := hval k rfl
+    obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
+    have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
+    obtain ⟨ha, hav⟩ := a_usize_entra c (by rw [h64]; scalar_tac)
+    obtain ⟨m, hm, hmv⟩ := JS.len_eq slots
+    try dsimp only
+    rw [bind_de_ok hc]
+    try dsimp only
+    rw [bind_de_ok ha]
+    try dsimp only
+    rw [bind_de_ok hm]
+    have hge : ¬ m ≥ UScalar.cast .Usize c := by scalar_tac
+    simp only [hge, ↓reduceIte]
+    have hw : ssz.SszBitlist.with_length 262144#usize (UScalar.cast .Usize c) =
+        ok (core.result.Result.Err ()) :=
+      with_length_no_entra _ _ (by rw [hav]; scalar_tac)
+    rw [bind_de_ok hw]
+    try dsimp only
+    rw [bind_de_ok hoor]
+
+/-- Y si cabe, no da error. -/
+theorem extiende_cabe (h64 : UScalarTy.Usize.numBits = 64)
+    (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64)
+    (hsi : ¬ NoCabe slots.bits.val.length f.val t.val) :
+    ∃ sb, justified_slots_ops.extend_to_slot slots f t =
+      ok (core.result.Result.Ok (), sb) := by
+  by_cases hcap : t.val - f.val ≤ 262144
+  · obtain ⟨sb, h, -⟩ := NP.extend_to_slot_total_eq slots f t hcap
+    exact ⟨sb, h⟩
+  · -- ya tiene los bits que hacen falta: no la toca.
+    have hft : f.val < t.val := by omega
+    have hlen : t.val - f.val ≤ slots.bits.val.length := by
+      by_contra h
+      exact hsi ⟨hft, by omega, by omega⟩
+    obtain ⟨o, ho, hnone, hval⟩ := JS.relative_index_eq t f
+    refine ⟨slots, ?_⟩
+    unfold justified_slots_ops.extend_to_slot
+    rw [bind_de_ok ho]
+    cases o with
+    | none => rfl
+    | some k =>
+      have hk := hval k rfl
+      obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
+      have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
+      obtain ⟨ha, hav⟩ := a_usize_entra c (by rw [h64]; scalar_tac)
+      obtain ⟨m, hm, hmv⟩ := JS.len_eq slots
+      try dsimp only
+      rw [bind_de_ok hc]
+      try dsimp only
+      rw [bind_de_ok ha]
+      try dsimp only
+      rw [bind_de_ok hm]
+      have hge : m ≥ UScalar.cast .Usize c := by scalar_tac
+      simp only [hge, ↓reduceIte]
 
 /- ====================================================================
    2. El header, con la ventana dicha como lista.
@@ -810,7 +896,7 @@ def HeaderDejaA (state : tipos.State) (block : tipos.Block) (pr br : tipos.H256)
       pr :: List.replicate
         (block.slot.val - state.latest_block_header.slot.val - 1) tipos.H256.ZERO ∧
   st'.justified_slots.bits.val =
-    ventanaTras state.justified_slots.bits.val state.latest_finalized.slot.val
+    ventanaTras state.justified_slots.bits.val (VC.FinTrasHeader state).val
       (block.slot.val - 1)
 
 /-- Todo lo que puede hacer `process_block_header`, rama por rama. Es
@@ -840,14 +926,25 @@ def HeaderHaceA (state : tipos.State) (block : tipos.Block)
       (block.parent_root = pr ∧
          262144 < state.historical_block_hashes.items.val.length +
            (block.slot.val - state.latest_block_header.slot.val) ∧
-         (∃ g l : Std.Usize,
+         (∃ (g : Std.U64) (l : Std.Usize),
             g.val = block.slot.val - state.latest_block_header.slot.val - 1 ∧
             l.val = state.historical_block_hashes.items.val.length ∧
             res = .Err (.SlotGapTooLarge g l tipos.HISTORICAL_ROOTS_LIMIT)) ∧
-         st' = HDR.anclado state pr) ∨
+         st' = state) ∨
       (block.parent_root = pr ∧
          state.historical_block_hashes.items.val.length +
            (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+         NoCabe state.justified_slots.bits.val.length (VC.FinTrasHeader state).val
+           (block.slot.val - 1) ∧
+         (∃ (u : Std.U64) (n : Std.Usize), u.val + 1 = block.slot.val ∧
+            n.val = state.justified_slots.bits.val.length ∧
+            res = .Err (.JustifiedSlotOutOfRange u (VC.FinTrasHeader state) n)) ∧
+         st' = state) ∨
+      (block.parent_root = pr ∧
+         state.historical_block_hashes.items.val.length +
+           (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+         ¬ NoCabe state.justified_slots.bits.val.length (VC.FinTrasHeader state).val
+           (block.slot.val - 1) ∧
          res = .Ok () ∧
          ∃ br, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
                  block.body = ok br ∧ HeaderDejaA state block pr br st')))
@@ -860,17 +957,38 @@ theorem header_haceA (h64 : UScalarTy.Usize.numBits = 64)
   unfold HDR.HeaderHizo at hh
   unfold HeaderHaceA
   rcases hh with h | h | h | h |
-    ⟨pr, hpr, a, b, c, d, h | h | ⟨e1, e2, e3, br, hbr, hd1, hd2, u, hu, hext⟩⟩
+    ⟨pr, hpr, a, b, c, d, h | h | ⟨e1, e2, u, e, hu, hext, hres, hst⟩ |
+      ⟨e1, e2, e3, br, hbr, hd1, hd2, u, hu, hext⟩⟩
   · exact Or.inl h
   · exact Or.inr (Or.inl h)
   · exact Or.inr (Or.inr (Or.inl h))
   · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
   · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d, Or.inl h⟩)))
   · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d, Or.inr (Or.inl h)⟩)))
-  · refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
-      Or.inr (Or.inr ⟨e1, e2, e3, br, hbr, hd1, hd2, ?_⟩)⟩)))
-    rw [extiende_pura h64 _ _ _ _ hext]
+  · -- la ventana no entra: `extend_to_slot` dio error, asi que no cabe.
     have eu : u.val = block.slot.val - 1 := by omega
+    by_cases hno : NoCabe state.justified_slots.bits.val.length
+        (VC.FinTrasHeader state).val u.val
+    · obtain ⟨n, hn, hx⟩ := extiende_no_cabe h64 _ _ u hno
+      rw [hext] at hx
+      simp only [RustM.ok.injEq, Prod.mk.injEq, core.result.Result.Err.injEq] at hx
+      rw [eu] at hno
+      exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
+        Or.inr (Or.inr (Or.inl ⟨e1, e2, hno, ⟨u, n, hu, hn, by rw [hres, hx.1]⟩, hst⟩))⟩)))
+    · obtain ⟨sb, hx⟩ := extiende_cabe h64 _ _ u hno
+      rw [hext] at hx
+      simp at hx
+  · have eu : u.val = block.slot.val - 1 := by omega
+    have hsi : ¬ NoCabe state.justified_slots.bits.val.length
+        (VC.FinTrasHeader state).val (block.slot.val - 1) := by
+      intro hno
+      rw [← eu] at hno
+      obtain ⟨n, -, hx⟩ := extiende_no_cabe h64 _ _ u hno
+      rw [hext] at hx
+      simp at hx
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
+      Or.inr (Or.inr (Or.inr ⟨e1, e2, hsi, e3, br, hbr, hd1, hd2, ?_⟩))⟩)))
+    rw [extiende_pura h64 _ _ _ _ hext]
     rw [eu]
 
 /-- El header no toca las raices pendientes. -/
@@ -880,15 +998,15 @@ theorem header_raices (state st' : tipos.State) (block : tipos.Block)
     st'.justifications_roots = state.justifications_roots := by
   unfold HeaderHaceA at hh
   rcases hh with ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨-, -, -, -, h⟩ | ⟨-, -, -, x, -, -, -, h⟩ |
-    ⟨pr, hpr, a, b, c, d, ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨e1, e2, e3, br, hbr, hd1, -, -⟩⟩
+    ⟨pr, hpr, a, b, c, d, ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨-, -, -, -, h⟩ |
+      ⟨e1, e2, e3, e4, br, hbr, hd1, -, -⟩⟩
   · rw [h]
   · rw [h]
   · rw [h]
   · rw [h]
   · rw [h]
   · rw [h]
-    unfold HDR.anclado
-    split <;> rfl
+  · rw [h]
   · rw [hd1]
     unfold HDR.anclado
     split <;> rfl
@@ -909,11 +1027,13 @@ theorem headerHaceA_unico (state : tipos.State) (block : tipos.Block)
   rcases h1 with ⟨a1, r1, s1⟩ | ⟨a1, a2, r1, s1⟩ | ⟨a1, a2, a3, r1, s1⟩ |
     ⟨a1, a2, a3, x1, hx1, a4, r1, s1⟩ |
     ⟨pr1, hpr1, a1, a2, a3, a4, ⟨a5, r1, s1⟩ | ⟨a5, a6, ⟨g1, l1, hg1, hl1, r1⟩, s1⟩ |
-      ⟨a5, a6, r1, br1, hbr1, d1, d2, d3⟩⟩ <;>
+      ⟨a5, a6, n1, ⟨u1, m1, hu1, hm1, r1⟩, s1⟩ |
+      ⟨a5, a6, n1, r1, br1, hbr1, d1, d2, d3⟩⟩ <;>
   rcases h2 with ⟨b1, r2, s2⟩ | ⟨b1, b2, r2, s2⟩ | ⟨b1, b2, b3, r2, s2⟩ |
     ⟨b1, b2, b3, x2, hx2, b4, r2, s2⟩ |
     ⟨pr2, hpr2, b1, b2, b3, b4, ⟨b5, r2, s2⟩ | ⟨b5, b6, ⟨g2, l2, hg2, hl2, r2⟩, s2⟩ |
-      ⟨b5, b6, r2, br2, hbr2, f1, f2, f3⟩⟩
+      ⟨b5, b6, n2, ⟨u2, m2, hu2, hm2, r2⟩, s2⟩ |
+      ⟨b5, b6, n2, r2, br2, hbr2, f1, f2, f3⟩⟩
   all_goals try (have epr : pr1 = pr2 := by
                    rw [hpr1] at hpr2
                    cases hpr2
@@ -925,6 +1045,10 @@ theorem headerHaceA_unico (state : tipos.State) (block : tipos.Block)
                  subst eg)
   all_goals try (have el : l1 = l2 := UScalar.eq_of_val_eq (by rw [hl1, hl2])
                  subst el)
+  all_goals try (have eu : u1 = u2 := UScalar.eq_of_val_eq (by omega)
+                 subst eu)
+  all_goals try (have em : m1 = m2 := UScalar.eq_of_val_eq (by rw [hm1, hm2])
+                 subst em)
   all_goals try first
     | exact absurd b1 a1
     | exact absurd a1 b1
@@ -935,6 +1059,8 @@ theorem headerHaceA_unico (state : tipos.State) (block : tipos.Block)
     | exact absurd (UScalar.eq_of_val_eq (by rw [hx2, a4])) b4
     | exact absurd b5 a5
     | exact absurd a5 b5
+    | exact absurd n1 n2
+    | exact absurd n2 n1
     | exact ⟨r1.trans r2.symm, s1.trans s2.symm⟩
   -- los dos aceptan
   have ebr : br1 = br2 := by

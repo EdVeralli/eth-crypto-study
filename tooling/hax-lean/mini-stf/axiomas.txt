@@ -4,7 +4,7 @@ Salida de los `#print axioms` de teoremas/ProofObligations.lean y teoremas/Contr
 axiomas.py a partir del log de `lake build`. Se entrega para que la base
 de confianza se pueda leer sin tener que compilar.
 
-Son 325 teoremas. Tiene dos partes:
+Son 329 teoremas. Tiene dos partes:
 
   PARTE 1   cada teorema, con los axiomas que utiliza.
   PARTE 2   cada axioma, con los teoremas donde aparece.
@@ -46,7 +46,7 @@ TEOREMA try_finalize_no_retrocede
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -59,7 +59,7 @@ TEOREMA try_finalize_no_toca_justified
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -69,11 +69,10 @@ TEOREMA try_finalize_no_toca_justified
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST3.process_attestations_loop_no_retrocede
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -83,11 +82,10 @@ TEOREMA ST3.process_attestations_loop_no_retrocede
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST3.process_attestations_no_retrocede
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -104,11 +102,10 @@ TEOREMA ST3.process_slots_no_toca_checkpoints
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ST3F.process_attestations_fin_no_retrocede
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -121,23 +118,21 @@ TEOREMA ST3F.process_attestations_fin_no_retrocede
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST3H.process_block_header_no_mueve_slots
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA ST3T.process_block_no_retrocede
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -150,13 +145,12 @@ TEOREMA ST3T.process_block_no_retrocede
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST3.state_transition_no_retrocede
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -173,11 +167,10 @@ TEOREMA ST7.h256_eq_true
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ST7.process_attestations_adelante
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -190,23 +183,21 @@ TEOREMA ST7.process_attestations_adelante
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST7.process_block_header_no_toca_checkpoints
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA ST7.state_transition_adelante
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -227,23 +218,21 @@ TEOREMA ST1.process_slots_rechaza
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ST2.process_block_header_slot
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA ST2.state_transition_conserva_no_genesis
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -256,13 +245,12 @@ TEOREMA ST2.state_transition_conserva_no_genesis
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST4.state_transition_justificado_ge_finalizado
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -275,13 +263,12 @@ TEOREMA ST4.state_transition_justificado_ge_finalizado
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ST6.finalizacion_irreversible
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -294,18 +281,13 @@ TEOREMA ST6.finalizacion_irreversible
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA JS.set_luego_is_justified
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA JS.extend_to_slot_no_pierde_bits
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-    modelos (1):
-      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-
-TEOREMA JS.extend_to_slot_no_pierde_bits
-  utiliza 6 axiomas:
-    de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
@@ -314,15 +296,14 @@ TEOREMA JS.shift_window_corre
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA JS.extend_to_slot_conserva_respuestas
-  utiliza 6 axiomas:
+  utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (1):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
@@ -331,7 +312,7 @@ TEOREMA JS.finalizar_conserva_justificados
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
@@ -340,34 +321,33 @@ TEOREMA NP.is_slot_justified_total
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA NP.set_justified_total
-  utiliza 5 axiomas:
+  utiliza 3 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (1):
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-    modelos (1):
-      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
-TEOREMA NP.set_justified_panico
+TEOREMA NP.set_justified_rechaza
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA NP.set_justified_devuelve
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA VC.extend_to_slot_error
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA NP.set_justified_tras_voto_valido
+  utiliza 3 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+
+TEOREMA NP.extend_to_slot_devuelve
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-    modelos (1):
-      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-
-TEOREMA NP.extend_to_slot_devuelve
-  utiliza 6 axiomas:
-    de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
@@ -376,7 +356,7 @@ TEOREMA NP.shift_window_devuelve
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
@@ -384,38 +364,35 @@ TEOREMA NP.finalizar_conserva_justificados_total
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA VC.tras_header_cubre
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA VC.tras_header_rechaza
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA VI.state_transition_conserva_ventana
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -428,13 +405,12 @@ TEOREMA VI.state_transition_conserva_ventana
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA VI.state_transition_ventana_justa
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -447,33 +423,30 @@ TEOREMA VI.state_transition_ventana_justa
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA VI.tras_header_rechaza_inv
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA HC.header_acepta_slot_acotado
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA HC.state_transition_conserva_acotado
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -489,7 +462,7 @@ TEOREMA HC.shift_window_no_falla
   utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (1):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
@@ -518,12 +491,11 @@ TEOREMA NP3.process_slots_devuelve
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA NP3.process_block_header_devuelve
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
@@ -546,11 +518,10 @@ TEOREMA MV.construir_mapa_acotado
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA MV.loop_conserva_acotado
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -560,11 +531,10 @@ TEOREMA MV.loop_conserva_acotado
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MV.serialize_tras_attestations_devuelve
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -584,7 +554,7 @@ TEOREMA NP5.try_finalize_devuelve
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -597,7 +567,7 @@ TEOREMA NP5.try_finalize_devuelve_inv
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -651,11 +621,10 @@ TEOREMA NP6.construir_rts_devuelve
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA NP7.process_attestations_devuelve
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -668,11 +637,10 @@ TEOREMA NP7.process_attestations_devuelve
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA NP7.process_attestations_devuelve_inv
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -685,13 +653,12 @@ TEOREMA NP7.process_attestations_devuelve_inv
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA NP8.process_block_devuelve
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -704,13 +671,12 @@ TEOREMA NP8.process_block_devuelve
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA NP8.state_transition_devuelve
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -735,13 +701,12 @@ TEOREMA NP6.hashmap_devuelve
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RV.state_transition_no_toca_validadores
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -754,13 +719,12 @@ TEOREMA RV.state_transition_no_toca_validadores
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RV.state_transition_conserva_hipotesis
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -791,13 +755,12 @@ TEOREMA GEN.genesis_cumple_hipotesis
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA GEN.alcanzable_cumple
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -810,13 +773,12 @@ TEOREMA GEN.alcanzable_cumple
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA GEN.st4_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -829,13 +791,12 @@ TEOREMA GEN.st4_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA GEN.state_transition_devuelve_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -848,23 +809,21 @@ TEOREMA GEN.state_transition_devuelve_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA G7.aceptar_saca_del_genesis
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA G7.state_transition_conserva_inv7
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -877,13 +836,12 @@ TEOREMA G7.state_transition_conserva_inv7
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA G7.alcanzable_inv7
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -896,13 +854,12 @@ TEOREMA G7.alcanzable_inv7
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA G7.justificado_en_el_historial
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -915,13 +872,12 @@ TEOREMA G7.justificado_en_el_historial
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA G7.st7_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -974,13 +930,12 @@ TEOREMA RZ.poner_si_falta_no_repite
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA RZ.state_transition_conserva_raices
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -993,13 +948,12 @@ TEOREMA RZ.state_transition_conserva_raices
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RZ.alcanzable_raices
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1012,13 +966,12 @@ TEOREMA RZ.alcanzable_raices
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RZ.raices_pendientes_acotadas
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1031,11 +984,10 @@ TEOREMA RZ.raices_pendientes_acotadas
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RZ.process_attestations_devuelve_con_invariante
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1048,13 +1000,12 @@ TEOREMA RZ.process_attestations_devuelve_con_invariante
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RZ.state_transition_devuelve_con_invariante
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1067,13 +1018,12 @@ TEOREMA RZ.state_transition_devuelve_con_invariante
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RZ.state_transition_devuelve_desde_genesis
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1173,7 +1123,7 @@ TEOREMA FIN.try_finalize_no_finaliza
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1186,7 +1136,7 @@ TEOREMA FIN.try_finalize_finaliza
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1199,7 +1149,7 @@ TEOREMA FIN.try_finalize_raices
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1212,7 +1162,7 @@ TEOREMA FIN.try_finalize_exacta
   utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
     nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1264,11 +1214,10 @@ TEOREMA VOT.agregar_y_contar
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA VOT.vuelta_sin_supermayoria
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1278,11 +1227,10 @@ TEOREMA VOT.vuelta_sin_supermayoria
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA VOT.vuelta_con_supermayoria
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1316,51 +1264,46 @@ TEOREMA MVX.sin_exacta
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA HDR.process_block_header_exacta
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA HDR.process_block_header_acepta_iff
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA HDR.process_block_header_deja
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA HDR.process_block_header_rechaza
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA CMP.vuelta_fin
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1370,11 +1313,10 @@ TEOREMA CMP.vuelta_fin
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.vuelta_ya_fallo
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1384,11 +1326,10 @@ TEOREMA CMP.vuelta_ya_fallo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.vuelta_voto_descartado
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1398,11 +1339,10 @@ TEOREMA CMP.vuelta_voto_descartado
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.vuelta_voto_invalida
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1412,11 +1352,10 @@ TEOREMA CMP.vuelta_voto_invalida
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.vuelta_bits_vacios
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1426,11 +1365,10 @@ TEOREMA CMP.vuelta_bits_vacios
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.vuelta_bit_fuera
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1440,11 +1378,10 @@ TEOREMA CMP.vuelta_bit_fuera
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA CMP.lazo_tras_error
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1458,11 +1395,10 @@ TEOREMA CMP.hay_raiz_cero_exacta
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA CMP.process_attestations_exacta
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1507,13 +1443,12 @@ TEOREMA SEG.construir_mapa_votos
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA SEG.construir_mapa_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1526,13 +1461,12 @@ TEOREMA SEG.construir_mapa_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA IDA.state_transition_conserva_orden
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1545,13 +1479,12 @@ TEOREMA IDA.state_transition_conserva_orden
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA IDA.alcanzable_orden
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1574,13 +1507,12 @@ TEOREMA IDA.ida_y_vuelta
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA IDA.ida_y_vuelta_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1593,13 +1525,12 @@ TEOREMA IDA.ida_y_vuelta_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA IDA.sin_attestations_no_cambia
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1624,19 +1555,14 @@ TEOREMA ESP.primer_bit_exacta
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ESP.bit_del_target
-  utiliza 5 axiomas:
+  utiliza 3 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (1):
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-    modelos (1):
-      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA ESP.vuelta_es_paso
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1646,11 +1572,10 @@ TEOREMA ESP.vuelta_es_paso
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ESP.lazo_corre
-  utiliza 11 axiomas:
+  utiliza 10 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (4):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (3):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_1
       mini_stf.stf.try_finalize._native.decide.ax_2
     modelos (4):
@@ -1660,11 +1585,10 @@ TEOREMA ESP.lazo_corre
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ESP.process_attestations_acepta_es_correr
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1710,11 +1634,10 @@ TEOREMA UNI.deja_unico
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA UNI.acepta_deja
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1773,11 +1696,10 @@ TEOREMA DIC.serializa_dic
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA DIC.acepta_deja_dic
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1790,13 +1712,12 @@ TEOREMA DIC.acepta_deja_dic
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA DIC.acepta_deja_dic_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1833,11 +1754,10 @@ TEOREMA RTS.queda_pura
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RTS.acepta_deja_puro
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1850,13 +1770,12 @@ TEOREMA RTS.acepta_deja_puro
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RTS.acepta_deja_puro_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1885,13 +1804,12 @@ TEOREMA JB.corre_conserva
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA JB.state_transition_conserva_just
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1904,13 +1822,12 @@ TEOREMA JB.state_transition_conserva_just
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA JB.alcanzable_just
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1923,13 +1840,12 @@ TEOREMA JB.alcanzable_just
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA JB.sin_empate_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1966,11 +1882,10 @@ TEOREMA ABS.dejaA_unico
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ABS.acepta_dejaA
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -1983,13 +1898,12 @@ TEOREMA ABS.acepta_dejaA
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ABS.acepta_dejaA_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2010,13 +1924,12 @@ TEOREMA RAP.camino_rapido
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA RAP.camino_rapido_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2029,13 +1942,12 @@ TEOREMA RAP.camino_rapido_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA RAP.camino_lento_no_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2062,11 +1974,10 @@ TEOREMA GZ.genesis_raiz
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA ABS.cumple_haceA
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2083,11 +1994,10 @@ TEOREMA ABS.haceA_unico
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA ABS.process_attestations_haceA
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2100,13 +2010,12 @@ TEOREMA ABS.process_attestations_haceA
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA ABS.process_attestations_haceA_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2179,19 +2088,33 @@ TEOREMA MZ.construir_mapa_sin_buscar
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA TRA.extiende_pura
-  utiliza 6 axiomas:
+  utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (1):
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA TRA.extiende_no_cabe
+  utiliza 5 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (1):
+      mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
+    modelos (1):
+      ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
+
+TEOREMA TRA.extiende_cabe
+  utiliza 5 axiomas:
+    de Lean (3): propext, Classical.choice, Quot.sound
+    nativos (1):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA TRA.header_haceA
-  utiliza 6 axiomas:
+  utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (1):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
@@ -2201,13 +2124,12 @@ TEOREMA TRA.headerHaceA_unico
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA TRA.process_block_exacta
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2220,13 +2142,12 @@ TEOREMA TRA.process_block_exacta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA TRA.state_transition_exacta
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2239,13 +2160,12 @@ TEOREMA TRA.state_transition_exacta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA TRA.cumple_transicionA
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2262,13 +2182,12 @@ TEOREMA TRA.transicionA_unico
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA TRA.state_transition_transicionA
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2281,13 +2200,12 @@ TEOREMA TRA.state_transition_transicionA
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA TRA.state_transition_transicionA_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2572,11 +2490,10 @@ TEOREMA MOD.cierre_modelo
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA MOD.process_attestations_modelo
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2589,11 +2506,10 @@ TEOREMA MOD.process_attestations_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.acepta_modelo
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2606,11 +2522,10 @@ TEOREMA MOD.acepta_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.rechaza_modelo
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2623,11 +2538,10 @@ TEOREMA MOD.rechaza_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.modelo_acepta
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2640,13 +2554,12 @@ TEOREMA MOD.modelo_acepta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.process_attestations_modelo_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2659,11 +2572,10 @@ TEOREMA MOD.process_attestations_modelo_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.modelo_acepta_crate_acepta
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2676,11 +2588,10 @@ TEOREMA MOD.modelo_acepta_crate_acepta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.acepta_sii_modelo
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2693,13 +2604,12 @@ TEOREMA MOD.acepta_sii_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.modelo_acepta_crate_acepta_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2712,13 +2622,12 @@ TEOREMA MOD.modelo_acepta_crate_acepta_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.acepta_sii_modelo_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2731,10 +2640,9 @@ TEOREMA MOD.acepta_sii_modelo_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.extender_modelo
-  utiliza 6 axiomas:
+  utiliza 5 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (2):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (1):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
@@ -2744,23 +2652,21 @@ TEOREMA MOD.anclado_checkpoints
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA MOD.header_modelo
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA MOD.process_block_acepta
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2773,13 +2679,12 @@ TEOREMA MOD.process_block_acepta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.state_transition_acepta
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2792,11 +2697,10 @@ TEOREMA MOD.state_transition_acepta
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.atts_no_toca
-  utiliza 14 axiomas:
+  utiliza 13 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (7):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
+    nativos (6):
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2813,13 +2717,12 @@ TEOREMA MOD.slots_modelo
     de Lean (3): propext, Classical.choice, Quot.sound
 
 TEOREMA MOD.bloque_modelo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2832,13 +2735,12 @@ TEOREMA MOD.bloque_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.transicion_modelo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2851,13 +2753,12 @@ TEOREMA MOD.transicion_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.transicion_modelo_alcanzable
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2870,13 +2771,12 @@ TEOREMA MOD.transicion_modelo_alcanzable
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.process_block_hizo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2889,13 +2789,12 @@ TEOREMA MOD.process_block_hizo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.state_transition_hizo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2908,23 +2807,21 @@ TEOREMA MOD.state_transition_hizo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.header_ancla
-  utiliza 7 axiomas:
+  utiliza 6 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (3):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (2):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.stf.process_block_header._native.decide.ax_5
     modelos (1):
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA MOD.transicion_ancla
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2937,13 +2834,12 @@ TEOREMA MOD.transicion_ancla
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.alcanzable_ancla
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2956,13 +2852,12 @@ TEOREMA MOD.alcanzable_ancla
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.transicion_modelo_desde_genesis
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -2981,13 +2876,12 @@ TEOREMA MOD.genesis_modelo
       ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
 
 TEOREMA MOD.secuencia_modelo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -3000,13 +2894,12 @@ TEOREMA MOD.secuencia_modelo
       std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 
 TEOREMA MOD.desde_genesis_modelo
-  utiliza 16 axiomas:
+  utiliza 15 axiomas:
     de Lean (3): propext, Classical.choice, Quot.sound
-    nativos (9):
-      mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
+    nativos (8):
       mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-      mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-      mini_stf.stf.process_block_header._native.decide.ax_3
+      mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+      mini_stf.stf.process_block_header._native.decide.ax_5
       mini_stf.stf.serialize_justifications._native.decide.ax_1
       mini_stf.stf.serialize_justifications._native.decide.ax_2
       mini_stf.stf.try_finalize._native.decide.ax_1
@@ -3034,20 +2927,20 @@ DE LEAN
 ------------------------------------------------------------------------
 
 AXIOMA propext
-  aparece en los 325 teoremas
+  aparece en los 329 teoremas
 
 AXIOMA Classical.choice
-  aparece en 319 de 325 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
+  aparece en 323 de 329 teoremas: todos menos bind_da_ok, MOD.indice_modelo, MOD.consulta_modelo, MOD.regla_modelo, MOD.contar_modelo, MOD.sin_justificable_modelo
 
 AXIOMA Quot.sound
-  aparece en 324 de 325 teoremas: todos menos bind_da_ok
+  aparece en 328 de 329 teoremas: todos menos bind_da_ok
 
 ------------------------------------------------------------------------
 MODELOS (declaraciones sin contenido)
 ------------------------------------------------------------------------
 
 AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
-  aparece en 148 de 325 teoremas
+  aparece en 146 de 329 teoremas
   que es: la firma de `Debug::fmt` del error `FueraDeCapacidad`. La
     nombra cada `.expect()` sobre un `SszList` o un `SszBitlist`, para
     formatear el mensaje si aborta.
@@ -3064,11 +2957,9 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     ST7.state_transition_adelante, ST2.process_block_header_slot,
     ST2.state_transition_conserva_no_genesis,
     ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible, JS.set_luego_is_justified,
-    JS.extend_to_slot_no_pierde_bits, JS.shift_window_corre,
-    JS.extend_to_slot_conserva_respuestas,
-    JS.finalizar_conserva_justificados, NP.set_justified_total,
-    NP.set_justified_panico, NP.set_justified_tras_voto_valido,
+    ST6.finalizacion_irreversible, JS.extend_to_slot_no_pierde_bits,
+    JS.shift_window_corre, JS.extend_to_slot_conserva_respuestas,
+    JS.finalizar_conserva_justificados, VC.extend_to_slot_error,
     NP.extend_to_slot_devuelve, NP.shift_window_devuelve,
     NP.finalizar_conserva_justificados_total, VC.tras_header_cubre,
     VC.tras_header_rechaza, VI.state_transition_conserva_ventana,
@@ -3110,21 +3001,20 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
     IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
     IDA.ida_y_vuelta, IDA.ida_y_vuelta_alcanzable,
-    IDA.sin_attestations_no_cambia, ESP.bit_del_target,
-    ESP.vuelta_es_paso, ESP.lazo_corre,
-    ESP.process_attestations_acepta_es_correr, UNI.deja_unico,
-    UNI.acepta_deja, DIC.serializa_dic, DIC.acepta_deja_dic,
-    DIC.acepta_deja_dic_alcanzable, RTS.acepta_deja_puro,
-    RTS.acepta_deja_puro_alcanzable,
+    IDA.sin_attestations_no_cambia, ESP.vuelta_es_paso,
+    ESP.lazo_corre, ESP.process_attestations_acepta_es_correr,
+    UNI.deja_unico, UNI.acepta_deja, DIC.serializa_dic,
+    DIC.acepta_deja_dic, DIC.acepta_deja_dic_alcanzable,
+    RTS.acepta_deja_puro, RTS.acepta_deja_puro_alcanzable,
     JB.state_transition_conserva_just, JB.alcanzable_just,
     JB.sin_empate_alcanzable, ABS.acepta_dejaA,
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, GZ.genesis_raiz,
     ABS.cumple_haceA, ABS.process_attestations_haceA,
     ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
-    TRA.header_haceA, TRA.process_block_exacta,
-    TRA.state_transition_exacta, TRA.cumple_transicionA,
-    TRA.state_transition_transicionA,
+    TRA.extiende_no_cabe, TRA.extiende_cabe, TRA.header_haceA,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
     TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
@@ -3142,7 +3032,7 @@ AXIOMA ssz.FueraDeCapacidad.Insts.CoreFmtDebug.fmt
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA core.Array.Insts.CoreHashHash.hash
-  aparece en 124 de 325 teoremas
+  aparece en 124 de 329 teoremas
   que es: el hash de un array. Hace falta para usar `H256` como clave
     del `HashMap`.
   teoremas donde aparece:
@@ -3218,7 +3108,7 @@ AXIOMA core.Array.Insts.CoreHashHash.hash
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA core.hash.BuildHasher
-  aparece en 124 de 325 teoremas
+  aparece en 124 de 329 teoremas
   que es: el trait del fabricante de hashers del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -3293,7 +3183,7 @@ AXIOMA core.hash.BuildHasher
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
-  aparece en 124 de 325 teoremas
+  aparece en 124 de 329 teoremas
   que es: el hasher por defecto del `HashMap`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
@@ -3371,33 +3261,28 @@ AXIOMA std.hash.random.RandomState.Insts.CoreHashBuildHasherDefaultHasher
 NATIVOS (cuentas que hizo el compilador)
 ------------------------------------------------------------------------
 
-AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
-  aparece en 128 de 325 teoremas
+AXIOMA mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+  aparece en 107 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
-    `justified_slots_ops.extend_to_slot`.
+    `justified_slots_ops.shift_window`.
   teoremas donde aparece:
     try_finalize_no_retrocede, try_finalize_no_toca_justified,
     ST3.process_attestations_loop_no_retrocede,
     ST3.process_attestations_no_retrocede,
     ST3F.process_attestations_fin_no_retrocede,
-    ST3H.process_block_header_no_mueve_slots,
     ST3T.process_block_no_retrocede,
     ST3.state_transition_no_retrocede,
     ST7.process_attestations_adelante,
-    ST7.process_block_header_no_toca_checkpoints,
-    ST7.state_transition_adelante, ST2.process_block_header_slot,
+    ST7.state_transition_adelante,
     ST2.state_transition_conserva_no_genesis,
     ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible, JS.extend_to_slot_no_pierde_bits,
-    JS.shift_window_corre, JS.extend_to_slot_conserva_respuestas,
-    JS.finalizar_conserva_justificados, NP.extend_to_slot_devuelve,
-    NP.shift_window_devuelve,
-    NP.finalizar_conserva_justificados_total, VC.tras_header_cubre,
-    VC.tras_header_rechaza, VI.state_transition_conserva_ventana,
-    VI.state_transition_ventana_justa, VI.tras_header_rechaza_inv,
-    HC.header_acepta_slot_acotado,
+    ST6.finalizacion_irreversible, JS.shift_window_corre,
+    JS.finalizar_conserva_justificados, NP.shift_window_devuelve,
+    NP.finalizar_conserva_justificados_total,
+    VI.state_transition_conserva_ventana,
+    VI.state_transition_ventana_justa,
     HC.state_transition_conserva_acotado, HC.shift_window_no_falla,
-    NP3.process_block_header_devuelve, MV.loop_conserva_acotado,
+    MV.loop_conserva_acotado,
     MV.serialize_tras_attestations_devuelve,
     NP5.try_finalize_devuelve, NP5.try_finalize_devuelve_inv,
     NP7.process_attestations_devuelve,
@@ -3406,19 +3291,16 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     RV.state_transition_no_toca_validadores,
     RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
     GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
-    G7.aceptar_saca_del_genesis, G7.state_transition_conserva_inv7,
-    G7.alcanzable_inv7, G7.justificado_en_el_historial,
-    G7.st7_alcanzable, RZ.state_transition_conserva_raices,
-    RZ.alcanzable_raices, RZ.raices_pendientes_acotadas,
+    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
+    G7.justificado_en_el_historial, G7.st7_alcanzable,
+    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
+    RZ.raices_pendientes_acotadas,
     RZ.process_attestations_devuelve_con_invariante,
     RZ.state_transition_devuelve_con_invariante,
     RZ.state_transition_devuelve_desde_genesis,
     FIN.try_finalize_no_finaliza, FIN.try_finalize_finaliza,
     FIN.try_finalize_raices, FIN.try_finalize_exacta,
     VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria,
-    HDR.process_block_header_exacta,
-    HDR.process_block_header_acepta_iff,
-    HDR.process_block_header_deja, HDR.process_block_header_rechaza,
     CMP.vuelta_fin, CMP.vuelta_ya_fallo, CMP.vuelta_voto_descartado,
     CMP.vuelta_voto_invalida, CMP.vuelta_bits_vacios,
     CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
@@ -3434,28 +3316,25 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
     ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
     RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
     ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
-    TRA.header_haceA, TRA.process_block_exacta,
-    TRA.state_transition_exacta, TRA.cumple_transicionA,
-    TRA.state_transition_transicionA,
+    ABS.process_attestations_haceA_alcanzable,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
     TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo, MOD.acepta_modelo,
     MOD.rechaza_modelo, MOD.modelo_acepta,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
     MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable, MOD.extender_modelo,
-    MOD.header_modelo, MOD.process_block_acepta,
+    MOD.acepta_sii_modelo_alcanzable, MOD.process_block_acepta,
     MOD.state_transition_acepta, MOD.atts_no_toca,
     MOD.bloque_modelo, MOD.transicion_modelo,
     MOD.transicion_modelo_alcanzable, MOD.process_block_hizo,
-    MOD.state_transition_hizo, MOD.header_ancla,
-    MOD.transicion_ancla, MOD.alcanzable_ancla,
-    MOD.transicion_modelo_desde_genesis, MOD.secuencia_modelo,
-    MOD.desde_genesis_modelo
+    MOD.state_transition_hizo, MOD.transicion_ancla,
+    MOD.alcanzable_ancla, MOD.transicion_modelo_desde_genesis,
+    MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
-  aparece en 102 de 325 teoremas
+  aparece en 102 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -3524,7 +3403,7 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
-  aparece en 102 de 325 teoremas
+  aparece en 102 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.try_finalize`.
   teoremas donde aparece:
@@ -3592,75 +3471,8 @@ AXIOMA mini_stf.stf.try_finalize._native.decide.ax_2
     MOD.alcanzable_ancla, MOD.transicion_modelo_desde_genesis,
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
-AXIOMA mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  aparece en 99 de 325 teoremas
-  que es: una cota que el compilador calculo al traducir
-    `justified_slots_ops.set_justified`.
-  teoremas donde aparece:
-    ST3.process_attestations_loop_no_retrocede,
-    ST3.process_attestations_no_retrocede,
-    ST3F.process_attestations_fin_no_retrocede,
-    ST3T.process_block_no_retrocede,
-    ST3.state_transition_no_retrocede,
-    ST7.process_attestations_adelante,
-    ST7.state_transition_adelante,
-    ST2.state_transition_conserva_no_genesis,
-    ST4.state_transition_justificado_ge_finalizado,
-    ST6.finalizacion_irreversible, JS.set_luego_is_justified,
-    NP.set_justified_total, NP.set_justified_panico,
-    NP.set_justified_tras_voto_valido,
-    VI.state_transition_conserva_ventana,
-    VI.state_transition_ventana_justa,
-    HC.state_transition_conserva_acotado, MV.loop_conserva_acotado,
-    MV.serialize_tras_attestations_devuelve,
-    NP7.process_attestations_devuelve,
-    NP7.process_attestations_devuelve_inv,
-    NP8.process_block_devuelve, NP8.state_transition_devuelve,
-    RV.state_transition_no_toca_validadores,
-    RV.state_transition_conserva_hipotesis, GEN.alcanzable_cumple,
-    GEN.st4_alcanzable, GEN.state_transition_devuelve_alcanzable,
-    G7.state_transition_conserva_inv7, G7.alcanzable_inv7,
-    G7.justificado_en_el_historial, G7.st7_alcanzable,
-    RZ.state_transition_conserva_raices, RZ.alcanzable_raices,
-    RZ.raices_pendientes_acotadas,
-    RZ.process_attestations_devuelve_con_invariante,
-    RZ.state_transition_devuelve_con_invariante,
-    RZ.state_transition_devuelve_desde_genesis,
-    VOT.vuelta_sin_supermayoria, VOT.vuelta_con_supermayoria,
-    CMP.vuelta_fin, CMP.vuelta_ya_fallo, CMP.vuelta_voto_descartado,
-    CMP.vuelta_voto_invalida, CMP.vuelta_bits_vacios,
-    CMP.vuelta_bit_fuera, CMP.lazo_tras_error,
-    CMP.process_attestations_exacta, SEG.construir_mapa_alcanzable,
-    IDA.state_transition_conserva_orden, IDA.alcanzable_orden,
-    IDA.ida_y_vuelta_alcanzable, IDA.sin_attestations_no_cambia,
-    ESP.bit_del_target, ESP.vuelta_es_paso, ESP.lazo_corre,
-    ESP.process_attestations_acepta_es_correr, UNI.acepta_deja,
-    DIC.acepta_deja_dic, DIC.acepta_deja_dic_alcanzable,
-    RTS.acepta_deja_puro, RTS.acepta_deja_puro_alcanzable,
-    JB.state_transition_conserva_just, JB.alcanzable_just,
-    JB.sin_empate_alcanzable, ABS.acepta_dejaA,
-    ABS.acepta_dejaA_alcanzable, RAP.camino_rapido_alcanzable,
-    RAP.camino_lento_no_alcanzable, ABS.cumple_haceA,
-    ABS.process_attestations_haceA,
-    ABS.process_attestations_haceA_alcanzable,
-    TRA.process_block_exacta, TRA.state_transition_exacta,
-    TRA.cumple_transicionA, TRA.state_transition_transicionA,
-    TRA.state_transition_transicionA_alcanzable,
-    MOD.process_attestations_modelo, MOD.acepta_modelo,
-    MOD.rechaza_modelo, MOD.modelo_acepta,
-    MOD.process_attestations_modelo_alcanzable,
-    MOD.modelo_acepta_crate_acepta, MOD.acepta_sii_modelo,
-    MOD.modelo_acepta_crate_acepta_alcanzable,
-    MOD.acepta_sii_modelo_alcanzable, MOD.process_block_acepta,
-    MOD.state_transition_acepta, MOD.atts_no_toca,
-    MOD.bloque_modelo, MOD.transicion_modelo,
-    MOD.transicion_modelo_alcanzable, MOD.process_block_hizo,
-    MOD.state_transition_hizo, MOD.transicion_ancla,
-    MOD.alcanzable_ancla, MOD.transicion_modelo_desde_genesis,
-    MOD.secuencia_modelo, MOD.desde_genesis_modelo
-
 AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
-  aparece en 91 de 325 teoremas
+  aparece en 91 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.volcar_votos_loop.body`.
   teoremas donde aparece:
@@ -3725,7 +3537,7 @@ AXIOMA mini_stf.stf.volcar_votos_loop.body._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
-  aparece en 90 de 325 teoremas
+  aparece en 90 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -3790,7 +3602,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_1
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
-  aparece en 90 de 325 teoremas
+  aparece en 90 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.serialize_justifications`.
   teoremas donde aparece:
@@ -3855,7 +3667,7 @@ AXIOMA mini_stf.stf.serialize_justifications._native.decide.ax_2
     MOD.secuencia_modelo, MOD.desde_genesis_modelo
 
 AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  aparece en 80 de 325 teoremas
+  aparece en 83 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `justified_slots_ops.extend_to_slot_loop.body`.
   teoremas donde aparece:
@@ -3867,7 +3679,7 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     ST2.state_transition_conserva_no_genesis,
     ST4.state_transition_justificado_ge_finalizado,
     ST6.finalizacion_irreversible, JS.extend_to_slot_no_pierde_bits,
-    JS.extend_to_slot_conserva_respuestas,
+    JS.extend_to_slot_conserva_respuestas, VC.extend_to_slot_error,
     NP.extend_to_slot_devuelve, VC.tras_header_cubre,
     VC.tras_header_rechaza, VI.state_transition_conserva_ventana,
     VI.state_transition_ventana_justa, VI.tras_header_rechaza_inv,
@@ -3895,9 +3707,9 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     JB.sin_empate_alcanzable, ABS.acepta_dejaA_alcanzable,
     RAP.camino_rapido_alcanzable, RAP.camino_lento_no_alcanzable,
     ABS.process_attestations_haceA_alcanzable, TRA.extiende_pura,
-    TRA.header_haceA, TRA.process_block_exacta,
-    TRA.state_transition_exacta, TRA.cumple_transicionA,
-    TRA.state_transition_transicionA,
+    TRA.extiende_no_cabe, TRA.extiende_cabe, TRA.header_haceA,
+    TRA.process_block_exacta, TRA.state_transition_exacta,
+    TRA.cumple_transicionA, TRA.state_transition_transicionA,
     TRA.state_transition_transicionA_alcanzable,
     MOD.process_attestations_modelo_alcanzable,
     MOD.modelo_acepta_crate_acepta_alcanzable,
@@ -3910,8 +3722,8 @@ AXIOMA mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
     MOD.transicion_modelo_desde_genesis, MOD.secuencia_modelo,
     MOD.desde_genesis_modelo
 
-AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
-  aparece en 74 de 325 teoremas
+AXIOMA mini_stf.stf.process_block_header._native.decide.ax_5
+  aparece en 74 de 329 teoremas
   que es: una cota que el compilador calculo al traducir
     `stf.process_block_header`.
   teoremas donde aparece:
@@ -3967,26 +3779,29 @@ AXIOMA mini_stf.stf.process_block_header._native.decide.ax_3
 TEOREMAS QUE SOLO USAN AXIOMAS DE LEAN
 ------------------------------------------------------------------------
 
-Son 156 de 325.
+Son 162 de 329.
 
   pronic_iff_cuadrado, chequeo_de_paridad_redundante, bind_da_ok,
   ST3.process_slots_no_toca_checkpoints, ST7.h256_eq_true,
   ST1.process_slots_avanza, ST1.process_slots_rechaza,
-  NP.is_slot_justified_total, NP2.current_proposer_eq,
-  NP2.is_proposer_total, NP2.slot_is_justifiable_total,
-  NP2.matches_chain_total, NP2.is_valid_vote_total,
-  NP3.process_slots_devuelve, NP4.claves_ordenadas_devuelve,
-  MV.construir_mapa_acotado, NP5.filtrado_devuelve,
-  NP6.contar_datos_devuelve, NP6.hay_raiz_cero_devuelve,
-  NP6.primer_bit_devuelve, NP6.votos_vacios_devuelve,
-  NP6.poner_si_falta_devuelve, NP6.marcar_votos_devuelve,
-  NP6.cuenta_votos_devuelve, NP6.sin_devuelve,
-  NP6.construir_mapa_devuelve, NP4.h256_cmp_devuelve,
-  ORD.comparacion_es_lexicografica, ORD.claves_ordenadas_ordena,
-  ORD.claves_ordenadas_canonica, RZ.h256_eq_iff,
-  RZ.poner_si_falta_no_repite, EX.slot_is_justifiable_exacta,
-  EX.slot_is_justifiable_regla, EX.slot_is_justifiable_pronic_grande,
-  EX.matches_chain_exacta, EX.coincide_64, EX.is_valid_vote_guardas,
+  JS.set_luego_is_justified, NP.is_slot_justified_total,
+  NP.set_justified_total, NP.set_justified_rechaza,
+  NP.set_justified_devuelve, NP.set_justified_tras_voto_valido,
+  NP2.current_proposer_eq, NP2.is_proposer_total,
+  NP2.slot_is_justifiable_total, NP2.matches_chain_total,
+  NP2.is_valid_vote_total, NP3.process_slots_devuelve,
+  NP4.claves_ordenadas_devuelve, MV.construir_mapa_acotado,
+  NP5.filtrado_devuelve, NP6.contar_datos_devuelve,
+  NP6.hay_raiz_cero_devuelve, NP6.primer_bit_devuelve,
+  NP6.votos_vacios_devuelve, NP6.poner_si_falta_devuelve,
+  NP6.marcar_votos_devuelve, NP6.cuenta_votos_devuelve,
+  NP6.sin_devuelve, NP6.construir_mapa_devuelve,
+  NP4.h256_cmp_devuelve, ORD.comparacion_es_lexicografica,
+  ORD.claves_ordenadas_ordena, ORD.claves_ordenadas_canonica,
+  RZ.h256_eq_iff, RZ.poner_si_falta_no_repite,
+  EX.slot_is_justifiable_exacta, EX.slot_is_justifiable_regla,
+  EX.slot_is_justifiable_pronic_grande, EX.matches_chain_exacta,
+  EX.coincide_64, EX.is_valid_vote_guardas,
   EX.is_slot_justified_exacta, EX.is_valid_vote_acepta_iff,
   EX.is_valid_vote_error_iff, EX.is_valid_vote_rechaza_iff,
   EX.is_valid_vote_descarta_iff, FIN.hay_slot_justificable_exacta,
@@ -4001,7 +3816,7 @@ Son 156 de 325.
   DAT.contar_datos_exacta, DAT.contar_datos_cualquiera,
   SEG.votos_del_segmento_exacta, SEG.construir_mapa_exacta,
   SEG.construir_mapa_votos, ESP.votos_vacios_exacta,
-  ESP.bits_en_uno_exacta, ESP.primer_bit_exacta,
+  ESP.bits_en_uno_exacta, ESP.primer_bit_exacta, ESP.bit_del_target,
   ESP.poner_si_falta_primera, DIC.dic_voto, DIC.dic_sacada,
   DIC.dic_inicial, RTS.hm_buscar_exacta, RTS.hm_poner_exacta,
   ABS.pasoA_unico, ABS.correA_unico, ABS.escribeD_unico,
@@ -4042,12 +3857,11 @@ Son 156 de 325.
 
 ========================================================================
 
-NATIVOS DISTINTOS EN TODO EL BUILD: 9
+NATIVOS DISTINTOS EN TODO EL BUILD: 8
 
-  mini_stf.justified_slots_ops.extend_to_slot._native.decide.ax_1
   mini_stf.justified_slots_ops.extend_to_slot_loop.body._native.decide.ax_3
-  mini_stf.justified_slots_ops.set_justified._native.decide.ax_1
-  mini_stf.stf.process_block_header._native.decide.ax_3
+  mini_stf.justified_slots_ops.shift_window._native.decide.ax_1
+  mini_stf.stf.process_block_header._native.decide.ax_5
   mini_stf.stf.serialize_justifications._native.decide.ax_1
   mini_stf.stf.serialize_justifications._native.decide.ax_2
   mini_stf.stf.try_finalize._native.decide.ax_1
@@ -4057,7 +3871,7 @@ NATIVOS DISTINTOS EN TODO EL BUILD: 9
 Todos llegan a los teoremas sobre `state_transition` entera (`ST-3`,
 `ST-4`, `ST-6`, `ST-7`, la conservacion del header, los invariantes de la
 ventana y del historial, y la ausencia de panico), que dependen de
-exactamente los mismos 16 axiomas que el `def` de `state_transition` sin
+exactamente los mismos 15 axiomas que el `def` de `state_transition` sin
 teorema de por medio (se ve con supuestos/RevisarAxiomas.lean). Los teoremas
 sobre componentes dependen de menos.
 

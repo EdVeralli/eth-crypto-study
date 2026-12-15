@@ -6,14 +6,15 @@ toolchain on it produces a Lean project that typechecks: all twelve functions
 translated, no `sorry`.
 
 It is an adapted copy of the STF, made so that it can be translated; it is not
-the production code. Eight of the twelve functions are unchanged apart from
-comments; the other four were rewritten, and this document says exactly what
-each one needed and why. Around them there are stand-ins of ours: the copied
-types, the SSZ lists, the vote map, the hash and the logging. Everything below
-is proved over that copy, and what separates it from your code is under
-**Honest limits**. That the copy does what the original does is not proved,
-but it is compared by running both: 16,009 transitions on the same inputs,
-with no difference.
+the production code. Since Dec 2026 it is the copy of your code **with the patch
+you sent us** applied; against which exact version is under **Which version this
+is against**. Seven of the twelve functions are unchanged apart from comments;
+the other five were rewritten, and this document says exactly what each one
+needed and why. Around them there are stand-ins of ours: the copied types, the
+SSZ lists, the vote map, the hash and the logging. Everything below is proved
+over that copy, and what separates it from your code is under **Honest limits**.
+That the copy does what the original does is not proved, but it is compared by
+running both: 16,009 transitions on the same inputs, with no difference.
 
 It also carries theorems, because a translation that typechecks is only half
 the question — the other half is whether you can prove anything on the output.
@@ -22,19 +23,19 @@ propositions that catalog has about the state transition, which are seven of
 thirty-five. Two go end to end and say the most. One: neither checkpoint slot
 goes backwards across the transition of a block — the property your own
 regression test asserts by example after the devnet freeze at slot 27984. The
-other: no checkpoint changes root without moving to a higher slot — which holds
-of your code for a different reason than the spec's, and only under a
-hypothesis, because on a slot tie your code and the spec choose differently.
-That hypothesis holds in every state reached from genesis, and that is proved.
-Of the other five, one is not stated because it is trivial; which one is
-spelled out.
+other: no checkpoint changes root without moving to a higher slot. The first
+asks that, if the latest header is at slot 0, both checkpoints are too; the
+second, that the justified checkpoint be in the history. Both conditions hold
+in every state reached from genesis, the second from the first block on, and
+that is proved. Of the other five, one is not stated because it is trivial;
+which one is spelled out.
 
 Outside the catalog there are four more, about the justified-slots window: the
 ones we set ourselves on first reading your code. The last says that when
 finality advances and the window shifts, no justified slot is lost. For that
-module there is also the exact condition under which one of its functions
-aborts. And a comment in your code about that window is checked, with the
-hypothesis it was missing.
+module there is also the exact condition under which two of its functions return
+an error, where before the patch they aborted. And a comment in your code about
+that window is checked, with the hypothesis it was missing.
 
 And there is a third end-to-end result: the whole transition, as translated,
 does not panic or hang in any state reached from genesis. It is a claim about
@@ -58,6 +59,10 @@ determines the result and the state, whether the block is accepted or
 rejected. What was done with each point of the review, and what was left
 open, is in [`RESPUESTA_REVISION.md`](RESPUESTA_REVISION.md), in Spanish.
 
+And after the patch, all of the above was redone over the new code. Of the
+points where your code departed from the spec, the patch closes two: the slot
+tie and the slot of the checkpoints on the first block.
+
 Every number here came from a run.
 
 ## What this package claims and what it does not
@@ -69,7 +74,7 @@ and Lean accepts them with no `sorry`. That says the program got written in
 Lean. It does not say it is correct.
 
 **The proofs are of specific properties.** A program is not "proved": statements
-about it are. There are three hundred and twenty-five here, listed under **What
+about it are. There are three hundred and twenty-nine here, listed under **What
 you get**. Each says one precise thing, with its hypotheses in plain sight.
 
 What is **not** proved, said once:
@@ -83,31 +88,32 @@ What is **not** proved, said once:
   has no more than 4096 elements. In Rust the type guarantees it; the
   translation to Lean does not keep it, and it has to be asked.
 - **That the code is equivalent to the spec.** On arbitrary states it is not:
-  we found five points where they behave differently — the third and the
-  fourth unreachable in practice; the fifth, only outside the reachable
-  states — and they are set out below. What is proved, against the Lean model
+  we found five points where they behaved differently; the patch closed two —
+  the slot tie and the slot of the checkpoints on anchoring — and the ones left
+  are set out below. What is proved, against the Lean model
   of the spec, is narrower: for `process_attestations`, that they accept the
   same and leave the corresponding state; for the whole transition, only that
   what the code accepts the spec accepts. It is under **The bridge against the
   Lean model of the spec**.
-- **That `ST-7` holds unconditionally.** On the states reachable from genesis
-  it holds from the first accepted block onwards, which is how the catalog
-  states it: in that first block the root changes at slot 0 on purpose. On an
-  arbitrary state it also needs the justified checkpoint to be in the history,
-  and without that it is false of your code. Everything else — the three
-  invariants, the bound on validators, `ST-4` and absence of panic — is proved
-  over every reachable state, with no exception.
+- **That `ST-7` holds unconditionally.** On the states reachable from genesis it
+  holds from the first accepted block onwards, which is how the catalog states
+  it: in that first block the root changes at slot 0 on purpose. On an arbitrary
+  state our statement also asks for the justified checkpoint to be in the
+  history. With the code from before the patch that was needed; with the strict
+  comparison it should no longer be, and we did not redo the proof to take it
+  out. Everything else — the three invariants, the bound on validators, `ST-4`
+  and absence of panic — is proved over every reachable state, with no
+  exception.
 - **That the Lean is faithful to your Rust.** There are two links. That our
-  rewritten functions do what the originals do is backed by the tests, which
-  run on this crate: yours cover three of the four, and the fourth,
-  `process_block_header`, has a test of ours. Reviewing against your code we
-  also found one point where they did not do the same, with a repeated pending
-  root, and fixed it. Both are under **A bug the rewrite introduced**. Apart
-  from that there is an executed comparison: a crate next to this one runs
-  these same sources and your crate on the same inputs, and demands the same
-  result and the same final state. It is under **The executed comparison
-  against your crate**. That the toolchain translates correctly is taken on
-  trust from the toolchain.
+  rewritten functions do what the originals do is backed by the tests, which run
+  on this crate: yours, including the ones the patch brings, and ours. Reviewing
+  against your code we also found one point where they did not do the same, with
+  a repeated pending root, and fixed it. Both are under **A bug the rewrite
+  introduced**. Apart from that there is an executed comparison: a crate next to
+  this one runs these same sources and your crate on the same inputs, and
+  demands the same result and the same final state. It is under **The executed
+  comparison against your crate**. That the toolchain translates correctly is
+  taken on trust from the toolchain.
 - **That it holds for the production code.** The theorems are about the
   definitions that come out of translating this crate. Between this crate and
   yours there are stand-ins. That they behave the same is backed by the tests
@@ -122,57 +128,50 @@ everything is claimed.
 
 ## Which version this is against
 
-`lambdaclass/ethlambda`, MIT. The file was copied on 28 Oct 2026 from
-`crates/blockchain/state_transition/src/lib.rs`, at `35c074b` *(feat: add
-Beacon Chain support, #661, 2026-10-20)* — the commit that last touched it, not
-whatever `main` happened to be.
+`lambdaclass/ethlambda`, MIT, at `db13562` *(fix(rpc): validate sync committee
+API requests, #1093)*, **with the patch you sent us in Dec 2026 applied on
+top**. The patch is not published as a commit, so there is no hash of yours to
+point at. What is pinned is the base commit and the patch byte by byte: it is
+untouched in
+[`../mini-stf-diferencial/parche/`](../mini-stf-diferencial/parche/), and
+`../mini-stf-diferencial/ethlambda-con-parche.sh` downloads the commit, checks
+the patch's SHA-256, applies it and checks the result.
 
-That file is not the only thing copied. `justified_slots_ops.rs` also comes
-from `state_transition/src/`, and the type definitions in `src/tipos.rs` come
-from `common/types/src/`. That is seven files, with the start of their SHA-256
-at `35c074b`:
+Seven files come from there. From `state_transition/src/`, `lib.rs` and
+`justified_slots_ops.rs`, the two the patch touches. From `common/types/src/`,
+the type definitions in `src/tipos.rs`. With the start of their SHA-256:
 
-| File | SHA-256 at `35c074b` | On `main` |
+| File | At `db13562` | With the patch |
 |---|---|---|
-| `state_transition/src/lib.rs` | `259d780d00000a31` | same |
-| `state_transition/src/justified_slots_ops.rs` | `90f45203810beb6c` | same |
+| `state_transition/src/lib.rs` | `259d780d00000a31` | `de38f5889af2129f` |
+| `state_transition/src/justified_slots_ops.rs` | `90f45203810beb6c` | `20d5b0428478c393` |
 | `common/types/src/state.rs` | `248a46a211fcf623` | same |
 | `common/types/src/checkpoint.rs` | `28071a1625d86c28` | same |
 | `common/types/src/attestation.rs` | `d9047c0d23f8aacf` | same |
 | `common/types/src/block.rs` | `8d47131e83fb540a` | same |
-| `common/types/src/primitives.rs` | `861360620193c080` | **changed** |
+| `common/types/src/primitives.rs` | `209c800350add960` | same |
 
-Checked on 27 Nov 2026 against `main` at `5ac5a48`. Six are byte-identical to
-`35c074b`. `primitives.rs` changed: the `HashTreeRoot` of `H256` went from
-derived to hand-written, with new tests. The definition of `H256`, which is
-what we copied, is the same, and the `HashTreeRoot` in this crate is a stand-in
-either way, so no figure below moves. We compared contents rather than tracking
-commits, since contents are what the numbers depend on. The same check, so you
-need not take our word:
+Until Dec 2026 this package was against `35c074b`. Between that commit and
+`db13562`, six of the seven files did not change. `primitives.rs` did, twice:
+the `HashTreeRoot` of `H256` went from derived to hand-written, and `H256` is
+written in hex without an intermediate `String`. The definition of `H256`,
+which is what we copy, is the same. So what changed from one delivery to the
+other is the patch.
 
-```bash
-for P in crates/blockchain/state_transition/src/{lib,justified_slots_ops}.rs \
-         crates/common/types/src/{state,checkpoint,attestation,block,primitives}.rs; do
-  for R in 35c074b main; do
-    curl -sS https://raw.githubusercontent.com/lambdaclass/ethlambda/$R/$P \
-      | sha256sum | cut -c1-16
-  done
-  echo "  $P"
-done
-```
+**What the patch changes in these two files.** The slot tie is decided with a
+strict `>`. The first block anchors both checkpoints with slot 0. The header
+checks everything before modifying the state. `set_justified` and
+`extend_to_slot` return an error where they used to abort. And the sums and the
+conversions to `usize` that could overflow or truncate are checked.
 
-If the two hashes of `lib.rs` or of `justified_slots_ops.rs` differ, every
-figure below is stale and the diff has to be redone. If one of the type files
-differs, check whether a definition that `src/tipos.rs` copies has changed.
-
-Since 10 Dec 2026 that check is a script, `chequear-copia.sh`. It downloads
-the seven files at `35c074b` and at `main`, compares them against the full
-hashes in `copia-esperada.txt`, and exits 0 only if each one is identical or
-has a change already reviewed and recorded there. Run on 10 Dec against
-`main` at `1ef0c62`: the same six are identical. `primitives.rs` changed again
-since 27 Nov — `H256` is written in hex without an intermediate `String`, with
-a new test — and the definition of `H256` is still the same. It is not part of
-`verificar.sh`: it depends on the network and on what happens on `main`.
+`chequear-copia.sh` downloads the seven files at `db13562` and at `main`,
+compares them against the full hashes in `copia-esperada.txt`, and exits 0 only
+if each one is identical or has a change already reviewed and recorded there.
+Run on 14 Dec 2026, `main` was that same `db13562`. It is not part of
+`verificar.sh`: it depends on the network and on what happens on `main`. If
+`lib.rs` or `justified_slots_ops.rs` change there, for instance because you
+publish the patch, compare what is published with the hashes in the third
+column. If they are the same, everything below holds without touching anything.
 
 Toolchain: `cargo-hax 0.4.2`, `charon nightly-2026.09.02`,
 `aeneas build-183e4f0`, and `elan` for Lean. We ran on x86-64 Linux; the
@@ -195,7 +194,7 @@ Rust but the nightly that Charon pins; Lean is pinned by `lean-toolchain`.
 
 The crate is at `tooling/hax-lean/mini-stf/` in
 [`EdVeralli/eth-crypto-study`](https://github.com/EdVeralli/eth-crypto-study).
-Compare `src/stf.rs` against your `lib.rs`:
+Compare `src/stf.rs` against your `lib.rs` with the patch applied:
 
 ```bash
 diff -u ethlambda/crates/blockchain/state_transition/src/lib.rs \
@@ -207,11 +206,12 @@ Four kinds of difference come out of it:
 1. the `use` block — our types come from this crate instead of yours;
 2. forty-one helper functions, new and ours, which the rewritten functions
    call, directly or through another helper;
-3. the four functions in the table under **What changed in your code**;
-4. twelve tests of ours, with three support functions, appended to your test
-   module, which lives in this file.
+3. the five functions in the table under **What changed in your code**;
+4. the test module, which lives in this file: your six from before the patch,
+   twelve of ours and nine of those the patch adds. The others the patch adds
+   are your versions of ours.
 
-Comments differ throughout, so to check the "eight of twelve unchanged" claim
+Comments differ throughout, so to check the "seven of twelve unchanged" claim
 specifically, strip comments and blank lines first:
 
 ```bash
@@ -266,19 +266,18 @@ What each step should give:
 
 | Step | Result |
 |---|---|
-| 4 | `test result: ok. 19 passed` |
-| 5 | `Build completed successfully (1772 jobs).`, then `chequeo de axiomas: ok (325 resultados, 16 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
-| 6 | `325` — one axiom block per result — and `0` |
+| 4 | `test result: ok. 30 passed` |
+| 5 | `Build completed successfully (1772 jobs).`, then `chequeo de axiomas: ok (329 resultados, 15 axiomas, ninguno fuera de lo esperado)` and `=== listo ===` (one job more the first time on a clean checkout) |
+| 6 | `329` — one axiom block per result — and `0` |
 
-There is no separate "run the proofs" step. The theorems are in
-the fourteen modules of `teoremas/ProofObligations/` and in
-`teoremas/ContraLeanSpec.lean`; step 5
-copies those files into the Lean project and `lake build` checks all of
-them. If the build ends green, Lean accepted the
-three hundred and twenty-five proofs. At the end it prints which axioms each one
-depends on, and the same step 5 compares that output against
-`axiomas-esperados.txt`: if an axiom shows up that was not there, or a result
-changes what it depends on, it fails. Step 6 counts the same thing by hand.
+There is no separate "run the proofs" step. The theorems are in the fourteen
+modules of `teoremas/ProofObligations/` and in `teoremas/ContraLeanSpec.lean`;
+step 5 copies those files into the Lean project and `lake build` checks all of
+them. If the build ends green, Lean accepted the three hundred and twenty-nine
+proofs. At the end it prints which axioms each one depends on, and the same step
+5 compares that output against `axiomas-esperados.txt`: if an axiom shows up
+that was not there, or a result changes what it depends on, it fails. Step 6
+counts the same thing by hand.
 
 To convince yourself the check is real, break a statement by hand. In
 `proofs/lean/MiniStf/Verification/ProofObligations/Checkpoints.lean`, inside
@@ -389,13 +388,13 @@ the twelve functions present as `def`s in
 and one for the bridge. The very first build on a clean checkout reports one
 more than every build after it.
 
-The tests — your six plus fourteen of ours:
+The tests — your six, the ten the patch brings and fourteen of ours:
 
 ```bash
 cargo test
 ```
 
-Twenty pass.
+Thirty pass.
 
 ### All together
 
@@ -470,11 +469,11 @@ docker run --rm --platform linux/amd64 \
   hax-lean bash /hax/mini-stf-diferencial/correr.sh
 ```
 
-It has to end in `test result: ok. 29 passed`. The first time it downloads the
-compiler you pin, your repo at `35c074b` and its dependencies, and builds them:
-about ten minutes and around 15 GB in those four volumes. Later runs take a
-minute and a half. What it compares is under **The executed comparison against
-your crate**.
+It has to end in `test result: ok. 39 passed`. The first time it downloads the
+compiler you pin, your repo at `db13562` and its dependencies, applies the
+patch, and builds it all: about ten minutes and around 15 GB in those four
+volumes. Later runs take a minute and a half. What it compares is under **The
+executed comparison against your crate**.
 
 The cost measurements run the same way, with `medir.sh` in place of
 `correr.sh`. They are under **What it costs you**.
@@ -485,39 +484,39 @@ Everything, with line counts as shipped.
 
 | File | Lines | Origin |
 |---|---|---|
-| `src/stf.rs` | 2616 | **yours** — `state_transition/src/lib.rs`: eight of twelve functions unchanged, four rewritten, forty-one helpers of ours, and your 437-line test module with eleven tests appended. |
-| `src/justified_slots_ops.rs` | 90 | **yours** — unchanged except the `use` lines. |
+| `src/stf.rs` | 2910 | **yours** — `state_transition/src/lib.rs`: seven of twelve functions unchanged, five rewritten, forty-one helpers of ours, and the test module: six of yours from before the patch, nine the patch brings and twelve of ours. |
+| `src/justified_slots_ops.rs` | 170 | **yours** — three of six functions unchanged, three rewritten, one helper of ours (`a_usize`) and the test the patch brings. |
 | `src/tipos.rs` | 529 | **your type definitions**, serialization derives removed, plus our stand-in `hash_tree_root`, which runs in the tests and is not translated to Lean, and `State::from_genesis`, copied unchanged. The five implementations of the stand-in carry a `#[cfg(not(hash_real))]`, which is where the comparison plugs in your hash. |
 | `src/ssz.rs` | 154 | ours — stand-ins for `SszList` and `SszBitlist`. |
 | `src/mapa.rs` | 362 | ours — an association list replacing one `HashMap`. |
 | `src/stubs.rs` | 49 | ours — no-op `tracing` and metrics. |
-| `src/lib.rs` | 51 | ours — module wiring. |
+| `src/lib.rs` | 54 | ours — module wiring. |
 | `Cargo.toml` | 15 | ours. |
 | `Cargo.lock` | 65 | ours, and versioned on purpose — it pins the dependency versions, the same concern as the `cargo-hax` pin in the Dockerfile. |
 | `regenerar.sh` | 95 | ours — extract, check Charon and Aeneas, restore, add the model of the spec, build, check the trust base. |
 | `verificar.sh` | 26 | ours — a single operation: the Rust tests and `regenerar.sh`. |
 | `herramientas-esperadas.txt` | 8 | ours — the SHA-256 of the Charon and Aeneas binaries. `regenerar.sh` stops if they are not those. |
-| `chequear-copia.sh` | 73 | ours — compares the seven copied files against ethlambda, at `35c074b` and at `main`. Needs the network; kept apart from `verificar.sh`. |
-| `copia-esperada.txt` | 21 | ours — the SHA-256 of those seven files, and of each later change already reviewed. |
+| `chequear-copia.sh` | 81 | ours — compares the seven copied files against ethlambda, at `db13562` and at `main`. Needs the network; kept apart from `verificar.sh`. |
+| `copia-esperada.txt` | 26 | ours — the SHA-256 of those seven files, and of each later change already reviewed. |
 | `oraculo.sh` | 26 | ours — runs `teoremas/Oraculo.lean` on a file of cases. Neither of the two above calls it. |
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations/` | 26329 | ours — the theorems, in fourteen modules by topic: `Base.lean` (102): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2536): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (2657): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1227): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1200): `MV`; `Terminacion.lean` (3383): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (925): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1457): `RZ`; `Exactas.lean` (5560): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3539): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1308): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
-| `teoremas/ProofObligations.lean` | 287 | ours — the index: imports the fourteen modules and holds the `#print axioms`. |
-| `teoremas/ContraLeanSpec.lean` | 3959 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `teoremas/ProofObligations/` | 27703 | ours — the theorems, in fourteen modules by topic: `Base.lean` (242): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2745): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (3058): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1297): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1208): `MV`; `Terminacion.lean` (3395): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (931): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1461): `RZ`; `Exactas.lean` (5888): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3609): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1434): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
+| `teoremas/ProofObligations.lean` | 291 | ours — the index: imports the fourteen modules and holds the `#print axioms`. |
+| `teoremas/ContraLeanSpec.lean` | 3950 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
 | `teoremas/Oraculo.lean` | 462 | ours — a program, not theorems: it runs the cases of the executed comparison through the Lean model of the spec and compares. It is not part of the build or of the axiom check. |
-| `axiomas.txt` | 4047 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
+| `axiomas.txt` | 3884 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 185 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
-| `axiomas-esperados.txt` | 374 | ours — what is expected: the sixteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
+| `axiomas-esperados.txt` | 382 | ours — what is expected: the fifteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 4037 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 4123 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
-| `../mini-stf-diferencial/` | 1750 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command, and the report of that comparison in `INFORME_MODELO_LEAN.md`. |
-| `../ejecutar-todo.sh` | 409 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
+| `../mini-stf-diferencial/` | 1766 | ours, and outside this crate — the executed comparison against your crate and the cost measurements: nine Rust files, with its own `README.md`. It is not translated to Lean. Separately, a 374-line Python program that runs the same cases through leanSpec, and in `raiz-repetida/` a minimal example of the difference with the Lean model, run with one command, and the report of that comparison in `INFORME_MODELO_LEAN.md`. |
+| `../ejecutar-todo.sh` | 411 | ours, and outside this crate — a single command, outside the container, that runs all of the above in order and builds the summary. It adds no checks. |
 | `../Dockerfile.paquete` | 36 | ours, and outside this crate — the `mini-stf-todo` image: the tools, this folder and Python. Running it runs `ejecutar-todo.sh` inside. `../armar-paquete.sh` (25 lines) builds it. |
 | `../QUE-SE-EJECUTA.md` | — | ours, and outside this crate — the map of what `ejecutar-todo.sh` runs: for each step, which script launches it, which code it runs and where it is. In Spanish. |
 
@@ -526,7 +525,8 @@ The two files marked **required** are not optional extras; see **Run it**.
 ## What changed in your code
 
 Counted on the twelve functions with comments and blank lines removed;
-*removed* and *added* come from a per-function unified diff against `35c074b`.
+*removed* and *added* come from a per-function unified diff against `db13562`
+with the patch.
 
 | Function | Yours | Ours | Removed | Added |
 |---|---|---|---|---|
@@ -534,17 +534,36 @@ Counted on the twelve functions with comments and blank lines removed;
 | `process_slots` | 16 | 16 | — | — |
 | `process_block` | 6 | 6 | — | — |
 | `is_valid_vote` | 28 | 28 | — | — |
-| `attestation_data_matches_chain` | 23 | 23 | — | — |
 | `slot_is_justifiable_after` | 11 | 11 | — | — |
 | `is_proposer` | 3 | 3 | — | — |
 | `current_proposer` | 3 | 3 | — | — |
-| `process_block_header` | 68 | 70 | 1 | 3 |
-| `try_finalize` | 43 | 47 | 15 | 19 |
+| `attestation_data_matches_chain` | 27 | 29 | 5 | 7 |
+| `process_block_header` | 85 | 109 | 13 | 37 |
+| `try_finalize` | 48 | 55 | 17 | 24 |
 | `serialize_justifications` | 28 | 21 | 16 | 9 |
-| `process_attestations` | 110 | 96 | 79 | 65 |
-| **total** | **352** | **337** | **111** | **96** |
+| `process_attestations` | 114 | 103 | 83 | 72 |
+| **total** | **382** | **397** | **134** | **149** |
 
-Plus forty-one helper functions of ours, 492 lines in all.
+Plus forty-one helper functions of ours, 496 lines in all.
+
+In `justified_slots_ops.rs`, which until the patch was an unchanged copy, three
+functions of six are now rewritten:
+
+| Function | Yours | Ours | Removed | Added |
+|---|---|---|---|---|
+| `relative_index` | 3 | 3 | — | — |
+| `out_of_range` | 7 | 7 | — | — |
+| `shift_window` | 17 | 17 | — | — |
+| `is_slot_justified` | 13 | 16 | 4 | 7 |
+| `set_justified` | 14 | 17 | 5 | 8 |
+| `extend_to_slot` | 25 | 30 | 6 | 11 |
+
+What is new comes from two constructions the patch uses and that do not
+translate: `usize::try_from`, and the closures of `map_err`, `and_then` and
+`ok_or_else`. The first is now `a_usize`, a seven-line helper that compares
+against `usize::MAX` before the `as`; the others are written-out `match`es.
+That is why the header and `attestation_data_matches_chain` differ more than
+before: it is the same check in more lines.
 
 Outside the STF there is one more function of yours: `State::from_genesis`,
 from `crates/common/types/src/state.rs`, copied unchanged. It is the state the
@@ -583,13 +602,18 @@ an association list (`src/mapa.rs`). `root_to_slot` is still a `HashMap`: it is
 built with up to `HISTORICAL_ROOTS_LIMIT` entries and only ever queried with
 `get`, never iterated.
 
-**`std::iter::repeat_n` and `Vec::extend` have no model**, which accounts for
-the small change in `process_block_header`.
+**`std::iter::repeat_n` and `Vec::extend` have no model**: in
+`process_block_header` there is a loop with `push` instead.
+
+**Neither does `usize::try_from` on a `u64`**, nor the closures its errors are
+chained with. It is what the patch uses so as not to truncate, and what forced
+us to rewrite three functions of the window and two of the transition.
 
 ### A bug the rewrite introduced, and how we found it
 
-Your six tests pass before and after every change above. That is the evidence we
-have, and it is weaker than it looks.
+What follows is from before the patch, when your module had six tests. Your six
+tests passed before and after every rewrite. That was the evidence we had, and
+it is weaker than it looks.
 
 `process_attestations` has three error exits inside its loop: the `?` on
 `is_valid_vote`, `EmptyAggregationBits`, and `AggregationBitsOutOfBounds`.
@@ -616,9 +640,9 @@ The third test of ours is of a different kind: it does not cover our rewrite
 but a behaviour of your code. It is under **Checkpoint replacement**, further
 down.
 
-**The fourth rewritten function had no test, and now has one.** Your six
-tests call `process_attestations` or `attestation_data_matches_chain`. That
-covers three of the four rewritten functions, because `try_finalize` and
+**`process_block_header` had no test, and now it does.** Your six tests call
+`process_attestations` or `attestation_data_matches_chain`. That covered three
+of the four functions rewritten until then, because `try_finalize` and
 `serialize_justifications` are only called from `process_attestations`. The
 fourth is `process_block_header`, where a loop with `push` replaces
 `extend(repeat_n(...))`, and none of them calls it. We added
@@ -630,6 +654,10 @@ slot.
 We checked it against the defect in two ways: with the loop doing one turn
 fewer, and with the loop appending another root instead of the zero. In both
 cases that test fails and the rest pass.
+
+The patch adds four more tests on the header, which also run here: the
+anchoring at slot 0, the gap that does not fit and leaves the state untouched,
+the one that overflows, and the exact limit of the history.
 
 Two limits. The expected value comes from reading what your
 `extend(repeat_n(...))` does, not from running it: the original cannot be
@@ -688,7 +716,7 @@ versions on the same input is what the next section does.
 
 Everything above exercises this copy. `../mini-stf-diferencial/` does what was
 missing: it runs these same sources next to `ethlambda-state-transition`,
-fetched by Cargo at `35c074b`, and compares.
+at `db13562` with the patch applied, and compares.
 
 **The hash was the obstacle, and five lines settle it.** With the stand-in
 hash the two versions compute different roots and there is nothing to compare.
@@ -701,7 +729,7 @@ so the translation does not notice: `Funs.lean` and `Types.lean` come out
 byte-identical to before.
 
 With the same hash, the whole `state_transition` is compared, which is public
-in both crates and goes through the four rewritten functions. Equality is
+in both crates and goes through the five rewritten functions. Equality is
 demanded: the same result — accept, reject with the same error and the same
 fields, or panic — and the same final state, field by field, on rejection
 too.
@@ -716,10 +744,10 @@ too.
 | `la_poda_en_el_borde` | finality advances with one pending root on the finalized slot and another on the next one | 1 transition |
 | `la_poda_con_raices_repetidas_en_el_historial` | the same finalization over a history that repeats two roots: one both times at or before the finalized slot, the other once before and once after | 1 transition |
 | `funciones_publicas_sin_cambios` | `slot_is_justifiable_after`, `is_proposer` and `attestation_data_matches_chain`, called directly | 450,000 calls |
-| `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences | 80,000 operations |
+| `ventana_de_slots_justificados` | the four operations of `justified_slots_ops`, in random sequences; 14,414 of the requests do not fit in the window and have to give the same error | 80,000 operations |
 
 That is 16,009 transitions: 9,579 accepted and 6,430 rejected. **None showed a
-difference.** The same holds for the direct calls. The twenty tests of this
+difference.** The same holds for the direct calls. The thirty tests of this
 crate also pass with the real hash.
 
 Separately there are the cost measurements. They build by hand states of up to
@@ -741,11 +769,13 @@ Three things about how far it reaches:
 
 **It confirms by another route what `ST-7` says.** In the 11,784 transitions
 over reachable states the justified checkpoint never changed root without
-changing slot. In the malformed states it did so 87 times, in both versions.
+changing slot. Nor in the malformed states: before the patch it happened 87
+times, in both versions, and now the test demands that it never does.
 
-**Controls.** We seeded fourteen differences into these sources, one at a
-time, and ran the comparison: it detects all fourteen. Four are not detected by
-any of this crate's twenty tests: the supermajority with a strict `>`, never
+**Controls.** They are from before the patch and were not repeated. We seeded
+fourteen differences into these sources, one at a time, and ran the comparison:
+it detected all fourteen. Four were not detected by any of the tests this crate
+had then: the supermajority with a strict `>`, never
 seeing a justifiable slot between source and target, reporting the last
 out-of-range bit instead of the first, and also pruning the slot right after
 the finalized one. And three only show up over malformed states: the slot tie
@@ -767,13 +797,14 @@ under **Honest limits**.
 **The same cases, through the spec.** Since 10 Dec the cases of this
 comparison are also run through the Python spec (leanSpec at `cce7955`) and
 through the Lean model in `formal-leanSpec`, the one the bridge uses. There
-are 26,144 cases. Against the Python, ethlambda accepts 16,089 blocks with the
-same final state root and rejects 9,967 for the same reason; they differ in
-87, all on states with an invariant broken on purpose, because of the slot tie
-already described in this document. Against the Python, the Lean model leaves
-the same state in 16,048 accepted blocks and a different one in 41.
+are 26,144 cases. Against the Python, ethlambda with the patch accepts 16,176
+blocks with the same final state root and rejects the other 9,968: 9,967 for
+the same reason, and one, the history that does not fit, where the Python stops
+with an exception of its list type. **No difference is left.** Before the patch
+there were 87, all because of the slot tie. Against the Python, the Lean model
+leaves the same state in 16,132 accepted blocks and a different one in 44.
 
-Those 41 are a finding about the model, not about your code: with a pending
+Those 44 are a finding about the model, not about your code: with a pending
 root repeated in the input state, the Python keeps it once and the model
 twice. ethlambda does what the Python does. It does not happen in a reachable
 state and does not touch what is proved, which already asks for pending roots
@@ -783,7 +814,7 @@ the detail of each difference are in the comparison's `README.md`.
 ## What you get
 
 Between them, `teoremas/ProofObligations/` and
-`teoremas/ContraLeanSpec.lean` hold three hundred and twenty-five named results:
+`teoremas/ContraLeanSpec.lean` hold three hundred and twenty-nine named results:
 
 | Result | What it is |
 |---|---|
@@ -795,9 +826,9 @@ Between them, `teoremas/ProofObligations/` and
 | `ST3.process_attestations_no_retrocede` | the same, over the whole function |
 | `ST3F.process_attestations_fin_no_retrocede` | finality does not roll back either, over the whole of `process_attestations` |
 | `ST3.process_slots_no_toca_checkpoints` | `process_slots` leaves both checkpoints alone |
-| `ST3H.process_block_header_no_mueve_slots` | `process_block_header` keeps both checkpoint slots, genesis anchoring included |
+| `ST3H.process_block_header_no_mueve_slots` | `process_block_header` keeps both checkpoint slots; on the first block, if they were already at 0 |
 | `ST3T.process_block_no_retrocede` | neither slot rolls back across `process_block` |
-| `ST3.state_transition_no_retrocede` | **neither slot rolls back across `state_transition`** — the whole one-block transition |
+| `ST3.state_transition_no_retrocede` | **neither slot rolls back across `state_transition`** — the whole one-block transition —, if with the latest header at slot 0 the checkpoints are too |
 | `ST7.h256_eq_true` | the translated equality on `H256` is equality |
 | `ST7.process_attestations_adelante` | no checkpoint changes root without moving to a higher slot, over the whole of `process_attestations` |
 | `ST7.process_block_header_no_toca_checkpoints` | outside genesis anchoring, `process_block_header` leaves both checkpoints whole and only appends to the history |
@@ -815,7 +846,9 @@ Between them, `teoremas/ProofObligations/` and
 | `JS.finalizar_conserva_justificados` | **when finality advances and the window shifts, every slot above the new boundary is reported as before** |
 | `NP.is_slot_justified_total` | `is_slot_justified` never panics |
 | `NP.set_justified_total` | if `is_slot_justified` answers `Ok`, `set_justified` returns |
-| `NP.set_justified_panico` | if it answers `Err`, `set_justified` panics |
+| `NP.set_justified_rechaza` | if it answers `Err`, `set_justified` returns an error and does not touch the list |
+| `NP.set_justified_devuelve` | `set_justified` never panics |
+| `VC.extend_to_slot_error` | if `extend_to_slot` gives an error, the list is left as it was |
 | `NP.set_justified_tras_voto_valido` | after a valid vote, `set_justified` on its target returns |
 | `NP.extend_to_slot_devuelve` | `extend_to_slot` returns, if the requested slot is no more than 262144 from the finalized one |
 | `NP.shift_window_devuelve` | `shift_window` returns, if the list is no longer than 262144 bits |
@@ -923,9 +956,9 @@ Between them, `teoremas/ProofObligations/` and
 | `MVX.poner_si_falta_exacta` | **what `poner_si_falta` does**: if the root was there, nothing, and it returns where; if not, it appends it with its vote list |
 | `MVX.sin_exacta` | **what `sin` does**: the roots other than the removed one stay, in order and with their votes, and the removed one does not |
 | `HDR.process_block_header_exacta` | **what `process_block_header` does**, branch by branch: which error it rejects with and which state it leaves in each case |
-| `HDR.process_block_header_acepta_iff` | **`process_block_header` accepts exactly the blocks that meet six conditions**, in both directions |
+| `HDR.process_block_header_acepta_iff` | **`process_block_header` accepts exactly the blocks that meet seven conditions**, in both directions |
 | `HDR.process_block_header_deja` | when it accepts, what it leaves: the new header, the checkpoints anchored if the parent was the genesis header, the history with the parent root and the zeros, and the window extended |
-| `HDR.process_block_header_rechaza` | when it rejects, the state is left as it was, unless the slot gap does not fit in the history: there the checkpoints are already anchored |
+| `HDR.process_block_header_rechaza` | when it rejects, the state is left as it was |
 | `CMP.vuelta_fin` | when no attestations remain, the loop returns what it had |
 | `CMP.vuelta_ya_fallo` | with an error already recorded, the iteration does nothing |
 | `CMP.vuelta_voto_descartado` | if the vote does not count, the iteration touches nothing |
@@ -1215,7 +1248,8 @@ The two halves above are each about the component where a field moves. Three
 more lemmas carry them up to the function you call per block:
 
 - `process_slots` leaves both checkpoints untouched;
-- `process_block_header` keeps both checkpoint **slots**;
+- `process_block_header` keeps both checkpoint **slots**, if on the first block
+  they were already at 0;
 - finality, proved above for `try_finalize` alone, carried through the
   attestation loop and the rest of `process_attestations`.
 
@@ -1223,7 +1257,8 @@ Composed through `process_block`, they give:
 
 ```lean
 theorem ST3.state_transition_no_retrocede
-    (state state' : tipos.State) (block : tipos.Block) (res : ...) :
+    (state state' : tipos.State) (block : tipos.Block) (res : ...)
+    (hgen : ST3T.EnGenesisEnCero state) :
     stf.state_transition state block = ok (res, state') →
     state.latest_justified.slot ≤ state'.latest_justified.slot ∧
     state.latest_finalized.slot ≤ state'.latest_finalized.slot
@@ -1232,22 +1267,32 @@ theorem ST3.state_transition_no_retrocede
 The same conditional applies: `ok` is `RustM`'s, so rejected blocks are covered
 and panics are not.
 
-The header lemma is the one with a trap in it. On the first block after genesis
-your code anchors the checkpoints:
+**The hypothesis `hgen` is new, and the patch brought it.** On the first block
+after genesis your code anchors both checkpoints:
 
 ```rust
-state.latest_justified.root = parent_root;
-state.latest_finalized.root = parent_root;
+if is_genesis_parent {
+    state.latest_justified = Checkpoint { slot: 0, root: parent_root };
+    state.latest_finalized = Checkpoint { slot: 0, root: parent_root };
+}
 ```
 
-It writes the **root** and leaves the slot alone, so the statement about slots
-holds for every state, with no well-formedness hypothesis. What does not hold is
-equality of the whole checkpoint, and Lean says so: as a control we stated that
-false version and ran the same proof script, and it stops with exactly the
-anchoring branch open — `{ root := r, slot := state.latest_justified.slot } =
-state.latest_justified`.
+It used to write only the root and leave the slot, and the statement held for
+every state. Now it also sets the slot to 0, like the spec. If a state has its
+latest header at slot 0 and a checkpoint further ahead, the first block rolls
+it back, and the bare statement is false. `hgen` leaves those states out:
 
-### Checkpoint replacement, and where your code departs from the spec
+```lean
+def EnGenesisEnCero (state : tipos.State) : Prop :=
+  state.latest_block_header.slot = 0#u64 →
+    state.latest_justified.slot = 0#u64 ∧ state.latest_finalized.slot = 0#u64
+```
+
+It is not a defect of the patch: it is the same condition the catalog calls
+`AnchorWF` and asks for in its own theorem, for this same reason. It holds in
+every state reachable from genesis (`MOD.alcanzable_ancla`).
+
+### Checkpoint replacement
 
 `ST-3` bounds only the slots. It still admits a transition that swaps a
 checkpoint's **root** without moving its slot. The catalog closes that with
@@ -1263,36 +1308,25 @@ if target.slot > latest_justified.slot:
     latest_justified = target
 ```
 
-Your code does not:
+With the patch, your code does the same:
 
 ```rust
-state.latest_justified =
-    std::cmp::max_by_key(state.latest_justified, target, |c| c.slot);
+if target.slot > state.latest_justified.slot {
+    state.latest_justified = target;
+}
 ```
 
-`max_by_key` returns the **second** argument when the keys tie. Given a target
-at the same slot as the justified checkpoint, the spec keeps the one it had and
-you keep the target. Our rewrite preserves that behaviour: `if target.slot >=
-state.latest_justified.slot`.
+**Before the patch it did not, and there `ST-7` was false.** It used
+`max_by_key`, which returns the **second** argument when the keys tie: given a
+target at the same slot as the justified checkpoint it kept the target, and the
+root changed without the slot moving. A test of ours showed it, on a state that
+is not reached from genesis but that a malformed checkpoint-sync anchor can
+carry. That test now checks the opposite and is called
+`a_same_slot_tie_keeps_the_current_justified_root`. The patch brings yours,
+`same_slot_supermajority_preserves_the_current_justified_checkpoint`, which
+also runs here.
 
-**As stated, `ST-7` is false of your code.** The test
-`same_slot_root_swap_needs_a_justified_root_off_the_chain` shows it. It starts
-from a state with `latest_justified = (4, X)` where
-`historical_block_hashes[4]` is a different root and slot 4 is not marked in
-`justified_slots`; a supermajority votes for the target
-`(4, historical_block_hashes[4])`; after `process_attestations` the justified
-checkpoint is still at slot 4 and has a different root. On that same state the
-spec does not replace it: `4 > 4` is false. That last part we read off the
-leanSpec source, we did not run it; the catalog has it proved of its model.
-
-That state is not reachable by applying blocks from genesis: it is proved
-further down, under **`ST-7` from genesis**. But you already
-treat a state with broken cross-field invariants as a possible input: the
-comment on `process_attestations_rejects_justification_votes_length_mismatch`
-says a malformed checkpoint-sync anchor can carry one, because SSZ decoding
-does not check them.
-
-What does hold, and is proved:
+The statement that is proved:
 
 ```lean
 theorem ST7.state_transition_adelante
@@ -1314,19 +1348,16 @@ where the root changes on purpose. `hhist` is ours: `EnElHistorial hist c` says
 history holds at that slot. The third part of the conclusion says `hhist` is
 preserved.
 
-The reason it holds is not the spec's reason. `is_valid_vote` only lets a vote
-through if `attestation_data_matches_chain` accepts it, and that requires
-`historical_block_hashes[target.slot] == target.root`. A target that ties on
-slot with the justified checkpoint therefore has the same root as it, and is
-the same checkpoint: the assignment happens and changes nothing. The spec is
-safe because of the comparison; your code, because of the check against the
-history. With the spec's `>`, `hhist` would not be needed.
+**`hhist` is now superfluous, and we did not take it out.** With `max_by_key` it
+was needed: what saved the code on a tie was that `is_valid_vote` only lets
+through a target that matches the history, and then the target and the
+justified checkpoint were the same one. With `>` a tie assigns nothing, and the
+statement should go through without that hypothesis, as in the catalog. The
+theorem above holds as written; it asks for more than it needs. Redoing it
+without `hhist` is not done.
 
 The finality half does not need `hhist`: `try_finalize` assigns only if
 `source.slot > latest_finalized.slot`.
-
-As a negative control we ran the same loop script without `hhist`. One goal is
-left open, and it is the `target.slot ≥ latest_justified.slot` branch.
 
 Three things this needed that are useful beyond this theorem:
 
@@ -1459,49 +1490,56 @@ as everywhere else.
 about Rust. The translated loop leaves three goals — bit set, bit clear, end of
 range — and each one is a step lemma.
 
-**The composite asks that the distance fit in a `usize`.** `relative_index`
-does `idx as usize`, and the toolchain's model does not fix the width of
-`usize`. On 64 bits `hfit` always holds. On 32 bits that cast truncates, and two
-slots 2³² apart would share a bit. Not a live bug, but a precondition the code
-does not state.
+**The composite asks that the distance fit in a `usize`.** The hypothesis
+`hfit` comes from before the patch, when `relative_index` did `idx as usize`:
+on 32 bits that cast truncated, and two slots 2³² apart shared a bit. With the
+patch the index is a `u64` and the conversion is checked: if it does not fit,
+it is an error. On 64 bits `hfit` always holds.
 
-The three `.expect()` and the `.unwrap()` in this module (`"index out of
-bounds"`, `"capacity limit exceeded"`, `"index within capacity"`) are the
-subject of the next section.
+This module had three `.expect()` and one `.unwrap()`. The patch turned into
+errors the ones that depended on the input. It is the subject of the next
+section.
 
 ### The window does not panic
 
 Everything above says "if the function returns, then…". This is the other
 thing: that it **returns**. It is done for the four functions of
-`justified_slots_ops`, which have three `.expect()`, one `.unwrap()` and two
-additions that could overflow.
+`justified_slots_ops`.
 
-| Function | When it returns |
+| Function | What is proved |
 |---|---|
-| `is_slot_justified` | always |
-| `set_justified` | exactly when `is_slot_justified` answers `Ok` for that slot |
-| `extend_to_slot` | if the requested slot is at most 262144 above the finalized one |
-| `shift_window` | if the list is no longer than 262144 bits |
+| `is_slot_justified` | always returns |
+| `set_justified` | always returns; `Ok` exactly when `is_slot_justified` answers `Ok` for that slot |
+| `extend_to_slot` | with a 64-bit `usize` always returns; it gives an error exactly when the window does not fit |
+| `shift_window` | returns if the list is no longer than 262144 bits |
 
-The `set_justified` one is two lemmas, and together they say when its
-`expect("index out of bounds")` fires:
+**This changed with the patch.** `set_justified` used to abort if the slot was
+outside the window, and there was a theorem proving that panic happened. Now
+the same case gives an error:
 
 ```lean
 theorem NP.set_justified_total ... :
     is_slot_justified slots f t = ok (Ok b) →
-    ∃ slots', set_justified slots f t = ok slots'
+    ∃ slots', set_justified slots f t = ok (Ok (), slots')
 
-theorem NP.set_justified_panico ... :
+theorem NP.set_justified_rechaza ... :
     is_slot_justified slots f t = ok (Err e) →
-    set_justified slots f t = fail Error.panic
+    ∃ e' slots', set_justified slots f t = ok (Err e', slots') ∧
+      slots'.bits.val = slots.bits.val
 ```
 
-The second is not a working hypothesis: it proves the panic happens. If the
-slot is outside the window, `set_justified` aborts.
+`NP.set_justified_devuelve` says it with no hypothesis: for every list and
+every pair of slots, it returns.
 
-**At the call site that panic cannot fire.** The `process_attestations` loop
-calls `set_justified` on a vote's target only after `is_valid_vote` accepted
-it, with the same state between the two calls.
+The same goes for `extend_to_slot`. "Does not fit" means that the requested
+slot is above the finalized one, that it would take more bits than the list
+has, and more than 262144. In that case it gives `JustifiedSlotOutOfRange` and
+does not touch the list (`TRA.extiende_no_cabe`); in any other, it returns `Ok`
+(`TRA.extiende_cabe`).
+
+**At the call site the error of `set_justified` does not appear.** The
+`process_attestations` loop calls it on a vote's target only after
+`is_valid_vote` accepted it, with the same state between the two calls.
 `NP.set_justified_tras_voto_valido` proves that is enough: `is_valid_vote`
 returns `Ok(true)` only if `is_slot_justified` answered `Ok(false)` for the
 target, that is, the target is inside the window.
@@ -1621,11 +1659,10 @@ As a negative control we ran the loop without that fact about the source. The
 cases where nothing is finalized still close; exactly the two where something
 is stay open.
 
-**This whole result assumes a 64-bit `usize`.** It is the same `as usize` as in
-the previous sections, which here appears three times: the source's index, the
-`delta` passed to `shift_window`, and the index of the last slot in the header.
-On 32 bits those casts truncate and the arithmetic does not close. We did not
-analyse what happens in that case beyond that.
+**This whole result assumes a 64-bit `usize`.** With the patch the conversions
+are checked and no longer truncate, but on 32 bits those that do not fit give
+an error or a capped value, and the arithmetic above is not done for those
+cases.
 
 That the window does not exceed 262144 bits is the subject of the next section.
 
@@ -1749,8 +1786,8 @@ Where a panic could have been and why there is none:
   above has already ruled out `state.slot >= target_slot`.
 - In `process_block_header`, `block.slot - parent_header.slot - 1`. The
   `ParentSlotIsNewer` check guarantees the difference is at least one.
-- `current_len + 1 + num_empty_slots`. With one hash per slot in the history
-  that sum is exactly `block.slot`, which fits in a `u64`.
+- `current_len + 1 + num_empty_slots`. With the patch these are checked sums:
+  if they overflow, the result is `SlotGapTooLarge`.
 - The `push` calls and the loop that fills in the empty slots. The loop
   terminates — now with a termination measure — and leaves exactly `new_total`
   entries.
@@ -1758,36 +1795,19 @@ Where a panic could have been and why there is none:
   right: at that point the vector has `new_total` entries, which already passed
   the check against `HISTORICAL_ROOTS_LIMIT`, and `try_from` gives `Ok`.
 - `block.slot - 1`. The block's slot is greater than the previous header's.
-- `extend_to_slot`. It receives a window that fits the capacity, because
-  `block.slot` does not exceed 262144.
+- `extend_to_slot`. If the window does not fit it returns an error, and the
+  header rejects the block.
 
-**A precondition the code takes for granted.** `new_total` is computed before
-it is compared against the limit:
-
-```rust
-let num_empty_slots = (block.slot - parent_header.slot - 1) as usize;
-let current_len = state.historical_block_hashes.len();
-let new_total = current_len + 1 + num_empty_slots; // +1 for parent_root push
-if new_total > HISTORICAL_ROOTS_LIMIT {
-```
-
-If the history had more entries than the previous header's slot, that sum
-could exceed `usize::MAX` for a very large `block.slot`, before the check gets
-to reject it. The "one hash per slot" hypothesis is what prevents it. It is
-not a new hypothesis: it is the first half of the invariant in **The window
-stays within capacity**, which the transition preserves. We know of no
-reachable state that violates it, and we are not presenting it as a bug. It is
-the condition under which the result holds, and it is written down.
-
-As a negative control we removed that hypothesis. The proof stops closing, and
-what stays open is exactly that: the two sums, in both branches, and the
-window's capacity in the branch that is not the genesis one.
-
-In the Lean model an overflow is a panic. What a binary compiled without
-overflow checks does is not modeled by this package.
+**A precondition the code took for granted, and no longer does.** Before the
+patch `new_total` was added without checking before being compared against the
+limit, and with a history longer than the previous header's slot it could
+overflow. We noted it here and the patch closed it with `checked_add`. The "one
+hash per slot" hypothesis, which was what prevented it, is still written in the
+statement: the proof was redone without looking for which of its hypotheses had
+stopped being needed.
 
 `NP3.process_slots_devuelve` depends only on Lean's three axioms.
-`NP3.process_block_header_devuelve` depends on seven: those three, three
+`NP3.process_block_header_devuelve` depends on six: those three, two
 native ones, and the `fmt` signature of the error that the `expect` formats.
 
 ### `serialize_justifications` does not panic
@@ -1879,8 +1899,8 @@ As a negative control we took away from the loop the fact that the new list is
   comes from an invariant**.
 
 `MV.construir_mapa_acotado` depends only on Lean's three axioms.
-`MV.loop_conserva_acotado` depends on eleven and
-`MV.serialize_tras_attestations_devuelve` on fourteen; the breakdown is in the
+`MV.loop_conserva_acotado` depends on ten and
+`MV.serialize_tras_attestations_devuelve` on thirteen; the breakdown is in the
 table under **The trust base**.
 
 ### `try_finalize` does not panic
@@ -1891,15 +1911,15 @@ from the vote map the roots left behind.
 
 | Hypothesis | What for |
 |---|---|
-| the `source` is before the `target` | so that `source.slot + 1` does not overflow |
+| the `source` is before the `target` | before the patch, so that `source.slot + 1` does not overflow |
 | the window does not exceed 262144 bits | so that `shift_window` does not abort |
 
-**`source.slot + 1` stops being an unstated precondition.** It has been under
-**Honest limits** from the start: with `source.slot = u64::MAX` the increment
-overflows. It is now written as a hypothesis, and a natural one: that the
-source is before the target. In the one place where `try_finalize` is called
-that is already guaranteed, because `is_valid_vote` checks it, and that check
-is proved further up.
+**`source.slot + 1` can no longer overflow.** It had been under **Honest
+limits** from the start: with `source.slot = u64::MAX` the increment panicked.
+The patch turned it into `checked_add`, and in that case it does not finalize.
+The hypothesis that the source is before the target stayed in the statement. In
+the one place where `try_finalize` is called it is already guaranteed, because
+`is_valid_vote` checks it.
 
 **The window's capacity comes from the invariants.**
 `NP5.try_finalize_devuelve_inv` is the same result, asking for the two
@@ -1920,9 +1940,8 @@ What had to be proved anew:
 - Stepping a `u64` range. The hax library ships that lemma for `usize` and for
   `i32`, not for `u64`, and slots are iterated here.
 
-Negative controls, two. Without "the source is before the target", exactly the
-`source.slot + 1` overflow stays open. Without the capacity, the precondition
-of `shift_window` stays open.
+Negative control: without the capacity, the precondition of `shift_window`
+stays open.
 
 The two results on `try_finalize` depend on ten axioms: Lean's three, three
 native ones and four declarations. `NP5.filtrado_devuelve` depends only
@@ -1995,12 +2014,12 @@ vote list is longer than `validator_count`; the map grows by at most one entry
 per iteration; and the processed-attestations counter does not exceed the
 number traversed.
 
-**The delicate point is `set_justified`.** It aborts if the target falls
-outside the window. That does not happen, because it is only called after an
-`is_valid_vote` that returned `true` on the same state, and that check has
-already read that slot. This is a result from **The window does not panic**,
-put to use. The same vote gives that the source is before
-the target, which is what `try_finalize` asks for.
+**The delicate point is `set_justified`.** It gives an error if the target falls
+outside the window (before the patch, it aborted). That does not happen, because
+it is only called after an `is_valid_vote` that returned `true` on the same
+state, and that check has already read that slot. This is a result from **The
+window does not panic**, put to use. The same vote gives that the source is
+before the target, which is what `try_finalize` asks for.
 
 **The bound on roots is stronger than needed, and we say so.** "The state's
 roots plus the block's attestations" is a sufficient condition on what goes
@@ -2021,7 +2040,7 @@ the room in the map and the roots limit stay open. Without what
 `is_valid_vote` says, `set_justified` and the order between source and target
 stay open.
 
-Both results depend on fourteen axioms: Lean's three, seven native ones and
+Both results depend on thirteen axioms: Lean's three, six native ones and
 four declarations.
 
 **Where it is used.** In the next section, which closes the transition.
@@ -2067,7 +2086,7 @@ precondition stays open. If the header does not say it leaves the registry as
 it was, the two hypotheses of `process_attestations` about validators and
 roots stay open.
 
-Both results depend on sixteen axioms, exactly the same ones as the
+Both results depend on fifteen axioms, exactly the same ones as the
 definition of `state_transition` with no theorem in between.
 
 ### The hypotheses on the state are preserved
@@ -2101,7 +2120,7 @@ These are "if it returns" results. As a negative control we took away from the
 attestation loop what it knows about `try_finalize`: exactly the goals about
 the validators stay open.
 
-Both depend on the same sixteen axioms.
+Both depend on the same fifteen axioms.
 
 ### Genesis and the reachable states
 
@@ -2155,7 +2174,7 @@ As a negative control we took the bound on validators away from
 
 The three results on genesis depend on four axioms: Lean's three and the `fmt`
 signature of the `unwrap`'s error. The three on reachable states depend on the
-sixteen of `state_transition`.
+fifteen of `state_transition`.
 
 ### `ST-7` from genesis
 
@@ -2208,21 +2227,14 @@ step, and the catalog states it outside genesis for that very reason. From when
 (`G7.aceptar_saca_del_genesis`) and from then on always
 (`ST2.state_transition_conserva_no_genesis`).
 
-**What this says about the test.** The state in
-`same_slot_root_swap_needs_a_justified_root_off_the_chain` — justified at
-`(4, X)` with a different root in `historical_block_hashes[4]` — is not
-reachable by applying blocks from `from_genesis`. We used to believe that; now
-it is proved. The difference from the spec on a slot tie is still in the code,
-but only a state that did not come from genesis can show it, such as a
-malformed checkpoint-sync anchor.
+**What changed with the patch.** The reachable states were the only ones where
+`ST-7` held of your code, and this section was the one that proved it. Now the
+tie is settled in the comparison itself. What is proved here still stands.
 
-**A rejection that modifies the state.** `process_block_header` does the
-anchoring before the `SlotGapTooLarge` check. If the first block is rejected
-with that error, the state is left with both checkpoint roots already changed
-and the genesis header still in place. It does not break the invariant: the
-initial case speaks of the justified checkpoint's slot, not its root. We
-mention it because it is the only header rejection that does not leave the
-state as it was, and we had to look at it for the proof to close.
+And the anchoring is done after all the checks. The first block could be
+rejected with `SlotGapTooLarge` with the checkpoint roots already changed; it
+was the only header rejection that did not leave the state as it was. There is
+none left.
 
 As negative controls we changed the anchoring statement in two ways: comparing
 against the root the justified checkpoint had *before*, and dropping the
@@ -2232,8 +2244,8 @@ the "if it accepts" condition, `aceptar_saca_del_genesis` stays open in the
 branches that reject.
 
 The four results over the transition ask for a 64-bit `usize`, because of the
-history invariant, and depend on the sixteen axioms of `state_transition`.
-`G7.aceptar_saca_del_genesis` depends on seven: Lean's three, three native ones
+history invariant, and depend on the fifteen axioms of `state_transition`.
+`G7.aceptar_saca_del_genesis` depends on six: Lean's three, two native ones
 and the `fmt` signature.
 
 ### The sort of the roots sorts
@@ -2368,7 +2380,7 @@ search not finding the key means it is not there, `poner_si_falta` is left with
 one goal open: that the key was not there.
 
 The first two results depend only on Lean's three axioms. The one on
-`process_attestations`, on fourteen. The other five, on the sixteen of
+`process_attestations`, on thirteen. The other five, on the fifteen of
 `state_transition`.
 
 ### `serialize_justifications` does not depend on the order of the map
@@ -2562,7 +2574,10 @@ is the branch of your `warn!`.
 
 `FIN.try_finalize_exacta` puts it all together with the function returning,
 under the two hypotheses with which `try_finalize` does not panic: that the
-source is earlier than the target and that the window is within capacity.
+source is earlier than the target and that the window is within capacity. Since
+the patch the other three also ask that the source be earlier than the target:
+with `source.slot = u64::MAX` the code now does not finalize, and `Finaliza`
+does not consider that case.
 
 **How.** There are three loops, and each needed its exact invariant: the one
 looking for a justifiable slot, the one deciding which roots stay, and the one
@@ -2683,27 +2698,26 @@ the iteration does one of two things, and a single comparison decides it:
 | If | The iteration | Result |
 |---|---|---|
 | `3 · c < 2 · vc` | does not touch the state: the added votes stay in the map and nothing else | `VOT.vuelta_sin_supermayoria` |
-| `3 · c ≥ 2 · vc` | the justified checkpoint becomes the target, unless its slot is lower than that of the previous one; the target's bit is set in the window; the target's root leaves the vote map; and `try_finalize` runs on that | `VOT.vuelta_con_supermayoria` |
+| `3 · c ≥ 2 · vc` | the justified checkpoint becomes the target, if its slot is greater than that of the previous one, and stays if not; the target's bit is set in the window; the target's root leaves the vote map; and `try_finalize` runs on that | `VOT.vuelta_con_supermayoria` |
 
 The threshold is over integers, and exactly two thirds is enough: with 3
 validators 2 votes are enough, with 4 it takes 3.
 
-The new justified checkpoint is chosen with `≥`: facing a target at the same
-slot as the justified one, the target wins. It is the point where your code
-departs from the spec, set out under **Checkpoint replacement**. Here it is
-written down as part of what the iteration does.
+The new justified checkpoint is chosen with `>`: facing a target at the same
+slot as the justified one, the one that was there stays, as in the spec. Before
+the patch it was `≥`, and **Checkpoint replacement** told it.
 
 With this the pieces fit: `is_valid_vote` says whether the vote counts, these
 results say what happens when it does, and `try_finalize` says what happens
 afterwards.
 
 Negative controls, three. Counting the unset votes instead of the set ones, the
-proof of the count does not close. Choosing the justified checkpoint with `>`,
-the reduction of the iteration fails. And claiming that at the exact threshold
-nothing is justified, the case without supermajority fails.
+proof of the count does not close. Choosing the justified checkpoint with the
+other comparison, the reduction of the iteration fails. And claiming that at the
+exact threshold nothing is justified, the case without supermajority fails.
 
 The four results on adding and counting depend only on Lean's three axioms. The
-two on the iteration, on the same eleven as the loop body.
+two on the iteration, on the same ten as the loop body.
 
 **What was not here, and where it is now.** The iterations where the vote does
 not count and a statement about the whole function are under **The whole of
@@ -2826,7 +2840,7 @@ through. And the function that picks does not answer yes with roots in
 non-strict order.
 
 `raices_en_orden_exacta` and `camino_rapido` depend only on Lean's three
-axioms; the other two, on sixteen.
+axioms; the other two, on fifteen.
 
 **What is not there.** The same for the insertion sort and for the search for
 positions when serializing: they do not have two paths, but a cost that
@@ -2865,7 +2879,7 @@ invariants and that it does not panic. When it accepts, which error it rejects
 with and which state it leaves were missing.
 
 **When it accepts.** With `pr` the root of the state's last header, exactly
-when the block meets six conditions:
+when the block meets seven conditions:
 
 ```lean
 def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) : Prop :=
@@ -2875,18 +2889,22 @@ def HeaderAcepta (state : tipos.State) (block : tipos.Block) (pr : tipos.H256) :
   block.proposer_index.val = block.slot.val % state.validators.items.val.length ∧
   block.parent_root = pr ∧
   state.historical_block_hashes.items.val.length +
-    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144
+    (block.slot.val - state.latest_block_header.slot.val) ≤ 262144 ∧
+  VentanaEntra state block
 ```
+
+The last one comes from the patch: `VentanaEntra` says that `extend_to_slot` up
+to the slot before the block's returns `Ok`. Before, that case was a panic.
 
 `HDR.process_block_header_acepta_iff` says it in both directions: if it
 accepts, the block meets them; if the block meets them, it accepts.
 
 **What it leaves when it accepts** (`HDR.process_block_header_deja`). The new
 header, with the slot, the proposer and the parent root the block carries, the
-body root and `state_root` zeroed. The two checkpoints with the parent root, if
-the parent was the genesis header; otherwise as they were. The history with the
-parent root appended and one zero per skipped slot. The window extended up to
-the slot before the block's. And nothing else.
+body root and `state_root` zeroed. The two checkpoints with the parent root and
+slot 0, if the parent was the genesis header; otherwise as they were. The
+history with the parent root appended and one zero per skipped slot. The window
+extended up to the slot before the block's. And nothing else.
 
 **Which error it rejects with** (`HDR.process_block_header_exacta`). In the
 order it checks:
@@ -2898,13 +2916,13 @@ order it checks:
 | there are no validators | `NoValidators` | untouched |
 | the proposer is not `slot % validators` | `InvalidProposer`, with the expected one and the one found | untouched |
 | the parent root is not that of the previous header | `InvalidParent`, with both roots | untouched |
-| the history plus the slot gap exceeds 262,144 | `SlotGapTooLarge` | **with both checkpoints already anchored**, if the parent was the genesis header |
+| the history plus the slot gap exceeds 262,144 | `SlotGapTooLarge` | untouched |
+| the window of justified slots does not fit | `JustifiedSlotOutOfRange` | untouched |
 
-**The last row is something you had already seen.** Your review says the
-genesis anchoring happens before the `SlotGapTooLarge` check, and that a
-rejected block can change the roots. What
-`HDR.process_block_header_rechaza` adds is that it is the only header
-rejection that leaves the state modified, and exactly what changes.
+**A rejected header leaves the state as it was, always**
+(`HDR.process_block_header_rechaza`). Your review had pointed out the exception
+there was: the genesis anchoring happened before the `SlotGapTooLarge` check.
+The patch moved it to the end, and the theorem no longer carries it.
 
 It asks for 64-bit `usize`, because of the two conversions between `u64` and
 `usize`. The hash comes in as what it returns: the statements name the root of
@@ -2912,14 +2930,14 @@ the previous header and that of the body, and say nothing about them.
 
 Negative controls, two. Without the proposer condition, "if the block meets
 them, it accepts" does not close: the `InvalidProposer` branch is left open.
-And claiming that a rejection always leaves the state as it was fails exactly
-in the `SlotGapTooLarge` branch.
+And before the patch, claiming that a rejection always leaves the state as it
+was failed exactly in the `SlotGapTooLarge` branch; with the patch, it closes.
 
-The four results depend on the same seven axioms as the `def`.
+The four results depend on the same six axioms as the `def`.
 
 **What is not there.** The window that is left is given as what
 `extend_to_slot` returns, not bit by bit: that is under **The justified-slots window**.
-And this says what the code does: that the six conditions are the spec's is by
+And this says what the code does: that the seven conditions are the spec's is by
 reading.
 
 ### The whole of `process_attestations`
@@ -2969,9 +2987,9 @@ equality for that iteration does not close. Without the recorded error,
 `lazo_tras_error` does not hold: the iteration can change the state. And with
 `hay_raiz_cero` answering the other way round, its proof fails at both exits.
 
-The seven on the loop depend on the same eleven axioms as the body;
+The seven on the loop depend on the same ten axioms as the body;
 `hay_raiz_cero_exacta`, on Lean's three; and the whole function, on the
-fourteen of `process_attestations`.
+thirteen of `process_attestations`.
 
 **What is not here, and where it is.** The loop comes into this statement as
 what it returns; what it returns, attestation by attestation, is under **The
@@ -3063,7 +3081,7 @@ appends without searching. And claiming the roots end up in reverse order,
 the loop does not close.
 
 Three depend only on Lean's three axioms. `construir_mapa_alcanzable` depends
-on all sixteen, because it uses the invariant of the pending roots over the
+on all fifteen, because it uses the invariant of the pending roots over the
 reachable states.
 
 **What is not there.** The case with repeated pending roots: there the last
@@ -3118,7 +3136,7 @@ asking that the block come empty, the loop does not reduce. And claiming the
 serialization writes in decreasing order, its lemma does not close.
 
 `ida_y_vuelta` depends on the seven axioms of `serialize_justifications`. The
-other four, on all sixteen.
+other four, on all fifteen.
 
 **What is not there.** That the flat list measures `roots × validators` in
 every reachable state: it is not proved as an invariant. With the roots out
@@ -3199,8 +3217,8 @@ that adding leaves the votes as before, `vuelta_es_paso` does not close. And
 taking the bits of the next attestation, the loop does not close.
 
 The three small pieces depend only on Lean's three axioms; `bit_del_target`,
-on five; `vuelta_es_paso` and `lazo_corre`, on the eleven of the loop body;
-and the one about the accepted block, on the fourteen of
+too; `vuelta_es_paso` and `lazo_corre`, on the ten of the loop body;
+and the one about the accepted block, on the thirteen of
 `process_attestations`.
 
 **What is not there.** This says what state an accepted block leaves, on this
@@ -3259,7 +3277,7 @@ thirds, `paso_unico` does not close.
 
 `poner_si_falta_primera` depends only on Lean's three axioms; `paso_unico`
 and `corre_unico`, on six; `deja_unico`, on ten; and `acepta_deja`, on the
-fourteen of `process_attestations`.
+thirteen of `process_attestations`.
 
 **What is not there.** `Deja` still names three calls. For
 `construir_mapa_de_votos` and `serialize_justifications` there is an exact
@@ -3331,8 +3349,8 @@ not close.
 
 `dic_voto`, `dic_sacada` and `dic_inicial` depend only on Lean's three axioms;
 `dic_finalizado`, `paso_a_dic` and `corre_a_dic`, on six; `serializa_dic`, on
-seven; `acepta_deja_dic`, on the fourteen of `process_attestations`; and the
-one about reachable states, on all sixteen.
+seven; `acepta_deja_dic`, on the thirteen of `process_attestations`; and the
+one about reachable states, on all fifteen.
 
 **What is not there.** `Queda` is still stated here with the `root_to_slot`
 `HashMap`; without it, it is in the section that follows. `PasoD` is not proved functional on its own: `Paso` is, and `PasoD`
@@ -3382,8 +3400,8 @@ last, the loop does not close.
 
 `hm_buscar_exacta` and `hm_poner_exacta` depend only on Lean's three axioms;
 `construir_rts_exacta` and `queda_pura`, on six; `acepta_deja_puro`, on the
-fourteen of `process_attestations`; and the one about reachable states, on
-all sixteen.
+thirteen of `process_attestations`; and the one about reachable states, on
+all fifteen.
 
 **What is not there.** The `HashMap` still appears in the statement as a
 witness: what is known about it is the one property that is used. And all of
@@ -3665,20 +3683,21 @@ and dictionary.
 | `MOD.sin_justificable_modelo` | the model's "no justifiable slot between source and target" is what the crate says, below `2^62` |
 | `MOD.rep_borrar` | removing a root from the model's dictionary is removing it from ours |
 
-**The tie is a real difference, and here it stays as a hypothesis.** On
-justifying, the model keeps the target only if its slot is greater than the
-current justified one's; your code, if it is greater or equal. With both slots
-equal they leave different checkpoints, and the statement without that
-hypothesis is false. `sin_empate` says where its not happening would come
-from: an invariant, that the slot of the current justified checkpoint be
-marked in the window of justified slots. That invariant is proved: it is **On
-a reachable state there is no slot tie**, further down.
+**The tie was a real difference, and the patch closed it.** The model keeps the
+target only if its slot is greater than the current justified one's. Your code
+also kept it with both slots equal, and that is why the statement carries the
+hypothesis that there is no tie. Now the two comparisons are the same and the
+hypothesis should no longer be needed; it is still written because we did not
+redo the statement without it. On a reachable state it costs nothing: there is
+no tie there, which is **On a reachable state there is no slot tie**, further
+down.
 
-Negative controls, four more. Without the tie hypothesis, `justificar_modelo`
-does not close, and it fails exactly at the case of equal slots. Without the
-`2^62` bound the finalization condition does not close. Claiming that removing
-a root does not change the dictionary, neither. And without asking that the
-current justified checkpoint be marked, the tie cannot be excluded.
+Negative controls, four more, from before the patch. Without the tie hypothesis,
+`justificar_modelo` did not close, and it failed exactly at the case of equal
+slots. Without the `2^62` bound the finalization condition does not close.
+Claiming that removing a root does not change the dictionary, neither. And
+without asking that the current justified checkpoint be marked, the tie cannot
+be excluded.
 
 These five depend only on Lean's axioms: `sin_justificable_modelo` on two, the
 others on the three.
@@ -3906,8 +3925,8 @@ go through. Neither if the state left is said to correspond to the one
 before, nor if on a rejection by the crate the model is said to accept, nor
 if what the model accepts is another block.
 
-The first four depend on fourteen axioms: Lean's three, seven native ones and
-four declarations. The one on the reachable state, on sixteen.
+The first four depend on thirteen axioms: Lean's three, six native ones and
+four declarations. The one on the reachable state, on fifteen.
 
 **The tenth stretch: what the model accepts, the crate accepts.** It puts the
 previous stretch together with the no-panic theorem.
@@ -3948,8 +3967,8 @@ it does not go through either. And it does not go through if the state left
 is said to correspond to the model's state before, nor if the equivalence is
 stated with the model looking at another block.
 
-The first two depend on fourteen axioms; the two over a reachable state, on
-sixteen.
+The first two depend on thirteen axioms; the two over a reachable state, on
+fifteen.
 
 **The eleventh stretch: the header.** The other half of `process_block`.
 
@@ -3970,7 +3989,7 @@ block of the model.
 |---|---|
 | `MOD.header_modelo` | **if the crate accepts the block's header, the model accepts it, and the states left correspond** |
 | `MOD.extender_modelo` | extending the window of justified slots in the model is extending it in the crate |
-| `MOD.anclado_checkpoints` | the anchoring of the two checkpoints on the first block is the same, if both were at slot 0 before |
+| `MOD.anclado_checkpoints` | the anchoring of the two checkpoints on the first block is the same |
 
 It goes one way only, and the other way is false. The model computes no hash,
 so its header does not check that the parent root the block carries is the
@@ -3979,19 +3998,19 @@ history. It accepts headers the crate rejects. What is proved is that the
 crate is at least as strict as the model, and that when it accepts it leaves
 the same.
 
-There is one more difference between the code and the model, and it is in the
-anchoring. On the first block the crate changes the root of the two
-checkpoints and leaves the slot they had; the model sets their slot to 0.
-They agree when both were at slot 0 before the first block. That is
-`AnclaBien`, it goes as a hypothesis, and it is the same condition the model
-calls `AnchorWF` and asks for in its own theorems.
+There was one more difference between the code and the model, in the anchoring,
+and the patch closed it. On the first block the crate changed the root of the
+two checkpoints and left their slot; the model sets their slot to 0. Now they do
+the same. The hypothesis `AnclaBien` — before the first block both were at slot
+0, the condition the model calls `AnchorWF` — was what made them agree, and it
+is still written in these statements although it is no longer used for that.
 
-Negative controls, five more. Without `AnclaBien` neither the anchoring nor
-the header goes through. Neither if the state left is said to correspond to
-the one before, if the window is extended with the two slots swapped, or if
-extending it is said to leave it unchanged.
+Negative controls, five more, from before the patch. Without `AnclaBien` neither
+the anchoring nor the header went through. Neither if the state left is said to
+correspond to the one before, if the window is extended with the two slots
+swapped, or if extending it is said to leave it unchanged.
 
-`header_modelo` depends on seven axioms; `extender_modelo`, on six;
+`header_modelo` depends on six axioms; `extender_modelo`, on five;
 `anclado_checkpoints`, on Lean's three.
 
 **The twelfth stretch: the whole transition.** It puts together
@@ -4038,8 +4057,8 @@ Neither if the state left is said to correspond to the one before; if
 claimed for a transition that may have rejected; or if the attestations are
 said not to touch the justified checkpoint.
 
-`slots_modelo` depends on Lean's three axioms; `atts_no_toca`, on fourteen;
-the other five, on sixteen.
+`slots_modelo` depends on Lean's three axioms; `atts_no_toca`, on thirteen;
+the other five, on fifteen.
 
 **The thirteenth stretch: `AnclaBien` on every reachable state.** It closes
 the hypothesis the previous stretch was left with. It is a fact about the
@@ -4084,7 +4103,7 @@ said to leave either the state before or the attestations'; if
 `state_transition` is said to always leave the state from `process_block`; or
 if the final theorem is stated without asking that the state be reachable.
 
-`header_ancla` depends on seven axioms; the other five, on sixteen.
+`header_ancla` depends on six axioms; the other five, on fifteen.
 
 **The last stretch: from genesis.** The statement no longer starts from two
 states that already correspond.
@@ -4136,7 +4155,7 @@ the starting state be reachable, the sequence does not go through. Neither
 with the blocks in reverse order, nor saying the model's final state
 corresponds to the genesis.
 
-`genesis_modelo` depends on four axioms; the other two, on sixteen.
+`genesis_modelo` depends on four axioms; the other two, on fifteen.
 
 The bridge ends here. It answers finding 4 of the review as far as the model
 reaches: for `process_attestations`, what the spec accepts the crate accepts;
@@ -4154,10 +4173,12 @@ carry the index.
 
 ### On a reachable state there is no slot tie
 
-The bridge left a hypothesis in plain sight: on justifying, the model of the
-spec and your code agree if the target and the current justified checkpoint
-do not have the same slot. Here it is proved that on a state reachable from
-genesis they do not.
+The bridge carries a hypothesis in plain sight: that the target and the current
+justified checkpoint do not have the same slot. Here it is proved that on a
+state reachable from genesis they do not. Before the patch this was what said
+that the difference from the spec could not show up there; with the strict
+comparison the difference no longer exists in any state, and this stays as a
+fact about the reachable ones.
 
 ```lean
 def JustBien (st : tipos.State) : Prop :=
@@ -4184,7 +4205,7 @@ slot.
 Why it is preserved. Justifying sets the target's bit, or leaves the old
 justified checkpoint with its bit. Finalizing shifts the window, and the
 justified checkpoint's place shifts with it. The header extends the window
-without losing bits, and on anchoring it changes roots, not slots.
+without losing bits, and on anchoring it leaves both checkpoints at slot 0.
 `process_slots` and the serialization touch none of this. The loop is reasoned
 over `Paso`, which names no calls.
 
@@ -4199,7 +4220,7 @@ finalizing, it does not come out after. And without asking that the vote
 count, the tie cannot be excluded.
 
 `paso_conserva` and `corre_conserva` depend on six axioms; the other three, on
-all sixteen.
+all fifteen.
 
 **What is not there.** Inside the loop the intermediate states are not
 "reachable" in the sense of `Alcanzable`; for them the invariant comes from
@@ -4425,7 +4446,7 @@ leaves. It follows the order in which the code checks. First, the slot of the
 block against that of the state: if it is not in the future, it rejects and
 the state does not change. Then the root stored in the latest header: the
 hash of the state if the header did not have it, the one it had if it did.
-Then the header, with its six rejections and what it leaves when it accepts
+Then the header, with its seven rejections and what it leaves when it accepts
 (`HeaderHaceA`). Then the attestations, with the specification that was
 already there (`ABS.HaceA`). And last, the state root the block carries
 against the hash of the state that was left. For each rejection it says which
@@ -4445,7 +4466,10 @@ def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
 ```
 
 `w` is the window, `f` the finalized slot and `t` the slot before the
-block's. `extiende_pura` proves that `extend_to_slot` leaves exactly that.
+block's. `extiende_pura` proves that `extend_to_slot` leaves exactly that when
+it returns `Ok`. The new rejection, when the window does not fit, is also
+stated without naming the function, with `NoCabe`: `extiende_no_cabe` and
+`extiende_cabe` prove that it is there, and only there, that it gives an error.
 
 The second half of the theorem is the one that works as a bridge: any other
 implementation that meets `TransicionA` accepts and rejects the same blocks,
@@ -4464,11 +4488,11 @@ state, asking nothing of the roots.
 | `TRA.headerHaceA_unico` | the specification of the header determines the result and the state |
 | `TRA.header_haceA` | `process_block_header` meets its specification with the window said as a list |
 | `TRA.extiende_pura` | the window `extend_to_slot` leaves is the input one with zeros at the end, up to the length needed |
+| `TRA.extiende_no_cabe` | if the window does not fit, `extend_to_slot` gives `JustifiedSlotOutOfRange` and does not touch the list |
+| `TRA.extiende_cabe` | if it fits, it returns `Ok` |
 
-**The code did not change.** These are nine results about what was already
-translated, built from the exact statements of `process_slots`, of the header
-and of the attestations. The comparison against your crate was not run again,
-because what runs is the same as before.
+These are eleven results, built from the exact statements of `process_slots`,
+of the header and of the attestations.
 
 Negative controls, ten. With one bit less in the window, or without asking
 for a 64-bit `usize`, `extiende_pura` does not follow. Saying that the header
@@ -4660,28 +4684,24 @@ stand-ins listed under **Honest limits**. Same proposition, different object: it
 is not a proof of the catalog's theorem, and the catalog's is not a proof about
 your code.
 
-**It needs no `AnchorWF`.** The catalog's theorem carries an extra hypothesis,
-`AnchorWF s` — if the latest block header is at slot 0, both checkpoints are at
-slot 0 — because in its model the genesis anchoring force-assigns slot-0
-checkpoints, which makes the bare statement false for adversarial states. Yours
-assigns only the roots, so the hypothesis is not needed. On states reachable
-from genesis the two agree, since there the slots are 0 already; on arbitrary
-states your code and that model behave differently, which is worth knowing
-whichever of the two is intended. Checked against `formal-leanSpec` at
-`ba72845`.
+**It asks for `AnchorWF`, like the catalog.** The catalog's theorem carries the
+hypothesis `AnchorWF s` — if the latest header is at slot 0, both checkpoints
+are at slot 0 — because the genesis anchoring forces the checkpoints to slot 0,
+which makes the bare statement false for adversarial states. Until the patch
+your code assigned only the roots and the hypothesis was not needed. Now it
+does the same as the spec, and ours carries it too: it is `EnGenesisEnCero`.
+Checked against `formal-leanSpec` at `ba72845`.
 
-**On an arbitrary state, `ST-7` needs a hypothesis the catalog does not have.**
-`State.checkpoint_forward` asks only that the latest header is not the genesis
-one. `ST7.state_transition_adelante` asks for `hhist` as well, and without it
-is false. Here the difference is not one of modeling but of behaviour: on a slot
-tie, your code and the spec choose differently. On the states reachable from
-genesis the difference goes away: `G7.st7_alcanzable` asks for the same as the
-catalog. Checked against `leanSpec`
-on 15 Nov 2026 and again on 27 Nov 2026, at commit `0b7d33e`
-(`Checkpoint.advance_to` in `containers/checkpoint.py` and
-`state_transition.py`, both under `src/lean_spec/spec/forks/lstar/`): the
-comparison is still a strict `>`. And against your `main`, where `lib.rs` is
-still identical to the one at `35c074b`.
+**On an arbitrary state, our `ST-7` carries a hypothesis the catalog does not
+have.** `State.checkpoint_forward` asks only that the latest header is not the
+genesis one. `ST7.state_transition_adelante` asks for `hhist` as well. Before
+the patch it was false without it, because of the slot tie. With the strict
+comparison the difference is ours and not your code's: the statement without
+`hhist` is not proved. On the reachable states there is no difference:
+`G7.st7_alcanzable` asks for the same as the catalog. The spec's strict
+comparison is in `Checkpoint.advance_to`, in `containers/checkpoint.py`, and in
+`state_transition.py`, both under `src/lean_spec/spec/forks/lstar/`, read in
+`leanSpec` at `0b7d33e`.
 
 **`ST-4` is as in the catalog.** The catalog proves `justified_ge_finalized` by
 induction over its reachable states. So do we:
@@ -4696,10 +4716,10 @@ and none stands in for another:
 |---|---|---|---|
 | `ST-1` | proved, as two statements, plus the exact state it leaves | asks nothing of the state | not transferred |
 | `ST-2` | proved | asks nothing of the state | not transferred |
-| `ST-3` | proved, over the whole transition | asks nothing of the state | not transferred |
+| `ST-3` | proved, over the whole transition, with the catalog's `AnchorWF` hypothesis | the hypothesis holds there | not transferred |
 | `ST-4` | proved: the step and the invariant | proved | not transferred |
 | `ST-5` | not stated: it is `rfl` for any Lean function | — | not proved: a Lean `def` being pure does not say the Rust is deterministic |
-| `ST-6` | proved: it is half of `ST-3` | asks nothing of the state | not transferred |
+| `ST-6` | proved: it is half of `ST-3`, with the same hypothesis | the hypothesis holds there | not transferred |
 | `ST-7` | proved with the hypothesis `hhist` | proved, from the first accepted block on | not transferred |
 
 "Not transferred" means the same in every row: the theorem is about the adapted
@@ -4721,51 +4741,54 @@ own properties makes the exercise circular.
 | the two arithmetic ones | 3 | 3 | — | — |
 | `bind_da_ok` | 1 | 1 | — | — |
 | the two `try_finalize` ones | 10 | 3 | 3 | 4 |
-| the loop theorem | 11 | 3 | 4 | 4 |
-| `process_attestations`, justification and finality | 14 | 3 | 7 | 4 |
+| the loop theorem | 10 | 3 | 3 | 4 |
+| `process_attestations`, justification and finality | 13 | 3 | 6 | 4 |
 | `process_slots`, all three results | 3 | 3 | — | — |
-| `process_block_header`, all three results | 7 | 3 | 3 | 1 |
-| `process_block`, `state_transition` (`ST-3`) | 16 | 3 | 9 | 4 |
+| `process_block_header`, all three results | 6 | 3 | 2 | 1 |
+| `process_block`, `state_transition` (`ST-3`) | 15 | 3 | 8 | 4 |
 | equality on `H256` | 3 | 3 | — | — |
-| `process_attestations` (`ST-7`) | 14 | 3 | 7 | 4 |
-| `state_transition` (`ST-4`, `ST-6`, `ST-7`, header preservation) | 16 | 3 | 9 | 4 |
-| the window: round trip, `shift_window`, the composite | 5 | 3 | 1 | 1 |
-| the window: `extend_to_slot`, both results | 6 | 3 | 2 | 1 |
+| `process_attestations` (`ST-7`) | 13 | 3 | 6 | 4 |
+| `state_transition` (`ST-4`, `ST-6`, `ST-7`, header preservation) | 15 | 3 | 8 | 4 |
+| the window: round trip | 3 | 3 | — | — |
+| the window: `shift_window`, the composite | 5 | 3 | 1 | 1 |
+| the window: `extend_to_slot`, both results | 5 | 3 | 1 | 1 |
 | no panic: `is_slot_justified` | 3 | 3 | — | — |
-| no panic: `set_justified` (all three), `shift_window`, the composite | 5 | 3 | 1 | 1 |
-| no panic: `extend_to_slot` | 6 | 3 | 2 | 1 |
-| the window after the header, all three results | 7 | 3 | 3 | 1 |
-| the window invariant over `state_transition`, both | 16 | 3 | 9 | 4 |
-| the slot bound in the header | 7 | 3 | 3 | 1 |
-| both invariants together over `state_transition` | 16 | 3 | 9 | 4 |
+| `set_justified`: always returns, when it accepts, when it rejects and after a valid vote | 3 | 3 | — | — |
+| no panic: `shift_window`, the composite | 5 | 3 | 1 | 1 |
+| no panic: `extend_to_slot` | 5 | 3 | 1 | 1 |
+| `extend_to_slot`: if it gives an error it does not touch the list, and when it does, three results | 5 | 3 | 1 | 1 |
+| the window after the header, all three results | 6 | 3 | 2 | 1 |
+| the window invariant over `state_transition`, both | 15 | 3 | 8 | 4 |
+| the slot bound in the header | 6 | 3 | 2 | 1 |
+| both invariants together over `state_transition` | 15 | 3 | 8 | 4 |
 | `shift_window` on the window of a state with the invariants | 5 | 3 | 1 | 1 |
 | no panic: the five small functions of `stf.rs` | 3 | 3 | — | — |
 | no panic: `process_slots` | 3 | 3 | — | — |
-| no panic: `process_block_header` | 7 | 3 | 3 | 1 |
+| no panic: `process_block_header` | 6 | 3 | 2 | 1 |
 | `H256` comparison returns | 3 | 3 | — | — |
 | no panic: `claves_ordenadas` | 3 | 3 | — | — |
 | no panic: `serialize_justifications` | 7 | 3 | 3 | 1 |
 | the vote map built from the state | 3 | 3 | — | — |
-| the vote map along the attestation loop | 11 | 3 | 4 | 4 |
-| `serialize_justifications` with the map from `process_attestations` | 14 | 3 | 7 | 4 |
+| the vote map along the attestation loop | 10 | 3 | 3 | 4 |
+| `serialize_justifications` with the map from `process_attestations` | 13 | 3 | 6 | 4 |
 | no panic: `filtrado` | 3 | 3 | — | — |
 | no panic: `try_finalize`, both results | 10 | 3 | 3 | 4 |
 | no panic: nine helpers of `process_attestations` | 3 | 3 | — | — |
 | the three `HashMap` operations return | 6 | 3 | — | 3 |
 | no panic: `construir_root_to_slot` | 6 | 3 | — | 3 |
-| no panic: `process_attestations`, both results | 14 | 3 | 7 | 4 |
-| no panic: `process_block` and `state_transition` | 16 | 3 | 9 | 4 |
-| the validators and the hypotheses along `state_transition`, both | 16 | 3 | 9 | 4 |
+| no panic: `process_attestations`, both results | 13 | 3 | 6 | 4 |
+| no panic: `process_block` and `state_transition` | 15 | 3 | 8 | 4 |
+| the validators and the hypotheses along `state_transition`, both | 15 | 3 | 8 | 4 |
 | genesis, the three results | 4 | 3 | — | 1 |
-| the reachable states, the three results | 16 | 3 | 9 | 4 |
-| `ST-7` from genesis: the header leaves genesis | 7 | 3 | 3 | 1 |
-| `ST-7` from genesis, the other four | 16 | 3 | 9 | 4 |
+| the reachable states, the three results | 15 | 3 | 8 | 4 |
+| `ST-7` from genesis: the header leaves genesis | 6 | 3 | 2 | 1 |
+| `ST-7` from genesis, the other four | 15 | 3 | 8 | 4 |
 | the sort sorts: the comparison and `claves_ordenadas`, three results | 3 | 3 | — | — |
 | the sort sorts: what `serialize_justifications` writes, two | 7 | 3 | 3 | 1 |
 | equality on `H256` in both directions, and `poner_si_falta` does not repeat | 3 | 3 | — | — |
-| the invariant on pending roots, the three results | 16 | 3 | 9 | 4 |
-| no panic with that invariant: `process_attestations` | 14 | 3 | 7 | 4 |
-| no panic with that invariant: the transition, the two results | 16 | 3 | 9 | 4 |
+| the invariant on pending roots, the three results | 15 | 3 | 8 | 4 |
+| no panic with that invariant: `process_attestations` | 13 | 3 | 6 | 4 |
+| no panic with that invariant: the transition, the two results | 15 | 3 | 8 | 4 |
 | `volcar_votos` from two maps with the same entries | 5 | 3 | 1 | 1 |
 | `serialize_justifications` does not depend on the order, the two results | 7 | 3 | 3 | 1 |
 | what `slot_is_justifiable_after`, `attestation_data_matches_chain` and `is_valid_vote` return, the eleven results | 3 | 3 | — | — |
@@ -4775,37 +4798,37 @@ own properties makes the exercise circular.
 | `process_slots`: what it leaves and that it is the spec's loop, the three results | 3 | 3 | — | — |
 | reading a vote; counting and adding votes, the four results | 3 | 3 | — | — |
 | what `serialize_justifications` writes | 7 | 3 | 3 | 1 |
-| the loop iteration without and with supermajority | 11 | 3 | 4 | 4 |
+| the loop iteration without and with supermajority | 10 | 3 | 3 | 4 |
 | the cost shortcuts: `poner` is `agregar`, building the map without searching and the positions in one pass, the three results | 3 | 3 | — | — |
 | `poner_si_falta` and `sin`, exact, and the inequality of `H256` | 3 | 3 | — | — |
-| what `process_block_header` does, the four results | 7 | 3 | 3 | 1 |
-| the six missing iterations of the attestation loop and the stop after the first error | 11 | 3 | 4 | 4 |
+| what `process_block_header` does, the four results | 6 | 3 | 2 | 1 |
+| the six missing iterations of the attestation loop and the stop after the first error | 10 | 3 | 3 | 4 |
 | `hay_raiz_cero`, exact | 3 | 3 | — | — |
-| the whole of `process_attestations` | 14 | 3 | 7 | 4 |
+| the whole of `process_attestations` | 13 | 3 | 6 | 4 |
 | how many distinct data the block carries, the five results | 3 | 3 | — | — |
 | what is in the vote map built from the state, three results | 3 | 3 | — | — |
-| the same in every reachable state | 16 | 3 | 9 | 4 |
+| the same in every reachable state | 15 | 3 | 8 | 4 |
 | the round trip of the vote map | 7 | 3 | 3 | 1 |
-| the order of the pending roots as an invariant, the round trip in every reachable state and the block with no attestations, four results | 16 | 3 | 9 | 4 |
+| the order of the pending roots as an invariant, the round trip in every reachable state and the block with no attestations, four results | 15 | 3 | 8 | 4 |
 | the empty votes, the set bits and the first bit out of range, exact | 3 | 3 | — | — |
-| `set_justified` sets the target's bit | 5 | 3 | 1 | 1 |
-| one iteration of the loop is a `Paso`, and the whole loop | 11 | 3 | 4 | 4 |
-| what state a block accepted by `process_attestations` leaves | 14 | 3 | 7 | 4 |
+| `set_justified` sets the target's bit | 3 | 3 | — | — |
+| one iteration of the loop is a `Paso`, and the whole loop | 10 | 3 | 3 | 4 |
+| what state a block accepted by `process_attestations` leaves | 13 | 3 | 6 | 4 |
 | the map's search returns the first position | 3 | 3 | — | — |
 | one `Paso` and the whole loop determine what they leave | 6 | 3 | — | 3 |
 | the description of the state an accepted block leaves is satisfied by at most one | 10 | 3 | 3 | 4 |
-| an accepted block leaves the only state satisfying the description | 14 | 3 | 7 | 4 |
+| an accepted block leaves the only state satisfying the description | 13 | 3 | 6 | 4 |
 | the vote and removing a root over the dictionary, and the initial dictionary, three results | 3 | 3 | — | — |
 | finalizing over the dictionary, and `Paso` and the loop as `PasoD`, three results | 6 | 3 | — | 3 |
 | what is written, stated with the dictionary | 7 | 3 | 3 | 1 |
-| an accepted block, over the dictionary | 14 | 3 | 7 | 4 |
-| the same in every reachable state | 16 | 3 | 9 | 4 |
+| an accepted block, over the dictionary | 13 | 3 | 6 | 4 |
+| the same in every reachable state | 15 | 3 | 8 | 4 |
 | the `HashMap`'s `get` and `insert`, exact | 3 | 3 | — | — |
 | what the root-to-slot map holds, and which roots survive a finalization | 6 | 3 | — | 3 |
-| an accepted block, naming no call | 14 | 3 | 7 | 4 |
-| the same in every reachable state | 16 | 3 | 9 | 4 |
+| an accepted block, naming no call | 13 | 3 | 6 | 4 |
+| the same in every reachable state | 15 | 3 | 8 | 4 |
 | one attestation and the loop preserve that the current justified checkpoint is marked | 6 | 3 | — | 3 |
-| that invariant along the transition and on every reachable state, and that there is no tie there, three results | 16 | 3 | 9 | 4 |
+| that invariant along the transition and on every reachable state, and that there is no tie there, three results | 15 | 3 | 8 | 4 |
 | the bridge: the index and the query to the window, in the model | 2 | 2 | — | — |
 | the bridge: the three answers of the query and the translation of roots, five results | 3 | 3 | — | — |
 | the bridge: the justifiability rule, in the model | 2 | 2 | — | — |
@@ -4822,39 +4845,39 @@ own properties makes the exercise circular.
 | the bridge: the model's start | 6 | 3 | — | 3 |
 | the bridge: the order of the roots, the initial length, the packing and the closing, five results | 3 | 3 | — | — |
 | the bridge: the exact length and the validators along the loop, two results | 6 | 3 | — | 3 |
-| the bridge: the whole of `process_attestations` against the model, four results | 14 | 3 | 7 | 4 |
-| the bridge: the same in every reachable state | 16 | 3 | 9 | 4 |
-| the bridge: what the model accepts the crate accepts, and the equivalence | 14 | 3 | 7 | 4 |
-| the bridge: those two in every reachable state | 16 | 3 | 9 | 4 |
-| the bridge: extending the window, in the model | 6 | 3 | 2 | 1 |
+| the bridge: the whole of `process_attestations` against the model, four results | 13 | 3 | 6 | 4 |
+| the bridge: the same in every reachable state | 15 | 3 | 8 | 4 |
+| the bridge: what the model accepts the crate accepts, and the equivalence | 13 | 3 | 6 | 4 |
+| the bridge: those two in every reachable state | 15 | 3 | 8 | 4 |
+| the bridge: extending the window, in the model | 5 | 3 | 1 | 1 |
 | the bridge: the anchoring of the checkpoints | 3 | 3 | — | — |
-| the bridge: the header against the model | 7 | 3 | 3 | 1 |
-| the bridge: what an accepted transition is, in the crate, two results | 16 | 3 | 9 | 4 |
-| the bridge: the attestations touch neither the slot nor the header | 14 | 3 | 7 | 4 |
+| the bridge: the header against the model | 6 | 3 | 2 | 1 |
+| the bridge: what an accepted transition is, in the crate, two results | 15 | 3 | 8 | 4 |
+| the bridge: the attestations touch neither the slot nor the header | 13 | 3 | 6 | 4 |
 | the bridge: `process_slots` against the model | 3 | 3 | — | — |
-| the bridge: `process_block` and the whole transition against the model, three results | 16 | 3 | 9 | 4 |
-| which state `process_block` and `state_transition` leave, accepting or rejecting, two results | 16 | 3 | 9 | 4 |
-| the header keeps `AnclaBien` | 7 | 3 | 3 | 1 |
-| `AnclaBien` along the transition and on every reachable state, and the transition against the model with no hypothesis on the state, three results | 16 | 3 | 9 | 4 |
+| the bridge: `process_block` and the whole transition against the model, three results | 15 | 3 | 8 | 4 |
+| which state `process_block` and `state_transition` leave, accepting or rejecting, two results | 15 | 3 | 8 | 4 |
+| the header keeps `AnclaBien` | 6 | 3 | 2 | 1 |
+| `AnclaBien` along the transition and on every reachable state, and the transition against the model with no hypothesis on the state, three results | 15 | 3 | 8 | 4 |
 | the bridge: the genesis | 4 | 3 | — | 1 |
-| the bridge: a sequence of blocks, from a reachable state and from genesis, two results | 16 | 3 | 9 | 4 |
+| the bridge: a sequence of blocks, from a reachable state and from genesis, two results | 15 | 3 | 8 | 4 |
 | the description with a `HashMap` as a witness meets the one that names no data structure | 6 | 3 | — | 3 |
 | the specification with no data structures determines the state, four results | 3 | 3 | — | — |
-| the crate meets that specification, and it is the only one | 14 | 3 | 7 | 4 |
-| the same on every reachable state | 16 | 3 | 9 | 4 |
+| the crate meets that specification, and it is the only one | 13 | 3 | 6 | 4 |
+| the same on every reachable state | 15 | 3 | 8 | 4 |
 | when the one-pass path is picked, and that with roots in order it is taken, two results | 3 | 3 | — | — |
-| on every reachable state the one-pass path is taken, two results | 16 | 3 | 9 | 4 |
+| on every reachable state the one-pass path is taken, two results | 15 | 3 | 8 | 4 |
 | the default root and the default checkpoint, two results | 3 | 3 | — | — |
 | in the genesis the checkpoints have the zero root | 4 | 3 | — | 1 |
-| the whole specification, with rejection: the crate meets it, and it is the only one, two results | 14 | 3 | 7 | 4 |
+| the whole specification, with rejection: the crate meets it, and it is the only one, two results | 13 | 3 | 6 | 4 |
 | that specification determines the result and the state | 3 | 3 | — | — |
-| the crate meets it and it is the only one, on every reachable state | 16 | 3 | 9 | 4 |
+| the crate meets it and it is the only one, on every reachable state | 15 | 3 | 8 | 4 |
 | the vote map without the quadratic case: the check of the order, the path that builds from an order and what is in the map by the three paths, the eight results | 3 | 3 | — | — |
 | the merge sort sorts: the merge, the pass, the order it returns, the check answering yes and the map without the searching path, the seven results | 3 | 3 | — | — |
-| the window `extend_to_slot` leaves, as a list, and the header with the window said that way, two results | 6 | 3 | 2 | 1 |
+| the window `extend_to_slot` leaves, as a list, and the header with the window said that way, two results | 5 | 3 | 1 | 1 |
 | the specification of the header and that of the whole transition determine the result and the state, two results | 3 | 3 | — | — |
-| what `process_block` and `state_transition` return in terms of what they call, in every branch, two results | 16 | 3 | 9 | 4 |
-| the whole transition meets its specification with no data structures, and it is the only one, also in every reachable state, three results | 16 | 3 | 9 | 4 |
+| what `process_block` and `state_transition` return in terms of what they call, in every branch, two results | 15 | 3 | 8 | 4 |
+| the whole transition meets its specification with no data structures, and it is the only one, also in every reachable state, three results | 15 | 3 | 8 | 4 |
 | counting the distinct data by sorting: the sort, the check, the runs and the cap do not panic, four results | 3 | 3 | — | — |
 | counting runs is counting distinct data, through both paths, five results | 3 | 3 | — | — |
 
@@ -4864,8 +4887,8 @@ Three categories, with three different weights.
 classical proof and say nothing about this code.
 
 **The native ones** are `_native.decide.ax_*`: facts the Lean kernel did not
-check, computed by the compiler instead. Nine distinct ones appear across
-the twelve functions. The whole-transition results depend on all nine; the
+check, computed by the compiler instead. Eight distinct ones appear across
+the twelve functions. The whole-transition results depend on all eight; the
 results about components depend on fewer, as the table shows.
 They are not ours and not yours. Defining a function in Lean can require
 proofs — a scalar literal carries a proof that it fits its type, indexing
@@ -4885,7 +4908,7 @@ They arrive with the **translated definitions**, before any theorem exists:
 returns the same ten axioms as our `try_finalize` theorem, item for item.
 Translate the STF with this toolchain and prove nothing at all, and you already
 have them; proving on top of the output does not widen the trust base by one
-entry. What we did not do is open each of the nine to name the fact it stands
+entry. What we did not do is open each of the eight to name the fact it stands
 for.
 
 **The declarations** are ours, in `supuestos/FunsExternal.lean`: twenty axioms
@@ -4918,7 +4941,7 @@ asked for and `insert` replaces the value if the key was already there and
 appends it if not. The last four are what their documentation says. We believe
 all five, but they are our claims and not something the toolchain checked. All
 but `isqrt` were contentless declarations at first; that is why the results on
-`state_transition` now depend on sixteen axioms and not twenty-four.
+`state_transition` now depend on fifteen axioms and not twenty-four.
 
 Two more things have to be said about the `HashMap` model. It does not look at
 the hash: it compares keys with `Eq` and nothing else. That agrees with a real
@@ -4950,17 +4973,16 @@ dependency's behaviour, and that distinction is ours to argue rather than the
 tool's to measure.
 
 **The build stops if this base changes.** `#print axioms` reports, it does not
-stop anything: with a new axiom the build would stay green, the count would
-stay at three hundred and twenty-five and there would be no `sorryAx`. So
-`regenerar.sh`
-ends by running `chequear-axiomas.sh`, which builds three lists from the build
-and compares them against `axiomas-esperados.txt`: the axioms some result uses,
-the `axiom` declarations written by hand in `supuestos/` and `teoremas/`, and
-each result with the axioms it depends on. It fails if an axiom shows up that
-was not there, if a result changes what it depends on, if a result is missing,
-extra or repeated, or if someone adds an `axiom` declaration. We tested it by
-adding to the theorems file an axiom and a theorem that uses it: the build
-compiles and `regenerar.sh` ends in error.
+stop anything: with a new axiom the build would stay green, the count would stay
+at three hundred and twenty-nine and there would be no `sorryAx`. So
+`regenerar.sh` ends by running `chequear-axiomas.sh`, which builds three lists
+from the build and compares them against `axiomas-esperados.txt`: the axioms
+some result uses, the `axiom` declarations written by hand in `supuestos/` and
+`teoremas/`, and each result with the axioms it depends on. It fails if an axiom
+shows up that was not there, if a result changes what it depends on, if a result
+is missing, extra or repeated, or if someone adds an `axiom` declaration. We
+tested it by adding to the theorems file an axiom and a theorem that uses it:
+the build compiles and `regenerar.sh` ends in error.
 
 It also fails if the theorems file declares something under the name of a
 translated module — a `def stf.something`, a `namespace stf` — which is how a
@@ -5102,6 +5124,16 @@ with size. "Before" is this crate in that first version.
 | 65,536 pending roots in decreasing order, empty block | 27.6 ms | 43,504 ms | 20.7 ms |
 | 262,100 pending roots in decreasing order, empty block | 144 ms | not measured | 107 ms |
 
+**With the patch, measured again on 14 Dec.** The table is from before the
+patch. The measurements were repeated against your code with the patch applied,
+with the same result and the same final state in every case. The times came out
+somewhat higher in both columns and the relation is the same: with 65,536
+pending roots and the empty block, 42.3 ms for your code and 16.3 ms for this
+one; with the roots in decreasing order, 37.3 and 25.4. Where this crate takes
+longer is in the eight justifications with the source far from the target, 35.4
+against 47.5 ms: 34% more, where in the table it was 15%. It is a single run, so
+we do not know how much of that difference is noise.
+
 **What got fixed.** The case that mattered is the one in the first rows. Any
 block, even an empty one, builds the vote map from the state and writes it
 back, and both used to search a list for each root. With 65,536 pending roots
@@ -5207,32 +5239,31 @@ production code.
 ## Honest limits
 
 **The theorems hold over the adapted copy, not over the production code.**
-Between the two there are four rewritten functions, `MapaVotos` in place of a
-`HashMap`, our `SszList` and `SszBitlist`, a hash that is not SSZ, logging and
-metrics that do nothing, and five hand-written models on the Lean side. What
-backs their behaving the same is the tests, a function-by-function comparison
-done by reading, and the executed comparison against your crate. A refinement
-proof — production, adapted copy,
-translated definitions — does not exist. What exists is the link from Lean to
-an abstract specification of the whole transition, which determines the
-result and the state; it is under **The whole transition, specified with no
-data structures**.
-The theorems do not depend on the
-hash, though: on the Lean side it is not defined. The paragraph **The hash is
-not SSZ, and in Lean it is not defined**, further down, tells it.
+Between the two there are eight rewritten functions, five of the transition and
+three of the window, `MapaVotos` in place of a `HashMap`, our `SszList` and
+`SszBitlist`, a hash that is not SSZ, logging and metrics that do nothing, and
+five hand-written models on the Lean side. What backs their behaving the same is
+the tests, a function-by-function comparison done by reading, and the executed
+comparison against your crate. A refinement proof — production, adapted copy,
+translated definitions — does not exist. What exists is the link from Lean to an
+abstract specification of the whole transition, which determines the result and
+the state; it is under **The whole transition, specified with no data
+structures**. The theorems do not depend on the hash, though: on the Lean side
+it is not defined. The paragraph **The hash is not SSZ, and in Lean it is not
+defined**, further down, tells it.
 
 **The comparison against your crate is executed, not proved.** It is 16,009
 transitions with no difference, not all possible ones. It is against one
-commit, `35c074b`. The generator reaches states of 9 validators and a few
-dozen slots, except for one case that fills the history. Pruning with roots
-repeated in the history is a single case, built by hand. States with thousands
-of pending roots, which is where the cost of the rewrites weighs, are only in
-the cost measurements: twenty-two hand-built blocks. It
-compares with your hash on both sides, so the stand-in hash is not exercised
-there. Of a panic it compares that it happens, not its message. And the bridge
-that converts between the two sets of types is our code: every comparison
-checks that converting there and back changes nothing, but it is taken on
-trust.
+version, `db13562` with the patch, which is not published. The generator reaches
+states of 9 validators and a few dozen slots, except for one case that fills the
+history. Pruning with roots repeated in the history is a single case, built by
+hand. States with thousands of pending roots, which is where the cost of the
+rewrites weighs, are only in the cost measurements: twenty-two hand-built
+blocks. It compares with your hash on both sides, so the stand-in hash is not
+exercised there. Of a panic it compares that it happens, not its message. And
+the bridge that converts between the two sets of types is our code: every
+comparison checks that converting there and back changes nothing, but it is
+taken on trust.
 
 **"Does not panic or hang" is about the translated program.** The final result
 says that the translation of `state_transition` returns a value under its
@@ -5254,11 +5285,6 @@ recognizing pronics, and there it departs from the spec. It is proved and set
 out under **What three functions return, exactly**. It is not reached in
 practice.
 
-**When anchoring the checkpoints on the first block, the code leaves their
-slot.** The spec sets it to 0. They agree when both were at slot 0 before the
-first block, which holds on every reachable state and is proved. It is under
-**The bridge against the Lean model of the spec**.
-
 **The bridge is against a model of the spec that computes no hashes.** The
 Lean model of leanSpec checks neither the parent root nor the state root, and
 does not have the limit of the history. That is why for the whole transition
@@ -5266,7 +5292,7 @@ what is proved goes one way: what the code accepts, the model accepts, and it
 leaves the corresponding state. Both directions are there only for
 `process_attestations`. The model is a third party's and is pinned to a
 commit; that it is faithful to the Python leanSpec is not proved here. Run on
-26,144 cases, the two leave the same state except in 41, which carry a
+26,144 cases, the two leave the same state except in 44, which carry a
 repeated pending root in the input state: there the model does not do what the
 Python does. It does not happen in a reachable state. It holds with a 64-bit
 `usize` and with the block's targets at slots below `2^62`.
@@ -5292,32 +5318,22 @@ does not let anyone see which one it picked, so the trust base does not
 change. Control: three attempts to look inside the hash — unfolding it,
 reducing it and simplifying it — and Lean rejects all three.
 
-**`source.slot + 1` can overflow.** Stating the `try_finalize` theorem as a
-Hoare triple rather than an equation surfaced this: with `source.slot =
-u64::MAX`, the increment feeding `slot_is_justifiable_after` panics in a debug
-build. The equational form hides it, because it assumes the call returned `ok`.
-No slot will realistically get there, and the guard above requires
-`source.slot > state.latest_finalized.slot`, so it is not a live bug — but it is
-an unstated precondition, and you may prefer `checked_add` or a saturating form.
-On the Lean side it is now stated: `NP5.try_finalize_devuelve` carries it as a
-hypothesis, in the form "the source is before the target".
-
-**`current_len + 1 + num_empty_slots` is added before the limit is checked.**
-The same kind of finding, in `process_block_header`, and it surfaced the same
-way: by asking the function to return. With one hash per slot in the history
-the sum is `block.slot` and does not overflow; the transition preserves that
-invariant. It is not a live bug either. It is told under **`process_slots`
-and `process_block_header` do not panic**.
+**There are hypotheses the patch made unnecessary and that are still written.**
+The proofs were redone so that they hold over the new code, not so that they
+ask for the minimum. The ones we know are superfluous, or probably are: the
+justified checkpoint in the history, in `ST-7`; that there is no tie, and
+`AnclaBien`, in the bridge; one hash per slot, in the header not panicking; and
+the source before the target, in `try_finalize` not panicking. The theorems
+hold; they say less than they could.
 
 **The trust base is not empty**, and what is in it is set out under **The trust
-base** above: nine native axioms that come with the translation, twenty
+base** above: eight native axioms that come with the translation, twenty
 declarations of ours that assert nothing, and five modeling claims we do make.
 
-**`ST-7` does not hold on an arbitrary state.** It holds on the states
-reachable from genesis, from the first accepted block onwards. On a state that
-did not come from there it also needs the justified checkpoint to be in the
-history, and without that hypothesis the statement is false of your code, as
-the test shows.
+**`ST-7` is not proved on an arbitrary state.** It is on the states reachable
+from genesis, from the first accepted block onwards, and on those that have the
+justified checkpoint in the history. Before the patch it was false outside
+there. Now we have neither a counterexample nor a proof.
 
 **"Sorted" is according to our model of the comparison.** That the sort of the
 roots sorts leans on the `Ord` of `[u8; 32]` being the lexicographic order,
@@ -5346,5 +5362,5 @@ translation to Lean does not keep. It is not a condition on what the block
 says, but it is a written hypothesis and not a theorem.
 
 **The window invariant assumes a 64-bit `usize`.** The results about where the
-window ends carry that hypothesis explicitly. On 32 bits the `as usize` casts
-truncate and they do not hold as stated.
+window ends carry that hypothesis explicitly. With the patch the conversions to
+`usize` are checked, but on 32 bits they are not proved.

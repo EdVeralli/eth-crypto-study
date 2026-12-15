@@ -62,7 +62,9 @@ import MiniStf.Verification.ProofObligations.RaicesRepetidas
 #print axioms JS.finalizar_conserva_justificados
 #print axioms NP.is_slot_justified_total
 #print axioms NP.set_justified_total
-#print axioms NP.set_justified_panico
+#print axioms NP.set_justified_rechaza
+#print axioms NP.set_justified_devuelve
+#print axioms VC.extend_to_slot_error
 #print axioms NP.set_justified_tras_voto_valido
 #print axioms NP.extend_to_slot_devuelve
 #print axioms NP.shift_window_devuelve
@@ -262,6 +264,8 @@ import MiniStf.Verification.ProofObligations.RaicesRepetidas
 #print axioms MZ.orden_valido_de_ordenar
 #print axioms MZ.construir_mapa_sin_buscar
 #print axioms TRA.extiende_pura
+#print axioms TRA.extiende_no_cabe
+#print axioms TRA.extiende_cabe
 #print axioms TRA.header_haceA
 #print axioms TRA.headerHaceA_unico
 #print axioms TRA.process_block_exacta

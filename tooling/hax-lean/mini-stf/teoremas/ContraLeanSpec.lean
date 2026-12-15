@@ -256,7 +256,7 @@ theorem coincide_uno (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H25
        (aRaiz c.root == (aHist hist)[(aSlot c.slot).toNat]!) = true) ↔
       Coincide hist c := by
   unfold Coincide
-  rw [aSlot_toNat, VI.cast_usize_64 h64]
+  rw [aSlot_toNat]
   have hsz : (aHist hist).size = hist.length := by simp [aHist]
   rw [hsz]
   by_cases hlt : c.slot.val < hist.length
@@ -1000,12 +1000,11 @@ theorem justificar_modelo (st : tipos.State) (d : tipos.AttestationData)
     unfold elegido aCheckpoint
     by_cases hlt : st.latest_justified.slot.val < d.target.slot.val
     · have h1 : aSlot st.latest_justified.slot < aSlot d.target.slot := (aSlot_lt _ _).mpr hlt
-      have h2 : d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      have h2 : d.target.slot > st.latest_justified.slot := by scalar_tac
       simp only [h1, h2, if_true]
-    · have hgt : d.target.slot.val < st.latest_justified.slot.val := by omega
-      have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
+    · have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
         fun h => hlt ((aSlot_lt _ _).mp h)
-      have h2 : ¬ d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      have h2 : ¬ d.target.slot > st.latest_justified.slot := by scalar_tac
       simp only [h1, h2, if_false]
 
 open Classical in
@@ -1309,12 +1308,11 @@ theorem finalizar_modelo (st st4 : tipos.State) (d : tipos.AttestationData)
     unfold elegido aCheckpoint
     by_cases hlt : st.latest_justified.slot.val < d.target.slot.val
     · have h1 : aSlot st.latest_justified.slot < aSlot d.target.slot := (aSlot_lt _ _).mpr hlt
-      have h2 : d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      have h2 : d.target.slot > st.latest_justified.slot := by scalar_tac
       rw [if_pos h1, if_pos h2]
-    · have hgt : d.target.slot.val < st.latest_justified.slot.val := by omega
-      have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
+    · have h1 : ¬ aSlot st.latest_justified.slot < aSlot d.target.slot :=
         fun h => hlt ((aSlot_lt _ _).mp h)
-      have h2 : ¬ d.target.slot ≥ st.latest_justified.slot := by scalar_tac
+      have h2 : ¬ d.target.slot > st.latest_justified.slot := by scalar_tac
       rw [if_neg h1, if_neg h2]
   · have hr1 := rep_borrar (D' := fun r => if r = d.target.root then none else D r)
       a4 d.target.root (fun _ => rfl)
@@ -2880,13 +2878,14 @@ open ST3 NP EX FIN SER VOT ESP DIC
 /-- Extender la ventana en el modelo es extenderla en el crate. -/
 theorem extender_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
-    (h : justified_slots_ops.extend_to_slot slots f t = ok slots') :
+    (h : justified_slots_ops.extend_to_slot slots f t =
+           ok (core.result.Result.Ok (), slots')) :
     LeanSpec.Forks.Lstar.JustifiedSlots.extendToSlot slots.bits.val.toArray
       (aSlot f) (aSlot t) = slots'.bits.val.toArray := by
   have ht : t.val < 2 ^ 64 := by scalar_tac
   obtain ⟨o, ho, hnone, hval⟩ := JS.relative_index_eq t f
-  obtain ⟨hn, hs⟩ := of_triple_mayThrow (VC.extend_to_slot_largo_spec slots f t) h
-  have heq := JS.extend_to_slot_eq slots slots' f t h
+  obtain ⟨hn, hs⟩ := VC.extend_to_slot_largo slots slots' f t h
+  have heq := JS.extend_to_slot_eq slots slots' f t _ h
   unfold LeanSpec.Forks.Lstar.JustifiedSlots.extendToSlot
   rw [indice_modelo]
   by_cases hle : t.val ≤ f.val
@@ -2898,10 +2897,7 @@ theorem extender_modelo (h64 : UScalarTy.Usize.numBits = 64)
     cases o with
     | none => exact absurd (hnone.mp rfl) hle
     | some idx =>
-      have hidx : idx.val = t.val - f.val - 1 := by
-        rw [hval idx rfl, h64]
-        apply Nat.mod_eq_of_lt
-        omega
+      have hidx : idx.val = t.val - f.val - 1 := hval idx rfl
       have hlen := hs idx ho
       show (if t.val - f.val - 1 + 1 ≤ slots.bits.val.toArray.size then slots.bits.val.toArray
         else slots.bits.val.toArray ++
@@ -2979,15 +2975,14 @@ theorem anclado_checkpoints (st : tipos.State) (pr : tipos.H256) (hancla : Ancla
   unfold HDR.anclado
   by_cases hz : st.latest_block_header.slot.val = 0
   · have e : st.latest_block_header.slot = 0#u64 := UScalar.eq_of_val_eq (by simpa using hz)
-    obtain ⟨j0, f0⟩ := hancla hz
     rw [if_pos e, if_pos hz, if_pos hz]
     refine ⟨?_, ?_⟩
-    · show ({ root := aRaiz pr, slot := aSlot st.latest_justified.slot } :
+    · show ({ root := aRaiz pr, slot := aSlot 0#u64 } :
         LeanSpec.Forks.Lstar.Checkpoint) = _
-      rw [(aSlot_cero _).mpr j0]
-    · show ({ root := aRaiz pr, slot := aSlot st.latest_finalized.slot } :
+      rw [(aSlot_cero _).mpr rfl]
+    · show ({ root := aRaiz pr, slot := aSlot 0#u64 } :
         LeanSpec.Forks.Lstar.Checkpoint) = _
-      rw [(aSlot_cero _).mpr f0]
+      rw [(aSlot_cero _).mpr rfl]
   · have e : ¬ st.latest_block_header.slot = 0#u64 := fun e => hz (by rw [e]; rfl)
     rw [if_neg e, if_neg hz, if_neg hz]
     exact ⟨rfl, rfl⟩
@@ -3005,7 +3000,7 @@ theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (h : stf.process_block_header st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.processBlockHeader s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s' := by
-  obtain ⟨pr, br, hpr, hbr, ⟨a1, a2, a3, a4, a5, a6⟩, hd1, hd2, u, hu, hext⟩ :=
+  obtain ⟨pr, br, hpr, hbr, ⟨a1, a2, a3, a4, a5, a6, -⟩, hd1, hd2, u, hu, hext⟩ :=
     HDR.process_block_header_deja h64 st st' blk h
   obtain ⟨⟨c1, c2, c3, c4, c5, c6, c7⟩, cs, ch⟩ := hco
   obtain ⟨k1, k2, k3, k4⟩ := anclado_campos st pr
@@ -3071,11 +3066,18 @@ theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
   have hfs : (if s.latestBlockHeader.slot = 0
       then ({ root := (aBloque blk).parentRoot, slot := 0 } :
         LeanSpec.Forks.Lstar.Checkpoint)
-      else s.latestFinalized).slot = aSlot st.latest_finalized.slot := by
+      else s.latestFinalized).slot = aSlot (VC.FinTrasHeader st) := by
     by_cases hz : st.latest_block_header.slot.val = 0
-    · rw [if_pos (hcond.mpr hz)]
-      exact ((aSlot_cero _).mpr (hancla hz).2).symm
-    · rw [if_neg (fun hx => hz (hcond.mp hx)), c5]
+    · have e : st.latest_block_header.slot = 0#u64 :=
+        UScalar.eq_of_val_eq (by simpa using hz)
+      rw [if_pos (hcond.mpr hz)]
+      unfold VC.FinTrasHeader
+      rw [if_pos e]
+      exact ((aSlot_cero _).mpr rfl).symm
+    · have e : ¬ st.latest_block_header.slot = 0#u64 := fun e => hz (by rw [e]; rfl)
+      rw [if_neg (fun hx => hz (hcond.mp hx)), c5]
+      unfold VC.FinTrasHeader
+      rw [if_neg e]
       rfl
   have hu' : (aBloque blk).slot - 1 = aSlot u := by
     show aSlot blk.slot - 1 = aSlot u
@@ -3669,19 +3671,8 @@ theorem header_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
   cases res with
   | Err e =>
     refine ⟨?_, fun hx => (by cases hx)⟩
-    rcases HDR.process_block_header_rechaza h64 st st' blk e h with e1 | ⟨pr, g, l, -, -, e1⟩
-    · rw [e1]
-      exact ha
-    · rw [e1]
-      obtain ⟨a1, a2, -⟩ := JB.anclado_slots st pr
-      have hh : (HDR.anclado st pr).latest_block_header = st.latest_block_header := by
-        unfold HDR.anclado
-        split <;> rfl
-      unfold AnclaBien
-      intro hz
-      rw [hh] at hz
-      rw [a1, a2]
-      exact ha hz
+    rw [HDR.process_block_header_rechaza h64 st st' blk e h]
+    exact ha
   | Ok u =>
     cases u
     obtain ⟨pr, br, -, -, ⟨-, a2, -⟩, hd1, -⟩ :=

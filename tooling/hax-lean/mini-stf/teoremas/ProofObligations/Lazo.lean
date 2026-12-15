@@ -1426,22 +1426,24 @@ theorem bit_del_target (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
     (d : tipos.AttestationData) (sb : ssz.SszBitlist 262144#usize)
     (hc : VotoCuenta st d)
     (h : justified_slots_ops.set_justified st.justified_slots
-           st.latest_finalized.slot d.target.slot = ok sb) :
+           st.latest_finalized.slot d.target.slot =
+             ok (core.result.Result.Ok (), sb)) :
     sb.bits.val = st.justified_slots.bits.val.set
       (d.target.slot.val - st.latest_finalized.slot.val - 1) true := by
   have hlt : st.latest_finalized.slot.val < d.target.slot.val := hc.2.1.1
   obtain ⟨o, ho, hn, hval⟩ :=
     JS.relative_index_eq d.target.slot st.latest_finalized.slot
-  rcases JS.set_justified_eq _ _ _ _ h with ⟨hnone, -⟩ | ⟨ix, hix, -, hset⟩
+  rcases JS.set_justified_eq _ _ _ _ _ h with
+    ⟨hnone, -⟩ | ⟨ix, ⟨k, hk, hak⟩, -, -, hset⟩ | ⟨⟨e, he⟩, -⟩
   · rw [ho] at hnone
     cases hnone
     have := hn.mp rfl
     omega
-  · rw [ho] at hix
-    cases hix
-    have e := hval ix rfl
-    rw [h64, Nat.mod_eq_of_lt (by scalar_tac)] at e
-    rw [hset, e]
+  · rw [ho] at hk
+    cases hk
+    have e := hval k rfl
+    rw [hset, a_usize_some_val k ix hak, e]
+  · cases he
 
 /-- Una vuelta del lazo con una attestation por delante es un `Paso`. -/
 theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
@@ -1539,7 +1541,23 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
             at hbody0
           by_cases hu : i1.val ≤ i.val
           · rw [if_pos hu] at hbody0
-            obtain ⟨sb, hset, hbody0⟩ := bind_da_ok hbody0
+            obtain ⟨⟨r1, sb⟩, hset, hbody0⟩ := bind_da_ok hbody0
+            -- el voto paso `is_valid_vote`: `set_justified` no da error.
+            obtain ⟨sb', hset'⟩ := NP.set_justified_tras_voto_valido state d hr
+            rw [hset] at hset'
+            simp only [RustM.ok.injEq, Prod.mk.injEq] at hset'
+            obtain ⟨er, esb⟩ := hset'
+            subst er
+            subst esb
+            have hbody0 : (do
+                let _ ← core.num.Usize.div_ceil i1 3#usize
+                let j3 ← mapa.MapaVotos.sin j2 d.target.root
+                let (state1, j4) ←
+                  stf.try_finalize
+                    { state with latest_justified := elegido state d.target,
+                                 justified_slots := sb }
+                    d.source d.target j3 rts
+                ok (cont (iter1, state1, ap1, j4, none))) = ok cf := hbody0
             obtain ⟨_, _, hbody0⟩ := bind_da_ok hbody0
             obtain ⟨j3, hsin, hbody0⟩ := bind_da_ok hbody0
             obtain ⟨⟨st4, j4⟩, hfin, hbody0⟩ := bind_da_ok hbody0
@@ -1552,11 +1570,11 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
             have hfin' : stf.try_finalize (conJustificado state d sb) d.source d.target
                 j3 rts = ok (st4, j4) := hfin
             by_cases hF : Finaliza (conJustificado state d sb) d.source d.target
-            · have hdeja := try_finalize_finaliza h64 _ _ _ _ _ _ hfin' hF
+            · have hdeja := try_finalize_finaliza h64 _ _ _ _ _ hc.2.2.2.1 _ hfin' hF
               exact ⟨st4, ap1, j4, none, d, rfl, hd,
                 Paso.finaliza state st4 j j1 j2 j3 j4 p.val sb hc hsi hdentro hent hsum
                   hmas hbit hsac hF hdeja⟩
-            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ _ hfin' hF
+            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ hc.2.2.2.1 _ hfin' hF
               cases hno
               exact ⟨_, ap1, j3, none, d, rfl, hd,
                 Paso.justifica state j j1 j2 j3 p.val sb hc hsi hdentro hent hsum
@@ -3087,14 +3105,12 @@ theorem construir_rts_exacta (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.St
   unfold stf.construir_root_to_slot at h
   obtain ⟨m0, hm0, h⟩ := bind_da_ok h
   obtain ⟨a, ha, h⟩ := bind_da_ok h
+  obtain ⟨desde, hdesde, h⟩ := bind_da_ok h
   obtain ⟨i1, hi1, h⟩ := bind_da_ok h
   obtain ⟨b, hb, h⟩ := bind_da_ok h
   have em : m0.entradas = [] := by
     simp [std.collections.hash.map.HashMapKVRandomStateGlobal.new] at hm0
     rw [← hm0]
-  have ea : a.val = st.latest_finalized.slot.val + 1 := by
-    have := add_valor_u64 _ _ _ ha
-    simpa using this
   have ei : i1.val = st.historical_block_hashes.items.val.length :=
     NP4.de_total (ssz_len_total st.historical_block_hashes) hi1
   have eb : b = UScalar.cast .U64 i1 := by
@@ -3103,12 +3119,53 @@ theorem construir_rts_exacta (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.St
     exact hb'.symm
   have ebv : b.val = st.historical_block_hashes.items.val.length := by
     rw [eb, HDR.cast_u64_de_usize h64, ei]
+  have e1 : (1#u64 : Std.U64).val = 1 := rfl
   obtain ⟨n, hn, hvis⟩ := of_triple_mayThrow
-    (construir_rts_loop_exacta h64 a b _ _ _ _ _ _ _ _ _ _ _ m0
+    (construir_rts_loop_exacta h64 desde b _ _ _ _ _ _ _ _ _ _ _ m0
       (fun r => by rw [em]; rfl)) h
-  refine ⟨n, by omega, ?_⟩
-  rw [← ea]
-  exact hvis
+  cases a with
+  | some d =>
+    -- `finalizado + 1` no desborda: el recorrido arranca ahi.
+    have ed : d = desde := by
+      have hd' : (ok d : RustM Std.U64) = ok desde := hdesde
+      simpa using hd'
+    subst ed
+    rcases suma_chequeada_u64_da _ _ _ ha with ⟨e, -⟩ | ⟨s, e, hs⟩
+    · cases e
+    · injection e with e
+      subst e
+      refine ⟨n, by omega, ?_⟩
+      have ea : d.val = st.latest_finalized.slot.val + 1 := by omega
+      rw [← ea]
+      exact hvis
+  | none =>
+    -- `finalizado + 1` desborda (dic 2026: la suma es chequeada y el
+    -- recorrido arranca en `u64::MAX`). El historial no llega tan lejos, asi
+    -- que no hay ningun slot posterior al finalizado y el mapa queda vacio.
+    have ed : core.num.U64.MAX = desde := by
+      have hd' : (ok core.num.U64.MAX : RustM Std.U64) = ok desde := hdesde
+      simpa using hd'
+    have hmx : desde.val = UScalar.max UScalarTy.U64 := by
+      rw [← ed]
+      simp [core.num.U64.MAX]
+      unfold U64.rMax
+      scalar_tac
+    have hbb : b.val ≤ UScalar.max UScalarTy.U64 := by scalar_tac
+    rcases suma_chequeada_u64_da _ _ _ ha with ⟨-, hgt⟩ | ⟨s, e, -⟩
+    · refine ⟨st.historical_block_hashes.items.val.length, Nat.le_refl _, fun r => ?_⟩
+      have hv := hvis r
+      generalize busca rts.entradas r = o at hv ⊢
+      cases o with
+      | none =>
+        simp only [Visto]
+        intro s h1 h2
+        omega
+      | some v =>
+        simp only [Visto] at hv
+        obtain ⟨h1, -, h3, -⟩ := hv
+        have h4 := (List.getElem?_eq_some_iff.mp h3).1
+        omega
+    · cases e
 
 /- ====================================================================
    Que raices sobreviven a una finalizacion, sin el `HashMap`.
@@ -3277,7 +3334,7 @@ theorem justifica_conserva (st : tipos.State) (d : tipos.AttestationData)
       some true
   rw [hbit]
   unfold elegido
-  by_cases hge : d.target.slot ≥ st.latest_justified.slot
+  by_cases hge : d.target.slot > st.latest_justified.slot
   · rw [if_pos hge]
     right
     simp [hil]
@@ -3393,44 +3450,57 @@ theorem atts_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.St
         (VI.serialize_no_toca_ventana _ _ _ _ hser)
 
 theorem anclado_slots (st : tipos.State) (pr : tipos.H256) :
-    (HDR.anclado st pr).latest_justified.slot = st.latest_justified.slot ∧
-    (HDR.anclado st pr).latest_finalized.slot = st.latest_finalized.slot ∧
+    ((¬ st.latest_block_header.slot = 0#u64 ∧ HDR.anclado st pr = st) ∨
+     (st.latest_block_header.slot = 0#u64 ∧
+      (HDR.anclado st pr).latest_justified.slot = 0#u64 ∧
+      (HDR.anclado st pr).latest_finalized.slot = 0#u64)) ∧
     (HDR.anclado st pr).justified_slots = st.justified_slots := by
   unfold HDR.anclado
-  split <;> exact ⟨rfl, rfl, rfl⟩
+  split
+  · rename_i h0
+    exact ⟨Or.inr ⟨h0, rfl, rfl⟩, rfl⟩
+  · rename_i h0
+    exact ⟨Or.inl ⟨h0, rfl⟩, rfl⟩
 
-/-- `process_block_header` conserva el invariante, acepte o rechace: anclar
-    cambia las raices y no los slots, y extender la ventana no pierde
-    bits. -/
+/-- `process_block_header` conserva el invariante, acepte o rechace. Si
+    rechaza no toca el estado. Si acepta: o no toca los checkpoints, y
+    extender la ventana no pierde bits; o es el primer bloque y los ancla a
+    los dos en el slot 0 (dic 2026), donde el justificado no supera al
+    finalizado. -/
 theorem header_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
     (block : tipos.Block) (res : core.result.Result Unit stf.Error)
     (h : stf.process_block_header state block = ok (res, st'))
     (hb : JustBien state) : JustBien st' := by
   cases res with
   | Err e =>
-    rcases HDR.process_block_header_rechaza h64 state st' block e h with
-      e1 | ⟨pr, g, l, -, -, e1⟩
-    · rw [e1]
-      exact hb
-    · rw [e1]
-      obtain ⟨a1, a2, a3⟩ := anclado_slots state pr
-      exact justBien_de_campos hb a1 a2 a3
+    rw [HDR.process_block_header_rechaza h64 state st' block e h]
+    exact hb
   | Ok u =>
     cases u
     obtain ⟨pr, br, -, -, -, hd1, -, u, -, hext⟩ :=
       HDR.process_block_header_deja h64 state st' block h
-    obtain ⟨a1, a2, a3⟩ := anclado_slots state pr
-    have e1 : st'.latest_justified.slot = state.latest_justified.slot := by
-      rw [hd1]
-      exact a1
-    have e2 : st'.latest_finalized.slot = state.latest_finalized.slot := by
-      rw [hd1]
-      exact a2
-    unfold JustBien Justificado at *
-    rw [e1, e2]
-    rcases hb with hle | hbit
-    · exact Or.inl hle
-    · exact Or.inr (JS.extend_to_slot_no_pierde_bits _ _ _ _ hext _ _ hbit)
+    obtain ⟨a12, a3⟩ := anclado_slots state pr
+    rcases a12 with ⟨hn0, ea⟩ | ⟨h0, a1, a2⟩
+    · have eF : VC.FinTrasHeader state = state.latest_finalized.slot := by
+        unfold VC.FinTrasHeader
+        rw [if_neg hn0]
+      rw [eF] at hext
+      have e1 : st'.latest_justified.slot = state.latest_justified.slot := by
+        rw [hd1, ea]
+      have e2 : st'.latest_finalized.slot = state.latest_finalized.slot := by
+        rw [hd1, ea]
+      unfold JustBien Justificado at *
+      rw [e1, e2]
+      rcases hb with hle | hbit
+      · exact Or.inl hle
+      · exact Or.inr (JS.extend_to_slot_no_pierde_bits _ _ _ _ _ hext _ _ hbit)
+    · have e1 : st'.latest_justified.slot = 0#u64 := by
+        rw [hd1]
+        exact a1
+      unfold JustBien Justificado
+      left
+      rw [e1]
+      exact Nat.zero_le _
 
 theorem slots_conserva (state st' : tipos.State) (t : Std.U64)
     (res : core.result.Result Unit stf.Error)

@@ -5,3 +5,5 @@
 */salida
 salida
 **/.lake
+# ethlambda con el parche: lo baja y lo arma el paso diferencial.
+mini-stf-diferencial/ethlambda

@@ -12,7 +12,8 @@
 #       hax-lean bash /hax/mini-stf-diferencial/correr.sh
 #
 # Necesita red la primera vez: baja el compilador que fija ethlambda (1.97.1),
-# el repo de ethlambda en 35c074b y sus dependencias. Esa primera compilacion
+# el repo de ethlambda en db13562, le aplica el parche de parche/
+# (ethlambda-con-parche.sh) y baja sus dependencias. Esa primera compilacion
 # tarda unos diez minutos y ocupa varios GB; los volumenes hacen que las
 # siguientes tarden segundos.
 #
@@ -22,4 +23,5 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p salida
+bash ethlambda-con-parche.sh
 cargo test --locked -- --nocapture

@@ -51,17 +51,23 @@ theorem try_finalize_no_retrocede
   split at h
   · -- Rama 1: el source no avanza, se devuelve el estado sin tocar.
     simp_all
-  · -- Ramas 2 y 3. Antes del `if` hay dos binds que hay que abrir.
+  · -- Ramas 2 y 3. Antes del `if` hay dos binds que hay que abrir: la suma
+    -- chequeada `source.slot + 1` y la busqueda del slot justificable.
     obtain ⟨i, hadd, h⟩ := bind_da_ok h
+    split at h
+    · -- La suma desborda: no se toca nada.
+      simp [stubs.metrics.inc_finalizations] at h
+      simp_all
     obtain ⟨b, hb, h⟩ := bind_da_ok h
     split at h
     · -- Rama 2: hay un slot justificable en el medio, tampoco se toca.
       simp [stubs.metrics.inc_finalizations] at h
       simp_all
-    · -- Rama 3: se asigna `latest_finalized := source`. Quedan ocho binds
+    · -- Rama 3: se asigna `latest_finalized := source`. Quedan nueve binds
       -- entre el `if` y el `ok` final; ninguno toca `latest_finalized`, pero
       -- hay que atravesarlos para llegar a la igualdad.
       simp [stubs.metrics.inc_finalizations] at h
+      obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -105,11 +111,15 @@ theorem try_finalize_no_toca_justified
   split at h
   · simp_all
   · obtain ⟨_, _, h⟩ := bind_da_ok h
+    split at h
+    · simp [stubs.metrics.inc_finalizations] at h
+      simp_all
     obtain ⟨_, _, h⟩ := bind_da_ok h
     split at h
     · simp [stubs.metrics.inc_finalizations] at h
       simp_all
     · simp [stubs.metrics.inc_finalizations] at h
+      obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -658,6 +668,30 @@ theorem process_slots_no_toca_checkpoints
     subst hst
     exact ⟨rfl, rfl⟩
 
+/-- Tampoco toca el slot del ultimo header: solo le completa la raiz del
+    estado. Hace falta desde dic 2026, para llevar la condicion del genesis
+    a traves de `process_slots`. -/
+theorem process_slots_no_toca_slot_del_header
+    (state state' : tipos.State) (t : Std.U64)
+    (res : core.result.Result Unit stf.Error)
+    (h : stf.process_slots state t = ok (res, state')) :
+    state'.latest_block_header.slot = state.latest_block_header.slot := by
+  unfold stf.process_slots at h
+  obtain ⟨_, _, h⟩ := bind_da_ok h
+  split at h
+  · simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, hst⟩ := h
+    subst hst
+    rfl
+  · obtain ⟨_, _, h⟩ := bind_da_ok h
+    obtain ⟨_, _, h⟩ := bind_da_ok h
+    obtain ⟨_, _, h⟩ := bind_da_ok h
+    obtain ⟨_, _, h⟩ := bind_da_ok h
+    simp only [RustM.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, hst⟩ := h
+    subst hst
+    rfl
+
 /- ====================================================================
    `serialize_justifications` tampoco toca `latest_finalized`.
    Gemelo de `serialize_no_toca_justified`.
@@ -917,6 +951,19 @@ attribute [local spec] ssz_len_spec
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
   triple_mayThrow_of (fun _ _ => trivial)
 
+/- Dic 2026: el header pasa las cuentas del hueco por conversiones y sumas
+   chequeadas. Para estas propiedades alcanza con saber que no tocan el
+   estado. -/
+@[local spec] theorem a_usize_spec (x : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ _ => trivial)
+
+@[local spec] theorem suma_chequeada_usize_spec (a b : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ core.num.Usize.checked_add a b
+    ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
+  triple_mayThrow_of (fun _ _ => trivial)
+
 @[local spec] theorem from_residual_spec (T : Type) {E F : Type}
     (inst : core.convert.From F E)
     (r : core.result.Result core.convert.Infallible E) :
@@ -925,12 +972,21 @@ attribute [local spec] ssz_len_spec
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
   triple_mayThrow_of (fun _ _ => trivial)
 
+/-- `process_block_header` deja los slots de los dos checkpoints como
+    estaban, salvo en el primer bloque (el header anterior esta en el slot
+    0), donde los pone en 0. Hasta dic 2026 el original solo les cambiaba la
+    raiz; desde entonces, igual que la especificacion, los ancla en el slot
+    0. Por eso "no retrocede" pide, de aca en mas, que un estado con el
+    header en el slot 0 tenga los dos checkpoints en el slot 0. -/
 theorem process_block_header_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_block_header state block
     ⦃ PostCond.mayThrow
-        (fun r => ⌜ r.2.latest_justified.slot = state.latest_justified.slot ∧
-                    r.2.latest_finalized.slot = state.latest_finalized.slot ⌝) ⦄ := by
+        (fun r => ⌜ (r.2.latest_justified.slot = state.latest_justified.slot ∧
+                     r.2.latest_finalized.slot = state.latest_finalized.slot) ∨
+                    (state.latest_block_header.slot = 0#u64 ∧
+                     r.2.latest_justified.slot = 0#u64 ∧
+                     r.2.latest_finalized.slot = 0#u64) ⌝) ⦄ := by
   unfold stf.process_block_header
   hax_mvcgen
   all_goals try first
@@ -946,8 +1002,11 @@ theorem process_block_header_no_mueve_slots
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (h : stf.process_block_header state block = ok (res, state')) :
-    state'.latest_justified.slot = state.latest_justified.slot ∧
-    state'.latest_finalized.slot = state.latest_finalized.slot :=
+    (state'.latest_justified.slot = state.latest_justified.slot ∧
+     state'.latest_finalized.slot = state.latest_finalized.slot) ∨
+    (state.latest_block_header.slot = 0#u64 ∧
+     state'.latest_justified.slot = 0#u64 ∧
+     state'.latest_finalized.slot = 0#u64) :=
   of_triple_mayThrow (process_block_header_spec state block) h
 
 end ST3H
@@ -1002,12 +1061,69 @@ attribute [local spec] ST3H.process_block_header_spec
     exact ⟨process_attestations_no_retrocede state st' atts res hv,
            ST3F.process_attestations_fin_no_retrocede state st' atts res hv⟩)
 
+/-- La condicion que pide "no retrocede" desde dic 2026: un estado cuyo
+    ultimo header esta en el slot 0 tiene los dos checkpoints en el slot 0.
+    Vale en el genesis y, pasado el primer bloque, vale porque el header ya
+    no esta en el slot 0. Sin ella la propiedad es falsa: el primer bloque
+    ancla los dos checkpoints en el slot 0, esten donde esten. -/
+def EnGenesisEnCero (state : tipos.State) : Prop :=
+  state.latest_block_header.slot = 0#u64 →
+    state.latest_justified.slot = 0#u64 ∧ state.latest_finalized.slot = 0#u64
+
+/-- Paso del header: con la condicion del genesis, ninguno de los dos slots
+    baja. O quedaron igual, o estaban en 0 y siguen en 0. -/
+theorem pasa_header {s m : tipos.State} (hg : EnGenesisEnCero s)
+    (h : (m.latest_justified.slot = s.latest_justified.slot ∧
+          m.latest_finalized.slot = s.latest_finalized.slot) ∨
+         (s.latest_block_header.slot = 0#u64 ∧
+          m.latest_justified.slot = 0#u64 ∧
+          m.latest_finalized.slot = 0#u64)) :
+    s.latest_justified.slot ≤ m.latest_justified.slot ∧
+    s.latest_finalized.slot ≤ m.latest_finalized.slot := by
+  rcases h with ⟨a, b⟩ | ⟨z, a, b⟩
+  · rw [a, b]; exact ⟨le_refl _, le_refl _⟩
+  · obtain ⟨c, d⟩ := hg z
+    rw [a, b, c, d]; exact ⟨le_refl _, le_refl _⟩
+
+/-- El header y despues las attestations. -/
+theorem pasa_header_y_votos {s m r : tipos.State} (hg : EnGenesisEnCero s)
+    (h : (m.latest_justified.slot = s.latest_justified.slot ∧
+          m.latest_finalized.slot = s.latest_finalized.slot) ∨
+         (s.latest_block_header.slot = 0#u64 ∧
+          m.latest_justified.slot = 0#u64 ∧
+          m.latest_finalized.slot = 0#u64))
+    (hq : m.latest_justified.slot ≤ r.latest_justified.slot ∧
+          m.latest_finalized.slot ≤ r.latest_finalized.slot) :
+    s.latest_justified.slot ≤ r.latest_justified.slot ∧
+    s.latest_finalized.slot ≤ r.latest_finalized.slot :=
+  ⟨le_trans (pasa_header hg h).1 hq.1, le_trans (pasa_header hg h).2 hq.2⟩
+
+/-- `process_slots` conserva la condicion del genesis, y con ella lo que
+    diga `process_block`. -/
+theorem pasa_slots {s m r : tipos.State} (hg : EnGenesisEnCero s)
+    (he : m.latest_justified = s.latest_justified ∧
+          m.latest_finalized = s.latest_finalized ∧
+          m.latest_block_header.slot = s.latest_block_header.slot)
+    (hq : EnGenesisEnCero m →
+          (m.latest_justified.slot ≤ r.latest_justified.slot ∧
+           m.latest_finalized.slot ≤ r.latest_finalized.slot)) :
+    s.latest_justified.slot ≤ r.latest_justified.slot ∧
+    s.latest_finalized.slot ≤ r.latest_finalized.slot := by
+  obtain ⟨e1, e2, e3⟩ := he
+  have hm : EnGenesisEnCero m := by
+    unfold EnGenesisEnCero at *
+    rw [e1, e2, e3]; exact hg
+  have h := hq hm
+  rw [e1, e2] at h
+  exact h
+
 theorem process_block_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_block state block
     ⦃ PostCond.mayThrow
-        (fun r => ⌜ state.latest_justified.slot ≤ r.2.latest_justified.slot ∧
-                    state.latest_finalized.slot ≤ r.2.latest_finalized.slot ⌝) ⦄ := by
+        (fun r => ⌜ EnGenesisEnCero state →
+                    (state.latest_justified.slot ≤ r.2.latest_justified.slot ∧
+                     state.latest_finalized.slot ≤ r.2.latest_finalized.slot) ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals try first
@@ -1018,26 +1134,32 @@ theorem process_block_spec (state : tipos.State) (block : tipos.Block) :
     | (simp_all; done)
     | scalar_tac
     | grind
+    | (apply pasa_header <;> assumption)
+    | (apply pasa_header_y_votos <;> assumption)
     | (simp_all; scalar_tac)
     | (simp_all; grind)
 
 theorem process_block_no_retrocede
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
+    (hgen : EnGenesisEnCero state)
     (h : stf.process_block state block = ok (res, state')) :
     state.latest_justified.slot ≤ state'.latest_justified.slot ∧
     state.latest_finalized.slot ≤ state'.latest_finalized.slot :=
-  of_triple_mayThrow (process_block_spec state block) h
+  of_triple_mayThrow (process_block_spec state block) h hgen
 
 @[local spec] theorem process_slots_spec (state : tipos.State) (t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_slots state t
     ⦃ PostCond.mayThrow
         (fun r => ⌜ r.2.latest_justified = state.latest_justified ∧
-                    r.2.latest_finalized = state.latest_finalized ⌝) ⦄ :=
+                    r.2.latest_finalized = state.latest_finalized ∧
+                    r.2.latest_block_header.slot = state.latest_block_header.slot ⌝) ⦄ :=
   triple_mayThrow_of (fun v hv => by
     obtain ⟨res, st'⟩ := v
-    exact process_slots_no_toca_checkpoints state st' t res hv)
+    exact ⟨(process_slots_no_toca_checkpoints state st' t res hv).1,
+           (process_slots_no_toca_checkpoints state st' t res hv).2,
+           process_slots_no_toca_slot_del_header state st' t res hv⟩)
 
 attribute [local spec] process_block_spec
 
@@ -1045,8 +1167,9 @@ theorem state_transition_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.state_transition state block
     ⦃ PostCond.mayThrow
-        (fun r => ⌜ state.latest_justified.slot ≤ r.2.latest_justified.slot ∧
-                    state.latest_finalized.slot ≤ r.2.latest_finalized.slot ⌝) ⦄ := by
+        (fun r => ⌜ EnGenesisEnCero state →
+                    (state.latest_justified.slot ≤ r.2.latest_justified.slot ∧
+                     state.latest_finalized.slot ≤ r.2.latest_finalized.slot) ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   all_goals try first
@@ -1057,6 +1180,7 @@ theorem state_transition_spec (state : tipos.State) (block : tipos.Block) :
     | (simp_all; done)
     | scalar_tac
     | grind
+    | (apply pasa_slots <;> assumption)
     | (simp_all; scalar_tac)
     | (simp_all; grind)
 
@@ -1067,14 +1191,20 @@ end ST3T
     Si `state_transition` devuelve `ok` -- acepte el bloque o lo rechace --,
     ni el slot justificado ni el finalizado del estado resultante son menores
     que los de entrada. Es el `ok` de `RustM`: quedan afuera los panicos y la
-    no terminacion, igual que en los teoremas 2 a 5. -/
+    no terminacion, igual que en los teoremas 2 a 5.
+
+    Desde dic 2026 lleva la hipotesis `EnGenesisEnCero`: el primer bloque
+    ancla los dos checkpoints en el slot 0, como la especificacion, asi que
+    en un estado con el header en el slot 0 y un checkpoint mas adelante la
+    propiedad no vale. -/
 theorem ST3.state_transition_no_retrocede
     (state state' : mini_stf.tipos.State) (block : mini_stf.tipos.Block)
     (res : core.result.Result Unit mini_stf.stf.Error)
+    (hgen : ST3T.EnGenesisEnCero state)
     (h : mini_stf.stf.state_transition state block = ok (res, state')) :
     state.latest_justified.slot ≤ state'.latest_justified.slot ∧
     state.latest_finalized.slot ≤ state'.latest_finalized.slot :=
-  ST3.of_triple_mayThrow (ST3T.state_transition_spec state block) h
+  ST3.of_triple_mayThrow (ST3T.state_transition_spec state block) h hgen
 
 /- ===========================================================================
    Teorema 7: ST-7 sobre `state_transition` ENTERA (15 nov 2026)
@@ -1092,8 +1222,17 @@ theorem ST3.state_transition_no_retrocede
 
    que ante un empate de slots devuelve el SEGUNDO argumento, el target. Con
    un estado en que la raiz justificada no es la que el historial guarda en
-   ese slot, la raiz cambia sin que el slot se mueva. Lo muestra el test
+   ese slot, la raiz cambia sin que el slot se mueva. Lo mostraba el test
    `same_slot_root_swap_needs_a_justified_root_off_the_chain` de src/stf.rs.
+
+   Nota de dic 2026: eso describe el codigo hasta el parche de ethlambda
+   portado ese mes. Desde entonces la comparacion es estricta
+   (`target.slot > latest_justified.slot`), como en la especificacion, y el
+   test paso a ser `a_same_slot_tie_keeps_the_current_justified_root`, que
+   comprueba lo contrario: en empate la raiz queda. El teorema de abajo no
+   se cambio: sigue pidiendo `EnElHistorial`, que con la comparacion
+   estricta ya no haria falta para la mitad del justificado. Sacarla es
+   trabajo pendiente.
 
    Lo que si vale, y es lo que se demuestra aca: si el checkpoint justificado
    esta en el historial (`EnElHistorial`), no hay cambio de raiz en el mismo
@@ -1202,11 +1341,15 @@ theorem try_finalize_adelante
   split at h
   · simp_all
   · obtain ⟨i, hadd, h⟩ := bind_da_ok h
+    split at h
+    · simp [stubs.metrics.inc_finalizations] at h
+      simp_all
     obtain ⟨b, hb, h⟩ := bind_da_ok h
     split at h
     · simp [stubs.metrics.inc_finalizations] at h
       simp_all
     · simp [stubs.metrics.inc_finalizations] at h
+      obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -1287,8 +1430,17 @@ theorem slice_len_spec {T : Type} (s : Slice T) :
     ⦃ ⌜ True ⌝ ⦄ core.slice.Slice.len s ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ :=
   triple_mayThrow_of (fun _ _ => trivial)
 
+/-- `a_usize`: si devuelve un indice, es la conversion de siempre. -/
+theorem a_usize_exacta_spec (x : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
+    ⦃ PostCond.mayThrow (fun r => ⌜ ∀ i, r = some i → i = UScalar.cast .Usize x ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv => by
+    rcases a_usize_da x v hv with ⟨e, -⟩ | ⟨e, -⟩
+    · intro i hi; rw [e] at hi; cases hi
+    · intro i hi; rw [e] at hi; cases hi; rfl)
+
 section
-attribute [local spec] h256_eq_spec slice_len_spec
+attribute [local spec] h256_eq_spec slice_len_spec a_usize_exacta_spec
 
 theorem matches_chain_spec (s : Slice tipos.H256) (d : tipos.AttestationData) :
     ⦃ ⌜ True ⌝ ⦄ stf.attestation_data_matches_chain s d
@@ -1396,7 +1548,8 @@ theorem adelante_trans {a b c : tipos.Checkpoint}
   · right; rw [h2]; exact h1
   · right; scalar_tac
 
-/-- Cierre de la rama en que el target empata o supera al justificado. -/
+/-- Cierre de la rama en que el target supera al justificado. Desde dic
+    2026 el empate ya no entra aca: el codigo deja el checkpoint como esta. -/
 theorem cierre_si (s0 st r : tipos.State) (tgt : tipos.Checkpoint) (v : Bool)
     (res : core.result.Result Bool stf.Error)
     (hj : Adelante s0.latest_justified st.latest_justified)
@@ -1406,7 +1559,7 @@ theorem cierre_si (s0 st r : tipos.State) (tgt : tipos.Checkpoint) (v : Bool)
     (hvoto : res = core.result.Result.Ok true →
                EnElHistorial st.historical_block_hashes tgt)
     (hres : res = core.result.Result.Ok v) (hv : v = true)
-    (hge : tgt.slot ≥ st.latest_justified.slot)
+    (hge : tgt.slot > st.latest_justified.slot)
     (hfin : r.latest_justified = { root := tgt.root, slot := tgt.slot } ∧
             Adelante st.latest_finalized r.latest_finalized ∧
             r.historical_block_hashes = st.historical_block_hashes) :
@@ -1420,7 +1573,7 @@ theorem cierre_si (s0 st r : tipos.State) (tgt : tipos.Checkpoint) (v : Bool)
     cases tgt; rfl
   rw [etgt] at e1
   refine ⟨?_, adelante_trans hf e2, e3.trans hh, ?_⟩
-  · rw [e1]; exact adelante_al_target _ _ _ _ hj hc htg hge
+  · rw [e1]; exact adelante_al_target _ _ _ _ hj hc htg (by scalar_tac)
   · rw [e1, e3]; exact htg
 
 /-- Cierre de la rama en que el target queda atras: no cambia nada. -/
@@ -1445,6 +1598,27 @@ theorem cierre_no (s0 st r : tipos.State)
   refine ⟨?_, adelante_trans hf e2, e3.trans hh, ?_⟩
   · rw [e1]; exact hj
   · rw [e1, e3]; exact hc
+
+/-- La misma rama cuando `set_justified` devuelve error (dic 2026): el
+    checkpoint justificado ya paso al target, pero no se llega a
+    `try_finalize`, asi que la finalidad y el historial quedan como estaban. -/
+theorem cierre_si_sin_finalizar (s0 st : tipos.State) (tgt : tipos.Checkpoint)
+    (v : Bool) (res : core.result.Result Bool stf.Error)
+    (hj : Adelante s0.latest_justified st.latest_justified)
+    (hf : Adelante s0.latest_finalized st.latest_finalized)
+    (hh : st.historical_block_hashes = s0.historical_block_hashes)
+    (hc : EnElHistorial st.historical_block_hashes st.latest_justified)
+    (hvoto : res = core.result.Result.Ok true →
+               EnElHistorial st.historical_block_hashes tgt)
+    (hres : res = core.result.Result.Ok v) (hv : v = true)
+    (hge : tgt.slot > st.latest_justified.slot) :
+    Adelante s0.latest_justified { root := tgt.root, slot := tgt.slot } ∧
+    Adelante s0.latest_finalized st.latest_finalized ∧
+    st.historical_block_hashes = s0.historical_block_hashes ∧
+    EnElHistorial st.historical_block_hashes { root := tgt.root, slot := tgt.slot } :=
+  cierre_si s0 st
+    { st with latest_justified := { root := tgt.root, slot := tgt.slot } }
+    tgt v res hj hf hh hc hvoto hres hv hge ⟨rfl, Or.inl rfl, rfl⟩
 
 theorem try_finalize_st7_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
@@ -1511,8 +1685,12 @@ theorem process_attestations_loop_st7
       | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
     all_goals first
       | exact cierre_si _ _ _ _ _ _ hj hf hh hc (by assumption) (by assumption)
+          (by assumption) (by assumption)
+          (by first | assumption | exact ⟨rfl, Or.inl rfl, rfl⟩)
+      | exact cierre_no _ _ _ hj hf hh hc
+          (by first | assumption | exact ⟨rfl, Or.inl rfl, rfl⟩)
+      | exact cierre_si_sin_finalizar _ _ _ _ _ hj hf hh hc (by assumption)
           (by assumption) (by assumption) (by assumption)
-      | exact cierre_no _ _ _ hj hf hh hc (by assumption)
 end
 
 /-- El mismo resultado sin hipotesis afuera: la precondicion pasa a ser el
@@ -1694,7 +1872,7 @@ end
 
 section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
-  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec
+  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec
   ST3H.body_hash_spec ST3H.from_residual_spec
   take_modelo_spec into_inner_modelo_spec push_modelo_spec
   header_loop_prefijo_spec try_from_modelo_spec expect_modelo_spec
@@ -1993,7 +2171,7 @@ section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
   ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
   ST3H.into_inner_spec ST3H.push_spec ST3H.header_loop_spec ST3H.try_from_spec
-  ST3H.expect_spec ST3H.extend_spec ST3H.body_hash_spec
+  ST3H.expect_spec ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec ST3H.body_hash_spec
   ST7.from_residual_err_spec
 
 theorem process_block_header_slot_spec (state : tipos.State) (block : tipos.Block) :
@@ -2045,11 +2223,15 @@ theorem try_finalize_no_toca_header
   split at h
   · simp_all
   · obtain ⟨i, hadd, h⟩ := bind_da_ok h
+    split at h
+    · simp [stubs.metrics.inc_finalizations] at h
+      simp_all
     obtain ⟨b, hb, h⟩ := bind_da_ok h
     split at h
     · simp [stubs.metrics.inc_finalizations] at h
       simp_all
     · simp [stubs.metrics.inc_finalizations] at h
+      obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -2244,11 +2426,15 @@ theorem try_finalize_fin_es_source
   split at h
   · simp_all
   · obtain ⟨i, hadd, h⟩ := bind_da_ok h
+    split at h
+    · simp [stubs.metrics.inc_finalizations] at h
+      simp_all
     obtain ⟨b, hb, h⟩ := bind_da_ok h
     split at h
     · simp [stubs.metrics.inc_finalizations] at h
       simp_all
     · simp [stubs.metrics.inc_finalizations] at h
+      obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
       obtain ⟨_, _, h⟩ := bind_da_ok h
@@ -2299,13 +2485,14 @@ theorem is_valid_vote_orden_spec (st : tipos.State) (d : tipos.AttestationData) 
     | grind
 end
 
-/-- Cierre de la rama en que el target empata o supera al justificado. -/
+/-- Cierre de la rama en que el target supera al justificado. Desde dic
+    2026 el empate ya no entra aca: el codigo deja el checkpoint como esta. -/
 theorem cierre4_si (st r : tipos.State) (src tgt : tipos.Checkpoint) (v : Bool)
     (res : core.result.Result Bool stf.Error)
     (hinv : st.latest_finalized.slot ≤ st.latest_justified.slot)
     (hvoto : res = core.result.Result.Ok true → src.slot < tgt.slot)
     (hres : res = core.result.Result.Ok v) (hv : v = true)
-    (hge : tgt.slot ≥ st.latest_justified.slot)
+    (hge : tgt.slot > st.latest_justified.slot)
     (hfin : r.latest_justified = { root := tgt.root, slot := tgt.slot } ∧
             (r.latest_finalized = st.latest_finalized ∨
              r.latest_finalized = src)) :
@@ -2316,13 +2503,14 @@ theorem cierre4_si (st r : tipos.State) (src tgt : tipos.Checkpoint) (v : Bool)
   show r.latest_finalized.slot ≤ tgt.slot
   rcases e2 with e2 | e2 <;> rw [e2] <;> scalar_tac
 
-/-- Cierre de la rama en que el target queda atras del justificado. -/
+/-- Cierre de la rama en que el target empata o queda atras del
+    justificado. -/
 theorem cierre4_no (st r : tipos.State) (src tgt : tipos.Checkpoint) (v : Bool)
     (res : core.result.Result Bool stf.Error)
     (hinv : st.latest_finalized.slot ≤ st.latest_justified.slot)
     (hvoto : res = core.result.Result.Ok true → src.slot < tgt.slot)
     (hres : res = core.result.Result.Ok v) (hv : v = true)
-    (hlt : ¬ tgt.slot ≥ st.latest_justified.slot)
+    (hlt : ¬ tgt.slot > st.latest_justified.slot)
     (hfin : r.latest_justified =
               { root := st.latest_justified.root, slot := st.latest_justified.slot } ∧
             (r.latest_finalized = st.latest_finalized ∨
@@ -2375,9 +2563,15 @@ theorem process_attestations_loop_st4
       | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
     all_goals first
       | exact cierre4_si _ _ _ _ _ _ hinv (by assumption) (by assumption)
-          (by assumption) (by assumption) (by assumption)
+          (by assumption) (by assumption)
+          (by first | assumption | exact ⟨rfl, Or.inl rfl⟩)
       | exact cierre4_no _ _ _ _ _ _ hinv (by assumption) (by assumption)
-          (by assumption) (by assumption) (by assumption)
+          (by assumption) (by assumption)
+          (by first | assumption | exact ⟨rfl, Or.inl rfl⟩)
+      -- Dic 2026: `set_justified` devolvio error con el target adelante. El
+      -- justificado ya es el target y la finalidad no se movio.
+      | scalar_tac
+      | (simp only []; scalar_tac)
 end
 
 theorem process_attestations_loop_st4_spec
@@ -2437,19 +2631,30 @@ theorem process_attestations_st4_spec (state : tipos.State)
 
 theorem paso4_header_atts (s s1 s2 : tipos.State)
     (h : s.latest_finalized.slot ≤ s.latest_justified.slot)
-    (hh : s1.latest_justified.slot = s.latest_justified.slot ∧
-          s1.latest_finalized.slot = s.latest_finalized.slot)
+    (hh : (s1.latest_justified.slot = s.latest_justified.slot ∧
+           s1.latest_finalized.slot = s.latest_finalized.slot) ∨
+          (s.latest_block_header.slot = 0#u64 ∧
+           s1.latest_justified.slot = 0#u64 ∧
+           s1.latest_finalized.slot = 0#u64))
     (ha : s1.latest_finalized.slot ≤ s1.latest_justified.slot →
           s2.latest_finalized.slot ≤ s2.latest_justified.slot) :
     s2.latest_finalized.slot ≤ s2.latest_justified.slot :=
-  ha (by rw [hh.1, hh.2]; exact h)
+  ha (by
+    rcases hh with ⟨a, b⟩ | ⟨-, a, b⟩
+    · rw [a, b]; exact h
+    · rw [a, b])
 
 theorem paso4_header (s s1 : tipos.State)
     (h : s.latest_finalized.slot ≤ s.latest_justified.slot)
-    (hh : s1.latest_justified.slot = s.latest_justified.slot ∧
-          s1.latest_finalized.slot = s.latest_finalized.slot) :
+    (hh : (s1.latest_justified.slot = s.latest_justified.slot ∧
+           s1.latest_finalized.slot = s.latest_finalized.slot) ∨
+          (s.latest_block_header.slot = 0#u64 ∧
+           s1.latest_justified.slot = 0#u64 ∧
+           s1.latest_finalized.slot = 0#u64)) :
     s1.latest_finalized.slot ≤ s1.latest_justified.slot := by
-  rw [hh.1, hh.2]; exact h
+  rcases hh with ⟨a, b⟩ | ⟨-, a, b⟩
+  · rw [a, b]; exact h
+  · rw [a, b]
 
 section
 attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
@@ -2472,18 +2677,20 @@ end
 theorem paso4_slots_block (s s1 s2 : tipos.State)
     (h : s.latest_finalized.slot ≤ s.latest_justified.slot)
     (hs : s1.latest_justified = s.latest_justified ∧
-          s1.latest_finalized = s.latest_finalized)
+          s1.latest_finalized = s.latest_finalized ∧
+          s1.latest_block_header.slot = s.latest_block_header.slot)
     (hb : s1.latest_finalized.slot ≤ s1.latest_justified.slot →
           s2.latest_finalized.slot ≤ s2.latest_justified.slot) :
     s2.latest_finalized.slot ≤ s2.latest_justified.slot :=
-  hb (by rw [hs.1, hs.2]; exact h)
+  hb (by rw [hs.1, hs.2.1]; exact h)
 
 theorem paso4_slots (s s1 : tipos.State)
     (h : s.latest_finalized.slot ≤ s.latest_justified.slot)
     (hs : s1.latest_justified = s.latest_justified ∧
-          s1.latest_finalized = s.latest_finalized) :
+          s1.latest_finalized = s.latest_finalized ∧
+          s1.latest_block_header.slot = s.latest_block_header.slot) :
     s1.latest_finalized.slot ≤ s1.latest_justified.slot := by
-  rw [hs.1, hs.2]; exact h
+  rw [hs.1, hs.2.1]; exact h
 
 section
 attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
@@ -2527,10 +2734,12 @@ theorem ST2.state_transition_conserva_no_genesis
   ST3.of_triple_mayThrow (ST2.state_transition_no_genesis_spec state block) h hnz
 
 /-- `ST-6`: la finalizacion es irreversible. Es la mitad `latest_finalized`
-    de `ST-3`, con nombre propio como en el catalogo. -/
+    de `ST-3`, con nombre propio como en el catalogo, y con su misma
+    hipotesis sobre el genesis. -/
 theorem ST6.finalizacion_irreversible
     (state state' : mini_stf.tipos.State) (block : mini_stf.tipos.Block)
     (res : core.result.Result Unit mini_stf.stf.Error)
+    (hgen : ST3T.EnGenesisEnCero state)
     (h : mini_stf.stf.state_transition state block = ok (res, state')) :
     state.latest_finalized.slot ≤ state'.latest_finalized.slot :=
-  (ST3.state_transition_no_retrocede state state' block res h).2
+  (ST3.state_transition_no_retrocede state state' block res hgen h).2

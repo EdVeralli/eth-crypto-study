@@ -11,8 +11,8 @@
 //!
 //! | modulo                  | de donde sale                                |
 //! |-------------------------|----------------------------------------------|
-//! | `stf`                   | de ethlambda; 8 de 12 funciones sin tocar    |
-//! | `justified_slots_ops`   | COPIA de ethlambda, solo cambian los `use`   |
+//! | `stf`                   | de ethlambda; 7 de 12 funciones sin tocar    |
+//! | `justified_slots_ops`   | de ethlambda; 3 de 6 funciones sin tocar     |
 //! | `tipos`                 | definiciones de ethlambda, sin los derives   |
 //! | `ssz`                   | NUESTRO: sustitutos de los contenedores SSZ  |
 //! | `mapa`                  | NUESTRO: el mapa de votos como lista de pares|
@@ -22,24 +22,27 @@
 //!   crates/blockchain/state_transition/src/lib.rs
 //!   crates/blockchain/state_transition/src/justified_slots_ops.rs
 //!   crates/common/types/src/{primitives,checkpoint,state,block,attestation}.rs
+//! en el commit db13562, con el parche que mandaron en dic 2026 aplicado
+//! (../mini-stf-diferencial/parche/).
 //!
 //! CUANTO SE TOCO DEL CODIGO DE ELLOS, medido contra el original
-//! (commit 35c074b, ignorando comentarios; las cifras son las de PROPUESTA.md):
+//! (ignorando comentarios; las cifras son las de PROPUESTA.md):
 //!
-//!   IDENTICAS, 8 de 12:  state_transition, process_slots, process_block,
-//!                        is_valid_vote, attestation_data_matches_chain,
-//!                        slot_is_justifiable_after, is_proposer,
-//!                        current_proposer
+//!   IDENTICAS, 7 de 12:  state_transition, process_slots, process_block,
+//!                        is_valid_vote, slot_is_justifiable_after,
+//!                        is_proposer, current_proposer
 //!
-//!   CAMBIADAS, 4:        process_block_header       1 quitada,  3 agregadas
-//!                        try_finalize              15 quitadas, 20 agregadas
-//!                        serialize_justifications  16 quitadas,  8 agregadas
-//!                        process_attestations      79 quitadas, 65 agregadas
+//!   CAMBIADAS, 5:        attestation_data_matches_chain
+//!                                                   5 quitadas,  7 agregadas
+//!                        process_block_header      13 quitadas, 37 agregadas
+//!                        try_finalize              17 quitadas, 24 agregadas
+//!                        serialize_justifications  16 quitadas,  9 agregadas
+//!                        process_attestations      83 quitadas, 72 agregadas
 //!
-//!   Mas 19 funciones auxiliares nuevas, que son nuestras.
+//!   Mas 41 funciones auxiliares nuevas, que son nuestras.
 //!
-//! O sea que el pedido concreto es tocar cuatro funciones: 111 lineas quitadas
-//! y 96 agregadas. El resto queda tal cual.
+//!   En justified_slots_ops, 3 de 6: 15 quitadas, 26 agregadas, y una
+//!   auxiliar (`a_usize`).
 //!
 //! Ver README.md por lo que se pierde al sustituir.
 

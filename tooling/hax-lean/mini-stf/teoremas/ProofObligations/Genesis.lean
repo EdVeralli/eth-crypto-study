@@ -88,6 +88,7 @@ theorem serialize_validadores_spec (st : tipos.State) (j : mapa.MapaVotos)
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
   tf_loop_spec vec_deref_spec filtrado_spec shift_trivial_spec
+  MV.suma_u64_cualquiera_spec ST3H.a_usize_spec
 
 theorem try_finalize_validadores_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
@@ -559,7 +560,7 @@ def Inv7 (s : tipos.State) : Prop := Inicial s ∨ Anclado s
 
 section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
-  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec
+  ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec
   ST3H.body_hash_spec ST7.from_residual_err_spec
   take_modelo_spec into_inner_modelo_spec MV.push_largo_spec
   header_loop_prefijo_spec try_from_modelo_spec expect_modelo_spec
@@ -593,7 +594,7 @@ section
 attribute [local spec] ssz_len_spec ST3H.current_proposer_spec ST3H.ok_or_spec
   ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec ST3H.take_spec
   ST3H.into_inner_spec ST3H.push_spec ST3H.header_loop_spec ST3H.try_from_spec
-  ST3H.expect_spec ST3H.extend_spec ST3H.body_hash_spec
+  ST3H.expect_spec ST3H.extend_spec ST3H.a_usize_spec ST3H.suma_chequeada_usize_spec ST3H.body_hash_spec
   ST7.from_residual_err_spec
 
 /-- Si `process_block_header` acepta, el ultimo header deja de ser el del
@@ -629,7 +630,12 @@ theorem header_inv7 (state state' : tipos.State) (block : tipos.Block)
   have hslots := ST3H.process_block_header_no_mueve_slots state state' block res h
   have hpos := of_triple_mayThrow (header_sale_del_genesis_spec state block) h
   rcases hi with ⟨h0, hh, hj⟩ | ⟨hnz, hc⟩
-  · -- todavia en el genesis.
+  · -- todavia en el genesis. El justificado sigue en el slot 0: o el header
+    -- no lo movio, o lo anclo al genesis (dic 2026), que tambien es el slot 0.
+    have hj' : state'.latest_justified.slot = 0#u64 := by
+      rcases hslots with ⟨a, -⟩ | ⟨-, a, -⟩
+      · rw [a]; exact hj
+      · exact a
     have hhist := of_triple_mayThrow (HC.header_historial_spec state block) h h64
       (by rw [hh, h0]; rfl)
     have hanc := of_triple_mayThrow (header_ancla_spec state block) h h0
@@ -638,7 +644,7 @@ theorem header_inv7 (state state' : tipos.State) (block : tipos.Block)
       obtain ⟨t, ht⟩ := hanc e
       rw [hh] at ht
       unfold EnElHistorial
-      rw [← ht, hslots.1, hj]
+      rw [← ht, hj']
       simp
     by_cases e : res = core.result.Result.Ok ()
     · exact ⟨Or.inr (hok e), hok⟩
@@ -646,7 +652,7 @@ theorem header_inv7 (state state' : tipos.State) (block : tipos.Block)
       refine ⟨Or.inl ⟨?_, ?_, ?_⟩, hok⟩
       · rw [e2]; exact h0
       · rw [e1]; exact hh
-      · rw [hslots.1]; exact hj
+      · exact hj'
   · -- ya anclado: el header no toca los checkpoints y solo agrega al historial.
     have hnz' := ST2.process_block_header_conserva_no_genesis state state' block res hnz h
     obtain ⟨a1, -, a3⟩ :=
