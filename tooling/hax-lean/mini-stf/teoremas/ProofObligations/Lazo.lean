@@ -1574,7 +1574,7 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
               exact ⟨st4, ap1, j4, none, d, rfl, hd,
                 Paso.finaliza state st4 j j1 j2 j3 j4 p.val sb hc hsi hdentro hent hsum
                   hmas hbit hsac hF hdeja⟩
-            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ hc.2.2.2.1 _ hfin' hF
+            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ _ hfin' hF
               cases hno
               exact ⟨_, ap1, j3, none, d, rfl, hd,
                 Paso.justifica state j j1 j2 j3 p.val sb hc hsi hdentro hent hsum

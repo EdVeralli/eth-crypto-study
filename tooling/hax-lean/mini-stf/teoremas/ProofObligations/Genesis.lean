@@ -271,9 +271,9 @@ end RV
    depende de cada bloque y no es un invariante. (El teorema 26 la reemplaza
    por un invariante.)
 
-   Lo que NO esta aca: `ST-7` desde el genesis. Su hipotesis (el checkpoint
-   justificado esta en el historial) es falsa en el estado inicial, que no
-   tiene historial; la establece el primer bloque aceptado. Es el teorema 24.
+   Lo que NO esta aca: que el checkpoint justificado esta en el historial. Es
+   falso en el estado inicial, que no tiene historial; lo establece el primer
+   bloque aceptado. Es el teorema 24.
 
    Control negativo, en la bitacora: sin la cota de validadores, lo que queda
    abierto en `from_genesis` es exactamente esa cota.
@@ -489,12 +489,17 @@ end GEN
    estaba establecida: en el estado inicial es FALSA, porque no hay
    historial. Aca se establece.
 
+   Desde el 15 dic 2026 el teorema 7 ya no pide `hhist`: con la comparacion
+   estricta del parche de ethlambda no hace falta. Lo de aca queda como
+   propiedad del estado: pasado el anclaje, el justificado esta en el
+   historial.
+
    El invariante tiene dos casos (`Inv7`):
 
    - `Inicial`: todavia no se acepto ningun bloque. El ultimo header es el
      del genesis, el historial esta vacio y el justificado esta en el slot 0.
    - `Anclado`: el ultimo header ya no es el del genesis y el justificado
-     esta en el historial. Son las dos hipotesis del teorema 7.
+     esta en el historial.
 
    Se pasa de un caso al otro en un solo lugar: el primer
    `process_block_header` que acepta. Ahi ethlambda hace el anclaje -- le
@@ -550,7 +555,7 @@ def Inicial (s : tipos.State) : Prop :=
   s.latest_justified.slot = 0#u64
 
 /-- El estado ya paso el anclaje del genesis y su checkpoint justificado esta
-    en el historial: las dos hipotesis de `ST-7`. -/
+    en el historial. -/
 def Anclado (s : tipos.State) : Prop :=
   s.latest_block_header.slot ≠ 0#u64 ∧
   EnElHistorial s.historical_block_hashes s.latest_justified
@@ -669,8 +674,8 @@ theorem atts_anclado (state state' : tipos.State)
     Anclado state' := by
   obtain ⟨hnz, hc⟩ := ha
   have hh := of_triple_mayThrow (ST2.process_attestations_header_spec state atts) h
-  obtain ⟨-, -, a3⟩ := ST7.process_attestations_adelante state state' atts res hc h
-  exact ⟨by rw [hh]; exact hnz, a3⟩
+  obtain ⟨-, -, a3⟩ := ST7.process_attestations_adelante state state' atts res h
+  exact ⟨by rw [hh]; exact hnz, a3 hc⟩
 
 /-- `process_slots` conserva el invariante: no toca nada de lo que nombra. -/
 theorem slots_inv7 (state state' : tipos.State) (t : Std.U64)
@@ -770,7 +775,7 @@ theorem alcanzable_inv7 (st : tipos.State)
   | paso st st' block res _ h ih =>
     exact state_transition_conserva_inv7 st st' block res h64 ih h
 
-/-- La hipotesis de coherencia de `ST-7`, establecida: en todo estado
+/-- La coherencia con el historial, establecida: en todo estado
     alcanzable que ya paso el anclaje del genesis, el checkpoint justificado
     esta en el historial. -/
 theorem justificado_en_el_historial (st : tipos.State)
@@ -781,20 +786,19 @@ theorem justificado_en_el_historial (st : tipos.State)
   · exact absurd h0 hnz
   · exact hc
 
-/-- `ST-7` sobre los estados alcanzables. De las dos hipotesis del teorema 7
-    queda una sola, `hnz`, que es la del catalogo: el anclaje del genesis
-    cambia la raiz en el slot 0 a proposito. La otra sale del genesis. -/
+/-- `ST-7` sobre los estados alcanzables. La hipotesis que queda, `hnz`, es la
+    del catalogo: el anclaje del genesis cambia la raiz en el slot 0 a
+    proposito. Desde el 15 dic 2026 es un caso particular del teorema 7, que
+    ya no pide nada que haya que sacar del genesis. -/
 theorem st7_alcanzable (st st' : tipos.State) (block : tipos.Block)
-    (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st)
+    (res : core.result.Result Unit stf.Error) (_ha : Alcanzable st)
     (hnz : st.latest_block_header.slot ≠ 0#u64)
     (h : stf.state_transition st block = ok (res, st')) :
     (st'.latest_justified = st.latest_justified ∨
       st.latest_justified.slot < st'.latest_justified.slot) ∧
     (st'.latest_finalized = st.latest_finalized ∨
       st.latest_finalized.slot < st'.latest_finalized.slot) := by
-  obtain ⟨a1, a2, -⟩ := ST7.state_transition_adelante st st' block res hnz
-    (justificado_en_el_historial st h64 ha hnz) h
+  obtain ⟨a1, a2, -⟩ := ST7.state_transition_adelante st st' block res hnz h
   exact ⟨a1, a2⟩
 
 /-- Y el primer bloque que se acepta deja el estado fuera del genesis: de

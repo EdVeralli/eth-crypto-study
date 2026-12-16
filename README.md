@@ -137,15 +137,14 @@ los votos de la última aparición. El detalle de todo
 esto está en el punto 10 de [Qué falta](#qué-falta). Los veintidós restantes
 cubren las siete
 proposiciones de transición de estado del catálogo de `formal-leanSpec` (`ST-1`
-a `ST-7`), con una salvedad que la propuesta detalla: sobre un estado
-cualquiera `ST-7` vale bajo una hipótesis extra, que en los estados alcanzables
-desde el génesis se cumple (demostrado el 19 nov). Esa hipótesis no es un
-tecnicismo: al demostrar `ST-7` apareció que, cuando un voto justifica un target
+a `ST-7`). Hasta el 15 dic `ST-7` llevaba una hipótesis que el catálogo no tiene,
+que el justificado estuviera en el historial. No era un tecnicismo: al demostrar
+`ST-7` apareció que, cuando un voto justifica un target
 en el mismo slot que el checkpoint justificado, **ethlambda y la especificación
 elegían distinto** (`max_by_key` se quedaba con el target; leanSpec compara con
 `>` estricto y se queda con el que estaba). En dic 2026 ethlambda mandó un parche
-que lo corrige, junto con otras cinco mejoras, y desde el 14 dic todo esto está
-hecho sobre el código con ese parche.
+que lo corrige, junto con otras cinco mejoras; desde el 14 dic todo esto está
+hecho sobre el código con ese parche, y `ST-7` ya no pide esa hipótesis.
 
 El mapa es la vista de arriba y cada guía baja a un archivo. Se estudian de
 abajo hacia arriba, porque cada piso usa al anterior:
@@ -285,9 +284,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    desde el 19 nov el génesis está en el crate (`State::from_genesis`, copiada
    de ethlambda) y hay una noción de estado alcanzable. Sobre ella valen los
    dos invariantes, la cota de validadores, `ST-4` completa, la ausencia de
-   pánico de la transición y, también desde el 19 nov, `ST-7`: su hipótesis
-   del historial es falsa en el génesis, la establece el primer bloque
-   aceptado, y eso ya está demostrado (teorema 24, namespace `G7`). De las
+   pánico de la transición y, también desde el 19 nov, `ST-7`: la hipótesis
+   del historial que pedía entonces es falsa en el génesis, la establece el
+   primer bloque aceptado, y eso está demostrado (teorema 24, namespace
+   `G7`). Desde el 15 dic ya no la pide. De las
    propiedades del catálogo no queda ninguna sin subir a los estados
    alcanzables. Desde el 20 nov la ausencia de pánico ya no pide la cota de
    raíces por bloque (teorema 26, namespace `RZ`: sale de un invariante). Pide
@@ -555,9 +555,9 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    `process_attestations`. Para la transición entera no se puede enunciar
    contra este modelo, que no calcula hashes: ahí lo demostrado es que el
    código es por lo menos tan estricto, y que cuando acepta deja lo mismo. La
-   diferencia conocida ante un empate de slots (el modelo conserva el
-   justificado viejo y el código de ethlambda toma el target) no llega a
-   darse: en todo estado alcanzable el empate no ocurre (teorema 51).
+   diferencia que había ante un empate de slots (el modelo conserva el
+   justificado viejo y el código de ethlambda tomaba el target) la cerró el
+   parche del 14 dic.
 
    Queda, en el orden que ellos recomiendan:
    - el refinamiento hacia producción. Para el mapa de votos está la
@@ -605,8 +605,10 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    como archivo; no lo van a publicar como commit. El 14 dic se incorporó a
    `mini-stf`: se rehicieron las demostraciones y se repitió la comparación,
    sin diferencias. Contra la especificación en Python tampoco queda ninguna.
-   Lo que se puede hacer todavía: sacar las hipótesis que el parche volvió
-   innecesarias (`ST-7` y el puente).
+   El 15 dic se sacaron las cinco hipótesis que el parche volvió
+   innecesarias: en `ST-7`, en el puente, y en que el header y
+   `try_finalize` no entran en pánico. `ST-7` quedó con la única hipótesis
+   del catálogo.
 
 ## Entorno
 

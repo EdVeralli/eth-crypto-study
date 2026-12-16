@@ -359,25 +359,20 @@ end NP2
    `process_slots` no lleva ninguna otra hipotesis. Su unica resta,
    `target_slot - state.slot`, esta protegida por el chequeo de arriba.
 
-   `process_block_header` lleva dos mas:
+   `process_block_header` lleva una mas: `usize` de 64 bits, por la
+   conversion de `num_empty_slots`.
 
-   - `usize` de 64 bits, por el `as usize` de `num_empty_slots`.
-   - que el historial tenga tantas entradas como el slot del ultimo header.
-     Es la primera mitad de `HC.HistorialAcotado`, que el teorema 13 prueba
-     que la transicion conserva.
-
-   La segunda hace falta de verdad. El largo nuevo se calcula como
-   `current_len + 1 + num_empty_slots` ANTES de compararlo contra
-   `HISTORICAL_ROOTS_LIMIT`. Con el historial alineado esa suma vale
-   exactamente `block.slot` y entra en un `u64`. Sin esa hipotesis la prueba
-   no cierra: quedan abiertas esas dos sumas y la capacidad de la ventana
-   (control negativo en la bitacora). No es un estado alcanzable segun el
-   teorema 13; es la precondicion que el codigo da por sentada.
+   Hasta el 15 dic 2026 pedia tambien que el historial tuviera tantas
+   entradas como el slot del ultimo header (la primera mitad de
+   `HC.HistorialAcotado`, teorema 13), porque el largo nuevo,
+   `current_len + 1 + num_empty_slots`, se calculaba sin controlar ANTES de
+   compararlo contra `HISTORICAL_ROOTS_LIMIT`. Con el parche de ethlambda
+   esas sumas son chequeadas y dan un error, y `extend_to_slot` devuelve un
+   error donde abortaba (`NP.extend_to_slot_siempre`). No hace falta pedir nada del historial.
 
    Con esas hipotesis, todo lo demas sale: las dos restas, el `push`, el loop
    que rellena los slots vacios (ahora con medida de terminacion), el
-   `try_from` cuyo `expect` dice "pre-validated", y `extend_to_slot`, que
-   recibe una ventana que entra en la capacidad.
+   `try_from` cuyo `expect` dice "pre-validated", y `extend_to_slot`.
    =========================================================================== -/
 
 namespace NP3
@@ -557,13 +552,11 @@ section
 attribute [local spec] ssz_len_total current_proposer_total_spec ok_or_total
   branch_total header_hash_total ne_default_total take_ssz_total
   into_inner_total push_total header_loop_total try_from_total expect_total
-  extend_to_slot_total_spec body_hash_total from_residual_total
+  extend_to_slot_siempre_spec body_hash_total from_residual_total
   a_usize_total suma_usize_total
 
 theorem process_block_header_total_spec (state : tipos.State) (block : tipos.Block)
     (h64 : UScalarTy.Usize.numBits = 64)
-    (hlen : state.historical_block_hashes.items.val.length =
-      state.latest_block_header.slot.val)
     (hpadre : ∃ r, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       state.latest_block_header = ok r)
     (hcuerpo : ∃ r, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
@@ -599,15 +592,13 @@ end
 /-- `process_block_header` no entra en panico. -/
 theorem process_block_header_devuelve (state : tipos.State) (block : tipos.Block)
     (h64 : UScalarTy.Usize.numBits = 64)
-    (hlen : state.historical_block_hashes.items.val.length =
-      state.latest_block_header.slot.val)
     (hpadre : ∃ r, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       state.latest_block_header = ok r)
     (hcuerpo : ∃ r, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       block.body = ok r) :
     ∃ r, stf.process_block_header state block = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (process_block_header_total_spec state block h64 hlen hpadre hcuerpo)
+    (process_block_header_total_spec state block h64 hpadre hcuerpo)
   exact ⟨r, hr⟩
 
 end NP3

@@ -24,18 +24,16 @@ open Std.Do
    justificables en el medio, avanza la finalidad, corre la ventana y saca
    del mapa de votos las raices que quedaron atras.
 
-   Lleva dos hipotesis, todas escritas en el enunciado. Hasta el 19 nov 2026
-   eran tres: la tercera pedia que la consulta al `HashMap` devolviera,
-   porque `HashMap::get` era una declaracion sin contenido. Ahora es una
-   definicion y esta demostrado: `slot_de_raiz_devuelve`.
+   Lleva una hipotesis: que la ventana no pase de 262144 bits. Con eso
+   `shift_window` no aborta (teorema 10). `try_finalize_devuelve_inv` la saca
+   de los dos invariantes que la transicion conserva (teorema 13).
 
-   - que el `source` sea anterior al `target`. Es lo que impide que desborde
-     `source.slot + 1`, la precondicion no enunciada que la propuesta ya
-     listaba en sus limites. El llamador lo garantiza: `is_valid_vote` lo
-     chequea (teorema 8, `ST4.is_valid_vote_orden_spec`).
-   - que la ventana no pase de 262144 bits. Con eso `shift_window` no aborta
-     (teorema 10). `try_finalize_devuelve_inv` la saca de los dos invariantes
-     que la transicion conserva (teorema 13).
+   Eran tres. Hasta el 19 nov 2026 se pedia que la consulta al `HashMap`
+   devolviera, porque `HashMap::get` era una declaracion sin contenido; ahora
+   es una definicion y esta demostrado: `slot_de_raiz_devuelve`. Y hasta el
+   15 dic 2026, que el `source` fuera anterior al `target`, para que no
+   desbordara `source.slot + 1`; el parche de ethlambda hizo chequeada esa
+   suma.
 
    Lo nuevo que hizo falta:
 
@@ -49,9 +47,9 @@ open Std.Do
      hasta que paso a cortar al encontrar; lo sigue usando
      `construir_root_to_slot`. Tiene un paso mas: convierte el `1` de `usize`.
 
-   Controles negativos, en la bitacora: sin "source anterior al target" queda
-   abierto el desborde de `source.slot + 1`; sin la capacidad de la ventana
-   queda abierta la precondicion de `shift_window`.
+   Controles negativos, en la bitacora: sin la capacidad de la ventana queda
+   abierta la precondicion de `shift_window`. Antes del parche, sin "source
+   anterior al target" quedaba abierto el desborde de `source.slot + 1`.
    =========================================================================== -/
 
 namespace NP5
@@ -399,16 +397,16 @@ theorem try_finalize_total_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
     ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.try_finalize
   hax_mvcgen
-  -- Tres cuentas: la lista de banderas entra en un `Vec`; la resta
-  -- `source.slot - finalizado` esta protegida por el chequeo de arriba; y
-  -- `source.slot + 1` no desborda porque el source es anterior al target.
-  -- Desde dic 2026 esa suma es chequeada y la resta pasa por `a_usize`.
+  -- Dos cuentas: la lista de banderas entra en un `Vec`, y la resta
+  -- `source.slot - finalizado` esta protegida por el chequeo de arriba.
+  -- `source.slot + 1` es una suma chequeada desde dic 2026: si desborda, la
+  -- funcion devuelve sin tocar nada. Por eso ya no se pide que el source sea
+  -- anterior al target.
   all_goals try simp only [Option.some.injEq, forall_eq'] at *
   all_goals first
     | scalar_tac
@@ -420,11 +418,10 @@ theorem try_finalize_devuelve (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ∃ r, stf.try_finalize state source target j rts = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (try_finalize_total_spec state source target j rts horden hcap)
+    (try_finalize_total_spec state source target j rts hcap)
   exact ⟨r, hr⟩
 
 /-- Lo mismo, con la capacidad de la ventana sacada de los dos invariantes
@@ -433,10 +430,9 @@ theorem try_finalize_devuelve_inv (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state) :
     ∃ r, stf.try_finalize state source target j rts = ok r :=
-  try_finalize_devuelve state source target j rts horden
+  try_finalize_devuelve state source target j rts
     (ventana_en_capacidad state hv hh)
 
 /-- `filtrado` no entra en panico, para cualquier mapa y cualquier lista de
@@ -2951,7 +2947,6 @@ theorem try_finalize_tam_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
     ⦃ ⇓ r => ⌜ r.1.justified_slots.bits.val.length ≤
@@ -3002,7 +2997,6 @@ theorem try_finalize_loop_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
     ⦃ ⇓ r => ⌜ (r.1.justified_slots.bits.val.length ≤
@@ -3010,7 +3004,7 @@ theorem try_finalize_loop_spec (state : tipos.State)
                  ∀ c, j.claves.val.length ≤ c → j.valores.val.length ≤ c →
                    r.2.claves.val.length ≤ c ∧ r.2.valores.val.length ≤ c) ∧
                 ∀ c, VotosAcotados c j → VotosAcotados c r.2 ⌝ ⦄ :=
-  total_con (try_finalize_tam_spec state source target j rts horden hcap)
+  total_con (try_finalize_tam_spec state source target j rts hcap)
     (try_finalize_acotados_spec state source target j rts)
 
 section
@@ -3295,7 +3289,7 @@ theorem header_transicion_spec (state : tipos.State) (block : tipos.Block)
     ⦃ ⇓ r => ⌜ VentanaNoPasa r.2 ∧ HistorialAcotado r.2 ∧
                 r.2.validators = state.validators ∧
                 r.2.justifications_roots = state.justifications_roots ⌝ ⦄ := by
-  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64 hh.1
+  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64
     (hd.header _) (hd.cuerpo _)
   obtain ⟨res, st'⟩ := r
   have e := of_triple_mayThrow (header_registro_spec state block) hr

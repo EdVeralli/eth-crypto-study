@@ -95,14 +95,13 @@ What is **not** proved, said once:
   same and leave the corresponding state; for the whole transition, only that
   what the code accepts the spec accepts. It is under **The bridge against the
   Lean model of the spec**.
-- **That `ST-7` holds unconditionally.** On the states reachable from genesis it
-  holds from the first accepted block onwards, which is how the catalog states
-  it: in that first block the root changes at slot 0 on purpose. On an arbitrary
-  state our statement also asks for the justified checkpoint to be in the
-  history. With the code from before the patch that was needed; with the strict
-  comparison it should no longer be, and we did not redo the proof to take it
-  out. Everything else — the three invariants, the bound on validators, `ST-4`
-  and absence of panic — is proved over every reachable state, with no
+- **That `ST-7` holds on the first block.** It asks that the latest header not be
+  the genesis one, which is how the catalog states it: in that first block the
+  root changes at slot 0 on purpose. From there on it holds on any state,
+  reachable or not. With the code from before the patch, outside the reachable
+  ones it was also necessary to ask for the justified checkpoint to be in the
+  history. Everything else — the three invariants, the bound on validators,
+  `ST-4` and absence of panic — is proved over every reachable state, with no
   exception.
 - **That the Lean is faithful to your Rust.** There are two links. That our
   rewritten functions do what the originals do is backed by the tests, which run
@@ -503,16 +502,16 @@ Everything, with line counts as shipped.
 | `supuestos/TypesExternal.lean` | 49 | **ours, required** — models of `HashMap` and `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **ours, required** — models of the `core`/`std` operations `CoreModels` does not cover, plus seventeen `fmt` signatures corrected by hand and the five of the hash, declared with no definition. |
 | `supuestos/RevisarAxiomas.lean` | 26 | ours — prints the axioms each translated function depends on, with no theorem involved. |
-| `teoremas/ProofObligations/` | 27703 | ours — the theorems, in fourteen modules by topic: `Base.lean` (242): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2745): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (3058): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1297): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1208): `MV`; `Terminacion.lean` (3395): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (931): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1461): `RZ`; `Exactas.lean` (5888): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3609): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1434): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
+| `teoremas/ProofObligations/` | 27704 | ours — the theorems, in fourteen modules by topic: `Base.lean` (242): no namespace: the pronic rule and a helper; `Checkpoints.lean` (2697): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (3113): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1288): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1208): `MV`; `Terminacion.lean` (3389): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (935): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1461): `RZ`; `Exactas.lean` (5893): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, and the start of `RAP`; `Lazo.lean` (3609): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1434): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
 | `teoremas/ProofObligations.lean` | 291 | ours — the index: imports the fourteen modules and holds the `#print axioms`. |
-| `teoremas/ContraLeanSpec.lean` | 3950 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
+| `teoremas/ContraLeanSpec.lean` | 3934 | ours — the bridge against the Lean model of the spec. It imports `formal-leanSpec`, which is not in this repository. |
 | `teoremas/Oraculo.lean` | 462 | ours — a program, not theorems: it runs the cases of the executed comparison through the Lean model of the spec and compares. It is not part of the build or of the axiom check. |
 | `axiomas.txt` | 3884 | ours — the `#print axioms` output, so the trust base can be read without building. Both ways round: each theorem with the axioms it uses, and each axiom with the theorems it appears in. |
 | `axiomas.py` | 215 | ours — builds `axiomas.txt` from the build log. |
 | `chequear-axiomas.sh` | 185 | ours — stops the build if the trust base is not the expected one. `regenerar.sh` runs it. |
 | `axiomas-esperados.txt` | 382 | ours — what is expected: the fifteen axioms, the twenty hand-written `axiom` declarations and the five `opaque` ones, and each result with the axioms it depends on. |
 | `r2.log`, `r3.log`, `r4.log`, `resultado.log` | 16 KB | ours — raw output of the first extraction attempts, kept for the record. The rules they produced are written up in `README.md`. |
-| `README.md` | 4135 | ours — the working log: every obstacle in the order we hit it. |
+| `README.md` | 4171 | ours — the working log: every obstacle in the order we hit it. |
 | `PROPOSAL.md` | — | ours — this document. |
 | `PROPUESTA.md` | — | ours — the same document in Spanish; the two are kept in step. |
 | `RESPUESTA_REVISION.md` | — | ours — the 26 Nov review, point by point: what it objected to, what was done and what was left open. In Spanish. |
@@ -833,7 +832,7 @@ Between them, `teoremas/ProofObligations/` and
 | `ST7.h256_eq_true` | the translated equality on `H256` is equality |
 | `ST7.process_attestations_adelante` | no checkpoint changes root without moving to a higher slot, over the whole of `process_attestations` |
 | `ST7.process_block_header_no_toca_checkpoints` | outside genesis anchoring, `process_block_header` leaves both checkpoints whole and only appends to the history |
-| `ST7.state_transition_adelante` | **no checkpoint changes root without moving to a higher slot across `state_transition`**, if the justified one is in the history |
+| `ST7.state_transition_adelante` | **no checkpoint changes root without moving to a higher slot across `state_transition`**, with the latest header past genesis |
 | `ST1.process_slots_avanza` | if `process_slots` accepts, the state is at the requested slot |
 | `ST1.process_slots_rechaza` | if the requested slot is not in the future, it rejects and leaves the state untouched |
 | `ST2.process_block_header_slot` | if `process_block_header` accepts, the latest header is at the block's slot |
@@ -868,7 +867,7 @@ Between them, `teoremas/ProofObligations/` and
 | `NP2.matches_chain_total` | `attestation_data_matches_chain` never panics |
 | `NP2.is_valid_vote_total` | **`is_valid_vote` never panics, for any state and any vote** |
 | `NP3.process_slots_devuelve` | `process_slots` does not panic, if the state hash returns |
-| `NP3.process_block_header_devuelve` | **`process_block_header` does not panic**, with one hash per slot in the history and if its two hashes return |
+| `NP3.process_block_header_devuelve` | **`process_block_header` does not panic**, if its two hashes return |
 | `NP4.h256_cmp_devuelve` | comparing two `H256` always returns |
 | `NP4.claves_ordenadas_devuelve` | the hand-written sort of the roots terminates and does not change how many there are |
 | `NP4.serialize_justifications_devuelve` | **`serialize_justifications` does not panic**, with the vote map within the limits |
@@ -876,7 +875,7 @@ Between them, `teoremas/ProofObligations/` and
 | `MV.loop_conserva_acotado` | the attestation loop preserves that bound |
 | `MV.serialize_tras_attestations_devuelve` | with the map `process_attestations` leaves, `serialize_justifications` returns with one hypothesis fewer |
 | `NP5.filtrado_devuelve` | `filtrado`, the replacement for `retain`, does not panic |
-| `NP5.try_finalize_devuelve` | **`try_finalize` does not panic**, with the source before the target and the window within capacity |
+| `NP5.try_finalize_devuelve` | **`try_finalize` does not panic**, with the window within capacity |
 | `NP5.try_finalize_devuelve_inv` | the same, with the window's capacity taken from the transition's invariants |
 | `NP6.contar_datos_devuelve` | counting a block's distinct attestation data does not panic |
 | `NP6.hay_raiz_cero_devuelve` | looking for the zero root does not panic |
@@ -904,7 +903,7 @@ Between them, `teoremas/ProofObligations/` and
 | `G7.aceptar_saca_del_genesis` | if `process_block_header` accepts, the latest header stops being the genesis one |
 | `G7.state_transition_conserva_inv7` | the transition preserves the `ST-7` invariant: either no block has been accepted yet, or the justified checkpoint is in the history |
 | `G7.alcanzable_inv7` | that invariant holds in every state reachable from genesis |
-| `G7.justificado_en_el_historial` | the hypothesis `ST-7` was missing, established: past the anchoring, the justified checkpoint is in the history |
+| `G7.justificado_en_el_historial` | past the anchoring, in every reachable state the justified checkpoint is in the history |
 | `G7.st7_alcanzable` | **`ST-7` over every state reachable from genesis**, with the catalog's hypothesis and no other about the state |
 | `ORD.comparacion_es_lexicografica` | the translated `<` between two `H256` is the lexicographic order of their bytes |
 | `ORD.claves_ordenadas_ordena` | **the hand-written sort of the roots sorts**: it returns the same roots, in order |
@@ -1038,8 +1037,8 @@ Between them, `teoremas/ProofObligations/` and
 | `MOD.sin_justificable_modelo` | "no justifiable slot between source and target", in the model, is what the crate says, below `2^62` |
 | `MOD.rep_borrar` | removing a root from the model's dictionary is removing it from ours |
 | `MOD.sin_empate` | if the current justified checkpoint is marked as justified, a vote that counts does not have its target at that same slot |
-| `MOD.justificar_modelo` | the model's `applyJustification` leaves what the crate leaves on justifying without finalizing, if there is no slot tie |
-| `MOD.paso_justifica_modelo` | **in the `justifica` case, the model does the same, if there is no slot tie** |
+| `MOD.justificar_modelo` | the model's `applyJustification` leaves what the crate leaves on justifying without finalizing |
+| `MOD.paso_justifica_modelo` | **in the `justifica` case, the model does the same** |
 | `MOD.rootToSlot_exacta` | the model's `rootToSlot` gives the last slot from a position on where the root appears in the history |
 | `MOD.queda_modelo` | the criterion by which the model keeps a root after finalizing is `QuedaPura` |
 | `MOD.rep_filtrar` | keeping the entries of the model's dictionary that satisfy a criterion is keeping those of ours |
@@ -1332,32 +1331,28 @@ The statement that is proved:
 ```lean
 theorem ST7.state_transition_adelante
     (state state' : tipos.State) (block : tipos.Block) (res : ...)
-    (hnz : state.latest_block_header.slot ≠ 0#u64)
-    (hhist : ST7.EnElHistorial state.historical_block_hashes
-               state.latest_justified) :
+    (hnz : state.latest_block_header.slot ≠ 0#u64) :
     stf.state_transition state block = ok (res, state') →
     (state'.latest_justified = state.latest_justified ∨
        state.latest_justified.slot < state'.latest_justified.slot) ∧
     (state'.latest_finalized = state.latest_finalized ∨
        state.latest_finalized.slot < state'.latest_finalized.slot) ∧
-    ST7.EnElHistorial state'.historical_block_hashes state'.latest_justified
+    (ST7.EnElHistorial state.historical_block_hashes state.latest_justified →
+      ST7.EnElHistorial state'.historical_block_hashes state'.latest_justified)
 ```
 
-`hnz` is the catalog's hypothesis: it excludes genesis anchoring, the one place
-where the root changes on purpose. `hhist` is ours: `EnElHistorial hist c` says
+`hnz` is the catalog's hypothesis, and the only one: it excludes genesis
+anchoring, the one place where the root changes on purpose. The third part of
+the conclusion is an addition of ours. `EnElHistorial hist c` says
 `hist[c.slot] = c.root`, that is, the justified checkpoint is the block the
-history holds at that slot. The third part of the conclusion says `hhist` is
-preserved.
+history holds at that slot; if it holds before the block, it holds after.
 
-**`hhist` is now superfluous, and we did not take it out.** With `max_by_key` it
-was needed: what saved the code on a tie was that `is_valid_vote` only lets
-through a target that matches the history, and then the target and the
-justified checkpoint were the same one. With `>` a tie assigns nothing, and the
-statement should go through without that hypothesis, as in the catalog. The
-theorem above holds as written; it asks for more than it needs. Redoing it
-without `hhist` is not done.
-
-The finality half does not need `hhist`: `try_finalize` assigns only if
+**Until 15 Dec the statement asked for `EnElHistorial` of the input state.** With
+`max_by_key` it was needed: what saved the code on a tie was that
+`is_valid_vote` only lets through a target that matches the history, and then
+the target and the justified checkpoint were the same one. With `>` a tie
+assigns nothing. We took the hypothesis out, and the proof closes without it.
+The finality half never needed it: `try_finalize` assigns only if
 `source.slot > latest_finalized.slot`.
 
 Three things this needed that are useful beyond this theorem:
@@ -1377,11 +1372,11 @@ Three things this needed that are useful beyond this theorem:
   anchoring it leaves both checkpoints whole
   (`ST7.process_block_header_no_toca_checkpoints`).
 
-What this theorem alone does not say: that `hhist` ever starts to hold. In the
-initial state it is false. That the first accepted block establishes it, and
-that it therefore holds in every state reachable from genesis, is proved
-further down, under **`ST-7` from genesis**. The other hypothesis is preserved
-too: that `hnz` carries from one block to the next is proved with `ST-2`.
+What this theorem alone does not say: that `EnElHistorial` ever starts to hold.
+In the initial state it is false. That the first accepted block establishes it,
+and that it therefore holds in every state reachable from genesis, is proved
+further down, under **`ST-7` from genesis**. And that `hnz` carries from one
+block to the next is proved with `ST-2`.
 
 ### The other four state-transition propositions
 
@@ -1773,7 +1768,7 @@ Next come the two functions of `stf.rs` that hash.
 | Function | Result | Hypotheses |
 |---|---|---|
 | `process_slots` | always returns | that the state hash returns |
-| `process_block_header` | always returns | 64-bit `usize`; one hash per slot in the history; that the hash of the previous header and the hash of the block body return |
+| `process_block_header` | always returns | 64-bit `usize`; that the hash of the previous header and the hash of the block body return |
 
 **The hash is a hypothesis, on purpose.** The `hash_tree_root` in this crate is
 a stand-in for yours, and on the Lean side it is not even defined: it is a
@@ -1797,15 +1792,15 @@ Where a panic could have been and why there is none:
   the check against `HISTORICAL_ROOTS_LIMIT`, and `try_from` gives `Ok`.
 - `block.slot - 1`. The block's slot is greater than the previous header's.
 - `extend_to_slot`. If the window does not fit it returns an error, and the
-  header rejects the block.
+  header rejects the block. That it always returns, asking for nothing, is
+  `NP.extend_to_slot_siempre`.
 
 **A precondition the code took for granted, and no longer does.** Before the
 patch `new_total` was added without checking before being compared against the
 limit, and with a history longer than the previous header's slot it could
-overflow. We noted it here and the patch closed it with `checked_add`. The "one
-hash per slot" hypothesis, which was what prevented it, is still written in the
-statement: the proof was redone without looking for which of its hypotheses had
-stopped being needed.
+overflow. We noted it here and the patch closed it with `checked_add`. Until 15
+Dec the statement asked for one hash per slot in the history, which was what
+prevented it; it no longer does.
 
 `NP3.process_slots_devuelve` depends only on Lean's three axioms.
 `NP3.process_block_header_devuelve` depends on six: those three, two
@@ -1912,15 +1907,13 @@ from the vote map the roots left behind.
 
 | Hypothesis | What for |
 |---|---|
-| the `source` is before the `target` | before the patch, so that `source.slot + 1` does not overflow |
 | the window does not exceed 262144 bits | so that `shift_window` does not abort |
 
 **`source.slot + 1` can no longer overflow.** It had been under **Honest
 limits** from the start: with `source.slot = u64::MAX` the increment panicked.
 The patch turned it into `checked_add`, and in that case it does not finalize.
-The hypothesis that the source is before the target stayed in the statement. In
-the one place where `try_finalize` is called it is already guaranteed, because
-`is_valid_vote` checks it.
+Until 15 Dec the statement also asked that the source be before the target; that
+is no longer needed.
 
 **The window's capacity comes from the invariants.**
 `NP5.try_finalize_devuelve_inv` is the same result, asking for the two
@@ -2019,8 +2012,7 @@ number traversed.
 outside the window (before the patch, it aborted). That does not happen, because
 it is only called after an `is_valid_vote` that returned `true` on the same
 state, and that check has already read that slot. This is a result from **The
-window does not panic**, put to use. The same vote gives that the source is
-before the target, which is what `try_finalize` asks for.
+window does not panic**, put to use.
 
 **The bound on roots is stronger than needed, and we say so.** "The state's
 roots plus the block's attestations" is a sufficient condition on what goes
@@ -2072,8 +2064,7 @@ glue, that what each step asks for still holds after the previous one:
   the pending roots. So the hypotheses of `process_attestations` about the
   registry hold on the state it receives.
 - Both preserve the window and history invariants. That is where
-  `process_block_header` gets that the history is aligned, and
-  `process_attestations` the window's capacity.
+  `process_attestations` gets the window's capacity.
 
 **What it does not say.** That all the hypotheses can be dropped. The three
 about the state are preserved from one block to the next and hold at genesis
@@ -2082,8 +2073,8 @@ asked. The bound on roots, in this result, is a condition on the inputs and
 not an invariant; further down it is replaced by one. And that the hash returns
 cannot be proved here.
 
-Negative controls, two. Without the history invariant, the header's
-precondition stays open. If the header does not say it leaves the registry as
+Negative controls, two, from before the patch. Without the history invariant,
+the header's precondition stayed open. If the header does not say it leaves the registry as
 it was, the two hypotheses of `process_attestations` about validators and
 roots stay open.
 
@@ -2165,10 +2156,9 @@ exceed 262144. The first two are not about the state. The third is, together
 with the block, and it goes away further down, under **The bound on roots comes
 from an invariant**.
 
-**`ST-7` is separate.** Its hypothesis, that the justified checkpoint is in the
-history, is false in the initial state, which has no history. It does not come
-out of genesis like the others: the first accepted block establishes it. That
-is the next section.
+**`ST-7` is separate.** It asks that the latest header not be the genesis one, and
+in the initial state it is. It holds from the first accepted block on. That is
+the next section.
 
 As a negative control we took the bound on validators away from
 `from_genesis`. Exactly that bound stays open.
@@ -2179,25 +2169,26 @@ fifteen of `state_transition`.
 
 ### `ST-7` from genesis
 
-`ST-7` asked two things of the state. One is the catalog's: that the latest
-header is not the genesis one (`hnz`). The other was ours: that the justified
-checkpoint is in the history (`hhist`). It was proved that `hhist` is
-preserved, and not that it ever starts to hold. In the initial state it is
-false, because there is no history.
+`ST-7` asks one thing of the state, the catalog's: that the latest header is not
+the genesis one (`hnz`). Until 15 Dec it asked for another, ours: that the
+justified checkpoint is in the history (`EnElHistorial`). With the patch it
+stopped being needed, but it is still a property of the state worth having: it
+says the justified checkpoint is a block of the chain. That it is preserved is
+proved; in the initial state it is false, because there is no history.
 
 The first accepted block establishes it. In `process_block_header`, if the
 latest header is the genesis one, your code does the anchoring: it sets the
 root of the justified and the finalized checkpoint to that header's root. A few
 lines further down it appends **that same root** to the history, which was
 empty. It lands at position 0, and the justified checkpoint is at slot 0. That
-is `hhist`.
+is `EnElHistorial`.
 
 So the invariant that is proved has two cases:
 
 | Case | What it says of the state |
 |---|---|
 | initial | the latest header is the genesis one, the history is empty and the justified checkpoint is at slot 0 |
-| anchored | the latest header is not the genesis one and the justified checkpoint is in the history: the two hypotheses of `ST-7` |
+| anchored | the latest header is not the genesis one and the justified checkpoint is in the history |
 
 The state moves from the first to the second in one place only, and never back.
 
@@ -2206,7 +2197,7 @@ The state moves from the first to the second in one place only, and never back.
 | `G7.aceptar_saca_del_genesis` | if `process_block_header` accepts, the latest header stops being the genesis one |
 | `G7.state_transition_conserva_inv7` | the transition preserves the invariant, accepted or rejected |
 | `G7.alcanzable_inv7` | the invariant holds in every reachable state |
-| `G7.justificado_en_el_historial` | `hhist`, established: in every reachable state past the anchoring, the justified checkpoint is in the history |
+| `G7.justificado_en_el_historial` | in every reachable state past the anchoring, the justified checkpoint is in the history |
 | `G7.st7_alcanzable` | `ST-7` over the reachable states |
 
 ```lean
@@ -2230,7 +2221,8 @@ step, and the catalog states it outside genesis for that very reason. From when
 
 **What changed with the patch.** The reachable states were the only ones where
 `ST-7` held of your code, and this section was the one that proved it. Now the
-tie is settled in the comparison itself. What is proved here still stands.
+tie is settled in the comparison itself: `ST-7` holds on any state with `hnz`,
+and `G7.st7_alcanzable` is a particular case.
 
 And the anchoring is done after all the checks. The first block could be
 rejected with `SlotGapTooLarge` with the checkpoint roots already changed; it
@@ -2574,11 +2566,11 @@ new finalized one. A root that `root_to_slot` does not have does not stay: that
 is the branch of your `warn!`.
 
 `FIN.try_finalize_exacta` puts it all together with the function returning,
-under the two hypotheses with which `try_finalize` does not panic: that the
-source is earlier than the target and that the window is within capacity. Since
-the patch the other three also ask that the source be earlier than the target:
-with `source.slot = u64::MAX` the code now does not finalize, and `Finaliza`
-does not consider that case.
+under the hypothesis with which `try_finalize` does not panic: that the window
+is within capacity. That it touches nothing when it does not finalize asks for
+no more. What it leaves on finalizing asks that the source be earlier than the
+target, and that hypothesis is not superfluous: with `source.slot = u64::MAX`
+the code now does not finalize, and `Finaliza` does not consider that case.
 
 **How.** There are three loops, and each needed its exact invariant: the one
 looking for a justifiable slot, the one deciding which roots stay, and the one
@@ -3678,7 +3670,7 @@ and dictionary.
 
 | Result | What it says |
 |---|---|
-| `MOD.paso_justifica_modelo` | in the `justifica` case, the model accepts the vote and leaves an accumulator corresponding to the state and dictionary the crate leaves, **if there is no slot tie** |
+| `MOD.paso_justifica_modelo` | in the `justifica` case, the model accepts the vote and leaves an accumulator corresponding to the state and dictionary the crate leaves |
 | `MOD.justificar_modelo` | the same, over the model's `applyJustification` |
 | `MOD.sin_empate` | if the current justified checkpoint is marked as justified, a vote that counts cannot have its target at that same slot |
 | `MOD.sin_justificable_modelo` | the model's "no justifiable slot between source and target" is what the crate says, below `2^62` |
@@ -3686,12 +3678,9 @@ and dictionary.
 
 **The tie was a real difference, and the patch closed it.** The model keeps the
 target only if its slot is greater than the current justified one's. Your code
-also kept it with both slots equal, and that is why the statement carries the
-hypothesis that there is no tie. Now the two comparisons are the same and the
-hypothesis should no longer be needed; it is still written because we did not
-redo the statement without it. On a reachable state it costs nothing: there is
-no tie there, which is **On a reachable state there is no slot tie**, further
-down.
+also kept it with both slots equal, and that is why the statement asked that
+there be no tie. Now the two comparisons are the same, and since 15 Dec the
+statement does not ask for it: it holds with equal slots too.
 
 Negative controls, four more, from before the patch. Without the tie hypothesis,
 `justificar_modelo` did not close, and it failed exactly at the case of equal
@@ -3713,8 +3702,7 @@ theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (hacc : Acum st D acc) (hd : att.data = aDatos d)
     (hb : att.aggregationBits = bits.toArray)
     (hrs : Raices rootSlot rts)
-    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
-    (hj : JB.JustBien st) :
+    (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62) :
     (f' = none → ∃ acc', LeanSpec.Forks.Lstar.State.processAttestation vc.val
         (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
         Acum st' D' acc') ∧
@@ -3735,17 +3723,17 @@ it records an error, the model rejects.
 | `MOD.rootToSlot_exacta` | the model's `rootToSlot` gives the last slot from a position on where the root appears in the history, or nothing |
 | `MOD.rep_filtrar` | keeping the entries of the model's dictionary that satisfy a criterion is keeping those of ours |
 
-`paso_modelo` carries three hypotheses. A 64-bit `usize`. The distance from
-the target to the finalized slot below `2^62`. And `JB.JustBien`, which
-excludes the tie and holds on every reachable state. `Raices` says the model's
-`rootSlot` function and the crate's root-to-slot map decide the same;
-`queda_modelo` and **Which roots survive a finalization, without the
-`HashMap`** give it.
+`paso_modelo` carries two hypotheses. A 64-bit `usize`. And the distance from
+the target to the finalized slot below `2^62`. Until 15 Dec it carried a third,
+`JB.JustBien`, which excluded the tie. `Raices` says the model's `rootSlot`
+function and the crate's root-to-slot map decide the same; `queda_modelo` and
+**Which roots survive a finalization, without the `HashMap`** give it.
 
-Negative controls, four more. Without the tie hypothesis finalizing does not
-close. Without asking that the slot be after the initial state's finalized
-one, `queda_modelo` does not close. Claiming that filtering does not change
-the dictionary, neither. And without `JustBien`, `paso_modelo` does not close.
+Negative controls, four more, from before the patch. Without the tie hypothesis
+finalizing did not close, and without `JustBien` `paso_modelo` did not: those are
+the two the patch made unnecessary. Without asking that the slot be after the
+initial state's finalized one, `queda_modelo` does not close. And claiming that
+filtering does not change the dictionary, neither.
 
 `rootToSlot_exacta`, `queda_modelo` and `rep_filtrar` depend only on Lean's
 three axioms; the other three, on six.
@@ -3759,10 +3747,10 @@ theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (h : Corre atts vc rts s0 n s) (acc0) (rootSlot)
     (hn : n ≤ atts.items.val.length) (hf0 : s0.2.2 = none)
     (hb0 : Bien s0.2.1) (hacc : Acum s0.1 (dic s0.2.1) acc0)
-    (hrs : Raices rootSlot rts) (hj : JB.JustBien s0.1)
+    (hrs : Raices rootSlot rts)
     (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62) :
     s.1.historical_block_hashes = s0.1.historical_block_hashes ∧
-    Bien s.2.1 ∧ JB.JustBien s.1 ∧
+    Bien s.2.1 ∧
     (s.2.2 = none → ∃ acc,
        ((aAtts atts).take n).foldlM
          (LeanSpec.Forks.Lstar.State.processAttestation vc.val
@@ -3787,10 +3775,11 @@ the block's targets be below `2^62`, because the distance to the finalized
 slot does not exceed the slot. With an error already recorded the crate does
 nothing, and the model's `foldlM` had already stopped: both stop alike.
 
-Negative controls, four more. Without the bound on the targets, or without
-`JustBien`, the loop does not close. Taking the bits of the next attestation,
-neither does what the crate reads. And claiming that after an error the fold
-goes on with the attestation, the lemma about stopping does not close.
+Negative controls, four more, from before the patch. Without the bound on the
+targets the loop does not close; without `JustBien` it did not either, and now
+it does. Taking the bits of the next attestation, neither does what the crate
+reads. And claiming that after an error the fold goes on with the attestation,
+the lemma about stopping does not close.
 
 `att_en` depends only on Lean's three axioms; the other two, on six.
 
@@ -3889,7 +3878,6 @@ theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (res : core.result.Result Unit stf.Error)
     (hco : Corresponde st s)
     (hnd : st.justifications_roots.items.val.Nodup)
-    (hj : JB.JustBien st)
     (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
     (h : stf.process_attestations st atts = ok (res, st')) :
     (res = .Ok () → ∃ s',
@@ -3905,7 +3893,7 @@ theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
 | `MOD.acepta_modelo` | the first half alone |
 | `MOD.rechaza_modelo` | the second half alone |
 | `MOD.modelo_acepta` | **the way back**: if the model accepts and the crate returns, the crate accepts, and leaves a state corresponding to the model's |
-| `MOD.process_attestations_modelo_alcanzable` | the same over a reachable state, where the two hypotheses on the state hold by themselves |
+| `MOD.process_attestations_modelo_alcanzable` | the same over a reachable state, where the hypothesis on the state holds by itself |
 
 The rejection covers the five places where the crate can reject: its four
 guards before the loop, each against the model's, and a vote inside the loop.
@@ -3916,13 +3904,14 @@ reject something the model accepts.
 
 Three hypotheses remain, all three known. A 64-bit `usize`. The block's
 targets with slot below `2^62`: above that, the crate's justifiability rule
-and the model's really differ. And two on the state —the pending roots do not
-repeat, and the current justified checkpoint is marked in the window—, which
-hold on every reachable state.
+and the model's really differ. And one on the state, that the pending roots do
+not repeat, which holds on every reachable state. Until 15 Dec there was another:
+that the current justified checkpoint be marked in the window.
 
-Negative controls, six more. Without any of the three hypotheses —the roots
-not repeating, the justified one marked, the `2^62` bound— the proof does not
-go through. Neither if the state left is said to correspond to the one
+Negative controls, six more, from before the patch. Without the roots not
+repeating or without the `2^62` bound the proof does not go through. Without the
+justified one marked it did not, and now it does. Neither does it go through if
+the state left is said to correspond to the one
 before, nor if on a rejection by the crate the model is said to accept, nor
 if what the model accepts is another block.
 
@@ -3976,7 +3965,7 @@ fifteen.
 ```lean
 theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
-    (hco : CorrespondeH st s) (hancla : AnclaBien st)
+    (hco : CorrespondeH st s)
     (h : stf.process_block_header st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.processBlockHeader s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s'
@@ -4002,9 +3991,9 @@ the same.
 There was one more difference between the code and the model, in the anchoring,
 and the patch closed it. On the first block the crate changed the root of the
 two checkpoints and left their slot; the model sets their slot to 0. Now they do
-the same. The hypothesis `AnclaBien` — before the first block both were at slot
-0, the condition the model calls `AnchorWF` — was what made them agree, and it
-is still written in these statements although it is no longer used for that.
+the same. What made them agree was a hypothesis, `AnclaBien`: before the first
+block both were at slot 0, the condition the model calls `AnchorWF`. Since 15 Dec
+these statements do not ask for it.
 
 Negative controls, five more, from before the patch. Without `AnclaBien` neither
 the anchoring nor the header went through. Neither if the state left is said to
@@ -4020,8 +4009,8 @@ swapped, or if extending it is said to leave it unchanged.
 ```lean
 theorem transicion_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
-    (hco : CorrespondeH st s) (hancla : AnclaBien st)
-    (hnd : st.justifications_roots.items.val.Nodup) (hj : JB.JustBien st)
+    (hco : CorrespondeH st s)
+    (hnd : st.justifications_roots.items.val.Nodup)
     (hcota : ∀ d ∈ DAT.datosDe blk.body.attestations, d.target.slot.val < 2 ^ 62)
     (h : stf.state_transition st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
@@ -4051,9 +4040,9 @@ In the model `processSlots` only changes the slot. In the crate it also
 stores the state root in the latest header, which the correspondence does not
 look at.
 
-Negative controls, seven more. Without `AnclaBien`, without the justified
-one marked or without the `2^62` bound, the proof does not go through.
-Neither if the state left is said to correspond to the one before; if
+Negative controls, seven more, from before the patch. Without `AnclaBien` or
+without the justified one marked the proof did not go through, and now it does.
+Without the `2^62` bound it does not. Neither if the state left is said to correspond to the one before; if
 `process_slots` is said to leave the model as it was; if the decomposition is
 claimed for a transition that may have rejected; or if the attestations are
 said not to touch the justified checkpoint.
@@ -4061,9 +4050,12 @@ said not to touch the justified checkpoint.
 `slots_modelo` depends on Lean's three axioms; `atts_no_toca`, on thirteen;
 the other five, on fifteen.
 
-**The thirteenth stretch: `AnclaBien` on every reachable state.** It closes
-the hypothesis the previous stretch was left with. It is a fact about the
-crate alone.
+**The thirteenth stretch: `AnclaBien` on every reachable state.** It closed
+the hypothesis the previous stretch was left with. Since 15 Dec the previous
+stretch does not ask for it, and `transicion_modelo_desde_genesis` says the same
+as `transicion_modelo_alcanzable`; we keep both names. What is still of use is
+`alcanzable_ancla`, a fact about the crate alone: it is the condition `ST-3` and
+`ST-6` ask for.
 
 ```lean
 theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
@@ -4174,8 +4166,8 @@ carry the index.
 
 ### On a reachable state there is no slot tie
 
-The bridge carries a hypothesis in plain sight: that the target and the current
-justified checkpoint do not have the same slot. Here it is proved that on a
+Until 15 Dec the bridge asked that the target and the current justified
+checkpoint not have the same slot. Here it is proved that on a
 state reachable from genesis they do not. Before the patch this was what said
 that the difference from the spec could not show up there; with the strict
 comparison the difference no longer exists in any state, and this stays as a
@@ -4225,7 +4217,7 @@ all fifteen.
 
 **What is not there.** Inside the loop the intermediate states are not
 "reachable" in the sense of `Alcanzable`; for them the invariant comes from
-`corre_conserva`. The bridge's other two hypotheses, the `2^62` one and the
+`corre_conserva`. The bridge's two hypotheses, the `2^62` one and the
 64-bit `usize` one, remain hypotheses.
 
 ### The vote map without the quadratic case
@@ -4693,16 +4685,13 @@ your code assigned only the roots and the hypothesis was not needed. Now it
 does the same as the spec, and ours carries it too: it is `EnGenesisEnCero`.
 Checked against `formal-leanSpec` at `ba72845`.
 
-**On an arbitrary state, our `ST-7` carries a hypothesis the catalog does not
-have.** `State.checkpoint_forward` asks only that the latest header is not the
-genesis one. `ST7.state_transition_adelante` asks for `hhist` as well. Before
-the patch it was false without it, because of the slot tie. With the strict
-comparison the difference is ours and not your code's: the statement without
-`hhist` is not proved. On the reachable states there is no difference:
-`G7.st7_alcanzable` asks for the same as the catalog. The spec's strict
-comparison is in `Checkpoint.advance_to`, in `containers/checkpoint.py`, and in
-`state_transition.py`, both under `src/lean_spec/spec/forks/lstar/`, read in
-`leanSpec` at `0b7d33e`.
+**`ST-7` asks for the same as the catalog.** `State.checkpoint_forward` asks only
+that the latest header is not the genesis one, and so does
+`ST7.state_transition_adelante`. Before the patch it also asked that the
+justified checkpoint be in the history, and without that it was false, because of
+the slot tie. The spec's strict comparison is in `Checkpoint.advance_to`, in
+`containers/checkpoint.py`, and in `state_transition.py`, both under
+`src/lean_spec/spec/forks/lstar/`, read in `leanSpec` at `0b7d33e`.
 
 **`ST-4` is as in the catalog.** The catalog proves `justified_ge_finalized` by
 induction over its reachable states. So do we:
@@ -4721,7 +4710,7 @@ and none stands in for another:
 | `ST-4` | proved: the step and the invariant | proved | not transferred |
 | `ST-5` | not stated: it is `rfl` for any Lean function | — | not proved: a Lean `def` being pure does not say the Rust is deterministic |
 | `ST-6` | proved: it is half of `ST-3`, with the same hypothesis | the hypothesis holds there | not transferred |
-| `ST-7` | proved with the hypothesis `hhist` | proved, from the first accepted block on | not transferred |
+| `ST-7` | proved, with the catalog's hypothesis: the latest header is not the genesis one | proved, from the first accepted block on | not transferred |
 
 "Not transferred" means the same in every row: the theorem is about the adapted
 copy, and between that copy and your code there are tests, a comparison by
@@ -5319,22 +5308,20 @@ does not let anyone see which one it picked, so the trust base does not
 change. Control: three attempts to look inside the hash — unfolding it,
 reducing it and simplifying it — and Lean rejects all three.
 
-**There are hypotheses the patch made unnecessary and that are still written.**
-The proofs were redone so that they hold over the new code, not so that they
-ask for the minimum. The ones we know are superfluous, or probably are: the
-justified checkpoint in the history, in `ST-7`; that there is no tie, and
-`AnclaBien`, in the bridge; one hash per slot, in the header not panicking; and
-the source before the target, in `try_finalize` not panicking. The theorems
-hold; they say less than they could.
+**The hypotheses we knew were superfluous, we took out.** The patch had made five
+unnecessary: the justified checkpoint in the history, in `ST-7`; that there is no
+tie, and `AnclaBien`, in the bridge; one hash per slot, in the header not
+panicking; and the source before the target, in `try_finalize` not panicking.
+With the tie one went `JustBien` too, which only served to rule it out. We did
+not check one by one whether any of the remaining ones is superfluous.
 
 **The trust base is not empty**, and what is in it is set out under **The trust
 base** above: eight native axioms that come with the translation, twenty
 declarations of ours that assert nothing, and five modeling claims we do make.
 
-**`ST-7` is not proved on an arbitrary state.** It is on the states reachable
-from genesis, from the first accepted block onwards, and on those that have the
-justified checkpoint in the history. Before the patch it was false outside
-there. Now we have neither a counterexample nor a proof.
+**`ST-7` does not speak of the first block.** It holds on any state whose latest
+header is not the genesis one, reachable or not. On the block that anchors it is
+false, and the catalog does not state it there either.
 
 **"Sorted" is according to our model of the comparison.** That the sort of the
 roots sorts leans on the `Ord` of `[u8; 32]` being the lexicographic order,

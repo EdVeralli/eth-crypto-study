@@ -4131,5 +4131,41 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    > - 30 tests, 1773 jobs (uno mas, como siempre en un arbol limpio), 329
    >   resultados, 15 axiomas; 39 passed. `axiomas.txt` sale identico al
    >   publicado.
+   >
+   > Segunda nota del 15 dic 2026: **las hipotesis que el parche volvio
+   > innecesarias, sacadas**. Solo Lean; el Rust no se toco.
+   >
+   > - `ST-7` (teorema 7): ya no pide `EnElHistorial`. Queda `hnz`, que es
+   >   la del catalogo. Que `EnElHistorial` se conserva sigue en la
+   >   conclusion, como implicacion.
+   > - El puente: se fueron `hempate` (teoremas 50 y 52) y `hancla`
+   >   (teoremas 58 y 59). Con `hempate` se fue tambien `JB.JustBien`, que
+   >   solo servia para descartar el empate. Quedan `usize` de 64 bits, la
+   >   cota de `2^62` y las raices pendientes sin repetir.
+   >   `transicion_modelo_desde_genesis` dice ahora lo mismo que
+   >   `transicion_modelo_alcanzable`.
+   > - `process_block_header` no entra en panico (teorema 15): ya no pide un
+   >   hash por slot en el historial. No salio solo: la prueba usaba
+   >   `extend_to_slot_total_spec`, que pide que el slot no este a mas de
+   >   262144 del finalizado, y eso salia del historial alineado. Hizo falta
+   >   un lema nuevo, `NP.extend_to_slot_siempre`: `extend_to_slot` devuelve
+   >   siempre, porque si la ventana no cabe da un error.
+   > - `try_finalize` no entra en panico (teorema 18): ya no pide
+   >   `source.slot < target.slot`.
+   > - Donde NO se pudo sacar: `FIN.try_finalize_finaliza` y
+   >   `FIN.try_finalize_raices` siguen pidiendo `source.slot <
+   >   target.slot`. Con `source.slot` en el maximo de un `u64` la suma
+   >   chequeada desborda y el codigo no finaliza, aunque `Finaliza` se
+   >   cumpla. En `FIN.try_finalize_exacta` esa condicion quedo solo en la
+   >   parte que la usa.
+   > - `JustBien`, `AnclaBien` y `sin_empate` siguen demostrados, como
+   >   propiedades de los estados alcanzables. `AnclaBien` ademas es la
+   >   condicion que piden `ST-3` y `ST-6`.
+   > - Los 329 resultados dependen de los mismos axiomas que antes, uno por
+   >   uno: `axiomas-esperados.txt` no cambio.
+   > - `ejecutar-todo.sh`, los siete pasos en `ok`: 30 tests, 1772 jobs, 329
+   >   resultados, 15 axiomas; 39 passed. Corrida sobre volumenes ya
+   >   armados, no de cero.
+   > - No se busco si alguna de las hipotesis que quedan sobra.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

@@ -1229,20 +1229,16 @@ theorem ST3.state_transition_no_retrocede
    portado ese mes. Desde entonces la comparacion es estricta
    (`target.slot > latest_justified.slot`), como en la especificacion, y el
    test paso a ser `a_same_slot_tie_keeps_the_current_justified_root`, que
-   comprueba lo contrario: en empate la raiz queda. El teorema de abajo no
-   se cambio: sigue pidiendo `EnElHistorial`, que con la comparacion
-   estricta ya no haria falta para la mitad del justificado. Sacarla es
-   trabajo pendiente.
+   comprueba lo contrario: en empate la raiz queda.
 
-   Lo que si vale, y es lo que se demuestra aca: si el checkpoint justificado
-   esta en el historial (`EnElHistorial`), no hay cambio de raiz en el mismo
-   slot, y `EnElHistorial` se conserva. La razon NO es la de la
-   especificacion: un voto solo cuenta si su target coincide con el historial
-   (`attestation_data_matches_chain`), asi que un target que empata en slot
-   con el justificado tiene la misma raiz, y entonces es el mismo checkpoint.
+   Lo que se demuestra aca, desde el 15 dic 2026: no hay cambio de raiz en el
+   mismo slot, sin pedir nada sobre el checkpoint justificado. La razon es la
+   de la especificacion: solo se asigna con un slot estrictamente mayor, en
+   el justificado y en el finalizado. Hasta ese dia el teorema pedia que el
+   justificado estuviera en el historial (`EnElHistorial`), que era lo que
+   salvaba al codigo viejo en un empate.
 
-   La mitad de la finalidad no necesita esa hipotesis: `try_finalize` asigna
-   solo cuando `source.slot` es estrictamente mayor.
+   Ademas, `EnElHistorial` se conserva: si valia antes, vale despues.
 
    Piezas:
      1. la igualdad traducida de `H256` es la igualdad (un loop de 32 bytes);
@@ -1255,11 +1251,9 @@ theorem ST3.state_transition_no_retrocede
      5. la composicion por `process_block` hasta `state_transition`.
 
    Lo que NO se demuestra aca: que el primer bloque despues del genesis deje
-   el estado cumpliendo `EnElHistorial`. Es lo que hace falta para decir
-   "vale en todo estado alcanzable desde el genesis", y esta en el teorema
-   24. La otra hipotesis, que
-   `latest_block_header.slot` sea distinto de cero, si se conserva: esta en
-   el teorema 8 (`ST2.state_transition_conserva_no_genesis`).
+   el estado cumpliendo `EnElHistorial`. Esta en el teorema 24. La unica
+   hipotesis, que `latest_block_header.slot` sea distinto de cero, se
+   conserva: esta en el teorema 8 (`ST2.state_transition_conserva_no_genesis`).
    =========================================================================== -/
 
 namespace ST7
@@ -1519,26 +1513,15 @@ end
 def Adelante (viejo nuevo : tipos.Checkpoint) : Prop :=
   nuevo = viejo ∨ viejo.slot < nuevo.slot
 
-/-- El paso de justificacion. Si el target empata en slot con el justificado
-    actual, los dos estan en el historial en el MISMO slot, asi que tienen la
-    misma raiz y son el mismo checkpoint: no hay cambio. Si no empata, el
-    slot sube. -/
-theorem adelante_al_target (hist : ssz.SszList tipos.H256 262144#usize)
-    (lj0 lj tgt : tipos.Checkpoint)
-    (h0 : Adelante lj0 lj) (hlj : EnElHistorial hist lj) (htg : EnElHistorial hist tgt)
-    (hge : tgt.slot ≥ lj.slot) : Adelante lj0 tgt := by
-  by_cases heq : tgt.slot = lj.slot
-  · have hig : tgt = lj := by
-      unfold EnElHistorial at hlj htg
-      rw [heq] at htg
-      rw [hlj] at htg
-      have hr : lj.root = tgt.root := Option.some.inj htg
-      cases tgt; cases lj; simp_all
-    rw [hig]; exact h0
-  · right
-    rcases h0 with h0 | h0
-    · subst h0; scalar_tac
-    · scalar_tac
+/-- El paso de justificacion. El codigo pasa al target solo cuando su slot es
+    estrictamente mayor que el del justificado actual (dic 2026), asi que el
+    slot sube. No hace falta saber nada del historial. -/
+theorem adelante_al_target (lj0 lj tgt : tipos.Checkpoint)
+    (h0 : Adelante lj0 lj) (hgt : tgt.slot > lj.slot) : Adelante lj0 tgt := by
+  right
+  rcases h0 with h0 | h0
+  · subst h0; scalar_tac
+  · scalar_tac
 
 theorem adelante_trans {a b c : tipos.Checkpoint}
     (h1 : Adelante a b) (h2 : Adelante b c) : Adelante a c := by
@@ -1555,7 +1538,8 @@ theorem cierre_si (s0 st r : tipos.State) (tgt : tipos.Checkpoint) (v : Bool)
     (hj : Adelante s0.latest_justified st.latest_justified)
     (hf : Adelante s0.latest_finalized st.latest_finalized)
     (hh : st.historical_block_hashes = s0.historical_block_hashes)
-    (hc : EnElHistorial st.historical_block_hashes st.latest_justified)
+    (hc : EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial st.historical_block_hashes st.latest_justified)
     (hvoto : res = core.result.Result.Ok true →
                EnElHistorial st.historical_block_hashes tgt)
     (hres : res = core.result.Result.Ok v) (hv : v = true)
@@ -1566,22 +1550,24 @@ theorem cierre_si (s0 st r : tipos.State) (tgt : tipos.Checkpoint) (v : Bool)
     Adelante s0.latest_justified r.latest_justified ∧
     Adelante s0.latest_finalized r.latest_finalized ∧
     r.historical_block_hashes = s0.historical_block_hashes ∧
-    EnElHistorial r.historical_block_hashes r.latest_justified := by
+    (EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial r.historical_block_hashes r.latest_justified) := by
   obtain ⟨e1, e2, e3⟩ := hfin
   have htg := hvoto (by rw [hres, hv])
   have etgt : ({ root := tgt.root, slot := tgt.slot } : tipos.Checkpoint) = tgt := by
     cases tgt; rfl
   rw [etgt] at e1
   refine ⟨?_, adelante_trans hf e2, e3.trans hh, ?_⟩
-  · rw [e1]; exact adelante_al_target _ _ _ _ hj hc htg (by scalar_tac)
-  · rw [e1, e3]; exact htg
+  · rw [e1]; exact adelante_al_target _ _ _ hj hge
+  · intro _; rw [e1, e3]; exact htg
 
 /-- Cierre de la rama en que el target queda atras: no cambia nada. -/
 theorem cierre_no (s0 st r : tipos.State)
     (hj : Adelante s0.latest_justified st.latest_justified)
     (hf : Adelante s0.latest_finalized st.latest_finalized)
     (hh : st.historical_block_hashes = s0.historical_block_hashes)
-    (hc : EnElHistorial st.historical_block_hashes st.latest_justified)
+    (hc : EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial st.historical_block_hashes st.latest_justified)
     (hfin : r.latest_justified =
               { root := st.latest_justified.root, slot := st.latest_justified.slot } ∧
             Adelante st.latest_finalized r.latest_finalized ∧
@@ -1589,7 +1575,8 @@ theorem cierre_no (s0 st r : tipos.State)
     Adelante s0.latest_justified r.latest_justified ∧
     Adelante s0.latest_finalized r.latest_finalized ∧
     r.historical_block_hashes = s0.historical_block_hashes ∧
-    EnElHistorial r.historical_block_hashes r.latest_justified := by
+    (EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial r.historical_block_hashes r.latest_justified) := by
   obtain ⟨e1, e2, e3⟩ := hfin
   have elj : ({ root := st.latest_justified.root, slot := st.latest_justified.slot }
                 : tipos.Checkpoint) = st.latest_justified := by
@@ -1597,7 +1584,7 @@ theorem cierre_no (s0 st r : tipos.State)
   rw [elj] at e1
   refine ⟨?_, adelante_trans hf e2, e3.trans hh, ?_⟩
   · rw [e1]; exact hj
-  · rw [e1, e3]; exact hc
+  · intro h0; rw [e1, e3]; exact hc h0
 
 /-- La misma rama cuando `set_justified` devuelve error (dic 2026): el
     checkpoint justificado ya paso al target, pero no se llega a
@@ -1607,7 +1594,8 @@ theorem cierre_si_sin_finalizar (s0 st : tipos.State) (tgt : tipos.Checkpoint)
     (hj : Adelante s0.latest_justified st.latest_justified)
     (hf : Adelante s0.latest_finalized st.latest_finalized)
     (hh : st.historical_block_hashes = s0.historical_block_hashes)
-    (hc : EnElHistorial st.historical_block_hashes st.latest_justified)
+    (hc : EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial st.historical_block_hashes st.latest_justified)
     (hvoto : res = core.result.Result.Ok true →
                EnElHistorial st.historical_block_hashes tgt)
     (hres : res = core.result.Result.Ok v) (hv : v = true)
@@ -1615,7 +1603,8 @@ theorem cierre_si_sin_finalizar (s0 st : tipos.State) (tgt : tipos.Checkpoint)
     Adelante s0.latest_justified { root := tgt.root, slot := tgt.slot } ∧
     Adelante s0.latest_finalized st.latest_finalized ∧
     st.historical_block_hashes = s0.historical_block_hashes ∧
-    EnElHistorial st.historical_block_hashes { root := tgt.root, slot := tgt.slot } :=
+    (EnElHistorial s0.historical_block_hashes s0.latest_justified →
+      EnElHistorial st.historical_block_hashes { root := tgt.root, slot := tgt.slot }) :=
   cierre_si s0 st
     { st with latest_justified := { root := tgt.root, slot := tgt.slot } }
     tgt v res hj hf hh hc hvoto hres hv hge ⟨rfl, Or.inl rfl, rfl⟩
@@ -1648,8 +1637,7 @@ theorem process_attestations_loop_st7
     (validator_count n : Std.Usize)
     (j0 : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
-             std.hash.random.RandomState alloc.alloc.Global)
-    (h0 : EnElHistorial s0.historical_block_hashes s0.latest_justified) :
+             std.hash.random.RandomState alloc.alloc.Global) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_attestations_loop { start := 0#usize, «end» := n } s0
       attestations validator_count 0#u64 j0 rts core.option.Option.None
@@ -1657,17 +1645,19 @@ theorem process_attestations_loop_st7
         (fun r => ⌜ Adelante s0.latest_justified r.1.latest_justified ∧
                     Adelante s0.latest_finalized r.1.latest_finalized ∧
                     r.1.historical_block_hashes = s0.historical_block_hashes ∧
-                    EnElHistorial r.1.historical_block_hashes r.1.latest_justified ⌝) ⦄ := by
+                    (EnElHistorial s0.historical_block_hashes s0.latest_justified →
+                      EnElHistorial r.1.historical_block_hashes r.1.latest_justified) ⌝) ⦄ := by
   unfold stf.process_attestations_loop
   apply Aeneas.Std.loop_spec
     (inv := fun x : (core.ops.range.Range Std.Usize) × Acc =>
               Adelante s0.latest_justified x.2.1.latest_justified ∧
               Adelante s0.latest_finalized x.2.1.latest_finalized ∧
               x.2.1.historical_block_hashes = s0.historical_block_hashes ∧
-              EnElHistorial x.2.1.historical_block_hashes x.2.1.latest_justified)
+              (EnElHistorial s0.historical_block_hashes s0.latest_justified →
+                EnElHistorial x.2.1.historical_block_hashes x.2.1.latest_justified))
     (γ := Nat) (rel := (· < ·)) (termination := fun _ => 0)
   · exact Nat.lt_wfRel.wf
-  · exact ⟨Or.inl rfl, Or.inl rfl, rfl, h0⟩
+  · exact ⟨Or.inl rfl, Or.inl rfl, rfl, id⟩
   · intro x hinv
     obtain ⟨iter, st, ap, jj, fl⟩ := x
     obtain ⟨desde, hasta⟩ := iter
@@ -1693,28 +1683,6 @@ theorem process_attestations_loop_st7
           (by assumption) (by assumption) (by assumption)
 end
 
-/-- El mismo resultado sin hipotesis afuera: la precondicion pasa a ser el
-    antecedente de la postcondicion, que es la forma que `mvcgen` compone. -/
-theorem process_attestations_loop_st7_spec
-    (s0 : tipos.State)
-    (attestations : ssz.SszList tipos.AggregatedAttestation 4096#usize)
-    (validator_count n : Std.Usize)
-    (j0 : mapa.MapaVotos)
-    (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
-             std.hash.random.RandomState alloc.alloc.Global) :
-    ⦃ ⌜ True ⌝ ⦄
-    stf.process_attestations_loop { start := 0#usize, «end» := n } s0
-      attestations validator_count 0#u64 j0 rts core.option.Option.None
-    ⦃ PostCond.mayThrow
-        (fun r => ⌜ EnElHistorial s0.historical_block_hashes s0.latest_justified →
-                    (Adelante s0.latest_justified r.1.latest_justified ∧
-                     Adelante s0.latest_finalized r.1.latest_finalized ∧
-                     r.1.historical_block_hashes = s0.historical_block_hashes ∧
-                     EnElHistorial r.1.historical_block_hashes r.1.latest_justified) ⌝) ⦄ :=
-  triple_mayThrow_of (fun _ hv h0 =>
-    of_triple_mayThrow
-      (process_attestations_loop_st7 s0 attestations validator_count n j0 rts h0) hv)
-
 theorem serialize_st7_spec (st : tipos.State) (j : mapa.MapaVotos)
     (vc : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.serialize_justifications st j vc
@@ -1730,48 +1698,35 @@ theorem serialize_st7_spec (st : tipos.State) (j : mapa.MapaVotos)
 section
 attribute [local spec] timer_spec inc_procesadas_spec contar_datos_spec
   hay_raiz_cero_spec construir_mapa_spec construir_rts_spec ssz_len_spec
-  bitlist_len_spec serialize_st7_spec process_attestations_loop_st7_spec
+  bitlist_len_spec serialize_st7_spec process_attestations_loop_st7
 
 theorem process_attestations_st7 (state : tipos.State)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
-    (h0 : EnElHistorial state.historical_block_hashes state.latest_justified) :
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_attestations state atts
     ⦃ PostCond.mayThrow
         (fun r => ⌜ Adelante state.latest_justified r.2.latest_justified ∧
                     Adelante state.latest_finalized r.2.latest_finalized ∧
                     r.2.historical_block_hashes = state.historical_block_hashes ∧
-                    EnElHistorial r.2.historical_block_hashes r.2.latest_justified ⌝) ⦄ := by
+                    (EnElHistorial state.historical_block_hashes state.latest_justified →
+                      EnElHistorial r.2.historical_block_hashes r.2.latest_justified) ⌝) ⦄ := by
   unfold stf.process_attestations
   hax_mvcgen
   all_goals try first
     | rfl
     | assumption
     | trivial
-    | exact ⟨Or.inl rfl, Or.inl rfl, rfl, h0⟩
+    | exact ⟨Or.inl rfl, Or.inl rfl, rfl, id⟩
     | simp [PostCond.div, PostCond.mayThrow]
     | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
   all_goals first
-    | exact ⟨Or.inl rfl, Or.inl rfl, h0⟩
-    | exact (by assumption : EnElHistorial _ _ → _) h0
-    | (obtain ⟨a1, a2, a3, a4⟩ := (by assumption : EnElHistorial _ _ → _) h0
+    | exact ⟨Or.inl rfl, Or.inl rfl⟩
+    | (obtain ⟨a1, a2, a3, a4⟩ := (by assumption :
+         Adelante _ _ ∧ Adelante _ _ ∧ _ = _ ∧ (EnElHistorial _ _ → _))
        obtain ⟨b1, b2, b3⟩ := (by assumption : _ = _ ∧ _ = _ ∧ _ = _)
        exact ⟨by rw [b1]; exact a1, by rw [b2]; exact a2, b3.trans a3,
-              by rw [b1, b3]; exact a4⟩)
+              by intro h0; rw [b1, b3]; exact a4 h0⟩)
 end
-
-theorem process_attestations_st7_spec (state : tipos.State)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
-    ⦃ ⌜ True ⌝ ⦄
-    stf.process_attestations state atts
-    ⦃ PostCond.mayThrow
-        (fun r => ⌜ EnElHistorial state.historical_block_hashes state.latest_justified →
-                    (Adelante state.latest_justified r.2.latest_justified ∧
-                     Adelante state.latest_finalized r.2.latest_finalized ∧
-                     r.2.historical_block_hashes = state.historical_block_hashes ∧
-                     EnElHistorial r.2.historical_block_hashes r.2.latest_justified) ⌝) ⦄ :=
-  triple_mayThrow_of (fun _ hv h0 =>
-    of_triple_mayThrow (process_attestations_st7 state atts h0) hv)
 
 /- ====================================================================
    `process_block_header` fuera del anclaje del genesis.
@@ -1932,91 +1887,85 @@ theorem process_slots_st7_spec (state : tipos.State) (t : Std.U64) :
     obtain ⟨res, st'⟩ := v
     exact process_slots_no_toca state st' t res hv)
 
-/-- Lo que ST-7 pide de un paso, mas la hipotesis de coherencia conservada. -/
+/-- Lo que ST-7 pide de un paso, mas que la coherencia con el historial se
+    conserva: si valia antes, vale despues. -/
 def Paso7 (s s' : tipos.State) : Prop :=
   Adelante s.latest_justified s'.latest_justified ∧
   Adelante s.latest_finalized s'.latest_finalized ∧
-  EnElHistorial s'.historical_block_hashes s'.latest_justified
+  (EnElHistorial s.historical_block_hashes s.latest_justified →
+    EnElHistorial s'.historical_block_hashes s'.latest_justified)
 
 /-- Encadenar header y attestations. -/
 theorem paso7_header_atts (s s1 s2 : tipos.State)
-    (hc : EnElHistorial s.historical_block_hashes s.latest_justified)
     (hh : s1.latest_justified = s.latest_justified ∧
           s1.latest_finalized = s.latest_finalized ∧
           s.historical_block_hashes.items.val <+: s1.historical_block_hashes.items.val)
-    (ha : EnElHistorial s1.historical_block_hashes s1.latest_justified →
-          (Adelante s1.latest_justified s2.latest_justified ∧
-           Adelante s1.latest_finalized s2.latest_finalized ∧
-           s2.historical_block_hashes = s1.historical_block_hashes ∧
-           EnElHistorial s2.historical_block_hashes s2.latest_justified)) :
+    (ha : Adelante s1.latest_justified s2.latest_justified ∧
+          Adelante s1.latest_finalized s2.latest_finalized ∧
+          s2.historical_block_hashes = s1.historical_block_hashes ∧
+          (EnElHistorial s1.historical_block_hashes s1.latest_justified →
+            EnElHistorial s2.historical_block_hashes s2.latest_justified)) :
     Paso7 s s2 := by
   obtain ⟨h1, h2, h3⟩ := hh
-  have hc1 : EnElHistorial s1.historical_block_hashes s1.latest_justified := by
-    rw [h1]; exact enElHistorial_prefijo hc h3
-  obtain ⟨a1, a2, -, a4⟩ := ha hc1
+  obtain ⟨a1, a2, -, a4⟩ := ha
   rw [h1] at a1
   rw [h2] at a2
-  exact ⟨a1, a2, a4⟩
+  exact ⟨a1, a2, fun hc => a4 (by rw [h1]; exact enElHistorial_prefijo hc h3)⟩
 
 /-- Si el header rechaza el bloque, el estado que devuelve igual cumple. -/
 theorem paso7_header (s s1 : tipos.State)
-    (hc : EnElHistorial s.historical_block_hashes s.latest_justified)
     (hh : s1.latest_justified = s.latest_justified ∧
           s1.latest_finalized = s.latest_finalized ∧
           s.historical_block_hashes.items.val <+: s1.historical_block_hashes.items.val) :
     Paso7 s s1 := by
   obtain ⟨h1, h2, h3⟩ := hh
-  refine ⟨Or.inl h1, Or.inl h2, ?_⟩
+  refine ⟨Or.inl h1, Or.inl h2, fun hc => ?_⟩
   rw [h1]; exact enElHistorial_prefijo hc h3
 
 section
 attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
   ST3H.ne_default_spec ST3T.time_block_spec ST3T.time_transition_spec
   ST3T.state_hash_spec process_block_header_st7_spec
-  process_attestations_st7_spec
+  process_attestations_st7
 
 theorem process_block_st7_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_block state block
     ⦃ PostCond.mayThrow
         (fun r => ⌜ state.latest_block_header.slot ≠ 0#u64 →
-                    EnElHistorial state.historical_block_hashes state.latest_justified →
                     Paso7 state r.2 ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals first
-    | exact paso7_header_atts _ _ _ (by assumption)
+    | exact paso7_header_atts _ _ _
         ((by assumption : _ ≠ _ → _) (by assumption)) (by assumption)
-    | exact paso7_header _ _ (by assumption)
+    | exact paso7_header _ _
         ((by assumption : _ ≠ _ → _) (by assumption))
 end
 
 theorem paso7_slots_block (s s1 s2 : tipos.State)
     (hnz : s.latest_block_header.slot ≠ 0#u64)
-    (hc : EnElHistorial s.historical_block_hashes s.latest_justified)
     (hs : s1.latest_justified = s.latest_justified ∧
           s1.latest_finalized = s.latest_finalized ∧
           s1.historical_block_hashes = s.historical_block_hashes ∧
           s1.latest_block_header.slot = s.latest_block_header.slot)
     (hb : s1.latest_block_header.slot ≠ 0#u64 →
-          EnElHistorial s1.historical_block_hashes s1.latest_justified →
           Paso7 s1 s2) :
     Paso7 s s2 := by
   obtain ⟨h1, h2, h3, h4⟩ := hs
-  have hp := hb (by rw [h4]; exact hnz) (by rw [h3, h1]; exact hc)
+  have hp := hb (by rw [h4]; exact hnz)
   unfold Paso7 at *
-  rw [h1, h2] at hp
+  rw [h1, h2, h3] at hp
   exact hp
 
 theorem paso7_slots (s s1 : tipos.State)
-    (hc : EnElHistorial s.historical_block_hashes s.latest_justified)
     (hs : s1.latest_justified = s.latest_justified ∧
           s1.latest_finalized = s.latest_finalized ∧
           s1.historical_block_hashes = s.historical_block_hashes ∧
           s1.latest_block_header.slot = s.latest_block_header.slot) :
     Paso7 s s1 := by
   obtain ⟨h1, h2, h3, -⟩ := hs
-  exact ⟨Or.inl h1, Or.inl h2, by rw [h3, h1]; exact hc⟩
+  exact ⟨Or.inl h1, Or.inl h2, fun hc => by rw [h3, h1]; exact hc⟩
 
 section
 attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
@@ -2028,14 +1977,13 @@ theorem state_transition_st7_spec (state : tipos.State) (block : tipos.Block) :
     stf.state_transition state block
     ⦃ PostCond.mayThrow
         (fun r => ⌜ state.latest_block_header.slot ≠ 0#u64 →
-                    EnElHistorial state.historical_block_hashes state.latest_justified →
                     Paso7 state r.2 ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   all_goals first
     | exact paso7_slots_block _ _ _ (by assumption) (by assumption)
-        (by assumption) (by assumption)
-    | exact paso7_slots _ _ (by assumption) (by assumption)
+        (by assumption)
+    | exact paso7_slots _ _ (by assumption)
 end
 
 /-- `ST-7` sobre `process_attestations`, como ecuacion. -/
@@ -2043,13 +1991,13 @@ theorem process_attestations_adelante
     (state state' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
-    (hhist : EnElHistorial state.historical_block_hashes state.latest_justified)
     (h : stf.process_attestations state atts = ok (res, state')) :
     Adelante state.latest_justified state'.latest_justified ∧
     Adelante state.latest_finalized state'.latest_finalized ∧
-    EnElHistorial state'.historical_block_hashes state'.latest_justified := by
+    (EnElHistorial state.historical_block_hashes state.latest_justified →
+      EnElHistorial state'.historical_block_hashes state'.latest_justified) := by
   obtain ⟨a1, a2, -, a4⟩ :=
-    of_triple_mayThrow (process_attestations_st7 state atts hhist) h
+    of_triple_mayThrow (process_attestations_st7 state atts) h
   exact ⟨a1, a2, a4⟩
 
 /-- Fuera del anclaje del genesis, `process_block_header` no toca ninguno de
@@ -2070,23 +2018,27 @@ end ST7
 
 /-- Teorema 7: `ST-7` sobre la transicion entera de un bloque.
 
-    Sobre un estado que ya paso el anclaje del genesis (`hnz`) y cuyo
-    checkpoint justificado esta en el historial (`hhist`), si `state_transition`
-    devuelve `ok` -- acepte el bloque o lo rechace --, cada checkpoint queda
-    igual ENTERO, raiz incluida, o pasa a un slot estrictamente mayor. No hay
-    cambio de raiz en el mismo slot. Ademas `hhist` se conserva. -/
+    Sobre un estado que ya paso el anclaje del genesis (`hnz`), si
+    `state_transition` devuelve `ok` -- acepte el bloque o lo rechace --, cada
+    checkpoint queda igual ENTERO, raiz incluida, o pasa a un slot
+    estrictamente mayor. No hay cambio de raiz en el mismo slot. Ademas, si el
+    checkpoint justificado estaba en el historial, sigue estando.
+
+    Hasta el 15 dic 2026 pedia tambien que el justificado estuviera en el
+    historial. Con la comparacion estricta del parche de ethlambda no hace
+    falta. -/
 theorem ST7.state_transition_adelante
     (state state' : mini_stf.tipos.State) (block : mini_stf.tipos.Block)
     (res : core.result.Result Unit mini_stf.stf.Error)
     (hnz : state.latest_block_header.slot ≠ 0#u64)
-    (hhist : ST7.EnElHistorial state.historical_block_hashes state.latest_justified)
     (h : mini_stf.stf.state_transition state block = ok (res, state')) :
     (state'.latest_justified = state.latest_justified ∨
       state.latest_justified.slot < state'.latest_justified.slot) ∧
     (state'.latest_finalized = state.latest_finalized ∨
       state.latest_finalized.slot < state'.latest_finalized.slot) ∧
-    ST7.EnElHistorial state'.historical_block_hashes state'.latest_justified :=
-  ST3.of_triple_mayThrow (ST7.state_transition_st7_spec state block) h hnz hhist
+    (ST7.EnElHistorial state.historical_block_hashes state.latest_justified →
+      ST7.EnElHistorial state'.historical_block_hashes state'.latest_justified) :=
+  ST3.of_triple_mayThrow (ST7.state_transition_st7_spec state block) h hnz
 
 /- ===========================================================================
    Teorema 8: ST-1, ST-2, ST-4 y ST-6 (15 nov 2026)

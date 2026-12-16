@@ -395,12 +395,12 @@ están incorporadas. Qué cambió en lo demostrado:
 
 | # | Mejora | Qué hace el parche | Qué cambió en lo demostrado |
 |---|---|---|---|
-| 1 | Alinear el empate de checkpoints con la especificación | `>` estricto en lugar de `max_by_key` | Ante un empate queda el justificado vigente. Los 87 casos en que el Python difería desaparecieron. `ST-7` y el puente conservan una hipótesis cada uno que con esto debería sobrar; no rehicimos esas demostraciones sin ella |
+| 1 | Alinear el empate de checkpoints con la especificación | `>` estricto en lugar de `max_by_key` | Ante un empate queda el justificado vigente. Los 87 casos en que el Python difería desaparecieron. `ST-7` ya no pide que el justificado esté en el historial, ni el puente que no haya empate: valen sin eso |
 | 2 | No modificar checkpoints antes de terminar las validaciones del header | el anclaje va después de todos los chequeos | `HDR.process_block_header_rechaza`: un header rechazado deja el estado como estaba, sin excepciones. Antes `SlotGapTooLarge` era la excepción |
-| 3 | Aritmética chequeada antes de calcular capacidades | `checked_add` en el header y en `source.slot + 1` | Los dos desbordes que la propuesta señalaba dejaron de existir |
+| 3 | Aritmética chequeada antes de calcular capacidades | `checked_add` en el header y en `source.slot + 1` | Los dos desbordes que la propuesta señalaba dejaron de existir. Que el header y `try_finalize` no entran en pánico ya no pide las dos hipótesis que los evitaban |
 | 4 | Eliminar la dependencia implícita de `usize` de 64 bits | `usize::try_from`, y un índice que no entra da un error en vez de leerse como "ya finalizado" | La consulta, el marcado y la extensión de la ventana devuelven un error donde las dos últimas abortaban: `NP.set_justified_devuelve`, `TRA.extiende_no_cabe`. Los teoremas siguen pidiendo 64 bits donde lo pedían: en 32 no están demostrados |
 | 5 | Llevar los tests nuevos al crate real | 18 tests nuevos en `lib.rs` y uno en `justified_slots_ops.rs` | Los que no teníamos están copiados acá, diez en total, y pasan |
-| — | Al anclar los checkpoints en el primer bloque, poner el slot en 0 | lo pone | `ST-3` y `ST-6` piden ahora la misma condición que el catálogo, `AnchorWF`: que con el último header en el slot 0 los checkpoints también lo estén. Vale en todo estado alcanzable (`MOD.alcanzable_ancla`) |
+| — | Al anclar los checkpoints en el primer bloque, poner el slot en 0 | lo pone | `ST-3` y `ST-6` piden ahora la misma condición que el catálogo, `AnchorWF`: que con el último header en el slot 0 los checkpoints también lo estén. Vale en todo estado alcanzable (`MOD.alcanzable_ancla`). El puente dejó de pedirla |
 
 ## Mejoras de mantenimiento y reproducibilidad
 
@@ -483,7 +483,6 @@ Se puede hacer. No lo hicimos.
 
 | Punto | Qué falta |
 |---|---|
-| — | Sacar las hipótesis que el parche volvió innecesarias, entre ellas el justificado en el historial en `ST-7` y la ausencia de empate en el puente. Los teoremas valen; piden más de lo necesario |
 | 3 | Correr el chequeo en CI. El comando único está; la CI decidimos no ponerla en un producto mínimo |
 | 5 | La comparación genera casos al azar con semilla fija; no usa un framework property-based con reducción de casos. La revisión lo proponía como complemento ideal, no como requisito |
 

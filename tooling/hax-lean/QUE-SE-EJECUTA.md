@@ -84,7 +84,7 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 |---|---:|---|
 | [`teoremas/ProofObligations/`](mini-stf/teoremas/ProofObligations/) | 26329 | los teoremas sobre el código traducido, en catorce módulos por tema (abajo) |
 | [`teoremas/ProofObligations.lean`](mini-stf/teoremas/ProofObligations.lean) | 291 | el índice: importa los catorce módulos y pide de qué axiomas depende cada resultado |
-| [`teoremas/ContraLeanSpec.lean`](mini-stf/teoremas/ContraLeanSpec.lean) | 3950 | los teoremas que relacionan el código traducido con la especificación en Lean de Nyx |
+| [`teoremas/ContraLeanSpec.lean`](mini-stf/teoremas/ContraLeanSpec.lean) | 3934 | los teoremas que relacionan el código traducido con la especificación en Lean de Nyx |
 | [`supuestos/FunsExternal.lean`](mini-stf/supuestos/FunsExternal.lean) | 465 | modelos de las funciones de la biblioteca estándar de Rust que la traducción no trae, y el hash declarado sin definición |
 | [`supuestos/TypesExternal.lean`](mini-stf/supuestos/TypesExternal.lean) | 49 | modelos de `HashMap` y `RandomState` |
 | [`supuestos/RevisarAxiomas.lean`](mini-stf/supuestos/RevisarAxiomas.lean) | 26 | imprime de qué axiomas depende cada función traducida |
@@ -95,15 +95,15 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 | Módulo | Líneas | De qué trata |
 |---|---:|---|
 | [`Base.lean`](mini-stf/teoremas/ProofObligations/Base.lean) | 242 | la regla de los números pronic y una herramienta |
-| [`Checkpoints.lean`](mini-stf/teoremas/ProofObligations/Checkpoints.lean) | 2745 | justificado y finalizado no retroceden: `ST-1` a `ST-7` |
-| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 3058 | la ventana de slots justificados |
-| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1297 | que las funciones chicas no entran en pánico |
+| [`Checkpoints.lean`](mini-stf/teoremas/ProofObligations/Checkpoints.lean) | 2697 | justificado y finalizado no retroceden: `ST-1` a `ST-7` |
+| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 3113 | la ventana de slots justificados |
+| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1288 | que las funciones chicas no entran en pánico |
 | [`MapaDeVotos.lean`](mini-stf/teoremas/ProofObligations/MapaDeVotos.lean) | 1208 | la forma del mapa de votos |
-| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3395 | que `process_attestations` y la transición entera no entran en pánico |
-| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 931 | el génesis y los estados alcanzables |
+| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3389 | que `process_attestations` y la transición entera no entran en pánico |
+| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 935 | el génesis y los estados alcanzables |
 | [`Ordenamiento.lean`](mini-stf/teoremas/ProofObligations/Ordenamiento.lean) | 679 | que el ordenamiento de raíces ordena |
 | [`Raices.lean`](mini-stf/teoremas/ProofObligations/Raices.lean) | 1461 | la cota de raíces pendientes, como invariante |
-| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5888 | qué devuelve exactamente cada función |
+| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5893 | qué devuelve exactamente cada función |
 | [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3609 | el lazo de attestations, una por una, y el mapa como diccionario |
 | [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1434 | la transición especificada sin estructuras de datos |
 | [`OrdenamientoPorMezcla.lean`](mini-stf/teoremas/ProofObligations/OrdenamientoPorMezcla.lean) | 1141 | que el ordenamiento por mezcla ordena |

@@ -1208,8 +1208,13 @@ end EX
      posiciones `quedan`, en su orden, cada raiz con su lista de votos.
    - `try_finalize_raices`: lo mismo sobre las raices, sin posiciones: son
      las del mapa que cumplen `Queda`, filtradas en orden.
-   - `try_finalize_exacta`: todo junto con la funcion devolviendo, bajo las
-     dos hipotesis del teorema 18.
+   - `try_finalize_exacta`: todo junto con la funcion devolviendo, bajo la
+     hipotesis del teorema 18.
+
+   Lo que deja al finalizar pide que el source sea anterior al target. No
+   sobra: si `source.slot` es el maximo de un `u64`, `source.slot + 1`
+   desborda y el codigo no finaliza, aunque no haya ningun slot justificable
+   en el medio. Que sin finalizar no toca nada no pide ninguna de las dos.
 
    `Queda rts fs root` dice que `root_to_slot` le da a la raiz un slot
    posterior al finalizado nuevo. Esta dicho sobre lo que responde
@@ -1768,12 +1773,11 @@ attribute [local spec] hay_slot_exacta_spec inc_fin_total JS.shift_window_spec
 theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
-             std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val) :
+             std.hash.random.RandomState alloc.alloc.Global) :
     ⦃ ⌜ True ⌝ ⦄ stf.try_finalize state source target j rts
     ⦃ PostCond.mayThrow (fun r => ⌜
         (¬ Finaliza state source target → r = (state, j)) ∧
-        (Finaliza state source target →
+        (source.slot.val < target.slot.val → Finaliza state source target →
           r.1 = { state with latest_finalized := source,
                              justified_slots := r.1.justified_slots } ∧
           r.1.justified_slots.bits.val = state.justified_slots.bits.val.drop
@@ -1785,15 +1789,17 @@ theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
   hax_mvcgen
   -- 1. el source no supera al finalizado: no hace nada
   · rename_i hle
-    exact ⟨fun _ => trivial, fun hf => absurd hf.1 (by scalar_tac)⟩
+    exact ⟨fun _ => trivial, fun _ hf => absurd hf.1 (by scalar_tac)⟩
   -- 2. `source.slot + 1` desborda: no hace nada. No pasa con el source
-  --    anterior al target, que es la hipotesis.
+  --    anterior al target, y por eso la segunda parte lo pide: aca
+  --    `Finaliza` vale (no hay ningun slot despues del source) y el codigo
+  --    no finaliza.
   · rename_i hgt o ho u hsum
-    exact ⟨fun _ => trivial, fun _ => absurd hsum.1 (by scalar_tac)⟩
+    exact ⟨fun _ => trivial, fun horden _ => absurd hsum.1 (by scalar_tac)⟩
   -- 3. hay un slot justificable en el medio: no hace nada
   · rename_i hgt o s1 ho hsum b hbt hiff u
     have hs1 := hsum.2 s1 rfl
-    refine ⟨fun _ => trivial, fun hf => absurd (hiff.mp hbt) ?_⟩
+    refine ⟨fun _ => trivial, fun _ hf => absurd (hiff.mp hbt) ?_⟩
     rw [hs1, h1]
     exact hf.2
   -- 4. la lista de banderas tiene una por raiz
@@ -1821,7 +1827,7 @@ theorem try_finalize_exacta_spec (h64 : UScalarTy.Usize.numBits = 64)
     rw [hdelta] at hd
     injection hd with hd
     subst hd
-    refine ⟨fun hn => absurd hfin hn, fun _ => ⟨trivial, ?_, ?_, ?_⟩⟩
+    refine ⟨fun hn => absurd hfin hn, fun _ _ => ⟨trivial, ?_, ?_, ?_⟩⟩
     · rw [hdrop, hdv, hi1]
     · rw [h.1, hb]
       rfl
@@ -1844,12 +1850,11 @@ theorem try_finalize_no_finaliza (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (r : tipos.State × mapa.MapaVotos)
     (h : stf.try_finalize state source target j rts = ok r)
     (hno : ¬ Finaliza state source target) : r = (state, j) :=
   (of_triple_mayThrow
-    (try_finalize_exacta_spec h64 state source target j rts horden) h).1 hno
+    (try_finalize_exacta_spec h64 state source target j rts) h).1 hno
 
 /-- Cuando finaliza, lo que deja: el finalizado pasa a ser el source, la
     ventana pierde los bits de los slots que quedaron atras, el resto del
@@ -1870,7 +1875,7 @@ theorem try_finalize_finaliza (h64 : UScalarTy.Usize.numBits = 64)
     r.2.claves.val = (quedan j rts source.slot).filterMap (fun i => j.claves.val[i]?) ∧
     r.2.valores.val.map (·.val) = (quedan j rts source.slot).map (votosDe j) :=
   (of_triple_mayThrow
-    (try_finalize_exacta_spec h64 state source target j rts horden) h).2 hsi
+    (try_finalize_exacta_spec h64 state source target j rts) h).2 horden hsi
 
 /-- Las raices que quedan, dicho sin posiciones: las del mapa que cumplen
     `Queda`, en el mismo orden. -/
@@ -1887,25 +1892,25 @@ theorem try_finalize_raices (h64 : UScalarTy.Usize.numBits = 64)
   unfold quedan
   rw [marcados_filtra _ _ _ (Nat.le_refl _), List.take_length]
 
-/-- Todo junto, con la funcion devolviendo: bajo las dos hipotesis con que
+/-- Todo junto, con la funcion devolviendo: bajo la hipotesis con que
     `try_finalize` no entra en panico, devuelve, y lo que devuelve es lo de
-    arriba. -/
+    arriba. Lo que deja al finalizar pide ademas que el source sea anterior
+    al target. -/
 theorem try_finalize_exacta (h64 : UScalarTy.Usize.numBits = 64)
     (state : tipos.State) (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (horden : source.slot.val < target.slot.val)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ∃ r, stf.try_finalize state source target j rts = ok r ∧
       (¬ Finaliza state source target → r = (state, j)) ∧
-      (Finaliza state source target →
+      (source.slot.val < target.slot.val → Finaliza state source target →
         r.1.latest_finalized = source ∧
         r.1.justified_slots.bits.val = state.justified_slots.bits.val.drop
           (source.slot.val - state.latest_finalized.slot.val) ∧
         r.2.claves.val = j.claves.val.filter (quedaB rts source.slot)) := by
-  obtain ⟨r, hr⟩ := try_finalize_devuelve state source target j rts horden hcap
-  refine ⟨r, hr, try_finalize_no_finaliza h64 state source target j rts horden r hr,
-    fun hsi => ?_⟩
+  obtain ⟨r, hr⟩ := try_finalize_devuelve state source target j rts hcap
+  refine ⟨r, hr, try_finalize_no_finaliza h64 state source target j rts r hr,
+    fun horden hsi => ?_⟩
   obtain ⟨h1, h2, -, -⟩ :=
     try_finalize_finaliza h64 state source target j rts horden r hr hsi
   exact ⟨by rw [h1], h2,

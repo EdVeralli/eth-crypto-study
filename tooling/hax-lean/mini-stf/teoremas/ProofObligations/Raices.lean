@@ -1372,7 +1372,7 @@ theorem header_fino_spec (state : tipos.State) (block : tipos.Block)
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
     ⦃ ⇓ r => ⌜ VentanaNoPasa r.2 ∧ HistorialAcotado r.2 ∧
                 r.2.validators = state.validators ∧ RaicesBuenas r.2 ⌝ ⦄ := by
-  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64 hh.1
+  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64
     (hd.header _) (hd.cuerpo _)
   obtain ⟨res, st'⟩ := r
   have e := of_triple_mayThrow (header_registro_spec state block) hr

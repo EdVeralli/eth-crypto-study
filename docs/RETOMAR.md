@@ -11,13 +11,14 @@ _Ultima actualizacion: 2026-12-14_
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
 >
-> **Lo ultimo, 14 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
+> **Lo ultimo, 14 y 15 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
 > el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta
 > copiado en `tooling/hax-lean/mini-stf-diferencial/parche/`). Queda en 329
 > resultados, 15 axiomas, 30 tests de Rust, y la comparacion en 39 tests. Con el
 > parche desaparecen el empate de slots y los 87 casos en que el Python diferia.
-> Esta en la bitacora, segunda nota del 14 dic. Lo que se puede hacer todavia:
-> sacar las hipotesis que el parche volvio innecesarias en `ST-7` y en el puente.
+> Esta en la bitacora, segunda nota del 14 dic. El 15 dic se sacaron
+> las cinco hipotesis que el parche volvio innecesarias (`ST-7`, el puente, y los "no
+> entra en panico" del header y de `try_finalize`); esta en la nota de ese dia.
 >
 > El 14 dic 2026 se partio `ProofObligations.lean` en trece modulos por tema,
 > en `teoremas/ProofObligations/`. Era lo ultimo de mantenimiento que pedia la

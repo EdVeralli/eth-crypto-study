@@ -1234,6 +1234,62 @@ theorem extend_to_slot_total_spec (slots : ssz.SszBitlist 262144#usize)
     obtain ⟨s', h, hb⟩ := extend_to_slot_total_eq slots f t hcap
     exact ⟨_, h, rfl, hb⟩)
 
+/-- `extend_to_slot` DEVUELVE siempre, sin pedir nada (15 dic 2026): si la
+    ventana no cabe devuelve un error. Es lo que usa el header. -/
+theorem extend_to_slot_siempre (slots : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64) :
+    ∃ r, justified_slots_ops.extend_to_slot slots f t = ok r := by
+  by_cases hcap : t.val - f.val ≤ 262144
+  · obtain ⟨s', h, -⟩ := extend_to_slot_total_eq slots f t hcap
+    exact ⟨_, h⟩
+  · obtain ⟨o, ho, -, hval⟩ := relative_index_eq t f
+    obtain ⟨m, -, hoor⟩ := out_of_range_eq slots f t
+    unfold justified_slots_ops.extend_to_slot
+    rw [bind_de_ok ho]
+    cases o with
+    | none => exact ⟨_, rfl⟩
+    | some k =>
+      have hk := hval k rfl
+      obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
+      have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
+      try dsimp only
+      rw [bind_de_ok hc]
+      try dsimp only
+      rw [bind_de_ok (a_usize_eq c)]
+      generalize hg : (if c ≤ UScalar.cast .U64 core.num.Usize.MAX
+        then some (UScalar.cast .Usize c) else none) = o1
+      cases o1 with
+      | none =>
+        try dsimp only
+        rw [bind_de_ok hoor]
+        exact ⟨_, rfl⟩
+      | some i =>
+        have hi : i.val = c.val :=
+          a_usize_some_val c i (by rw [a_usize_eq]; exact congrArg ok hg)
+        obtain ⟨n, hn, -⟩ := len_eq slots
+        try dsimp only
+        rw [bind_de_ok hn]
+        by_cases hge : n ≥ i
+        · simp only [hge, ↓reduceIte]
+          exact ⟨_, rfl⟩
+        · simp only [hge, ↓reduceIte]
+          have hno : (262144#usize : Std.Usize) < i := by scalar_tac
+          have hw : ssz.SszBitlist.with_length 262144#usize i =
+              ok (core.result.Result.Err ()) := by
+            unfold ssz.SszBitlist.with_length
+            simp [hno]
+          rw [bind_de_ok hw]
+          try dsimp only
+          rw [bind_de_ok hoor]
+          exact ⟨_, rfl⟩
+
+theorem extend_to_slot_siempre_spec (slots : ssz.SszBitlist 262144#usize)
+    (f t : Std.U64) :
+    ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.extend_to_slot slots f t
+    ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
+  obtain ⟨r, hr⟩ := extend_to_slot_siempre slots f t
+  exact triple_total_of ⟨r, hr, trivial⟩
+
 /-- `is_slot_justified` nunca entra en panico. -/
 theorem is_slot_justified_total (slots : ssz.SszBitlist 262144#usize)
     (f s : Std.U64) :
@@ -2655,8 +2711,7 @@ end VI
 
    Hizo falta: el largo EXACTO que deja el loop que rellena los slots vacios
    (hasta ahora solo estaba que agrega al final), y que `process_attestations`
-   no toca el historial sin ninguna hipotesis (el teorema 7 lo tenia bajo
-   `EnElHistorial`).
+   no toca el historial sin ninguna hipotesis.
 
    Lleva la misma hipotesis `h64` del teorema 12: la cantidad de slots vacios
    pasa por un `as usize`.
