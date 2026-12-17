@@ -54,13 +54,37 @@ Es un caso poco frecuente, y no afecta la seguridad de la red:
   lo tuviera, `get_latest_finalized_state` haría `unwrap()` sobre un valor
   vacío. Eso lo leímos en el código; no lo reprodujimos.
 
-### Una posible corrección
+### La corrección, probada en Rust
 
 Decidir qué borrar según el finalizado que figura **en el estado del
 justificado**, en vez del finalizado de la cabeza. La cabeza siempre desciende
-del justificado, y en una misma rama la finalización no retrocede. En el modelo
-(`Poda = "prudente"`) la regla se cumple en todos los casos explorados. No la
-probamos en el código de ethlambda.
+del justificado, y en una misma rama la finalización no retrocede.
+
+[`poda-prudente.patch`](poda-prudente.patch) lo aplica sobre ethlambda
+`a1a6bd30`. Cambia sólo la poda de la red Lean; la de la red actual queda igual.
+Trae una prueba de regresión en inglés. Lo que se comprobó:
+
+| Comprobación | Resultado |
+|---|---|
+| La regresión, sin la corrección | falla con `AnchorStateLost` |
+| La regresión, con la corrección | pasa |
+| Formato y `clippy -D warnings` de los dos crates | sin avisos |
+| Pruebas que ya tenían `ethlambda-storage` y `ethlambda-blockchain` | pasan: 383 y 537 (2 y 46 están marcadas por ellos para no correr) |
+| La regla en el modelo (`Poda = "prudente"`) | se cumple |
+
+**Cuánto más se guarda.** Los estados se borran un poco más tarde, porque el
+dato del justificado va unos turnos atrás del de la cabeza. Medido sobre 2200
+turnos, un bloque por turno, con votos de 3 de 4 validadores:
+
+| Votos | Máximo de turnos guardados, antes | Con la corrección |
+|---|---|---|
+| en todos los bloques | 1026 | 1027 |
+| en 1 de cada 4 bloques | 1040 | 1044 |
+| en 8 de cada 64 turnos | 1031 | 1088 |
+
+En estas mediciones el atraso es más o menos el tiempo entre dos
+finalizaciones. Con la red finalizando seguido es un turno. Si la finalización se frena, ninguna de las
+dos formas borra nada.
 
 ## Qué se comprobó
 
@@ -102,6 +126,13 @@ bash probar-en-ethlambda.sh
 Baja ethlambda y corre la prueba contra su código. La primera vez compila todas
 sus dependencias, y eso tarda bastante más que las siguientes.
 
+```bash
+bash probar-correccion.sh todo
+```
+
+Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
+`todo` saltea las pruebas que ya tenía ethlambda, que son lo más lento.
+
 ## Qué no cubre
 
 - **Es un modelo escrito a mano**, no una traducción del código como la de
@@ -117,8 +148,10 @@ sus dependencias, y eso tarda bastante más que las siguientes.
   agregación ni la escritura a disco en otro hilo.
 - **La prueba en Rust** usa el disco en memoria que traen las pruebas de
   ethlambda, y no verifica firmas.
-- La corrección propuesta no se probó con varias bifurcaciones seguidas de
-  votos contradictorios.
+- **La corrección** se probó con un caso y con las pruebas de dos crates, no con
+  toda la suite de ethlambda ni en una red. Tampoco con varias bifurcaciones
+  seguidas de votos contradictorios.
+- **La medición** es una simulación con cuatro validadores, sin bifurcaciones.
 
 ## Archivos
 
@@ -129,3 +162,5 @@ sus dependencias, y eso tarda bastante más que las siguientes.
 | `configs/` | una configuración por pregunta |
 | `correr.sh`, `correr-todo.sh` | una corrida, o todas |
 | `finalidad_baja.rs`, `probar-en-ethlambda.sh` | la prueba contra el código real |
+| `poda-prudente.patch` | la corrección y su prueba de regresión |
+| `retencion.rs`, `probar-correccion.sh` | la medición, y el script que prueba la corrección |
