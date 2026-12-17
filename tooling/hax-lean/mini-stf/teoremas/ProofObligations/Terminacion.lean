@@ -2709,9 +2709,8 @@ theorem construir_rts_loop_total (a b : Std.U64)
       | (refine ⟨trivial, Or.inl ?_⟩; omega)
 
 /-- Armar el `HashMap` de raices a slots no entra en panico, si las tres
-    operaciones del `HashMap` devuelven y `finalizado + 1` no desborda. -/
-theorem construir_rts_total (st : tipos.State)
-    (hfin : st.latest_finalized.slot.val < U64.max) :
+    operaciones del `HashMap` devuelven. Si `finalizado + 1` desborda tampoco: la suma es chequeada. -/
+theorem construir_rts_total (st : tipos.State) :
     ⦃ ⌜ True ⌝ ⦄ stf.construir_root_to_slot st ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   unfold stf.construir_root_to_slot
   hax_mvcgen [construir_rts_loop_total, suma_u64_total]
@@ -2780,10 +2779,9 @@ theorem construir_mapa_devuelve (st : tipos.State) (vc : Std.Usize)
       r.valores.val.length ≤ st.justifications_roots.items.val.length :=
   of_triple_total (construir_mapa_total st vc hprod)
 
-theorem construir_rts_devuelve (st : tipos.State)
-    (hfin : st.latest_finalized.slot.val < U64.max) :
+theorem construir_rts_devuelve (st : tipos.State) :
     ∃ r, stf.construir_root_to_slot st = ok r := by
-  obtain ⟨r, hr, -⟩ := of_triple_total (construir_rts_total st hfin)
+  obtain ⟨r, hr, -⟩ := of_triple_total (construir_rts_total st)
   exact ⟨r, hr⟩
 
 end NP6
@@ -2809,9 +2807,10 @@ end NP6
      mas fuerte de lo necesario: el loop agrega a lo sumo una raiz por
      attestation. La cota fina (raices distintas y en el historial) es el
      teorema 26.
-   - la ventana no pasa de 262144 bits, y `finalizado + 1` no desborda.
-     `process_attestations_devuelve_inv` saca las dos de los invariantes que
-     la transicion conserva (teorema 13).
+   - la ventana no pasa de 262144 bits. `process_attestations_devuelve_inv` la
+     saca de los invariantes que la transicion conserva (teorema 13).
+   - (Hasta el 16 dic 2026 se pedia ademas que `finalizado + 1` no
+     desbordara. Con el parche de ethlambda esa suma es chequeada.)
 
    El invariante del loop lleva cuatro cosas: la ventana no crece; ninguna
    lista de votos es mas larga que `validator_count`; el mapa crece a lo sumo
@@ -3107,7 +3106,6 @@ theorem process_attestations_total_spec (state : tipos.State)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
                  atts.items.val.length ≤ 262144)
-    (hfin : state.latest_finalized.slot.val < U64.max)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   have hprod : ∀ a b : Nat, a ≤ 262144 → b ≤ 4096 → a * b ≤ 1073741824 := by
@@ -3134,15 +3132,13 @@ theorem process_attestations_devuelve (state : tipos.State)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
                  atts.items.val.length ≤ 262144)
-    (hfin : state.latest_finalized.slot.val < U64.max)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ∃ r, stf.process_attestations state atts = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (process_attestations_total_spec state atts hval hraices hfin hcap)
+    (process_attestations_total_spec state atts hval hraices hcap)
   exact ⟨r, hr⟩
 
-/-- Lo mismo, con las dos hipotesis sobre la ventana y la finalidad sacadas
-    de los invariantes que la transicion conserva. -/
+/-- Lo mismo, con la hipotesis sobre la ventana sacada de los invariantes que la transicion conserva. -/
 theorem process_attestations_devuelve_inv (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (hval : state.validators.items.val.length ≤ 4096)
@@ -3151,11 +3147,7 @@ theorem process_attestations_devuelve_inv (state : tipos.State)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state) :
     ∃ r, stf.process_attestations state atts = ok r := by
   have hcap := ventana_en_capacidad state hv hh
-  have hfin : state.latest_finalized.slot.val < U64.max := by
-    unfold VentanaNoPasa at hv
-    have := hh.2
-    scalar_tac
-  exact process_attestations_devuelve state atts hval hraices hfin hcap
+  exact process_attestations_devuelve state atts hval hraices hcap
 
 end NP7
 
@@ -3178,7 +3170,6 @@ end NP7
 
    Hipotesis del resultado final, todas escritas en el enunciado:
 
-   - `usize` de 64 bits.
    - los dos invariantes sobre el estado de entrada: `VentanaNoPasa` y
      `HistorialAcotado`. Los dos se conservan a lo largo de la transicion.
    - a lo sumo 4096 validadores.
@@ -3186,6 +3177,7 @@ end NP7
      pasan de 262144. Es la condicion suficiente del teorema 20.
    - `HashDevuelve`: los tres `hash_tree_root` devuelven. El hash no esta
      definido del lado de Lean (es `opaque`), asi que se pide.
+   - (Hasta el 16 dic 2026 se pedia `usize` de 64 bits.)
    - (Hasta el 19 nov 2026 se pedia ademas que el `HashMap` y la
      comparacion de `H256` devolvieran. Las dos cosas estan demostradas
      ahora.)
@@ -3283,19 +3275,18 @@ theorem slots_transicion_spec (state : tipos.State) (t : Std.U64)
 /-- `process_block_header` devuelve, conserva los dos invariantes y no toca
     el registro. -/
 theorem header_transicion_spec (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve) (hv : VentanaNoPasa state) (hh : HistorialAcotado state) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
     ⦃ ⇓ r => ⌜ VentanaNoPasa r.2 ∧ HistorialAcotado r.2 ∧
                 r.2.validators = state.validators ∧
                 r.2.justifications_roots = state.justifications_roots ⌝ ⦄ := by
-  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64
+  obtain ⟨r, hr⟩ := process_block_header_devuelve state block
     (hd.header _) (hd.cuerpo _)
   obtain ⟨res, st'⟩ := r
   have e := of_triple_mayThrow (header_registro_spec state block) hr
   exact triple_total_of ⟨(res, st'), hr,
-    (header_ventana state st' block res h64 hv hr).1,
-    header_historial state st' block res h64 hh hr, e.1, e.2⟩
+    (header_ventana state st' block res hv hr).1,
+    header_historial state st' block res hh hr, e.1, e.2⟩
 
 theorem atts_transicion_spec (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
@@ -3324,7 +3315,6 @@ attribute [local spec] time_block_total header_transicion_spec
   atts_transicion_spec branch_total from_residual_total
 
 theorem process_block_total_spec (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
@@ -3345,7 +3335,6 @@ attribute [local spec] time_transition_total slots_transicion_spec
   from_residual_total
 
 theorem state_transition_total_spec (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
@@ -3362,7 +3351,6 @@ end
 
 /-- `process_block` no entra en panico. -/
 theorem process_block_devuelve (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
@@ -3370,12 +3358,11 @@ theorem process_block_devuelve (state : tipos.State) (block : tipos.Block)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state) :
     ∃ r, stf.process_block state block = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (process_block_total_spec state block h64 hd hval hraices hv hh)
+    (process_block_total_spec state block hd hval hraices hv hh)
   exact ⟨r, hr⟩
 
 /-- La transicion de estado entera no entra en panico. -/
 theorem state_transition_devuelve (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hraices : state.justifications_roots.items.val.length +
@@ -3383,7 +3370,7 @@ theorem state_transition_devuelve (state : tipos.State) (block : tipos.Block)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state) :
     ∃ r, stf.state_transition state block = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (state_transition_total_spec state block h64 hd hval hraices hv hh)
+    (state_transition_total_spec state block hd hval hraices hv hh)
   exact ⟨r, hr⟩
 
 end NP8

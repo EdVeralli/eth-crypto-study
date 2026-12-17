@@ -291,7 +291,7 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    propiedades del catálogo no queda ninguna sin subir a los estados
    alcanzables. Desde el 20 nov la ausencia de pánico ya no pide la cota de
    raíces por bloque (teorema 26, namespace `RZ`: sale de un invariante). Pide
-   `usize` de 64 bits, que el hash devuelva, y que la lista de attestations
+   que el hash devuelva, y que la lista de attestations
    del bloque respete la capacidad de su tipo (4096), que el Rust garantiza y
    la traducción a Lean no conserva.
 9. **Lo que queda abierto del paquete**, después de la revisión del 20 nov.
@@ -471,11 +471,11 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      del modelo responde lo mismo que las dos primeras guardas de
      `is_valid_vote`;
    - las cinco guardas del voto contra el modelo (1 dic, teorema 48, seis
-     resultados): un voto que cuenta pasa las cinco guardas del modelo, uno
-     que el crate descarta deja el modelo como estaba, y uno que invalida el
-     bloque también lo rechaza el modelo. Lleva dos hipótesis: `usize` de
-     64 bits, y la distancia al finalizado menor que `2^62`, que es una
-     diferencia real con la especificación;
+     resultados): un voto que cuenta pasa las cinco guardas del modelo, uno que
+     el crate descarta deja el modelo como estaba, y uno que invalida el bloque
+     también lo rechaza el modelo. Lleva una hipótesis: la distancia al
+     finalizado menor que `2^62`, que es una diferencia real con la
+     especificación;
    - del voto que cuenta a la decisión de los dos tercios, contra el modelo
      (1 dic, teorema 49, siete resultados): la suma de participantes y el
      conteo del modelo son los del crate; `Rep` relaciona el diccionario de
@@ -522,8 +522,8 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    - lo que el modelo acepta, el crate lo acepta (1 dic, teorema 57, cuatro
      resultados): junta lo anterior con el teorema de ausencia de pánico.
      Es la forma del enunciado que pide la revisión, para
-     `process_attestations`. En un estado alcanzable quedan tres hipótesis:
-     `usize` de 64 bits, no más de 4096 attestations, y targets con slot
+     `process_attestations`. En un estado alcanzable quedan dos hipótesis:
+     no más de 4096 attestations, y targets con slot
      menor que `2^62`;
    - el header (1 dic, teorema 58, tres resultados): si el crate acepta el
      header, el modelo lo acepta y los estados se corresponden. Va en una
@@ -537,8 +537,7 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
      aplicar bloque tras bloque;
    - la hipótesis del anclaje (1 dic, teorema 60, seis resultados): vale en
      todo estado alcanzable. Sobre un estado alcanzable, a la transición
-     contra el modelo le quedan dos hipótesis: `usize` de 64 bits y targets
-     con slot menor que `2^62`;
+     contra el modelo le queda una hipótesis: targets con slot menor que `2^62`;
    - desde el génesis (1 dic, teorema 61, tres resultados): toda secuencia
      de bloques que el crate acepta desde el génesis, el modelo la acepta
      desde el suyo, y los estados finales se corresponden. El puente
@@ -609,6 +608,8 @@ Todo lo que sigue es estudio y verificación, en orden sugerido:
    innecesarias: en `ST-7`, en el puente, y en que el header y
    `try_finalize` no entran en pánico. `ST-7` quedó con la única hipótesis
    del catálogo.
+   El 16 dic se buscaron las demás que sobraban: ningún resultado pide ya
+   `usize` de 64 bits (lo pedían 89).
 
 ## Entorno
 

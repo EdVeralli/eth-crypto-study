@@ -1422,7 +1422,7 @@ inductive Paso
 
 /-- Con un voto que cuenta, `set_justified` prende el bit del target, que
     esta dentro de la ventana. -/
-theorem bit_del_target (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem bit_del_target (st : tipos.State)
     (d : tipos.AttestationData) (sb : ssz.SszBitlist 262144#usize)
     (hc : VotoCuenta st d)
     (h : justified_slots_ops.set_justified st.justified_slots
@@ -1446,7 +1446,7 @@ theorem bit_del_target (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
   · cases he
 
 /-- Una vuelta del lazo con una attestation por delante es un `Paso`. -/
-theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
+theorem vuelta_es_paso
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
@@ -1478,10 +1478,10 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
       rw [CMP.vuelta_voto_descartado atts vc rts iter iter1 state ap j idx b1 d
         hnext hd hb1 hr] at hbody
       cases hbody
-      obtain ⟨h1, h2⟩ := (is_valid_vote_descarta_iff h64 state d).mp hr
+      obtain ⟨h1, h2⟩ := (is_valid_vote_descarta_iff state d).mp hr
       exact ⟨state, ap, j, none, d, rfl, hd, Paso.descartado state j h1 h2⟩
     · -- `Ok(true)`: el voto cuenta
-      have hc := (is_valid_vote_acepta_iff h64 state d).mp hr
+      have hc := (is_valid_vote_acepta_iff state d).mp hr
       by_cases hz : b1 = 0#usize
       · subst hz
         rw [CMP.vuelta_bits_vacios atts vc rts iter iter1 state ap j idx d
@@ -1565,16 +1565,16 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
             have hmas : 2 * vc.val ≤ 3 * (votosDe j2 p.val).count true := by
               rw [← ec]
               omega
-            have hbit := bit_del_target h64 state d sb hc hset
+            have hbit := bit_del_target state d sb hc hset
             have hsac : Sacada j2 d.target.root j3 := MVX.sin_exacta j2 j3 _ hsin
             have hfin' : stf.try_finalize (conJustificado state d sb) d.source d.target
                 j3 rts = ok (st4, j4) := hfin
             by_cases hF : Finaliza (conJustificado state d sb) d.source d.target
-            · have hdeja := try_finalize_finaliza h64 _ _ _ _ _ hc.2.2.2.1 _ hfin' hF
+            · have hdeja := try_finalize_finaliza _ _ _ _ _ hc.2.2.2.1 _ hfin' hF
               exact ⟨st4, ap1, j4, none, d, rfl, hd,
                 Paso.finaliza state st4 j j1 j2 j3 j4 p.val sb hc hsi hdentro hent hsum
                   hmas hbit hsac hF hdeja⟩
-            · have hno := try_finalize_no_finaliza h64 _ _ _ _ _ _ hfin' hF
+            · have hno := try_finalize_no_finaliza _ _ _ _ _ _ hfin' hF
               cases hno
               exact ⟨_, ap1, j3, none, d, rfl, hd,
                 Paso.justifica state j j1 j2 j3 p.val sb hc hsi hdentro hent hsum
@@ -1591,7 +1591,7 @@ theorem vuelta_es_paso (h64 : UScalarTy.Usize.numBits = 64)
         hnext hd hb1 hr] at hbody
       cases hbody
       exact ⟨state, ap, j, some e, d, rfl, hd,
-        Paso.invalida state j e ((is_valid_vote_error_iff h64 state d e).mp hr)⟩
+        Paso.invalida state j e ((is_valid_vote_error_iff state d e).mp hr)⟩
 
 /- ====================================================================
    El lazo entero: las attestations, una por una.
@@ -1611,7 +1611,7 @@ inductive Corre
       Paso rts vc d (bitsDe atts i) s s' →
       Corre atts vc rts s0 (i + 1) s'
 
-theorem lazo_corre_desde (h64 : UScalarTy.Usize.numBits = 64)
+theorem lazo_corre_desde
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc : Std.Usize)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
@@ -1643,7 +1643,7 @@ theorem lazo_corre_desde (h64 : UScalarTy.Usize.numBits = 64)
       | div => simp [hbody] at h
       | ok cf =>
       obtain ⟨st', ap', j', f', d, hcf, hd, hpaso⟩ :=
-        vuelta_es_paso h64 atts vc rts _ it1 a state ap j fallo cf hnext hbody
+        vuelta_es_paso atts vc rts _ it1 a state ap j fallo cf hnext hbody
       subst hcf
       simp only [hbody] at h
       obtain ⟨a', b'⟩ := it1
@@ -1663,7 +1663,7 @@ theorem lazo_corre_desde (h64 : UScalarTy.Usize.numBits = 64)
 
 /-- El lazo de attestations entero: lo que devuelve es lo que deja correr
     las attestations del bloque una por una. -/
-theorem lazo_corre (h64 : UScalarTy.Usize.numBits = 64)
+theorem lazo_corre
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (vc n : Std.Usize)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
@@ -1673,7 +1673,7 @@ theorem lazo_corre (h64 : UScalarTy.Usize.numBits = 64)
            0#u64 j0 rts none = ok r) :
     Corre atts vc rts (state, j0, none) atts.items.val.length
       (r.1, r.2.2.1, r.2.2.2) := by
-  have hr := lazo_corre_desde h64 atts vc rts (state, j0, none) n.val 0#usize n state
+  have hr := lazo_corre_desde atts vc rts (state, j0, none) n.val 0#usize n state
     0#u64 j0 none r (by simp) (by simp) (by omega) Corre.cero h
   rw [hn] at hr
   exact hr
@@ -1681,7 +1681,7 @@ theorem lazo_corre (h64 : UScalarTy.Usize.numBits = 64)
 /-- Un bloque que `process_attestations` acepta: el estado que deja es el
     de armar el mapa de votos desde el estado, correr las attestations una
     por una sin que ninguna anote un error, y serializar. -/
-theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_acepta_es_correr
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st')) :
@@ -1702,7 +1702,7 @@ theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 6
   · cases e
   · cases e
   · cases e
-  · have hcorre := lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+  · have hcorre := lazo_corre atts vc i1 rts state j0 r hi1 hloop
     rcases hfin with ⟨e, -, he, -⟩ | ⟨hnone, -, hser⟩
     · cases he
     · rw [hnone] at hcorre
@@ -2037,12 +2037,12 @@ theorem deja_unico (state st1 st2 : tipos.State)
 
 /-- Si `process_attestations` acepta el bloque, el estado que deja es EL
     que dice la descripcion. -/
-theorem acepta_deja (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+theorem acepta_deja (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st')) :
     Deja state atts st' ∧ ∀ st'', Deja state atts st'' → st'' = st' := by
   have hd : Deja state atts st' :=
-    process_attestations_acepta_es_correr h64 state st' atts h
+    process_attestations_acepta_es_correr state st' atts h
   exact ⟨hd, fun st'' h2 => deja_unico state st'' st' atts h2 hd⟩
 
 end UNI
@@ -2750,7 +2750,7 @@ theorem serializa_dic (stL st' : tipos.State) (jL : mapa.MapaVotos) (vc : Std.Us
     raiz pendiente con su tramo; se corren las attestations; y lo que se
     escribe sale del diccionario que queda. Pide que las raices pendientes
     no se repitan. -/
-theorem acepta_deja_dic (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_deja_dic
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st'))
@@ -2767,7 +2767,7 @@ theorem acepta_deja_dic (h64 : UScalarTy.Usize.numBits = 64)
       CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
       EscribeD stL DL vc.val st' := by
   obtain ⟨vc, j0, rts, stL, jL, hvc, hj0, hrts, hcorre, hser⟩ :=
-    process_attestations_acepta_es_correr h64 state st' atts h
+    process_attestations_acepta_es_correr state st' atts h
   obtain ⟨hb0, hd1, hd2⟩ := dic_inicial state vc j0 hj0 hnd
   have ha0 : Acotado vc.val j0 := by
     intro q
@@ -2788,7 +2788,7 @@ theorem acepta_deja_dic (h64 : UScalarTy.Usize.numBits = 64)
 
 /-- Lo mismo en todo estado alcanzable desde el genesis, donde las raices
     pendientes no se repiten. -/
-theorem acepta_deja_dic_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_deja_dic_alcanzable
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable state)
@@ -2804,7 +2804,7 @@ theorem acepta_deja_dic_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
       (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
       CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
       EscribeD stL DL vc.val st' :=
-  acepta_deja_dic h64 state st' atts h (RZ.alcanzable_raices state halc).1
+  acepta_deja_dic state st' atts h (RZ.alcanzable_raices state halc).1
 
 end DIC
 
@@ -2840,7 +2840,10 @@ end DIC
    enunciado (`rts`); lo que se sabe de el es la unica propiedad que se usa.
    Y todo esto es sobre el modelo del `HashMap` como lista de pares, que es
    un supuesto escrito a mano: que el `HashMap` de Rust se comporta asi no
-   esta demostrado. Pide `usize` de 64 bits.
+   esta demostrado.
+   El unico `as usize` que queda en el codigo esta en este recorrido
+   (`slot as usize`), y no pierde nada: el slot es menor que el largo del
+   historial, que entra en un `usize`.
    =========================================================================== -/
 
 namespace RTS
@@ -3003,13 +3006,14 @@ section
 attribute [local spec] hash_historico_exacta_spec slot_de_raiz_exacta_spec
   hm_insert_exacta_spec IteratorRange_next_spec_u64
 
-theorem construir_rts_loop_exacta (h64 : UScalarTy.Usize.numBits = 64) (a b : Std.U64)
+theorem construir_rts_loop_exacta (a b : Std.U64)
     (sc : tipos.StateConfig) (i : Std.U64) (bh : tipos.BlockHeader)
     (c : tipos.Checkpoint) (h : tipos.H256) (i1 : Std.U64)
     (sl : ssz.SszList tipos.H256 262144#usize) (sb : ssz.SszBitlist 262144#usize)
     (sl1 : ssz.SszList tipos.Validator 4096#usize)
     (sl2 : ssz.SszList tipos.H256 262144#usize)
     (sb1 : ssz.SszBitlist 1073741824#usize) (m0 : MapaSlots)
+    (hbmax : b.val ≤ Usize.max)
     (h0 : ∀ r, busca m0.entradas r = none) :
     ⦃ ⌜ True ⌝ ⦄
     stf.construir_root_to_slot_loop { start := a, «end» := b }
@@ -3044,13 +3048,13 @@ theorem construir_rts_loop_exacta (h64 : UScalarTy.Usize.numBits = 64) (a b : St
       | simp [PostCond.mayThrow]
     -- 1. el slot no tiene raiz en el historial: no se toca el mapa
     · rename_i hlt s hs o hon hget
-      rw [VI.cast_usize_64 h64] at hget
+      rw [VI.cast_usize_entra _ (by scalar_tac)] at hget
       refine ⟨by omega, fun r => ?_⟩
       rw [hs]
       exact visto_sin (hv r) (by rw [← hget]; simp)
     -- 2. la raiz no estaba: entra con este slot
     · rename_i hlt s hs o root hos hget o2 ho2 ho2n r hr
-      rw [VI.cast_usize_64 h64] at hget
+      rw [VI.cast_usize_entra _ (by scalar_tac)] at hget
       refine ⟨by omega, fun q => ?_⟩
       rw [hs]
       by_cases hq : q = root
@@ -3070,7 +3074,7 @@ theorem construir_rts_loop_exacta (h64 : UScalarTy.Usize.numBits = 64) (a b : St
       scalar_tac
     -- 4. la raiz estaba con un slot menor: se reemplaza por este
     · rename_i hlt s hs o root hos hget o2 ho2 delta ho2s hngt r hr
-      rw [VI.cast_usize_64 h64] at hget
+      rw [VI.cast_usize_entra _ (by scalar_tac)] at hget
       refine ⟨by omega, fun q => ?_⟩
       rw [hs]
       by_cases hq : q = root
@@ -3097,7 +3101,7 @@ theorem add_valor_u64 (x y z : Std.U64) (h : x + y = ok z) : z.val = x.val + y.v
 /-- `construir_root_to_slot`, exacta: el mapa tiene, para cada raiz, el
     ULTIMO slot posterior al finalizado donde aparece en el historial; y
     nada si no aparece. -/
-theorem construir_rts_exacta (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem construir_rts_exacta (st : tipos.State)
     (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts) :
     ∃ n, st.historical_block_hashes.items.val.length ≤ n ∧
       ∀ r, Visto st.historical_block_hashes.items.val
@@ -3118,10 +3122,11 @@ theorem construir_rts_exacta (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.St
     simp only [RustM.ok.injEq] at hb'
     exact hb'.symm
   have ebv : b.val = st.historical_block_hashes.items.val.length := by
-    rw [eb, HDR.cast_u64_de_usize h64, ei]
+    rw [eb, HDR.cast_u64_de_usize, ei]
   have e1 : (1#u64 : Std.U64).val = 1 := rfl
   obtain ⟨n, hn, hvis⟩ := of_triple_mayThrow
-    (construir_rts_loop_exacta h64 desde b _ _ _ _ _ _ _ _ _ _ _ m0
+    (construir_rts_loop_exacta desde b _ _ _ _ _ _ _ _ _ _ _ m0
+      (by rw [ebv]; exact st.historical_block_hashes.items.property)
       (fun r => by rw [em]; rfl)) h
   cases a with
   | some d =>
@@ -3179,11 +3184,11 @@ def QuedaPura (st : tipos.State) (fs : ℕ) (root : tipos.H256) : Prop :=
 
 /-- `Queda`, que estaba dicho con una consulta al `HashMap`, dicho sobre el
     historial del estado del que el `HashMap` se armo. -/
-theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem queda_pura (st : tipos.State)
     (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
     (fs : Std.U64) (root : tipos.H256) :
     Queda rts fs root ↔ QuedaPura st fs.val root := by
-  obtain ⟨n, hn, hvis⟩ := construir_rts_exacta h64 st rts h
+  obtain ⟨n, hn, hvis⟩ := construir_rts_exacta st rts h
   have hv := hvis root
   unfold Queda QuedaPura
   rw [slot_de_raiz_exacta]
@@ -3205,16 +3210,16 @@ theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
       have hsv := g4 s (by omega) (by omega) h3
       exact ⟨v, rfl, by omega⟩
 
-theorem quedaB_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem quedaB_pura (st : tipos.State)
     (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
     (fs : Std.U64) (root : tipos.H256) :
     quedaB rts fs root = true ↔ QuedaPura st fs.val root :=
-  (quedaB_iff rts fs root).trans (queda_pura h64 st rts h fs root)
+  (quedaB_iff rts fs root).trans (queda_pura st rts h fs root)
 
 /-- Un bloque que `process_attestations` acepta, sin nombrar ninguna
     llamada. Del `HashMap` queda solo un testigo, `rts`, del que se usa una
     unica propiedad: que raices deja una finalizacion. -/
-theorem acepta_deja_puro (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_deja_puro
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st'))
@@ -3231,12 +3236,12 @@ theorem acepta_deja_puro (h64 : UScalarTy.Usize.numBits = 64)
       CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
       EscribeD stL DL vc.val st' := by
   obtain ⟨vc, rts, D0, DL, stL, h1, h2, h3, h4, h5, h6⟩ :=
-    acepta_deja_dic h64 state st' atts h hnd
-  exact ⟨vc, rts, D0, DL, stL, h1, fun fs root => quedaB_pura h64 state rts h2 fs root,
+    acepta_deja_dic state st' atts h hnd
+  exact ⟨vc, rts, D0, DL, stL, h1, fun fs root => quedaB_pura state rts h2 fs root,
     h3, h4, h5, h6⟩
 
 /-- Lo mismo en todo estado alcanzable desde el genesis. -/
-theorem acepta_deja_puro_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_deja_puro_alcanzable
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable state)
@@ -3252,7 +3257,7 @@ theorem acepta_deja_puro_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
       (∀ r, r ∉ state.justifications_roots.items.val → D0 r = none) ∧
       CorreD atts vc rts (state, D0, none) atts.items.val.length (stL, DL, none) ∧
       EscribeD stL DL vc.val st' :=
-  acepta_deja_puro h64 state st' atts h (RZ.alcanzable_raices state halc).1
+  acepta_deja_puro state st' atts h (RZ.alcanzable_raices state halc).1
 
 end RTS
 
@@ -3423,7 +3428,7 @@ theorem corre_conserva
    ==================================================================== -/
 
 /-- `process_attestations` conserva el invariante, acepte o rechace. -/
-theorem atts_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+theorem atts_conserva (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
     (h : stf.process_attestations state atts = ok (res, st'))
@@ -3439,7 +3444,7 @@ theorem atts_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.St
     exact hb
   · rw [e]
     exact hb
-  · have hcorre := ESP.lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+  · have hcorre := ESP.lazo_corre atts vc i1 rts state j0 r hi1 hloop
     have hbr : JustBien r.1 := corre_conserva hcorre hb
     rcases hfin with ⟨e, -, -, he⟩ | ⟨-, -, hser⟩
     · rw [he]
@@ -3467,18 +3472,18 @@ theorem anclado_slots (st : tipos.State) (pr : tipos.H256) :
     extender la ventana no pierde bits; o es el primer bloque y los ancla a
     los dos en el slot 0 (dic 2026), donde el justificado no supera al
     finalizado. -/
-theorem header_conserva (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+theorem header_conserva (state st' : tipos.State)
     (block : tipos.Block) (res : core.result.Result Unit stf.Error)
     (h : stf.process_block_header state block = ok (res, st'))
     (hb : JustBien state) : JustBien st' := by
   cases res with
   | Err e =>
-    rw [HDR.process_block_header_rechaza h64 state st' block e h]
+    rw [HDR.process_block_header_rechaza state st' block e h]
     exact hb
   | Ok u =>
     cases u
     obtain ⟨pr, br, -, -, -, hd1, -, u, -, hext⟩ :=
-      HDR.process_block_header_deja h64 state st' block h
+      HDR.process_block_header_deja state st' block h
     obtain ⟨a12, a3⟩ := anclado_slots state pr
     rcases a12 with ⟨hn0, ea⟩ | ⟨h0, a1, a2⟩
     · have eF : VC.FinTrasHeader state = state.latest_finalized.slot := by
@@ -3514,25 +3519,25 @@ theorem slots_conserva (state st' : tipos.State) (t : Std.U64)
 theorem header_just_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hb => by
+        ⌜ JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hb => by
     obtain ⟨res, st'⟩ := v
-    exact header_conserva h64 state st' block res hv hb)
+    exact header_conserva state st' block res hv hb)
 
 theorem atts_just_spec (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hb => by
+        ⌜ JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hb => by
     obtain ⟨res, st'⟩ := v
-    exact atts_conserva h64 state st' atts res hv hb)
+    exact atts_conserva state st' atts res hv hb)
 
 theorem slots_just_spec (state : tipos.State) (t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv _ hb => by
+        ⌜ JustBien state → JustBien r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hb => by
     obtain ⟨res, st'⟩ := v
     exact slots_conserva state st' t res hv hb)
 
@@ -3543,7 +3548,7 @@ attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
 theorem process_block_just_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ := by
+        ⌜ JustBien state → JustBien r.2 ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals first
@@ -3560,7 +3565,7 @@ attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
 theorem state_transition_just_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
     ⦃ PostCond.mayThrow (fun r =>
-        ⌜ UScalarTy.Usize.numBits = 64 → JustBien state → JustBien r.2 ⌝) ⦄ := by
+        ⌜ JustBien state → JustBien r.2 ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   all_goals first
@@ -3571,16 +3576,16 @@ end
 
 /-- La transicion de un bloque conserva el invariante, acepte el bloque o
     lo rechace. -/
-theorem state_transition_conserva_just (h64 : UScalarTy.Usize.numBits = 64)
+theorem state_transition_conserva_just
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error) (hb : JustBien state)
     (h : stf.state_transition state block = ok (res, state')) :
     JustBien state' :=
-  of_triple_mayThrow (state_transition_just_spec state block) h h64 hb
+  of_triple_mayThrow (state_transition_just_spec state block) h hb
 
 /-- En todo estado alcanzable desde el genesis, el slot del justificado
     vigente esta marcado como justificado. -/
-theorem alcanzable_just (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem alcanzable_just (st : tipos.State)
     (ha : Alcanzable st) : JustBien st := by
   induction ha with
   | genesis t vs st h =>
@@ -3589,14 +3594,14 @@ theorem alcanzable_just (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
     left
     rw [hfj]
   | paso st st' block res _ h ih =>
-    exact state_transition_conserva_just h64 st st' block res ih h
+    exact state_transition_conserva_just st st' block res ih h
 
 /-- Por eso, en un estado alcanzable, un voto que cuenta no tiene el target
     en el slot del justificado vigente: no hay empate. -/
-theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem sin_empate_alcanzable (st : tipos.State)
     (d : tipos.AttestationData) (ha : Alcanzable st) (hc : VotoCuenta st d) :
     st.latest_justified.slot.val ≠ d.target.slot.val := by
-  have hj := alcanzable_just h64 st ha
+  have hj := alcanzable_just st ha
   intro e
   obtain ⟨g1, g2⟩ := hc.2.1
   unfold JustBien at hj

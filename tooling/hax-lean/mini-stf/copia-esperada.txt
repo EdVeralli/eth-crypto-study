@@ -24,3 +24,8 @@ fijado 8d47131e83fb540aa5f3894b425e677ab48bafd3c2fcedcc2090fab76489ae59 crates/c
 fijado 209c800350add960cdb2175dd278eb980e602c6dcb073f8febf8c525f7ffe6aa crates/common/types/src/primitives.rs
 parchado de38f5889af2129f91a8f5a46a60686255b8c6a405e4140ee78fe3e3600a3ac0 crates/blockchain/state_transition/src/lib.rs
 parchado 20d5b0428478c3932e27387b1b636a88f06957077878588957296c6b864892fb crates/blockchain/state_transition/src/justified_slots_ops.rs
+#
+# 16 dic 2026, commit c6a4defd de ethlambda: un contador de raices calculadas,
+# que solo se compila con la opcion de test `root-counter`. La definicion de
+# H256, que es lo que se copia, es la misma.
+revisado 95345d4833d287808d5816b9216cf1d35ea3ff5603dab3fd7df9c8a41a2c6081 crates/common/types/src/primitives.rs

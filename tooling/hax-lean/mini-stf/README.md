@@ -4167,5 +4167,46 @@ generada sin que nada avise -- quedan anotados aca y en el PROPOSAL.
    >   resultados, 15 axiomas; 39 passed. Corrida sobre volumenes ya
    >   armados, no de cero.
    > - No se busco si alguna de las hipotesis que quedan sobra.
+   >
+   > Nota del 16 dic 2026: **las hipotesis que sobraban, buscadas una por
+   > una**. Solo Lean; el Rust no se toco.
+   >
+   > - Como se buscaron: un programa en Lean que recorre el termino de cada
+   >   demostracion y dice que hipotesis usa, siguiendo tambien los lemas que
+   >   llama. De los 329 resultados, 18 pedian algo que su prueba no usaba.
+   > - `usize` de 64 bits (89 resultados): no lo pide mas ninguno. En 15 la
+   >   prueba ya no lo usaba. En los otros venia de pocos lemas de base, y hubo
+   >   que rehacerlos: con el parche las conversiones son chequeadas, asi que
+   >   el caso "no entra" o da el mismo error que "cae afuera", o no pasa.
+   >   `a_usize_valor_spec` y `cast_usize_entra` reemplazan a
+   >   `a_usize_64_spec` y `cast_usize_64`.
+   > - El caso con mas vuelta es `try_finalize`: si la distancia no entra, el
+   >   codigo corre la ventana el maximo de un `usize`. Vacia la ventana, igual
+   >   que correrla la distancia.
+   > - El unico `as usize` sin chequear que queda es `slot as usize` en
+   >   `construir_root_to_slot`. El slot es menor que el largo del historial,
+   >   que entra en un `usize`.
+   > - Que una distancia entre en un `usize` (`hfit`, 5 resultados): afuera.
+   >   Si `is_slot_justified` respondio `Ok`, la distancia entra
+   >   (`JS.entra_si_responde`); si no entra, rechaza
+   >   (`JS.rechaza_si_no_entra`).
+   > - Que `finalizado + 1` no desborde (`hfin`, 2 resultados): afuera. La
+   >   suma es chequeada y la prueba no lo usaba.
+   > - `G7.st7_alcanzable` pide que el estado sea alcanzable y no lo usa. Se
+   >   dejo: es lo que lo distingue de `ST7.state_transition_adelante`.
+   > - Repetida la busqueda al final: entre los 329, esa es la unica que su
+   >   prueba no usa. Que una prueba use una hipotesis no demuestra que no
+   >   haya otra prueba sin ella; eso no se busco.
+   > - Los controles negativos que sacaban `usize` de 64 bits o acotaban
+   >   `finalizado + 1` son de antes del parche. Hoy esas pruebas salen.
+   > - Los 329 resultados dependen de los mismos axiomas que antes, uno por
+   >   uno: `axiomas-esperados.txt` no cambio.
+   > - `ejecutar-todo.sh`: los siete pasos en `ok`: 30 tests, 1772 jobs, 329
+   >   resultados, 15 axiomas; 39 passed. Corrida sobre volumenes ya
+   >   armados, no de cero.
+   > - En la primera corrida fallo el paso `copia`: ethlambda cambio
+   >   `primitives.rs` en su `main` (`c6a4defd`). Es un contador que solo se
+   >   compila en sus tests; `H256` es la misma. Anotado como `revisado` en
+   >   `copia-esperada.txt`.
 2. **Reescribir los teoremas 2 y 3 como ternas** si alguna vez hace falta: hoy
    no, los puentes los hacen usables como estan.

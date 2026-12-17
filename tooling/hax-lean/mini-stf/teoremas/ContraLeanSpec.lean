@@ -250,7 +250,7 @@ theorem es_cero_modelo (r : tipos.H256) :
 
 /-- Un checkpoint coincide con el historial, en el modelo: el slot tiene
     entrada y la raiz de esa entrada es la del checkpoint. -/
-theorem coincide_uno (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H256)
+theorem coincide_uno (hist : List tipos.H256)
     (c : tipos.Checkpoint) :
     (¬ (aHist hist).size ≤ (aSlot c.slot).toNat ∧
        (aRaiz c.root == (aHist hist)[(aSlot c.slot).toNat]!) = true) ↔
@@ -277,15 +277,15 @@ theorem coincide_uno (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H25
 
 /-- La tercera guarda del voto, contra el modelo: `liesOnChain` responde
     `true` exactamente cuando el voto coincide con el historial. -/
-theorem coincide_modelo (h64 : UScalarTy.Usize.numBits = 64) (hist : List tipos.H256)
+theorem coincide_modelo (hist : List tipos.H256)
     (d : tipos.AttestationData) :
     (aDatos d).liesOnChain (aHist hist) = true ↔ CoincideConElHistorial hist d := by
   have z1 := es_cero_modelo d.source.root
   have z2 := es_cero_modelo d.target.root
   have z3 := es_cero_modelo d.head.root
-  have c1 := coincide_uno h64 hist d.source
-  have c2 := coincide_uno h64 hist d.target
-  have c3 := coincide_uno h64 hist d.head
+  have c1 := coincide_uno hist d.source
+  have c2 := coincide_uno hist d.target
+  have c3 := coincide_uno hist d.head
   unfold CoincideConElHistorial
   simp only [LeanSpec.Forks.Lstar.AttestationData.liesOnChain, aDatos, aCheckpoint]
   split
@@ -383,7 +383,7 @@ def cola (vc : Nat) (rootSlot : LeanSpec.Root → Option Nat)
         att.data.source att.data.target)
 
 /-- Con un voto que cuenta, el modelo pasa las cinco guardas. -/
-theorem voto_cuenta_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem voto_cuenta_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -397,7 +397,7 @@ theorem voto_cuenta_modelo (h64 : UScalarTy.Usize.numBits = 64)
   obtain ⟨g1, g2, g3, g4, g5⟩ := hc
   have q1 := (justificado_modelo st d.source.slot).mpr g1
   have q2 := (sin_justificar_modelo st d.target.slot).mpr g2
-  have q3 := (coincide_modelo h64 st.historical_block_hashes.items.val d).mpr g3
+  have q3 := (coincide_modelo st.historical_block_hashes.items.val d).mpr g3
   have q4 : ¬ aSlot d.target.slot ≤ aSlot d.source.slot := fun h => by
     have := (aSlot_le _ _).mp h
     omega
@@ -428,7 +428,7 @@ theorem voto_invalida_modelo
     exact ⟨e, by simp [q1, he]⟩
 
 /-- Con un voto que el crate descarta, el modelo deja todo como estaba. -/
-theorem voto_descartado_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem voto_descartado_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -464,7 +464,7 @@ theorem voto_descartado_modelo (h64 : UScalarTy.Usize.numBits = 64)
           · by_cases g4 : d.source.slot.val < d.target.slot.val
             · have g5 : ¬ Regla (d.target.slot.val - st.latest_finalized.slot.val) :=
                 fun h => h1 ⟨g1, g2, g3, g4, h⟩
-              have q3 := (coincide_modelo h64 st.historical_block_hashes.items.val d).mpr g3
+              have q3 := (coincide_modelo st.historical_block_hashes.items.val d).mpr g3
               have q4 : ¬ aSlot d.target.slot ≤ aSlot d.source.slot := fun h => by
                 have := (aSlot_le _ _).mp h
                 omega
@@ -474,14 +474,14 @@ theorem voto_descartado_modelo (h64 : UScalarTy.Usize.numBits = 64)
                   (by have := g2.1; omega) hcota).mp h)
               simp only [aDatos, aCheckpoint] at q3
               simp [q3, q4, q5]
-            · have q3 := (coincide_modelo h64 st.historical_block_hashes.items.val d).mpr g3
+            · have q3 := (coincide_modelo st.historical_block_hashes.items.val d).mpr g3
               have q4 : aSlot d.target.slot ≤ aSlot d.source.slot :=
                 (aSlot_le _ _).mpr (by omega)
               simp only [aDatos, aCheckpoint] at q3
               simp [q3, q4]
           · have q3 : ¬ (aDatos d).liesOnChain
                 (aHist st.historical_block_hashes.items.val) = true := fun h =>
-              g3 ((coincide_modelo h64 st.historical_block_hashes.items.val d).mp h)
+              g3 ((coincide_modelo st.historical_block_hashes.items.val d).mp h)
             simp only [aDatos, aCheckpoint] at q3
             simp [q3]
 
@@ -757,7 +757,7 @@ theorem cola_suma (vc : Std.Usize) (rootSlot : LeanSpec.Root → Option ℕ)
    ==================================================================== -/
 
 /-- El caso `sin_participantes`: el modelo rechaza el bloque. -/
-theorem paso_sin_participantes_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_sin_participantes_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -768,11 +768,11 @@ theorem paso_sin_participantes_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (hb : att.aggregationBits = bits.toArray) (hno : true ∉ bits) :
     LeanSpec.Forks.Lstar.State.processAttestation vc hist rootSlot acc att =
       .error .emptyAggregationBits := by
-  rw [voto_cuenta_modelo h64 st d acc hist att vc rootSlot hl hcota hc]
+  rw [voto_cuenta_modelo st d acc hist att vc rootSlot hl hcota hc]
   exact cola_sin_participantes vc rootSlot acc att bits hb hno
 
 /-- El caso `bit_fuera`: el modelo rechaza el bloque. -/
-theorem paso_bit_fuera_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_bit_fuera_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -784,14 +784,14 @@ theorem paso_bit_fuera_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (ix : ℕ) (h1 : vc ≤ ix) (h2 : bits[ix]? = some true) :
     LeanSpec.Forks.Lstar.State.processAttestation vc hist rootSlot acc att =
       .error .validatorIndexOutOfRange := by
-  rw [voto_cuenta_modelo h64 st d acc hist att vc rootSlot hl hcota hc]
+  rw [voto_cuenta_modelo st d acc hist att vc rootSlot hl hcota hc]
   exact cola_bit_fuera vc rootSlot acc att bits hb hsi ix h1 h2
 
 open Classical in
 /-- El caso `suma`: el modelo acepta el voto, no toca nada mas que su
     diccionario, y ese diccionario pasa a representar al nuestro despues
     del voto. -/
-theorem paso_suma_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_suma_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc) (hist : Array LeanSpec.Root)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -808,7 +808,7 @@ theorem paso_suma_modelo (h64 : UScalarTy.Usize.numBits = 64)
     ∃ js', LeanSpec.Forks.Lstar.State.processAttestation vc.val hist rootSlot acc att =
         .ok { acc with justifications := js' } ∧
       Rep D' js' := by
-  rw [voto_cuenta_modelo h64 st d acc hist att vc.val rootSlot hl hcota hc]
+  rw [voto_cuenta_modelo st d acc hist att vc.val rootSlot hl hcota hc]
   exact cola_suma vc rootSlot acc att bits d D D' hb hl.2.2.2 hsi hdentro hrep hD' hmenos
 
 end MOD
@@ -1007,7 +1007,7 @@ open Classical in
 /-- El caso `justifica` de `PasoD`, en el modelo: acepta el voto y deja un
     acumulador que corresponde al estado y al diccionario que deja el
     crate. -/
-theorem paso_justifica_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_justifica_modelo
     (st : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -1027,7 +1027,7 @@ theorem paso_justifica_modelo (h64 : UScalarTy.Usize.numBits = 64)
         (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
       Acum (conJustificado st d sb) D' acc' := by
   have hl := acum_enlazado hacc d att hd
-  rw [voto_cuenta_modelo h64 st d acc _ att vc.val rootSlot hl hcota hc]
+  rw [voto_cuenta_modelo st d acc _ att vc.val rootSlot hl hcota hc]
   have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
       bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
   have hnf' : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
@@ -1078,8 +1078,8 @@ end MOD
    `Raices rootSlot rts` dice que la funcion `rootSlot` del modelo y el mapa
    `rts` del crate deciden lo mismo sobre que raices quedan.
 
-   Hipotesis de `paso_modelo`: `usize` de 64 bits, y la distancia del target
-   al finalizado menor que `2 ^ 62`. Hasta el 15 dic 2026 pedia ademas
+   Hipotesis de `paso_modelo`: la distancia del target al finalizado menor
+   que `2 ^ 62`. Hasta el 15 dic 2026 pedia ademas
    `JB.JustBien` (teorema 51), que descartaba el empate de slots.
 
    Lo que NO esta: las dos puntas (armar el diccionario desde el estado y
@@ -1325,7 +1325,7 @@ theorem finalizar_modelo (st st4 : tipos.State) (d : tipos.AttestationData)
 
 open Classical in
 /-- El caso `finaliza` de `PasoD`, en el modelo. -/
-theorem paso_finaliza_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_finaliza_modelo
     (st st4 : tipos.State) (d : tipos.AttestationData)
     (acc : LeanSpec.Forks.Lstar.State.JFAcc)
     (att : LeanSpec.Forks.Lstar.AggregatedAttestation)
@@ -1353,7 +1353,7 @@ theorem paso_finaliza_modelo (h64 : UScalarTy.Usize.numBits = 64)
         (aHist st.historical_block_hashes.items.val) rootSlot acc att = .ok acc' ∧
       Acum st4 D' acc' := by
   have hl := acum_enlazado hacc d att hd
-  rw [voto_cuenta_modelo h64 st d acc _ att vc.val rootSlot hl hcota hc]
+  rw [voto_cuenta_modelo st d acc _ att vc.val rootSlot hl hcota hc]
   have hne : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices
       bits.toArray).isEmpty = true := fun h => (indices_vacio bits).mp h hsi
   have hnf' : ¬ (LeanSpec.Forks.Lstar.AggregationBits.toValidatorIndices bits.toArray).any
@@ -1386,7 +1386,7 @@ open Classical in
     (`PasoD`) no anota error, `processAttestation` del modelo acepta y deja
     un acumulador que corresponde a lo que deja el crate. Si anota un
     error, el modelo rechaza. -/
-theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_modelo
     {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global}
     {vc : Std.Usize} {d : tipos.AttestationData} {bits : List Bool}
@@ -1407,27 +1407,27 @@ theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
   have hl := acum_enlazado hacc d att hd
   cases h with
   | descartado _ _ h1 h2 =>
-    exact ⟨fun _ => ⟨acc, voto_descartado_modelo h64 st d acc _ att vc.val rootSlot hl
+    exact ⟨fun _ => ⟨acc, voto_descartado_modelo st d acc _ att vc.val rootSlot hl
       hcota h1 h2, hacc⟩, fun e he => by cases he⟩
   | invalida _ _ e he =>
     exact ⟨fun h => (by cases h), fun _ _ => voto_invalida_modelo st d acc _ att vc.val
       rootSlot hl (UNI.error_invalida he)⟩
   | sin_participantes _ _ hc hno =>
-    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_sin_participantes_modelo h64 st d acc _
+    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_sin_participantes_modelo st d acc _
       att vc.val rootSlot bits hl hcota hc hb hno⟩⟩
   | bit_fuera _ _ ix hc hsi g1 g2 g3 =>
-    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_bit_fuera_modelo h64 st d acc _
+    exact ⟨fun h => (by cases h), fun _ _ => ⟨_, paso_bit_fuera_modelo st d acc _
       att vc.val rootSlot bits hl hcota hc hb hsi ix.val g1 g2⟩⟩
   | suma _ _ _ hc hsi hdentro hD' hm =>
-    obtain ⟨js', k1, k2⟩ := paso_suma_modelo h64 st d acc _ att vc rootSlot bits D D' hl
+    obtain ⟨js', k1, k2⟩ := paso_suma_modelo st d acc _ att vc rootSlot bits D D' hl
       hcota hc hb hsi hdentro hacc.2.2.2 hD' hm
     exact ⟨fun _ => ⟨_, k1, hacc.1, hacc.2.1, hacc.2.2.1, k2⟩, fun e he => by cases he⟩
   | justifica _ _ _ sb hc hsi hdentro hm hbit hD' hnf =>
-    exact ⟨fun _ => paso_justifica_modelo h64 st d acc att vc rootSlot bits D D' sb hacc
+    exact ⟨fun _ => paso_justifica_modelo st d acc att vc rootSlot bits D D' sb hacc
       hd hb hcota hc hsi hdentro hm hbit hD' hnf,
       fun e he => by cases he⟩
   | finaliza _ _ _ _ sb hc hsi hdentro hm hbit hf h4 hb4 hD' =>
-    exact ⟨fun _ => paso_finaliza_modelo h64 st _ d acc att vc rootSlot rts bits D D' sb
+    exact ⟨fun _ => paso_finaliza_modelo st _ d acc att vc rootSlot rts bits D D' sb
       hacc hd hb hcota hc hsi hdentro hm hbit hf h4 hb4 hD' hrs,
       fun e he => by cases he⟩
 
@@ -1458,8 +1458,8 @@ end MOD
    el resultado del plegado del modelo. Con un error ya anotado el crate no hace nada, y el
    `foldlM` del modelo ya habia cortado.
 
-   Hipotesis: `usize` de 64 bits, y que los slots de los targets del bloque
-   sean menores que `2 ^ 62`. La segunda es mas simple de decir que la del
+   Hipotesis: que los slots de los targets del bloque sean menores que
+   `2 ^ 62`. Es mas simple de decir que la del
    paso, y alcanza: la distancia al finalizado no pasa del slot.
 
    Lo que NO esta: las dos puntas. `corre_modelo` arranca de un acumulador
@@ -1550,7 +1550,7 @@ theorem foldlM_mas_error {ε α β : Type} (f : β → α → Except ε β) (l :
     `processAttestation` sobre las mismas en el modelo dan lo mismo: si el
     crate no anoto error, el modelo acepta y su acumulador corresponde; si
     anoto un error, el modelo rechaza. -/
-theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem corre_modelo
     {atts : ssz.SszList tipos.AggregatedAttestation 4096#usize} {vc : Std.Usize}
     {rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global}
@@ -1603,7 +1603,7 @@ theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
       have hc1 : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62 := by
         have := hcota d (List.mem_of_getElem? hd)
         omega
-      have hpm := paso_modelo h64 hpd acc (aAtt atts.items.val[i]) rootSlot haccS hdat
+      have hpm := paso_modelo hpd acc (aAtt atts.items.val[i]) rootSlot haccS hdat
         hbits hrs hc1
       rw [ihh] at hpm
       refine ⟨by rw [paso_historial hp]; exact ihh, hb',
@@ -1883,7 +1883,7 @@ def cierre (s : LeanSpec.Forks.Lstar.State) (acc : LeanSpec.Forks.Lstar.State.JF
     modelo pasa las suyas; el acumulador con que arranca corresponde al
     estado y al diccionario del crate; y lo que el modelo calcula es plegar
     las attestations desde ahi y cerrar. -/
-theorem arranque_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem arranque_modelo
     (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (vc c : Std.Usize) (j0 : mapa.MapaVotos)
@@ -1929,7 +1929,7 @@ theorem arranque_modelo (h64 : UScalarTy.Usize.numBits = 64)
       | some sl => decide (fs.val < sl)
       | none => false) = true ↔ quedaB rts fs r = true
     rw [aSlot_toNat]
-    exact (queda_modelo _ _ _ _).trans (RTS.quedaB_pura h64 st rts hrts fs r).symm
+    exact (queda_modelo _ _ _ _).trans (RTS.quedaB_pura st rts hrts fs r).symm
   · have g1 : ¬ LeanSpec.Forks.Lstar.MAX_ATTESTATIONS_DATA <
         (((aAtts atts).map (·.data)).eraseDups).length := by
       rw [distintos_modelo atts c hc]
@@ -2480,7 +2480,7 @@ end MOD
      alcanzable desde el genesis, donde la hipotesis sobre el estado
      (raices pendientes sin repetir) vale sola.
 
-   Hipotesis que quedan, las tres ya conocidas: `usize` de 64 bits; los
+   Hipotesis que quedan, las dos ya conocidas: los
    targets del bloque con slot menor que `2^62` (arriba de eso la regla de
    justificabilidad del crate y la del modelo difieren de verdad); y la del
    estado.
@@ -2514,7 +2514,7 @@ theorem exacto_acotado {m : mapa.MapaVotos} {vc : ℕ} (he : Exacto vc m) :
     se corresponden, lo que hace el crate con un bloque es lo que hace el
     modelo: si el crate lo acepta, el modelo lo acepta y los estados que
     quedan se corresponden; si el crate lo rechaza, el modelo lo rechaza. -/
-theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -2599,12 +2599,12 @@ theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
     simp only [g1, g2, g3, g4, ↓reduceIte]
     exact ⟨_, rfl⟩
   -- 5. pasan las cuatro guardas: el lazo
-  · have hcorre := lazo_corre h64 atts vc i1 rts st j0 r hi1 hloop
+  · have hcorre := lazo_corre atts vc i1 rts st j0 r hi1 hloop
     obtain ⟨init, rootSlot, hb0, hacc0, hraices, hproc⟩ :=
-      arranque_modelo h64 st s atts vc dist j0 rts hco hdist hle hvc hv0 hlen hz hnd
+      arranque_modelo st s atts vc dist j0 rts hco hdist hle hvc hv0 hlen hz hnd
         hj0 hrts
     obtain ⟨hhist, hbL, hok, herr⟩ :=
-      corre_modelo h64 hcorre init rootSlot (Nat.le_refl _) rfl hb0 hacc0 hraices hcota
+      corre_modelo hcorre init rootSlot (Nat.le_refl _) rfl hb0 hacc0 hraices hcota
     have htake : (aAtts atts).take atts.items.val.length = aAtts atts := by
       apply List.take_of_length_le
       simp [aAtts]
@@ -2637,7 +2637,7 @@ theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
 
 /-- Si el crate acepta el bloque, el modelo lo acepta, y los estados que
     quedan se corresponden. -/
-theorem acepta_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (hco : Corresponde st s)
@@ -2646,10 +2646,10 @@ theorem acepta_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (h : stf.process_attestations st atts = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s' ∧
       Corresponde st' s' :=
-  (process_attestations_modelo h64 st st' s atts _ hco hnd hcota h).1 rfl
+  (process_attestations_modelo st st' s atts _ hco hnd hcota h).1 rfl
 
 /-- Si el crate rechaza el bloque, el modelo lo rechaza. -/
-theorem rechaza_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem rechaza_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) (e : stf.Error)
     (hco : Corresponde st s)
@@ -2657,12 +2657,12 @@ theorem rechaza_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
     (h : stf.process_attestations st atts = ok (.Err e, st')) :
     ∃ e', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e' :=
-  (process_attestations_modelo h64 st st' s atts _ hco hnd hcota h).2 e rfl
+  (process_attestations_modelo st st' s atts _ hco hnd hcota h).2 e rfl
 
 /-- **Lo que el modelo acepta, el crate no lo rechaza.** Si el modelo acepta
     el bloque y el crate devuelve, el crate lo acepta, y el estado que deja
     corresponde al del modelo. -/
-theorem modelo_acepta (h64 : UScalarTy.Usize.numBits = 64)
+theorem modelo_acepta
     (st st' : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -2672,7 +2672,7 @@ theorem modelo_acepta (h64 : UScalarTy.Usize.numBits = 64)
     (hm : LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s')
     (h : stf.process_attestations st atts = ok (res, st')) :
     res = .Ok () ∧ Corresponde st' s' := by
-  obtain ⟨h1, h2⟩ := process_attestations_modelo h64 st st' s atts res hco hnd hcota h
+  obtain ⟨h1, h2⟩ := process_attestations_modelo st st' s atts res hco hnd hcota h
   cases res with
   | Ok u =>
     obtain ⟨s'', hs, hc⟩ := h1 rfl
@@ -2686,7 +2686,7 @@ theorem modelo_acepta (h64 : UScalarTy.Usize.numBits = 64)
 
 /-- Lo mismo sobre un estado alcanzable desde el genesis, donde la hipotesis
     sobre el estado vale sola. -/
-theorem process_attestations_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_modelo_alcanzable
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -2699,7 +2699,7 @@ theorem process_attestations_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 
        Corresponde st' s') ∧
     (∀ e, res = .Err e → ∃ e',
        LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .error e') :=
-  process_attestations_modelo h64 st st' s atts res hco
+  process_attestations_modelo st st' s atts res hco
     (RZ.alcanzable_raices st halc).1 hcota h
 
 end MOD
@@ -2726,7 +2726,7 @@ end MOD
      lo mismo sobre un estado alcanzable desde el genesis. De las
      hipotesis sobre el estado no queda ninguna.
 
-   Hipotesis que quedan en la version alcanzable: `usize` de 64 bits; el
+   Hipotesis que quedan en la version alcanzable: el
    bloque no trae mas de 4096 attestations; y los targets tienen slot menor
    que `2^62`.
 
@@ -2749,7 +2749,7 @@ open ST3 NP EX FIN SER VOT ESP DIC
     especificacion acepta las attestations del bloque, el crate las acepta,
     y deja un estado que corresponde al que deja el modelo. Ya no se pide
     que el crate devuelva: sale del teorema de ausencia de panico. -/
-theorem modelo_acepta_crate_acepta (h64 : UScalarTy.Usize.numBits = 64)
+theorem modelo_acepta_crate_acepta
     (st : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (hco : Corresponde st s)
@@ -2762,12 +2762,12 @@ theorem modelo_acepta_crate_acepta (h64 : UScalarTy.Usize.numBits = 64)
     ∃ st', stf.process_attestations st atts = ok (.Ok (), st') ∧ Corresponde st' s' := by
   obtain ⟨⟨res, st'⟩, hr⟩ :=
     RZ.process_attestations_devuelve_con_invariante st atts hval hatts hv hh hrb
-  obtain ⟨hres, hc⟩ := modelo_acepta h64 st st' s s' atts res hco hrb.1 hcota hm hr
+  obtain ⟨hres, hc⟩ := modelo_acepta st st' s s' atts res hco hrb.1 hcota hm hr
   rw [hres] at hr
   exact ⟨st', hr, hc⟩
 
 /-- **El crate acepta exactamente lo que acepta el modelo.** -/
-theorem acepta_sii_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_sii_modelo
     (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (hco : Corresponde st s)
@@ -2780,16 +2780,16 @@ theorem acepta_sii_modelo (h64 : UScalarTy.Usize.numBits = 64)
     (∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') := by
   constructor
   · rintro ⟨st', h⟩
-    obtain ⟨s', hs, -⟩ := acepta_modelo h64 st st' s atts hco hrb.1 hcota h
+    obtain ⟨s', hs, -⟩ := acepta_modelo st st' s atts hco hrb.1 hcota h
     exact ⟨s', hs⟩
   · rintro ⟨s', hm⟩
     obtain ⟨st', h, -⟩ :=
-      modelo_acepta_crate_acepta h64 st s s' atts hco hval hatts hv hh hrb hcota hm
+      modelo_acepta_crate_acepta st s s' atts hco hval hatts hv hh hrb hcota hm
     exact ⟨st', h⟩
 
 /-- Lo mismo sobre un estado alcanzable desde el genesis: de las hipotesis
     sobre el estado no queda ninguna. -/
-theorem modelo_acepta_crate_acepta_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem modelo_acepta_crate_acepta_alcanzable
     (st : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable st)
@@ -2798,11 +2798,11 @@ theorem modelo_acepta_crate_acepta_alcanzable (h64 : UScalarTy.Usize.numBits = 6
     (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62)
     (hm : LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') :
     ∃ st', stf.process_attestations st atts = ok (.Ok (), st') ∧ Corresponde st' s' := by
-  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st h64 halc
-  exact modelo_acepta_crate_acepta h64 st s s' atts hco hval hatts hv hh
+  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st halc
+  exact modelo_acepta_crate_acepta st s s' atts hco hval hatts hv hh
     (RZ.alcanzable_raices st halc) hcota hm
 
-theorem acepta_sii_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_sii_modelo_alcanzable
     (st : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable st)
@@ -2811,8 +2811,8 @@ theorem acepta_sii_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
     (hcota : ∀ d ∈ DAT.datosDe atts, d.target.slot.val < 2 ^ 62) :
     (∃ st', stf.process_attestations st atts = ok (.Ok (), st')) ↔
     (∃ s', LeanSpec.Forks.Lstar.State.processAttestations s (aAtts atts) = .ok s') := by
-  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st h64 halc
-  exact acepta_sii_modelo h64 st s atts hco hval hatts hv hh
+  obtain ⟨hv, hh, hval, -⟩ := GEN.alcanzable_cumple st halc
+  exact acepta_sii_modelo st s atts hco hval hatts hv hh
     (RZ.alcanzable_raices st halc) hcota
 
 end MOD
@@ -2862,7 +2862,7 @@ open ST3 NP EX FIN SER VOT ESP DIC
    ==================================================================== -/
 
 /-- Extender la ventana en el modelo es extenderla en el crate. -/
-theorem extender_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem extender_modelo
     (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
     (h : justified_slots_ops.extend_to_slot slots f t =
            ok (core.result.Result.Ok (), slots')) :
@@ -2979,14 +2979,14 @@ theorem anclado_checkpoints (st : tipos.State) (pr : tipos.H256) :
 /-- **`process_block_header` contra el modelo.** Si el crate acepta el
     header del bloque, el modelo lo acepta, y los estados que quedan se
     corresponden. -/
-theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem header_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (hco : CorrespondeH st s)
     (h : stf.process_block_header st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.processBlockHeader s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s' := by
   obtain ⟨pr, br, hpr, hbr, ⟨a1, a2, a3, a4, a5, a6, -⟩, hd1, hd2, u, hu, hext⟩ :=
-    HDR.process_block_header_deja h64 st st' blk h
+    HDR.process_block_header_deja st st' blk h
   obtain ⟨⟨c1, c2, c3, c4, c5, c6, c7⟩, cs, ch⟩ := hco
   obtain ⟨k1, k2, k3, k4⟩ := anclado_campos st pr
   obtain ⟨kj, kf⟩ := anclado_checkpoints st pr
@@ -3081,7 +3081,7 @@ theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
         else s.latestFinalized).slot ((aBloque blk).slot - 1) =
       st'.justified_slots.bits.val.toArray := by
     rw [hfs, hu', c3]
-    exact extender_modelo h64 _ _ _ _ hext
+    exact extender_modelo _ _ _ _ hext
   -- el historial
   have hH : (s.historicalBlockHashes.push (aBloque blk).parentRoot) ++
       Array.replicate ((aBloque blk).slot.toNat - s.latestBlockHeader.slot.toNat - 1)
@@ -3150,7 +3150,7 @@ end MOD
    se pide al principio, asi que el enunciado se puede aplicar bloque tras
    bloque.
 
-   Hipotesis: `usize` de 64 bits; targets del bloque con slot menor que
+   Hipotesis: targets del bloque con slot menor que
    `2^62`; y raices pendientes sin repetir (vale en todo estado alcanzable).
    Hasta el 15 dic 2026 pedia ademas el justificado marcado en la ventana y
    `AnclaBien`; con el parche de ethlambda no hacen falta.
@@ -3342,14 +3342,14 @@ theorem corre_slot_header
 
 /-- Un bloque que `process_attestations` acepta deja el slot y el ultimo
     header como estaban. -/
-theorem atts_no_toca (h64 : UScalarTy.Usize.numBits = 64)
+theorem atts_no_toca
     (st st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (hnd : st.justifications_roots.items.val.Nodup)
     (h : stf.process_attestations st atts = ok (.Ok (), st')) :
     st'.slot = st.slot ∧ st'.latest_block_header = st.latest_block_header := by
   obtain ⟨vc, j0, rts, stL, jL, hvc, hj0, hrts, hcorre, hser⟩ :=
-    process_attestations_acepta_es_correr h64 st st' atts h
+    process_attestations_acepta_es_correr st st' atts h
   obtain ⟨hb0, -, -⟩ := dic_inicial st vc j0 hj0 hnd
   obtain ⟨hbL, -⟩ := corre_a_dic hcorre hb0
   have hexL : Exacto vc.val jL := corre_exacto hcorre (exacto_inicial st vc j0 hj0 hnd)
@@ -3431,17 +3431,17 @@ theorem slots_modelo (st st1 : tipos.State) (s : LeanSpec.Forks.Lstar.State) (t 
    ==================================================================== -/
 
 /-- El header, cuando acepta, no toca las raices pendientes. -/
-theorem header_no_toca_raices (h64 : UScalarTy.Usize.numBits = 64)
+theorem header_no_toca_raices
     (st st' : tipos.State) (blk : tipos.Block)
     (h : stf.process_block_header st blk = ok (.Ok (), st')) :
     st'.justifications_roots = st.justifications_roots := by
-  obtain ⟨pr, br, -, -, -, hd1, -, -⟩ := HDR.process_block_header_deja h64 st st' blk h
+  obtain ⟨pr, br, -, -, -, hd1, -, -⟩ := HDR.process_block_header_deja st st' blk h
   rw [hd1]
   exact (anclado_campos st pr).2.1
 
 /-- **`process_block` contra el modelo.** Si el crate acepta el bloque, el
     modelo lo acepta, y los estados que quedan se corresponden. -/
-theorem bloque_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem bloque_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (hco : CorrespondeH st s)
     (hnd : st.justifications_roots.items.val.Nodup)
@@ -3450,13 +3450,13 @@ theorem bloque_modelo (h64 : UScalarTy.Usize.numBits = 64)
     ∃ s', LeanSpec.Forks.Lstar.State.processBlock s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s' := by
   obtain ⟨st1, hh, ha⟩ := process_block_acepta st st' blk h
-  obtain ⟨s1, hs1, hc1, hsl1, hhd1⟩ := header_modelo h64 st st1 s blk hco hh
+  obtain ⟨s1, hs1, hc1, hsl1, hhd1⟩ := header_modelo st st1 s blk hco hh
   have hnd1 : st1.justifications_roots.items.val.Nodup := by
-    rw [header_no_toca_raices h64 st st1 blk hh]
+    rw [header_no_toca_raices st st1 blk hh]
     exact hnd
   obtain ⟨s', hs', hc'⟩ :=
-    acepta_modelo h64 st1 st' s1 blk.body.attestations hc1 hnd1 hcota ha
-  obtain ⟨n1, n2⟩ := atts_no_toca h64 st1 st' blk.body.attestations hnd1 ha
+    acepta_modelo st1 st' s1 blk.body.attestations hc1 hnd1 hcota ha
+  obtain ⟨n1, n2⟩ := atts_no_toca st1 st' blk.body.attestations hnd1 ha
   have m1 := atts_modelo_slot s1 s' _ hs'
   have m2 := LeanSpec.Forks.Lstar.State.processAttestations_header s1 s' _ hs'
   refine ⟨s', ?_, hc', ?_, ?_⟩
@@ -3471,7 +3471,7 @@ theorem bloque_modelo (h64 : UScalarTy.Usize.numBits = 64)
 /-- **La transicion entera contra el modelo.** Si el crate acepta el bloque,
     el modelo de la especificacion lo acepta, y los estados que quedan se
     corresponden. -/
-theorem transicion_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem transicion_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (hco : CorrespondeH st s)
     (hnd : st.justifications_roots.items.val.Nodup)
@@ -3491,11 +3491,11 @@ theorem transicion_modelo (h64 : UScalarTy.Usize.numBits = 64)
     omega
   unfold LeanSpec.Forks.Lstar.State.transition
   rw [if_neg g]
-  exact bloque_modelo h64 st1 st' _ blk hco1 hnd1 hcota hb
+  exact bloque_modelo st1 st' _ blk hco1 hnd1 hcota hb
 
 /-- Lo mismo sobre un estado alcanzable desde el genesis. De las hipotesis
     sobre el estado no queda ninguna. -/
-theorem transicion_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem transicion_modelo_alcanzable
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (halc : GEN.Alcanzable st)
     (hco : CorrespondeH st s)
@@ -3503,7 +3503,7 @@ theorem transicion_modelo_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
     (h : stf.state_transition st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s' :=
-  transicion_modelo h64 st st' s blk hco (RZ.alcanzable_raices st halc).1
+  transicion_modelo st st' s blk hco (RZ.alcanzable_raices st halc).1
     hcota h
 
 end MOD
@@ -3646,19 +3646,19 @@ theorem slots_ancla (st st' : tipos.State) (t : Std.U64)
 
 /-- El header conserva `AnclaBien`, acepte o rechace; y si acepta, el
     ultimo header queda en un slot mayor que 0. -/
-theorem header_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+theorem header_ancla (st st' : tipos.State)
     (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
     (h : stf.process_block_header st blk = ok (res, st')) (ha : AnclaBien st) :
     AnclaBien st' ∧ (res = .Ok () → st'.latest_block_header.slot.val ≠ 0) := by
   cases res with
   | Err e =>
     refine ⟨?_, fun hx => (by cases hx)⟩
-    rw [HDR.process_block_header_rechaza h64 st st' blk e h]
+    rw [HDR.process_block_header_rechaza st st' blk e h]
     exact ha
   | Ok u =>
     cases u
     obtain ⟨pr, br, -, -, ⟨-, a2, -⟩, hd1, -⟩ :=
-      HDR.process_block_header_deja h64 st st' blk h
+      HDR.process_block_header_deja st st' blk h
     have f7 : st'.latest_block_header.slot = blk.slot := by rw [hd1]
     have hne : st'.latest_block_header.slot.val ≠ 0 := by
       rw [f7]
@@ -3668,11 +3668,11 @@ theorem header_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
 /-- `process_block` conserva `AnclaBien`, acepte o rechace. Las attestations
     solas no la conservan; aca corren despues de un header aceptado, que
     deja el slot del ultimo header mayor que 0, y no lo tocan. -/
-theorem block_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+theorem block_ancla (st st' : tipos.State)
     (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
     (h : stf.process_block st blk = ok (res, st')) (ha : AnclaBien st) : AnclaBien st' := by
   obtain ⟨⟨r1, st1⟩, hh, hcase⟩ := process_block_hizo st st' blk res h
-  obtain ⟨ha1, hne⟩ := header_ancla h64 st st1 blk r1 hh ha
+  obtain ⟨ha1, hne⟩ := header_ancla st st1 blk r1 hh ha
   rcases hcase with e | ⟨hok, ⟨r2, st2⟩, hat, e⟩
   · rw [e]
     exact ha1
@@ -3687,7 +3687,7 @@ theorem block_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
 
 /-- La transicion de un bloque conserva `AnclaBien`, acepte el bloque o lo
     rechace. -/
-theorem transicion_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.State)
+theorem transicion_ancla (st st' : tipos.State)
     (blk : tipos.Block) (res : core.result.Result Unit stf.Error)
     (h : stf.state_transition st blk = ok (res, st')) (ha : AnclaBien st) : AnclaBien st' := by
   obtain ⟨⟨r1, st1⟩, hs, hcase⟩ := state_transition_hizo st st' blk res h
@@ -3696,10 +3696,10 @@ theorem transicion_ancla (h64 : UScalarTy.Usize.numBits = 64) (st st' : tipos.St
   · rw [e]
     exact ha1
   · rw [e]
-    exact block_ancla h64 st1 st2 blk r2 hb ha1
+    exact block_ancla st1 st2 blk r2 hb ha1
 
 /-- **En todo estado alcanzable desde el genesis vale `AnclaBien`.** -/
-theorem alcanzable_ancla (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem alcanzable_ancla (st : tipos.State)
     (halc : GEN.Alcanzable st) : AnclaBien st := by
   induction halc with
   | genesis t vs st h =>
@@ -3708,13 +3708,13 @@ theorem alcanzable_ancla (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
     rw [hlf, hlj]
     exact ⟨rfl, rfl⟩
   | paso st st' block res _ h ih =>
-    exact transicion_ancla h64 st st' block res h ih
+    exact transicion_ancla st st' block res h ih
 
 /-- **La transicion entera contra el modelo, sobre un estado alcanzable.**
     Sin hipotesis sobre el estado. Desde el 15 dic 2026 dice lo mismo que
     `transicion_modelo_alcanzable`, que ya no pide `AnclaBien`; queda por el
     nombre, que es el que citan los documentos. -/
-theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
+theorem transicion_modelo_desde_genesis
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (halc : GEN.Alcanzable st)
     (hco : CorrespondeH st s)
@@ -3722,7 +3722,7 @@ theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
     (h : stf.state_transition st blk = ok (.Ok (), st')) :
     ∃ s', LeanSpec.Forks.Lstar.State.transition s (aBloque blk) = .ok s' ∧
       CorrespondeH st' s' :=
-  transicion_modelo_alcanzable h64 st st' s blk halc hco hcota h
+  transicion_modelo_alcanzable st st' s blk halc hco hcota h
 
 end MOD
 
@@ -3744,10 +3744,10 @@ end MOD
      se corresponden.
    - `desde_genesis_modelo`: lo mismo arrancando del genesis de cada lado.
 
-   Hipotesis: `usize` de 64 bits, y los targets de todos los bloques con
-   slot menor que `2^62`. Nada mas.
+   Hipotesis: los targets de todos los bloques con slot menor que `2^62`.
+   Nada mas. (Hasta el 16 dic 2026 pedia ademas `usize` de 64 bits.)
 
-   Hasta el teorema 64 de `ProofObligations.lean` habia una tercera,
+   Hasta el teorema 64 de `ProofObligations.lean` habia otra,
    `hraiz`: que la raiz del checkpoint con que arranca el crate es la raiz
    cero. Ahora esta demostrada (`GZ.genesis_raiz`) y ya no se pide.
 
@@ -3819,7 +3819,7 @@ inductive Acepta : tipos.State → List tipos.Block → tipos.State → Prop
 /-- **Una secuencia de bloques.** Desde un estado alcanzable, toda secuencia
     de bloques que el crate acepta, el modelo la acepta, y los estados
     finales se corresponden. -/
-theorem secuencia_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem secuencia_modelo
     {st st' : tipos.State} {blks : List tipos.Block} (hac : Acepta st blks st')
     (s : LeanSpec.Forks.Lstar.State) (halc : GEN.Alcanzable st) (hco : CorrespondeH st s)
     (hcota : ∀ blk ∈ blks, ∀ d ∈ DAT.datosDe blk.body.attestations,
@@ -3829,7 +3829,7 @@ theorem secuencia_modelo (h64 : UScalarTy.Usize.numBits = 64)
   induction hac generalizing s with
   | nada st => exact ⟨s, rfl, hco, halc⟩
   | mas st st1 st' blk resto h hresto ih =>
-    obtain ⟨s1, hs1, hco1⟩ := transicion_modelo_desde_genesis h64 st st1 s blk halc hco
+    obtain ⟨s1, hs1, hco1⟩ := transicion_modelo_desde_genesis st st1 s blk halc hco
       (hcota blk (by simp)) h
     have halc1 : GEN.Alcanzable st1 := GEN.Alcanzable.paso st st1 blk _ halc h
     obtain ⟨s', hs', hco', halc'⟩ := ih s1 halc1 hco1
@@ -3841,7 +3841,7 @@ theorem secuencia_modelo (h64 : UScalarTy.Usize.numBits = 64)
 /-- **Desde el genesis.** Toda secuencia de bloques que el crate acepta desde
     el genesis, el modelo la acepta desde el suyo, y los estados finales se
     corresponden. -/
-theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem desde_genesis_modelo
     (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
     (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
     (hvs : vsm.size = vs.val.length)
@@ -3852,7 +3852,7 @@ theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
     ∃ s', (blks.map aBloque).foldlM LeanSpec.Forks.Lstar.State.transition
         (LeanSpec.Forks.Lstar.State.generateGenesis (UInt64.ofNat t.val) vsm) = .ok s' ∧
       CorrespondeH st' s' := by
-  obtain ⟨s', hs', hco', -⟩ := secuencia_modelo h64 hac _
+  obtain ⟨s', hs', hco', -⟩ := secuencia_modelo hac _
     (GEN.Alcanzable.genesis t vs st0 hg) (genesis_modelo t vs st0 vsm hvs hg) hcota
   exact ⟨s', hs', hco'⟩
 

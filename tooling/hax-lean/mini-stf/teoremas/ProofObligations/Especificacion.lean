@@ -379,26 +379,26 @@ theorem dejaA_unico (state st1 st2 : tipos.State)
 /-- **El crate cumple la especificacion, y la especificacion deja un unico
     estado.** Cualquier otra implementacion que la cumpla, con la estructura
     de datos que sea, deja exactamente el mismo estado. -/
-theorem acepta_dejaA (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_dejaA
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st'))
     (hnd : state.justifications_roots.items.val.Nodup) :
     DejaA state atts st' ∧ ∀ st'', DejaA state atts st'' → st'' = st' := by
   obtain ⟨vc, rts, D0, DL, stL, h1, hq, h3, h4, h5, h6⟩ :=
-    acepta_deja_puro h64 state st' atts h hnd
+    acepta_deja_puro state st' atts h hnd
   have hd : DejaA state atts st' :=
     ⟨vc, D0, DL, stL, h1, h3, h4, correD_a_abstracto hq h5, h6⟩
   exact ⟨hd, fun st'' h2 => dejaA_unico state st'' st' atts h2 hd⟩
 
 /-- Lo mismo en todo estado alcanzable desde el genesis. -/
-theorem acepta_dejaA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_dejaA_alcanzable
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable state)
     (h : stf.process_attestations state atts = ok (.Ok (), st')) :
     DejaA state atts st' ∧ ∀ st'', DejaA state atts st'' → st'' = st' :=
-  acepta_dejaA h64 state st' atts h (RZ.alcanzable_raices state halc).1
+  acepta_dejaA state st' atts h (RZ.alcanzable_raices state halc).1
 
 end ABS
 
@@ -573,7 +573,7 @@ def HaceA (state : tipos.State)
          (f = none ∧ res = .Ok () ∧ EscribeD stL DL vc.val st'))))
 
 /-- El crate cumple la especificacion entera, acepte o rechace. -/
-theorem cumple_haceA (h64 : UScalarTy.Usize.numBits = 64)
+theorem cumple_haceA
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -592,16 +592,16 @@ theorem cumple_haceA (h64 : UScalarTy.Usize.numBits = 64)
   · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, hv0, hlen, hz, hres, hst⟩)))
   · refine Or.inr (Or.inr (Or.inr (Or.inr ⟨by omega, hv0, hlen, hz, ?_⟩)))
     rcases hfin with ⟨e, hfe, hres, hst⟩ | ⟨hnone, hres, hser⟩
-    · have hcorre := lazo_corre h64 atts vc i1 rts state j0 r hi1 hloop
+    · have hcorre := lazo_corre atts vc i1 rts state j0 r hi1 hloop
       obtain ⟨hb0, hd1, hd2⟩ := dic_inicial state vc j0 hj0 hnd
       obtain ⟨hbL, hcd⟩ := corre_a_dic hcorre hb0
       have hq : ∀ fs root, quedaB rts fs root = true ↔ QuedaPura state fs.val root :=
-        fun fs root => quedaB_pura h64 state rts hrts fs root
+        fun fs root => quedaB_pura state rts hrts fs root
       have hca := correD_a_abstracto hq hcd
       exact ⟨vc, dic j0, dic r.2.2.1, r.1, r.2.2.2, hvc, hd1, hd2, hca,
         Or.inl ⟨e, hfe, hres, hst⟩⟩
     · rw [hres] at h
-      obtain ⟨hd, -⟩ := acepta_dejaA h64 state st' atts h hnd
+      obtain ⟨hd, -⟩ := acepta_dejaA state st' atts h hnd
       obtain ⟨vc', D0', DL', stL', a1, a2, a3, a4, a5⟩ := hd
       exact ⟨vc', D0', DL', stL', none, a1, a2, a3, a4, Or.inr ⟨rfl, hres, a5⟩⟩
 
@@ -670,7 +670,7 @@ theorem haceA_unico (state : tipos.State)
     unico resultado y un unico estado.** Vale para el bloque aceptado y para
     el rechazado: cualquier otra implementacion que la cumpla acepta y
     rechaza lo mismo, con el mismo error, y deja el mismo estado. -/
-theorem process_attestations_haceA (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_haceA
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -678,11 +678,11 @@ theorem process_attestations_haceA (h64 : UScalarTy.Usize.numBits = 64)
     (hnd : state.justifications_roots.items.val.Nodup) :
     HaceA state atts res st' ∧
     ∀ res'' st'', HaceA state atts res'' st'' → res'' = res ∧ st'' = st' := by
-  have hd := cumple_haceA h64 state st' atts res h hnd
+  have hd := cumple_haceA state st' atts res h hnd
   exact ⟨hd, fun res'' st'' h2 => haceA_unico state atts res'' res st'' st' h2 hd⟩
 
 /-- Lo mismo en todo estado alcanzable desde el genesis. -/
-theorem process_attestations_haceA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_haceA_alcanzable
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -690,7 +690,7 @@ theorem process_attestations_haceA_alcanzable (h64 : UScalarTy.Usize.numBits = 6
     (h : stf.process_attestations state atts = ok (res, st')) :
     HaceA state atts res st' ∧
     ∀ res'' st'', HaceA state atts res'' st'' → res'' = res ∧ st'' = st' :=
-  process_attestations_haceA h64 state st' atts res h (RZ.alcanzable_raices state halc).1
+  process_attestations_haceA state st' atts res h (RZ.alcanzable_raices state halc).1
 
 end ABS
 
@@ -743,8 +743,8 @@ end ABS
      rama. No esta comparada aca con el modelo de leanSpec: eso es
      `ContraLeanSpec.lean`, y solo para el bloque aceptado.
 
-   Hipotesis: `usize` de 64 bits, y las raices pendientes sin repetir (vale
-   en todo estado alcanzable). La unicidad no pide ninguna.
+   Hipotesis: las raices pendientes sin repetir (vale en todo estado
+   alcanzable). Hasta el 16 dic 2026 pedia ademas `usize` de 64 bits. La unicidad no pide ninguna.
    =========================================================================== -/
 
 namespace TRA
@@ -766,7 +766,7 @@ def ventanaTras (w : List Bool) (f t : Nat) : List Bool :=
   if t ≤ f then w else w ++ List.replicate (max w.length (t - f) - w.length) false
 
 /-- `extend_to_slot` deja exactamente `ventanaTras`, cuando no da error. -/
-theorem extiende_pura (h64 : UScalarTy.Usize.numBits = 64)
+theorem extiende_pura
     (slots slots' : ssz.SszBitlist 262144#usize) (f t : Std.U64)
     (h : justified_slots_ops.extend_to_slot slots f t =
            ok (core.result.Result.Ok (), slots')) :
@@ -804,7 +804,7 @@ theorem with_length_no_entra (N l : Std.Usize) (h : N.val < l.val) :
 /-- Si la ventana no cabe, `extend_to_slot` devuelve el error
     `JustifiedSlotOutOfRange` con el slot, el finalizado y el largo que
     tenia, y no toca la lista. -/
-theorem extiende_no_cabe (h64 : UScalarTy.Usize.numBits = 64)
+theorem extiende_no_cabe
     (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64)
     (hno : NoCabe slots.bits.val.length f.val t.val) :
     ∃ n : Std.Usize, n.val = slots.bits.val.length ∧
@@ -824,11 +824,18 @@ theorem extiende_no_cabe (h64 : UScalarTy.Usize.numBits = 64)
     have hk := hval k rfl
     obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
     have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
-    obtain ⟨ha, hav⟩ := a_usize_entra c (by rw [h64]; scalar_tac)
     obtain ⟨m, hm, hmv⟩ := JS.len_eq slots
     try dsimp only
     rw [bind_de_ok hc]
     try dsimp only
+    by_cases hfit : c.val < 2 ^ UScalarTy.Usize.numBits
+    swap
+    · -- No entra en un `usize`: el mismo error.
+      have ha := JS.a_usize_no_entra c hfit
+      rw [bind_de_ok ha]
+      try dsimp only
+      rw [bind_de_ok hoor]
+    obtain ⟨ha, hav⟩ := a_usize_entra c hfit
     rw [bind_de_ok ha]
     try dsimp only
     rw [bind_de_ok hm]
@@ -842,7 +849,7 @@ theorem extiende_no_cabe (h64 : UScalarTy.Usize.numBits = 64)
     rw [bind_de_ok hoor]
 
 /-- Y si cabe, no da error. -/
-theorem extiende_cabe (h64 : UScalarTy.Usize.numBits = 64)
+theorem extiende_cabe
     (slots : ssz.SszBitlist 262144#usize) (f t : Std.U64)
     (hsi : ¬ NoCabe slots.bits.val.length f.val t.val) :
     ∃ sb, justified_slots_ops.extend_to_slot slots f t =
@@ -865,7 +872,8 @@ theorem extiende_cabe (h64 : UScalarTy.Usize.numBits = 64)
       have hk := hval k rfl
       obtain ⟨c, hc, hcv⟩ := suma_chequeada_u64_eq k 1#u64 (by scalar_tac)
       have hcv' : c.val = k.val + 1 := by rw [hcv]; rfl
-      obtain ⟨ha, hav⟩ := a_usize_entra c (by rw [h64]; scalar_tac)
+      have hlargo : slots.bits.val.length ≤ Usize.max := slots.bits.property
+      obtain ⟨ha, hav⟩ := a_usize_entra c (by scalar_tac)
       obtain ⟨m, hm, hmv⟩ := JS.len_eq slots
       try dsimp only
       rw [bind_de_ok hc]
@@ -950,7 +958,7 @@ def HeaderHaceA (state : tipos.State) (block : tipos.Block)
                  block.body = ok br ∧ HeaderDejaA state block pr br st')))
 
 /-- El crate cumple `HeaderHaceA`. -/
-theorem header_haceA (h64 : UScalarTy.Usize.numBits = 64)
+theorem header_haceA
     (state st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (hh : HDR.HeaderHizo state block res st') : HeaderHaceA state block res st' := by
@@ -969,13 +977,13 @@ theorem header_haceA (h64 : UScalarTy.Usize.numBits = 64)
     have eu : u.val = block.slot.val - 1 := by omega
     by_cases hno : NoCabe state.justified_slots.bits.val.length
         (VC.FinTrasHeader state).val u.val
-    · obtain ⟨n, hn, hx⟩ := extiende_no_cabe h64 _ _ u hno
+    · obtain ⟨n, hn, hx⟩ := extiende_no_cabe _ _ u hno
       rw [hext] at hx
       simp only [RustM.ok.injEq, Prod.mk.injEq, core.result.Result.Err.injEq] at hx
       rw [eu] at hno
       exact Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
         Or.inr (Or.inr (Or.inl ⟨e1, e2, hno, ⟨u, n, hu, hn, by rw [hres, hx.1]⟩, hst⟩))⟩)))
-    · obtain ⟨sb, hx⟩ := extiende_cabe h64 _ _ u hno
+    · obtain ⟨sb, hx⟩ := extiende_cabe _ _ u hno
       rw [hext] at hx
       simp at hx
   · have eu : u.val = block.slot.val - 1 := by omega
@@ -983,12 +991,12 @@ theorem header_haceA (h64 : UScalarTy.Usize.numBits = 64)
         (VC.FinTrasHeader state).val (block.slot.val - 1) := by
       intro hno
       rw [← eu] at hno
-      obtain ⟨n, -, hx⟩ := extiende_no_cabe h64 _ _ u hno
+      obtain ⟨n, -, hx⟩ := extiende_no_cabe _ _ u hno
       rw [hext] at hx
       simp at hx
     refine Or.inr (Or.inr (Or.inr (Or.inr ⟨pr, hpr, a, b, c, d,
       Or.inr (Or.inr (Or.inr ⟨e1, e2, hsi, e3, br, hbr, hd1, hd2, ?_⟩))⟩)))
-    rw [extiende_pura h64 _ _ _ _ hext]
+    rw [extiende_pura _ _ _ _ hext]
     rw [eu]
 
 /-- El header no toca las raices pendientes. -/
@@ -1297,7 +1305,7 @@ def TransicionA (state : tipos.State) (block : tipos.Block)
               (block.state_root = h ∧ res = .Ok () ∧ st' = st3)))))))
 
 /-- El crate cumple la especificacion entera, acepte o rechace. -/
-theorem cumple_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+theorem cumple_transicionA
     (state st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (h : stf.state_transition state block = ok (res, st'))
@@ -1321,8 +1329,8 @@ theorem cumple_transicionA (h64 : UScalarTy.Usize.numBits = 64)
     · cases he
     · obtain ⟨resH, sth, hH, hc3⟩ :=
         process_block_exacta _ block (resB, st2) hB
-      have hhz := header_haceA h64 _ sth block resH
-        (HDR.process_block_header_exacta h64 _ sth block resH hH)
+      have hhz := header_haceA _ sth block resH
+        (HDR.process_block_header_exacta _ sth block resH hH)
       refine Or.inr ⟨by omega, raiz, resH, sth, hz, hnz, hhz, ?_⟩
       rcases hc3 with ⟨e, he, hr⟩ | ⟨hok, resA, st3, hA, hr⟩
       -- el header rechaza
@@ -1338,7 +1346,7 @@ theorem cumple_transicionA (h64 : UScalarTy.Usize.numBits = 64)
         have hnd' : sth.justifications_roots.items.val.Nodup := by
           rw [header_raices _ sth block _ hhz]
           exact hnd
-        have hha := ABS.cumple_haceA h64 sth st2 block.body.attestations resB hA hnd'
+        have hha := ABS.cumple_haceA sth st2 block.body.attestations resB hA hnd'
         refine Or.inr ⟨rfl, resB, st2, hha, ?_⟩
         rcases hc2 with ⟨e', he', hr'⟩ | ⟨hok', hh, hhash, hfin⟩
         -- las attestations rechazan
@@ -1411,24 +1419,24 @@ theorem transicionA_unico (state : tipos.State) (block : tipos.Block)
     bloque aceptado y para el rechazado: cualquier otra implementacion que
     la cumpla acepta y rechaza lo mismo, con el mismo error, y deja el mismo
     estado. -/
-theorem state_transition_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+theorem state_transition_transicionA
     (state st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (h : stf.state_transition state block = ok (res, st'))
     (hnd : state.justifications_roots.items.val.Nodup) :
     TransicionA state block res st' ∧
     ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st' := by
-  have hd := cumple_transicionA h64 state st' block res h hnd
+  have hd := cumple_transicionA state st' block res h hnd
   exact ⟨hd, fun res'' st'' h2 => transicionA_unico state block res'' res st'' st' h2 hd⟩
 
 /-- Lo mismo en todo estado alcanzable desde el genesis. -/
-theorem state_transition_transicionA_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem state_transition_transicionA_alcanzable
     (state st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (halc : GEN.Alcanzable state)
     (h : stf.state_transition state block = ok (res, st')) :
     TransicionA state block res st' ∧
     ∀ res'' st'', TransicionA state block res'' st'' → res'' = res ∧ st'' = st' :=
-  state_transition_transicionA h64 state st' block res h (RZ.alcanzable_raices state halc).1
+  state_transition_transicionA state st' block res h (RZ.alcanzable_raices state halc).1
 
 end TRA

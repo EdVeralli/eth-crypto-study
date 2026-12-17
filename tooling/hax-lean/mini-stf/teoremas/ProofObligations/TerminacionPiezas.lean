@@ -359,8 +359,8 @@ end NP2
    `process_slots` no lleva ninguna otra hipotesis. Su unica resta,
    `target_slot - state.slot`, esta protegida por el chequeo de arriba.
 
-   `process_block_header` lleva una mas: `usize` de 64 bits, por la
-   conversion de `num_empty_slots`.
+   `process_block_header` tampoco. Hasta el 16 dic 2026 pedia `usize` de 64
+   bits, por la conversion de `num_empty_slots`; la prueba no la usaba.
 
    Hasta el 15 dic 2026 pedia tambien que el historial tuviera tantas
    entradas como el slot del ultimo header (la primera mitad de
@@ -556,7 +556,6 @@ attribute [local spec] ssz_len_total current_proposer_total_spec ok_or_total
   a_usize_total suma_usize_total
 
 theorem process_block_header_total_spec (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hpadre : ∃ r, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       state.latest_block_header = ok r)
     (hcuerpo : ∃ r, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
@@ -566,7 +565,6 @@ theorem process_block_header_total_spec (state : tipos.State) (block : tipos.Blo
   hax_mvcgen
   all_goals (have hlim := limite_val)
   all_goals try subst_vars
-  all_goals try simp only [cast_usize_64 h64] at *
   all_goals try simp only [Option.some.injEq, forall_eq'] at *
   -- Lo que queda es aritmetica: ninguna resta baja de cero, ninguna suma
   -- desborda, y lo que se arma entra en la capacidad. La ultima meta es el
@@ -591,14 +589,13 @@ end
 
 /-- `process_block_header` no entra en panico. -/
 theorem process_block_header_devuelve (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hpadre : ∃ r, tipos.BlockHeader.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       state.latest_block_header = ok r)
     (hcuerpo : ∃ r, tipos.BlockBody.Insts.Mini_stfTiposHashTreeRoot.hash_tree_root
       block.body = ok r) :
     ∃ r, stf.process_block_header state block = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (process_block_header_total_spec state block h64 hpadre hcuerpo)
+    (process_block_header_total_spec state block hpadre hcuerpo)
   exact ⟨r, hr⟩
 
 end NP3

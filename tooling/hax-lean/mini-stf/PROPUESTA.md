@@ -42,8 +42,8 @@ Y hay un tercer resultado de punta a punta: la transición entera, tal como
 queda traducida, no entra en pánico ni se cuelga en ningún estado al que se
 llegue desde el génesis. Es una afirmación sobre el programa traducido: dice que
 devuelve un valor, no cuánta memoria usa ni cuánto tarda. Lo que sigue pidiendo
-está escrito: `usize` de 64 bits, que la lista de attestations del bloque
-respete la capacidad de su tipo, y algo que este paquete no puede demostrar,
+está escrito: que la lista de attestations del bloque respete la capacidad de
+su tipo, y algo que este paquete no puede demostrar,
 que el hash devuelva.
 
 Y dos resultados sobre un comentario de su código, el que explica por qué
@@ -509,7 +509,7 @@ Todo, con las líneas tal como se entrega.
 | `supuestos/TypesExternal.lean` | 49 | **nuestro, imprescindible** — modelos de `HashMap` y `RandomState`. |
 | `supuestos/FunsExternal.lean` | 465 | **nuestro, imprescindible** — modelos de las operaciones de `core`/`std` que `CoreModels` no cubre, más diecisiete firmas de `fmt` corregidas a mano y las cinco del hash, declaradas sin definición. |
 | `supuestos/RevisarAxiomas.lean` | 26 | nuestro — imprime los axiomas de los que depende cada función traducida, sin teorema de por medio. |
-| `teoremas/ProofObligations/` | 27704 | nuestro — los teoremas, en catorce módulos por tema: `Base.lean` (242): sin namespace: la regla de los números pronic y una herramienta; `Checkpoints.lean` (2697): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (3113): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1288): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1208): `MV`; `Terminacion.lean` (3389): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (935): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1461): `RZ`; `Exactas.lean` (5893): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, y el comienzo de `RAP`; `Lazo.lean` (3609): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1434): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
+| `teoremas/ProofObligations/` | 27764 | nuestro — los teoremas, en catorce módulos por tema: `Base.lean` (242): sin namespace: la regla de los números pronic y una herramienta; `Checkpoints.lean` (2697): `ST3`, `ST3F`, `ST3H`, `ST3T`, `ST7`, `ST1`, `ST2`, `ST4`, `ST6`; `Ventana.lean` (3146): `JS`, `NP`, `VC`, `VI`, `HC`; `TerminacionPiezas.lean` (1285): `NP2`, `NP3`, `NP4`; `MapaDeVotos.lean` (1208): `MV`; `Terminacion.lean` (3376): `NP5`, `NP6`, `NP7`, `NP8`; `Genesis.lean` (929): `RV`, `GEN`, `G7`, `GZ`; `Ordenamiento.lean` (679): `ORD`; `Raices.lean` (1452): `RZ`; `Exactas.lean` (5938): `CAN`, `EX`, `FIN`, `PS`, `SER`, `VOT`, `ATA`, `MVX`, `HDR`, `CMP`, `DAT`, y el comienzo de `RAP`; `Lazo.lean` (3614): `SEG`, `IDA`, `ESP`, `UNI`, `DIC`, `RTS`, `JB`; `Especificacion.lean` (1442): `ABS`, `RAP`, `TRA`; `OrdenamientoPorMezcla.lean` (1141): `MZ`; `RaicesRepetidas.lean` (615): `REP`. |
 | `teoremas/ProofObligations.lean` | 291 | nuestro — el índice: importa los catorce módulos y trae los `#print axioms`. |
 | `teoremas/ContraLeanSpec.lean` | 3934 | nuestro — el puente contra el modelo en Lean de la especificación. Importa `formal-leanSpec`, que no está en este repositorio. |
 | `teoremas/Oraculo.lean` | 462 | nuestro — un programa, no teoremas: corre los casos de la comparación ejecutada por el modelo en Lean de la especificación y compara. No entra en el build ni en el chequeo de axiomas. |
@@ -898,7 +898,7 @@ trescientos veintinueve resultados con nombre:
 | `NP6.hashmap_devuelve` | las tres operaciones del `HashMap` de raíces a slots devuelven siempre |
 | `NP6.construir_rts_devuelve` | armar el `HashMap` de raíces a slots no entra en pánico |
 | `NP7.process_attestations_devuelve` | **`process_attestations` no entra en pánico**, con los límites de sus tipos |
-| `NP7.process_attestations_devuelve_inv` | lo mismo, con la ventana y la finalidad sacadas de los invariantes de la transición |
+| `NP7.process_attestations_devuelve_inv` | lo mismo, con la cota de la ventana sacada de los invariantes de la transición |
 | `NP8.process_block_devuelve` | `process_block` no entra en pánico, con las hipótesis juntas |
 | `NP8.state_transition_devuelve` | **la transición de estado entera no entra en pánico**, bajo hipótesis escritas |
 | `RV.state_transition_no_toca_validadores` | la transición no cambia los validadores, acepte el bloque o lo rechace |
@@ -934,7 +934,7 @@ trescientos veintinueve resultados con nombre:
 | `EX.slot_is_justifiable_regla` | por debajo de `2^62` slots de distancia, esa regla es la del comentario y la de la especificación |
 | `EX.slot_is_justifiable_pronic_grande` | por encima no: hay una distancia pronic sobre la que el código responde `false` |
 | `EX.matches_chain_exacta` | **qué devuelve `attestation_data_matches_chain`**: `true` exactamente cuando ninguna raíz es cero y los tres checkpoints coinciden con el historial |
-| `EX.coincide_64` | con `usize` de 64 bits, "coincide" se lee directo sobre el slot |
+| `EX.coincide_64` | "coincide" se lee directo sobre el slot |
 | `EX.is_valid_vote_guardas` | lo que devuelve `is_valid_vote`, a partir de lo que responden sus cinco guardas |
 | `EX.is_slot_justified_exacta` | qué responde la ventana sobre un slot, en sus tres casos, con el error que corresponde |
 | `EX.is_valid_vote_acepta_iff` | **`is_valid_vote` responde `Ok(true)` exactamente cuando el voto cuenta** |
@@ -1471,8 +1471,7 @@ El último es el que justificaba el ejercicio:
 theorem JS.finalizar_conserva_justificados
     (slots slots' : ssz.SszBitlist ...) (f f' s : U64) (delta : Usize) (b : Bool)
     (hff : f.val ≤ f'.val) (hfs : f'.val < s.val)
-    (hdelta : delta.val = f'.val - f.val)
-    (hfit : s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits) :
+    (hdelta : delta.val = f'.val - f.val) :
     is_slot_justified slots f s = ok (Ok b) →
     shift_window slots delta = ok slots' →
     is_slot_justified slots' f' s = ok (Ok b)
@@ -1500,11 +1499,12 @@ condicional, como en el resto.
 de Rust. El loop traducido deja tres objetivos —bit en uno, bit en cero, fin del
 rango— y cada uno es un lema de paso.
 
-**El compuesto pide que la distancia entre en un `usize`.** La hipótesis
-`hfit` viene de antes del parche, cuando `relative_index` hacía `idx as usize`:
-en 32 bits ese cast truncaba, y dos slots a distancia 2³² compartían bit. Con
+**El compuesto ya no pide que la distancia entre en un `usize`.** Lo pedía
+desde antes del parche, cuando `relative_index` hacía `idx as usize`: en 32
+bits ese cast truncaba, y dos slots a distancia 2³² compartían bit. Con
 el parche el índice es un `u64` y la conversión está chequeada: si no entra, es
-un error. En 64 bits `hfit` vale siempre.
+un error. Que `is_slot_justified` haya respondido `Ok` ya dice que entra
+(`JS.entra_si_responde`).
 
 Este módulo tenía tres `.expect()` y un `.unwrap()`. El parche cambió por
 errores los que dependían de la entrada. Es el tema de la sección que sigue.
@@ -1518,7 +1518,7 @@ Todo lo de arriba dice "si la función devuelve, entonces…". Esto es lo otro: 
 |---|---|
 | `is_slot_justified` | devuelve siempre |
 | `set_justified` | devuelve siempre; `Ok` exactamente cuando `is_slot_justified` responde `Ok` sobre ese slot |
-| `extend_to_slot` | con `usize` de 64 bits devuelve siempre; da error exactamente cuando la ventana no cabe |
+| `extend_to_slot` | devuelve siempre; da error exactamente cuando la ventana no cabe |
 | `shift_window` | devuelve si la lista no pasa de 262144 bits |
 
 **Esto cambió con el parche.** Antes `set_justified` abortaba si el slot estaba
@@ -1635,14 +1635,12 @@ Son dos predicados sobre el estado:
   ni un bit más ni uno menos.
 
 ```lean
-theorem VI.state_transition_conserva_ventana ...
-    (h64 : UScalarTy.Usize.numBits = 64) :
+theorem VI.state_transition_conserva_ventana ... :
     VentanaNoPasa state →
     stf.state_transition state block = ok (res, state') →
     VentanaNoPasa state'
 
-theorem VI.state_transition_ventana_justa ...
-    (h64 : UScalarTy.Usize.numBits = 64) :
+theorem VI.state_transition_ventana_justa ... :
     VentanaNoPasa state →
     stf.state_transition state block = ok (Ok (), state') →
     VentanaJusta state'
@@ -1666,10 +1664,11 @@ Como control negativo corrimos el loop sin ese dato sobre el source. Los casos
 en que no se finaliza cierran igual; quedan abiertos exactamente los dos en que
 sí.
 
-**Todo este resultado supone `usize` de 64 bits.** Con el parche las
-conversiones están chequeadas y ya no truncan, pero en 32 bits las que no
-entran dan un error o un valor tope, y la cuenta de arriba no está hecha para
-esos casos.
+**Este resultado ya no supone `usize` de 64 bits.** Lo suponía hasta el 16 dic,
+porque en 32 bits las conversiones truncaban y la cuenta de arriba no cerraba.
+Con el parche están chequeadas. La única que podría no entrar es la distancia
+que se corre la ventana, y no pasa: el source está justificado, así que cae
+adentro de la ventana, que no es más larga que el máximo de un `usize`.
 
 Que la ventana no pasa de 262144 bits es el tema de la sección que sigue.
 
@@ -1695,7 +1694,6 @@ De ahí salen dos cosas.
 
 ```lean
 theorem HC.header_acepta_slot_acotado ...
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hlen : state.historical_block_hashes.items.val.length =
               state.latest_block_header.slot.val) :
     stf.process_block_header state block = ok (Ok (), state') →
@@ -1779,7 +1777,7 @@ Siguen las dos funciones de `stf.rs` que hashean.
 | Función | Resultado | Hipótesis |
 |---|---|---|
 | `process_slots` | devuelve siempre | que el hash del estado devuelva |
-| `process_block_header` | devuelve siempre | `usize` de 64 bits; que el hash del header anterior y el del cuerpo del bloque devuelvan |
+| `process_block_header` | devuelve siempre | que el hash del header anterior y el del cuerpo del bloque devuelvan |
 
 **El hash va como hipótesis, a propósito.** El `hash_tree_root` de este crate es
 un sustituto del de ustedes, y del lado de Lean ni siquiera está definido: es
@@ -1969,11 +1967,13 @@ devuelve. Son diez resultados:
 | `sin` (sacar una raíz del mapa) | ninguna |
 | `poner_si_falta` (agregar una raíz) | que haya lugar para una entrada más |
 | `construir_mapa_de_votos` | que `raíces * validator_count` no desborde |
-| `construir_root_to_slot` | que `finalizado + 1` no desborde |
+| `construir_root_to_slot` | ninguna |
 
-Siete no piden nada. Las que cuentan llevan un contador, o una lista, que nunca
-pasa de lo recorrido, y por eso su `+ 1` y su `push` no desbordan. Las que leen lo hacen con `get`, que
-devuelve `None` fuera de rango en vez de abortar.
+Ocho no piden nada. `construir_root_to_slot` pedía que `finalizado + 1` no
+desbordara; con el parche esa suma está chequeada. Las que cuentan llevan un
+contador, o una lista, que nunca pasa de lo recorrido, y por eso su `+ 1` y su
+`push` no desbordan. Las que leen lo hacen con `get`, que devuelve `None` fuera
+de rango en vez de abortar.
 
 **El `HashMap`, entero y demostrado.** `try_finalize` sólo lo consulta.
 `construir_root_to_slot` lo crea y lo llena, así que usa las tres operaciones:
@@ -1986,8 +1986,8 @@ entradas quedan en el mapa, cuántos votos tiene una lista. Es lo que hace falta
 para encadenarlos en el loop, donde cada `push` necesita saber que hay lugar.
 
 Controles negativos, tres. Sin el producto acotado queda abierto el desborde
-de `(i + 1) * validator_count`. Sin `finalizado + 1` acotado queda abierto ese
-desborde. Sin lugar en las claves no cierra el `push`.
+de `(i + 1) * validator_count`. Antes del parche, sin `finalizado + 1` acotado
+quedaba abierto ese desborde. Sin lugar en las claves no cierra el `push`.
 
 Nueve de los diez dependen sólo de los tres axiomas de Lean. El de
 `construir_root_to_slot` depende de seis: esos tres y tres declaraciones que el
@@ -2006,10 +2006,9 @@ votos en el estado.
 | a lo sumo 4096 validadores | que `3 * votos` y `2 * validator_count` no desborden, y que el bitlist de votos entre en su capacidad |
 | las raíces del estado más las attestations del bloque no pasan de 262144 | que haya lugar en el mapa de votos y en `justifications_roots` |
 | la ventana no pasa de 262144 bits | que `shift_window` no aborte |
-| `finalizado + 1` no desborda | lo usa `construir_root_to_slot` |
 
-`NP7.process_attestations_devuelve_inv` es el mismo resultado, con las dos
-últimas sacadas de los invariantes que la transición conserva.
+`NP7.process_attestations_devuelve_inv` es el mismo resultado, con la
+última sacada de los invariantes que la transición conserva.
 
 **Qué se lleva a lo largo del loop.** Cuatro cosas: la ventana no crece; ninguna
 lista de votos es más larga que `validator_count`; el mapa crece a lo sumo una
@@ -2057,7 +2056,6 @@ Lo que el resultado descarta es el pánico y que la función no termine.
 
 | Hipótesis | Qué es |
 |---|---|
-| `usize` de 64 bits | la plataforma |
 | la ventana no pasa del último header; un hash por slot en el historial | dos invariantes, que la transición conserva |
 | a lo sumo 4096 validadores | el límite de su tipo |
 | las raíces pendientes más las attestations del bloque no pasan de 262144 | una condición suficiente sobre lo que entra |
@@ -2154,10 +2152,10 @@ exigente.
 
 **Lo que cambia.** El resultado de la transición entera pedía tres cosas del
 estado. Sobre estados alcanzables ya no hay que pedirlas: salen del génesis. Lo
-que sigue pidiendo son tres cosas: `usize` de 64 bits; que el hash devuelva; y
-que las raíces pendientes más las attestations del bloque no pasen de 262144.
-Las dos primeras no hablan del estado. La tercera sí, junto con el bloque, y se
-va más abajo, en **La cota de raíces sale de un invariante**.
+que sigue pidiendo son dos cosas: que el hash devuelva; y que las raíces
+pendientes más las attestations del bloque no pasen de 262144. La primera no
+habla del estado. La segunda sí, junto con el bloque, y se va más abajo, en
+**La cota de raíces sale de un invariante**.
 
 **`ST-7` va aparte.** Pide que el último header no sea el del génesis, y en el
 estado inicial lo es. Vale desde el primer bloque aceptado. Es la sección que
@@ -2205,7 +2203,7 @@ Se pasa del primero al segundo en un solo lugar, y no se vuelve.
 ```lean
 theorem G7.st7_alcanzable (st st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st)
+    (ha : Alcanzable st)
     (hnz : st.latest_block_header.slot ≠ 0#u64)
     (h : stf.state_transition st block = ok (res, st')) :
     (st'.latest_justified = st.latest_justified ∨
@@ -2238,8 +2236,7 @@ abierta la misma meta: que esa raíz sea la que se agregó al historial. Y sin l
 condición "si acepta", `aceptar_saca_del_genesis` queda abierta en las ramas
 que rechazan.
 
-Los cuatro resultados sobre la transición piden `usize` de 64 bits, por el
-invariante del historial, y dependen de los quince axiomas de
+Los cuatro resultados sobre la transición dependen de los quince axiomas de
 `state_transition`. `G7.aceptar_saca_del_genesis` depende de seis: los tres de
 Lean, dos nativos y la firma de `fmt`.
 
@@ -2343,7 +2340,7 @@ por eso hacía falta primero.
 ```lean
 theorem RZ.state_transition_devuelve_desde_genesis (st : tipos.State)
     (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64) (hd : HashDevuelve)
+    (hd : HashDevuelve)
     (ha : Alcanzable st)
     (hatts : block.body.attestations.items.val.length ≤ 4096) :
     ∃ r, stf.state_transition st block = ok r
@@ -2365,7 +2362,7 @@ que `poner_si_falta` no repite hace falta lo contrario: que dos raíces iguales
 den `true`, o sea que la búsqueda lineal las encuentre. `RZ.h256_eq_iff` junta
 las dos mitades.
 
-**Lo que no cambia.** Sigue pidiendo `usize` de 64 bits y que el hash devuelva.
+**Lo que no cambia.** Sigue pidiendo que el hash devuelva.
 Y los resultados anteriores, con la cota por bloque, siguen ahí: sirven para un
 estado que no salió del génesis pero cumple sus hipótesis.
 
@@ -2588,8 +2585,7 @@ de la ventana.
 cuatro resultados sobre `try_finalize`, de los mismos diez que su `def`.
 
 **Lo que no está.** "Queda" está dicho sobre lo que responde la búsqueda
-traducida, `slot_de_raiz`, sin abrir el modelo del `HashMap`. Piden `usize` de
-64 bits.
+traducida, `slot_de_raiz`, sin abrir el modelo del `HashMap`.
 
 ### `process_slots` es el lazo de la especificación
 
@@ -2916,9 +2912,9 @@ que chequea:
 que había: el anclaje del génesis ocurría antes del chequeo de
 `SlotGapTooLarge`. El parche lo movió al final, y el teorema ya no la lleva.
 
-Pide `usize` de 64 bits, por las dos conversiones entre `u64` y `usize`. El
-hash entra como lo que devuelve: los enunciados nombran la raíz del header
-anterior y la del cuerpo, y no dicen nada de ellas.
+No pide nada del tamaño de `usize`: si el hueco no entra, el código devuelve el
+mismo `SlotGapTooLarge`. El hash entra como lo que devuelve: los enunciados
+nombran la raíz del header anterior y la del cuerpo, y no dicen nada de ellas.
 
 Controles negativos, dos. Sin la condición del proponente, el "si las cumple,
 acepta" no cierra: queda abierta la rama de `InvalidProposer`. Y antes del
@@ -3165,7 +3161,7 @@ funciones, exacto**.
 attestation del bloque, en orden.
 
 ```lean
-theorem process_attestations_acepta_es_correr (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_acepta_es_correr
     (state st' : tipos.State) (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st')) :
     ∃ vc j0 rts stL jL,
@@ -3196,8 +3192,7 @@ principio devuelven siempre, y lo que devuelven decide cuál de las igualdades
 de **El voto** y de **`process_attestations` entera** aplica. En el caso del
 voto que cuenta, que las llamadas siguientes devolvieron sale de que la vuelta
 devolvió. Cada resultado se pasa a su enunciado exacto. El lazo, por inducción
-sobre lo que queda del rango. Pide `usize` de 64 bits, como los enunciados de
-`is_valid_vote`.
+sobre lo que queda del rango.
 
 Controles negativos, siete. Con los votos vacíos en `true`, contando los bits
 apagados, o pidiendo que el primer bit prendido tampoco esté prendido, las tres
@@ -3228,7 +3223,7 @@ puede admitir varios resultados para la misma entrada, y entonces "el estado
 especificado" no sería un estado. Acá se demuestra que admite uno solo.
 
 ```lean
-theorem acepta_deja (h64 : UScalarTy.Usize.numBits = 64) (state st' : tipos.State)
+theorem acepta_deja (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st')) :
     Deja state atts st' ∧ ∀ st'', Deja state atts st'' → st'' = st'
@@ -3358,7 +3353,7 @@ def QuedaPura (st : tipos.State) (fs : ℕ) (root : tipos.H256) : Prop :=
   ∃ s, st.latest_finalized.slot.val < s ∧ fs < s ∧
     st.historical_block_hashes.items.val[s]? = some root
 
-theorem queda_pura (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem queda_pura (st : tipos.State)
     (rts : MapaSlots) (h : stf.construir_root_to_slot st = ok rts)
     (fs : Std.U64) (root : tipos.H256) :
     Queda rts fs root ↔ QuedaPura st fs.val root
@@ -3396,8 +3391,7 @@ quince.
 **Lo que no está.** El `HashMap` sigue apareciendo en el enunciado como
 testigo: lo que se sabe de él es la única propiedad que se usa. Y todo esto es
 sobre el modelo del `HashMap` como lista de pares, que es un supuesto escrito
-a mano: que el `HashMap` de Rust se comporta así no está demostrado. Pide
-`usize` de 64 bits.
+a mano: que el `HashMap` de Rust se comporta así no está demostrado.
 
 ### Un bloque aceptado, especificado sin estructuras de datos
 
@@ -3433,7 +3427,7 @@ def DejaA (state : tipos.State)
     CorreA state atts vc (state, D0, none) atts.items.val.length (stL, DL, none) ∧
     EscribeD stL DL vc.val st'
 
-theorem acepta_dejaA (h64 : UScalarTy.Usize.numBits = 64)
+theorem acepta_dejaA
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (h : stf.process_attestations state atts = ok (.Ok (), st'))
@@ -3471,7 +3465,7 @@ especifica la función entera: todo lo que puede devolver y el estado que deja,
 acepte o rechace.
 
 ```lean
-theorem process_attestations_haceA (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_haceA
     (state st' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -3578,7 +3572,7 @@ Los siete dependen sólo de axiomas de Lean: `indice_modelo` y
 `is_valid_vote`, y las cinco juntas contra `processAttestation` del modelo.
 
 ```lean
-theorem voto_cuenta_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem voto_cuenta_modelo
     (st : tipos.State) (d : tipos.AttestationData) (acc) (hist) (att) (vc) (rootSlot)
     (hl : Enlazado st d acc hist att)
     (hcota : d.target.slot.val - st.latest_finalized.slot.val < 2 ^ 62)
@@ -3601,14 +3595,11 @@ guardas.
 | `MOD.regla_modelo` | la regla de justificabilidad del modelo es la del crate, por debajo de `2^62` |
 | `MOD.aRaiz_zero` | la raíz cero del crate es la del modelo |
 
-**Dos hipótesis, y una de ellas es una diferencia real.** `usize` de 64 bits:
-el crate leía el historial con el slot convertido sin chequear (con el parche
-la conversión está chequeada, y la hipótesis quedó puesta). Y la distancia
-entre el target y el finalizado menor que `2^62`: de ahí para arriba el crate
-no acepta los números prónicos, porque `4·δ + 1` desborda, y el modelo sí. Es
-la diferencia que ya contaba **Qué devuelven tres funciones, exacto**; acá
-aparece como la hipótesis sin la cual la regla del modelo y la del crate no
-coinciden.
+**Una hipótesis, que es una diferencia real.** La distancia entre el target y
+el finalizado menor que `2^62`: de ahí para arriba el crate no acepta los
+números prónicos, porque `4·δ + 1` desborda, y el modelo sí. Es la diferencia
+que ya contaba **Qué devuelven tres funciones, exacto**; acá aparece como la
+hipótesis sin la cual la regla del modelo y la del crate no coinciden.
 
 Controles negativos, tres más. Sin la cota de `2^62`, `regla_modelo` no
 cierra. Leyendo el historial un lugar más adelante, tampoco la coincidencia.
@@ -3692,7 +3683,7 @@ los otros de los tres.
 era el último. Con él, una attestation queda cubierta entera.
 
 ```lean
-theorem paso_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem paso_modelo
     (h : PasoD rts vc d bits (st, D, none) (st', D', f'))
     (acc) (att) (rootSlot)
     (hacc : Acum st D acc) (hd : att.data = aDatos d)
@@ -3719,8 +3710,8 @@ el modelo rechaza.
 | `MOD.rootToSlot_exacta` | `rootToSlot` del modelo da el último slot desde una posición donde la raíz aparece en el historial, o nada |
 | `MOD.rep_filtrar` | quedarse con las entradas del diccionario del modelo que cumplen un criterio es quedarse con las del nuestro |
 
-`paso_modelo` lleva dos hipótesis. `usize` de 64 bits. Y la distancia del target
-al finalizado menor que `2^62`. Hasta el 15 dic llevaba una tercera,
+`paso_modelo` lleva una hipótesis: la distancia del target al finalizado menor
+que `2^62`. Hasta el 16 dic pedía `usize` de 64 bits, y hasta el 15 dic
 `JB.JustBien`, que excluía el empate. `Raices` dice que la función `rootSlot` del
 modelo y el mapa de raíces a slots del crate deciden lo mismo; `queda_modelo` y
 **Qué raíces sobreviven a una finalización, sin el `HashMap`** lo dan.
@@ -3739,7 +3730,7 @@ axiomas de Lean; los otros tres, de seis.
 modelo.
 
 ```lean
-theorem corre_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem corre_modelo
     (h : Corre atts vc rts s0 n s) (acc0) (rootSlot)
     (hn : n ≤ atts.items.val.length) (hf0 : s0.2.2 = none)
     (hb0 : Bien s0.2.1) (hacc : Acum s0.1 (dic s0.2.1) acc0)
@@ -3869,7 +3860,7 @@ cinco, sólo de los tres de Lean.
 cierre.
 
 ```lean
-theorem process_attestations_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem process_attestations_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
@@ -3899,7 +3890,7 @@ guardas previas, cada una contra la del modelo, y un voto dentro del lazo.
 demostración aparte: sale de las dos mitades, porque el crate no puede
 rechazar algo que el modelo acepta.
 
-Quedan tres hipótesis, las tres conocidas. `usize` de 64 bits. Los targets del
+Quedan dos hipótesis, las dos conocidas. Los targets del
 bloque con slot menor que `2^62`: por encima, la regla de justificabilidad del
 crate y la del modelo difieren de verdad. Y una sobre el estado, que las raíces
 pendientes no se repiten, que vale en todo estado alcanzable. Hasta el 15 dic
@@ -3918,7 +3909,7 @@ nativos y cuatro declaraciones. El del estado alcanzable, de quince.
 tramo anterior con el teorema de ausencia de pánico.
 
 ```lean
-theorem modelo_acepta_crate_acepta_alcanzable (h64 : UScalarTy.Usize.numBits = 64)
+theorem modelo_acepta_crate_acepta_alcanzable
     (st : tipos.State) (s s' : LeanSpec.Forks.Lstar.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (halc : GEN.Alcanzable st)
@@ -3942,9 +3933,9 @@ exactamente el estado especificado"—, para esta función. El tramo anterior
 pedía además que el crate devolviera. Acá eso sale del teorema que dice que
 `process_attestations` devuelve siempre, bajo los invariantes del estado.
 
-En la versión sobre un estado alcanzable quedan tres hipótesis: `usize` de 64
-bits, que el bloque no traiga más de 4096 attestations, y que los targets
-tengan slot menor que `2^62`.
+En la versión sobre un estado alcanzable quedan dos hipótesis: que el bloque no
+traiga más de 4096 attestations, y que los targets tengan slot menor que
+`2^62`.
 
 Controles negativos, seis más. Sin la cota de 4096 attestations o sin el
 invariante de la ventana, no se puede afirmar que el crate devuelve. Sin la
@@ -3958,7 +3949,7 @@ alcanzable, de quince.
 **El undécimo tramo: el header.** La otra mitad de `process_block`.
 
 ```lean
-theorem header_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem header_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (hco : CorrespondeH st s)
     (h : stf.process_block_header st blk = ok (.Ok (), st')) :
@@ -4002,7 +3993,7 @@ que extenderla la deja igual.
 y las attestations.
 
 ```lean
-theorem transicion_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem transicion_modelo
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (hco : CorrespondeH st s)
     (hnd : st.justifications_roots.items.val.Nodup)
@@ -4053,7 +4044,7 @@ sirviendo es `alcanzable_ancla`, un hecho del crate solo: es la condición que
 piden `ST-3` y `ST-6`.
 
 ```lean
-theorem transicion_modelo_desde_genesis (h64 : UScalarTy.Usize.numBits = 64)
+theorem transicion_modelo_desde_genesis
     (st st' : tipos.State) (s : LeanSpec.Forks.Lstar.State) (blk : tipos.Block)
     (halc : GEN.Alcanzable st)
     (hco : CorrespondeH st s)
@@ -4079,8 +4070,8 @@ header en el slot del bloque, mayor que 0; las attestations no tocan el
 header, así que la condición queda vacía. Y un header rechazado no mueve los
 slots de los checkpoints.
 
-En la versión sobre un estado alcanzable quedan dos hipótesis: `usize` de 64
-bits, y los targets del bloque con slot menor que `2^62`.
+En la versión sobre un estado alcanzable queda una hipótesis: los targets del
+bloque con slot menor que `2^62`.
 
 Controles negativos, seis más. Decir que el header deja siempre el último
 header en un slot mayor que 0, también cuando rechaza, no sale. Sin partir de
@@ -4097,7 +4088,7 @@ alcanzable.
 estados que ya se corresponden.
 
 ```lean
-theorem desde_genesis_modelo (h64 : UScalarTy.Usize.numBits = 64)
+theorem desde_genesis_modelo
     (t : Std.U64) (vs : alloc.vec.Vec tipos.Validator) (st0 st' : tipos.State)
     (vsm : LeanSpec.Forks.Lstar.Validators) (blks : List tipos.Block)
     (hvs : vsm.size = vs.val.length)
@@ -4171,7 +4162,7 @@ hecho sobre los alcanzables.
 def JustBien (st : tipos.State) : Prop :=
   Justificado st st.latest_justified.slot.val
 
-theorem sin_empate_alcanzable (h64 : UScalarTy.Usize.numBits = 64) (st : tipos.State)
+theorem sin_empate_alcanzable (st : tipos.State)
     (d : tipos.AttestationData) (ha : Alcanzable st) (hc : VotoCuenta st d) :
     st.latest_justified.slot.val ≠ d.target.slot.val
 ```
@@ -4208,8 +4199,7 @@ de los quince.
 
 **Lo que no está.** Dentro del lazo los estados intermedios no son
 "alcanzables" en el sentido de `Alcanzable`; para ellos el invariante sale de
-`corre_conserva`. Las dos hipótesis del puente, la de `2^62` y la de `usize` de
-64 bits, siguen siendo hipótesis.
+`corre_conserva`. La hipótesis de `2^62` del puente sigue siendo una hipótesis.
 
 ### El mapa de votos sin el caso cuadrático
 
@@ -4415,7 +4405,7 @@ el mapa de votos ni el `HashMap`. Para la transición entera faltaba. Ahora
 está, para el bloque aceptado y para el rechazado:
 
 ```lean
-theorem state_transition_transicionA (h64 : UScalarTy.Usize.numBits = 64)
+theorem state_transition_transicionA
     (state st' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
     (h : stf.state_transition state block = ok (res, st'))
@@ -4476,12 +4466,14 @@ alcanzable, sin pedir nada de las raíces.
 Son once resultados, y se arman con los enunciados exactos de `process_slots`,
 del header y de las attestations.
 
-Controles negativos, diez. Con un bit de menos en la ventana, o sin pedir
-`usize` de 64 bits, `extiende_pura` no sale. Decir que el header deja siempre
+Controles negativos, diez. Los dos que sacaban `usize` de 64 bits son de antes
+del parche: `extiende_pura` y que la transición cumple la especificación no
+salían; ahora salen, y ya no se pide. Con un bit de menos en la ventana,
+`extiende_pura` no sale. Decir que el header deja siempre
 el estado de antes no sale, y su unicidad con dos bloques distintos tampoco.
 Con la comparación de la raíz del estado al revés, lo que devuelve
 `state_transition` no cierra. Sin pedir que las raíces pendientes no se
-repitan, o sin `usize` de 64 bits, que la transición cumple la especificación
+repitan, que la transición cumple la especificación
 no sale. Decir que un bloque rechazado deja el estado de antes no sale. Y la
 unicidad no sale con dos bloques distintos, ni afirmada con el estado de
 antes.
@@ -5271,8 +5263,8 @@ y deja el estado correspondiente. Las dos direcciones están sólo para
 que sea fiel al leanSpec en Python no se demuestra acá. Corridos los dos sobre
 26.144 casos, dejan el mismo estado salvo en 44, que traen una raíz pendiente
 repetida en el estado de entrada: ahí el modelo no hace lo que hace el Python.
-No pasa en un estado alcanzable. Vale con `usize` de 64 bits y con los targets
-del bloque en slots menores que `2^62`.
+No pasa en un estado alcanzable. Vale con los targets del bloque en slots
+menores que `2^62`.
 
 **El hash no es SSZ, y en Lean no está definido.** En Rust, `hash_tree_root`
 acá es un hash polinomial escrito a mano: mezcla los campos en un acumulador
@@ -5300,7 +5292,16 @@ innecesarias cinco: el justificado en el historial, en `ST-7`; que no haya
 empate y `AnclaBien`, en el puente; un hash por slot, en que el header no entra
 en pánico; y el source anterior al target, en que `try_finalize` no entra en
 pánico. Con la del empate se fue también `JustBien`, que sólo servía para
-descartarlo. No buscamos una por una si alguna de las que quedan sobra.
+descartarlo.
+
+Después buscamos si sobraba alguna otra, mirando cuáles no usa ninguna prueba.
+Salieron tres clases más, y tampoco están: `usize` de 64 bits, que lo pedían
+89 resultados; que una distancia entre en un `usize`, en cinco; y
+que `finalizado + 1` no desborde, en dos. Las tres venían de las conversiones y
+la suma que el parche volvió chequeadas. Las que quedan las usa su prueba,
+salvo una, puesta a propósito: `st7_alcanzable` pide que el estado sea
+alcanzable, y es lo que la distingue de `state_transition_adelante`. Que una
+prueba use una hipótesis no demuestra que no haya otra prueba sin ella.
 
 **La base de confianza no está vacía**, y lo que hay en ella está detallado en
 **La base de confianza**, arriba: ocho axiomas nativos que vienen con la
@@ -5337,7 +5338,3 @@ final sobre estados alcanzables pide que el bloque no traiga más de 4096
 attestations. Es la capacidad del tipo, que el Rust garantiza y la traducción a
 Lean no conserva. No es una condición sobre lo que el bloque dice, pero es una
 hipótesis escrita y no un teorema.
-
-**El invariante de la ventana supone `usize` de 64 bits.** Los resultados sobre
-dónde termina la ventana llevan esa hipótesis explícita. Con el parche las
-conversiones a `usize` están chequeadas, pero en 32 bits no están demostrados.

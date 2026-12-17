@@ -222,13 +222,12 @@ theorem state_transition_no_toca_validadores
 theorem state_transition_conserva_hipotesis
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state)
     (hval : state.validators.items.val.length ≤ 4096)
     (h : stf.state_transition state block = ok (res, state')) :
     VentanaNoPasa state' ∧ HistorialAcotado state' ∧
     state'.validators.items.val.length ≤ 4096 := by
-  obtain ⟨hv', hh'⟩ := state_transition_conserva_acotado state state' block res h64 hv hh h
+  obtain ⟨hv', hh'⟩ := state_transition_conserva_acotado state state' block res hv hh h
   refine ⟨hv', hh', ?_⟩
   rw [state_transition_no_toca_validadores state state' block res h]
   exact hval
@@ -266,8 +265,7 @@ end RV
      en ningun estado alcanzable. De las hipotesis sobre el ESTADO que pedia
      el teorema 21 no queda ninguna.
 
-   Lo que el resultado final sigue pidiendo: `usize` de 64 bits; que el hash
-   devuelva; y la cota "raices pendientes mas attestations del bloque", que
+   Lo que el resultado final sigue pidiendo: que el hash devuelva; y la cota "raices pendientes mas attestations del bloque", que
    depende de cada bloque y no es un invariante. (El teorema 26 la reemplaza
    por un invariante.)
 
@@ -446,7 +444,7 @@ inductive Alcanzable : tipos.State → Prop
 /-- En todo estado alcanzable valen los dos invariantes, la cota de
     validadores y `ST-4`. -/
 theorem alcanzable_cumple (st : tipos.State)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st) :
+    (ha : Alcanzable st) :
     VentanaNoPasa st ∧ HistorialAcotado st ∧
     st.validators.items.val.length ≤ 4096 ∧
     st.latest_finalized.slot ≤ st.latest_justified.slot := by
@@ -455,27 +453,27 @@ theorem alcanzable_cumple (st : tipos.State)
   | paso st st' block res _ h ih =>
     obtain ⟨hv, hh, hval, h4⟩ := ih
     obtain ⟨hv', hh', hval'⟩ :=
-      state_transition_conserva_hipotesis st st' block res h64 hv hh hval h
+      state_transition_conserva_hipotesis st st' block res hv hh hval h
     exact ⟨hv', hh', hval',
       ST4.state_transition_justificado_ge_finalizado st st' block res h4 h⟩
 
 /-- `ST-4`, completa: en todo estado alcanzable el slot finalizado no supera
     al justificado. -/
 theorem st4_alcanzable (st : tipos.State)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st) :
+    (ha : Alcanzable st) :
     st.latest_finalized.slot ≤ st.latest_justified.slot :=
-  (alcanzable_cumple st h64 ha).2.2.2
+  (alcanzable_cumple st ha).2.2.2
 
 /-- La transicion no entra en panico en ningun estado alcanzable. De las
     hipotesis sobre el estado no queda ninguna: salen del genesis. -/
 theorem state_transition_devuelve_alcanzable (st : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64) (hd : HashDevuelve)
+    (hd : HashDevuelve)
     (ha : Alcanzable st)
     (hraices : st.justifications_roots.items.val.length +
                  block.body.attestations.items.val.length ≤ 262144) :
     ∃ r, stf.state_transition st block = ok r := by
-  obtain ⟨hv, hh, hval, -⟩ := alcanzable_cumple st h64 ha
-  exact state_transition_devuelve st block h64 hd hval hraices hv hh
+  obtain ⟨hv, hh, hval, -⟩ := alcanzable_cumple st ha
+  exact state_transition_devuelve st block hd hval hraices hv hh
 
 end GEN
 
@@ -530,8 +528,8 @@ end GEN
    justificado cambia en el slot 0 a proposito. `ST-7` es falsa para ese
    paso, y por eso el catalogo la enuncia fuera del genesis.
 
-   Pide `usize` de 64 bits, por el teorema 13 (lo que el header le hace al
-   historial).
+   Hasta el 16 dic 2026 pedia `usize` de 64 bits, por el teorema 13 (lo que
+   el header le hace al historial). Ya no.
 
    Controles negativos, en la bitacora: si la raiz que se compara es la del
    justificado de ANTES, o si se saca la hipotesis de estar en el genesis,
@@ -629,7 +627,7 @@ end
     estado anclado. Es el unico lugar donde se pasa de un caso al otro. -/
 theorem header_inv7 (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64) (hi : Inv7 state)
+    (hi : Inv7 state)
     (h : stf.process_block_header state block = ok (res, state')) :
     Inv7 state' ∧ (res = core.result.Result.Ok () → Anclado state') := by
   have hslots := ST3H.process_block_header_no_mueve_slots state state' block res h
@@ -641,7 +639,7 @@ theorem header_inv7 (state state' : tipos.State) (block : tipos.Block)
       rcases hslots with ⟨a, -⟩ | ⟨-, a, -⟩
       · rw [a]; exact hj
       · exact a
-    have hhist := of_triple_mayThrow (HC.header_historial_spec state block) h h64
+    have hhist := of_triple_mayThrow (HC.header_historial_spec state block) h
       (by rw [hh, h0]; rfl)
     have hanc := of_triple_mayThrow (header_ancla_spec state block) h h0
     have hok : res = core.result.Result.Ok () → Anclado state' := fun e => by
@@ -688,12 +686,11 @@ theorem slots_inv7 (state state' : tipos.State) (t : Std.U64)
 
 theorem header_inv7_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        Inv7 state →
+    ⦃ PostCond.mayThrow (fun r => ⌜ Inv7 state →
         (Inv7 r.2 ∧ (r.1 = core.result.Result.Ok () → Anclado r.2)) ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hi => by
+  triple_mayThrow_of (fun v hv hi => by
     obtain ⟨res, st'⟩ := v
-    exact header_inv7 state st' block res h64 hi hv)
+    exact header_inv7 state st' block res hi hv)
 
 theorem atts_anclado_spec (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
@@ -716,15 +713,13 @@ attribute [local spec] branch_modelo_spec ST7.from_residual_err_spec
 
 theorem process_block_inv7_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        Inv7 state → Inv7 r.2 ⌝) ⦄ := by
+    ⦃ PostCond.mayThrow (fun r => ⌜ Inv7 state → Inv7 r.2 ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals (
-    have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
     have hp := (by assumption : Inv7 state)
     obtain ⟨hnp, hju⟩ :=
-      (by assumption : _ = 64 → Inv7 state → _) h64 hp
+      (by assumption : Inv7 state → _) hp
     first
       -- el header acepto: quedo anclado y attestations lo conserva.
       | (have hj1 := hju ((by assumption :
@@ -741,15 +736,14 @@ attribute [local spec] branch_modelo_spec ST7.from_residual_err_spec
 
 theorem state_transition_inv7_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        Inv7 state → Inv7 r.2 ⌝) ⦄ := by
+    ⦃ PostCond.mayThrow (fun r => ⌜ Inv7 state → Inv7 r.2 ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   all_goals (
     have hp := (by assumption : Inv7 state)
     have hs := (by assumption : Inv7 state → Inv7 _) hp
     first
-      | exact (by assumption : _ = 64 → Inv7 _ → Inv7 _) (by assumption) hs
+      | exact (by assumption : Inv7 _ → Inv7 _) hs
       | exact hs)
 end
 
@@ -761,28 +755,28 @@ end
 theorem state_transition_conserva_inv7
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64) (hi : Inv7 state)
+    (hi : Inv7 state)
     (h : stf.state_transition state block = ok (res, state')) : Inv7 state' :=
-  of_triple_mayThrow (state_transition_inv7_spec state block) h h64 hi
+  of_triple_mayThrow (state_transition_inv7_spec state block) h hi
 
 /-- En todo estado alcanzable vale el invariante. -/
 theorem alcanzable_inv7 (st : tipos.State)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st) : Inv7 st := by
+    (ha : Alcanzable st) : Inv7 st := by
   induction ha with
   | genesis t vs st h =>
     obtain ⟨-, hhs, hhist, -, hlj, -⟩ := of_triple_mayThrow (from_genesis_spec t vs) h
     exact Or.inl ⟨hhs, hhist, hlj⟩
   | paso st st' block res _ h ih =>
-    exact state_transition_conserva_inv7 st st' block res h64 ih h
+    exact state_transition_conserva_inv7 st st' block res ih h
 
 /-- La coherencia con el historial, establecida: en todo estado
     alcanzable que ya paso el anclaje del genesis, el checkpoint justificado
     esta en el historial. -/
 theorem justificado_en_el_historial (st : tipos.State)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st)
+    (ha : Alcanzable st)
     (hnz : st.latest_block_header.slot ≠ 0#u64) :
     EnElHistorial st.historical_block_hashes st.latest_justified := by
-  rcases alcanzable_inv7 st h64 ha with ⟨h0, -, -⟩ | ⟨-, hc⟩
+  rcases alcanzable_inv7 st ha with ⟨h0, -, -⟩ | ⟨-, hc⟩
   · exact absurd h0 hnz
   · exact hc
 

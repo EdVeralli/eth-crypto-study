@@ -299,9 +299,9 @@ a 61, más el 64, que cierra la última hipótesis y está en
   ni tiene el límite del historial. Acepta bloques que el crate rechaza. Lo
   demostrado es que el crate es por lo menos tan estricto, y que cuando
   acepta deja lo mismo.
-- Las hipótesis que quedan son dos: `usize` de 64 bits, y los targets del
-  bloque con slot menor que `2^62`. Había una tercera, sólo para arrancar del
-  génesis: que la raíz del checkpoint inicial es la raíz cero. Está
+- Queda una hipótesis: los targets del bloque con slot menor que `2^62`. Hasta
+  el 16 dic pedía además `usize` de 64 bits. Y había otra, sólo para arrancar
+  del génesis: que la raíz del checkpoint inicial es la raíz cero. Está
   demostrada (teorema 64, `GZ.genesis_raiz`) y ya no se pide.
 - La correspondencia entre estados mira los campos que usan las funciones.
   Quedan afuera la config, el contenido de los validadores, y las raíces y el
@@ -398,7 +398,7 @@ están incorporadas. Qué cambió en lo demostrado:
 | 1 | Alinear el empate de checkpoints con la especificación | `>` estricto en lugar de `max_by_key` | Ante un empate queda el justificado vigente. Los 87 casos en que el Python difería desaparecieron. `ST-7` ya no pide que el justificado esté en el historial, ni el puente que no haya empate: valen sin eso |
 | 2 | No modificar checkpoints antes de terminar las validaciones del header | el anclaje va después de todos los chequeos | `HDR.process_block_header_rechaza`: un header rechazado deja el estado como estaba, sin excepciones. Antes `SlotGapTooLarge` era la excepción |
 | 3 | Aritmética chequeada antes de calcular capacidades | `checked_add` en el header y en `source.slot + 1` | Los dos desbordes que la propuesta señalaba dejaron de existir. Que el header y `try_finalize` no entran en pánico ya no pide las dos hipótesis que los evitaban |
-| 4 | Eliminar la dependencia implícita de `usize` de 64 bits | `usize::try_from`, y un índice que no entra da un error en vez de leerse como "ya finalizado" | La consulta, el marcado y la extensión de la ventana devuelven un error donde las dos últimas abortaban: `NP.set_justified_devuelve`, `TRA.extiende_no_cabe`. Los teoremas siguen pidiendo 64 bits donde lo pedían: en 32 no están demostrados |
+| 4 | Eliminar la dependencia implícita de `usize` de 64 bits | `usize::try_from`, y un índice que no entra da un error en vez de leerse como "ya finalizado" | La consulta, el marcado y la extensión de la ventana devuelven un error donde las dos últimas abortaban: `NP.set_justified_devuelve`, `TRA.extiende_no_cabe`. Ningún teorema pide ya `usize` de 64 bits: valen también en 32 |
 | 5 | Llevar los tests nuevos al crate real | 18 tests nuevos en `lib.rs` y uno en `justified_slots_ops.rs` | Los que no teníamos están copiados acá, diez en total, y pasan |
 | — | Al anclar los checkpoints en el primer bloque, poner el slot en 0 | lo pone | `ST-3` y `ST-6` piden ahora la misma condición que el catálogo, `AnchorWF`: que con el último header en el slot 0 los checkpoints también lo estén. Vale en todo estado alcanzable (`MOD.alcanzable_ancla`). El puente dejó de pedirla |
 
@@ -499,8 +499,8 @@ Se puede hacer. No lo hicimos.
 | 4 | Que el modelo en Lean es fiel al leanSpec en Python | Es de quienes mantienen ese modelo |
 | 5 | Que la comparación ejecutada valga para otra versión del código | Volver a correrla. Está hecha contra `db13562` con el parche |
 
-En el punto 4 quedan además cuatro condiciones del resultado, que no son
-tareas: vale con `usize` de 64 bits; vale con los targets del bloque en slots
+En el punto 4 quedan además tres condiciones del resultado, que no son
+tareas: vale con los targets del bloque en slots
 menores que `2^62`, y por encima el código y la especificación difieren de
 verdad; compara aceptar contra rechazar, no el tipo de error; y la
 correspondencia entre estados mira los campos que usan las funciones: quedan

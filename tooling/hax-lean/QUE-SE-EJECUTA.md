@@ -96,16 +96,16 @@ tests de Rust y llama a [`mini-stf/regenerar.sh`](mini-stf/regenerar.sh).
 |---|---:|---|
 | [`Base.lean`](mini-stf/teoremas/ProofObligations/Base.lean) | 242 | la regla de los números pronic y una herramienta |
 | [`Checkpoints.lean`](mini-stf/teoremas/ProofObligations/Checkpoints.lean) | 2697 | justificado y finalizado no retroceden: `ST-1` a `ST-7` |
-| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 3113 | la ventana de slots justificados |
-| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1288 | que las funciones chicas no entran en pánico |
+| [`Ventana.lean`](mini-stf/teoremas/ProofObligations/Ventana.lean) | 3146 | la ventana de slots justificados |
+| [`TerminacionPiezas.lean`](mini-stf/teoremas/ProofObligations/TerminacionPiezas.lean) | 1285 | que las funciones chicas no entran en pánico |
 | [`MapaDeVotos.lean`](mini-stf/teoremas/ProofObligations/MapaDeVotos.lean) | 1208 | la forma del mapa de votos |
-| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3389 | que `process_attestations` y la transición entera no entran en pánico |
-| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 935 | el génesis y los estados alcanzables |
+| [`Terminacion.lean`](mini-stf/teoremas/ProofObligations/Terminacion.lean) | 3376 | que `process_attestations` y la transición entera no entran en pánico |
+| [`Genesis.lean`](mini-stf/teoremas/ProofObligations/Genesis.lean) | 929 | el génesis y los estados alcanzables |
 | [`Ordenamiento.lean`](mini-stf/teoremas/ProofObligations/Ordenamiento.lean) | 679 | que el ordenamiento de raíces ordena |
-| [`Raices.lean`](mini-stf/teoremas/ProofObligations/Raices.lean) | 1461 | la cota de raíces pendientes, como invariante |
-| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5893 | qué devuelve exactamente cada función |
-| [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3609 | el lazo de attestations, una por una, y el mapa como diccionario |
-| [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1434 | la transición especificada sin estructuras de datos |
+| [`Raices.lean`](mini-stf/teoremas/ProofObligations/Raices.lean) | 1452 | la cota de raíces pendientes, como invariante |
+| [`Exactas.lean`](mini-stf/teoremas/ProofObligations/Exactas.lean) | 5938 | qué devuelve exactamente cada función |
+| [`Lazo.lean`](mini-stf/teoremas/ProofObligations/Lazo.lean) | 3614 | el lazo de attestations, una por una, y el mapa como diccionario |
+| [`Especificacion.lean`](mini-stf/teoremas/ProofObligations/Especificacion.lean) | 1442 | la transición especificada sin estructuras de datos |
 | [`OrdenamientoPorMezcla.lean`](mini-stf/teoremas/ProofObligations/OrdenamientoPorMezcla.lean) | 1141 | que el ordenamiento por mezcla ordena |
 | [`RaicesRepetidas.lean`](mini-stf/teoremas/ProofObligations/RaicesRepetidas.lean) | 615 | qué contiene el mapa de votos cuando hay raíces pendientes repetidas |
 

@@ -53,10 +53,12 @@ open Std.Do
      - Los puntos 2 y 4 concluyen que `is_slot_justified` DEVUELVE `Ok`: no
        son condicionales en esa segunda llamada. Si lo son en la primera
        (`set_justified`, `shift_window`), como todo lo demas.
-     - El punto 4 pide que la distancia entre el slot y el finalizado entre
-       en un `usize` (`hfit`). El codigo hace `idx as usize`, y el modelo no
-       fija el ancho de `usize`: en 32 bits ese cast trunca y dos slots a
-       distancia 2^32 compartirian bit. En 64 bits la hipotesis vale siempre.
+     - Hasta el 16 dic 2026 el punto 4 pedia que la distancia entre el slot
+       y el finalizado entrara en un `usize`. El codigo original hacia
+       `idx as usize`, que en 32 bits trunca: dos slots a distancia 2^32
+       compartian bit. Desde el parche de ethlambda la conversion es
+       chequeada, y si no entra `is_slot_justified` responde con un error:
+       que haya respondido `Ok` ya dice que entra (`entra_si_responde`).
    =========================================================================== -/
 
 namespace JS
@@ -802,6 +804,49 @@ theorem is_slot_justified_sin_indice (slots : ssz.SszBitlist 262144#usize)
   rw [hk]
   simp [ha, he]
 
+/-- Un numero que no entra en un `usize` no tiene indice. -/
+theorem a_usize_no_entra (k : Std.U64)
+    (h : ¬ k.val < 2 ^ UScalarTy.Usize.numBits) :
+    justified_slots_ops.a_usize k = ok none := by
+  rcases a_usize_da k _ (a_usize_eq k) with ⟨e, -⟩ | ⟨-, hc⟩
+  · rw [a_usize_eq]; exact congrArg ok e
+  · exfalso
+    simp at hc
+    scalar_tac
+
+/-- Si `is_slot_justified` respondio `Ok` sobre un slot posterior al
+    finalizado, la distancia entra en un `usize`. -/
+theorem entra_si_responde (slots : ssz.SszBitlist 262144#usize)
+    (f s : Std.U64) (b : Bool) (hfs : f.val < s.val)
+    (hj : justified_slots_ops.is_slot_justified slots f s =
+            ok (core.result.Result.Ok b)) :
+    s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits := by
+  by_contra hno
+  obtain ⟨o, ho, hnone, hval⟩ := relative_index_eq s f
+  cases o with
+  | none => have := hnone.mp rfl; omega
+  | some k =>
+    have hk := hval k rfl
+    exact is_slot_justified_sin_indice slots f s k b ho
+      (a_usize_no_entra k (by rw [hk]; exact hno)) hj
+
+/-- Y si la distancia no entra, responde con un error. -/
+theorem rechaza_si_no_entra (slots : ssz.SszBitlist 262144#usize)
+    (f s : Std.U64) (hfs : f.val < s.val)
+    (hno : ¬ s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits) :
+    ∃ e, justified_slots_ops.is_slot_justified slots f s =
+      ok (core.result.Result.Err e) := by
+  obtain ⟨o, ho, hnone, hval⟩ := relative_index_eq s f
+  cases o with
+  | none => have := hnone.mp rfl; omega
+  | some k =>
+    have hk := hval k rfl
+    have ha := a_usize_no_entra k (by rw [hk]; exact hno)
+    obtain ⟨n, -, he⟩ := out_of_range_eq slots f s
+    refine ⟨stf.Error.JustifiedSlotOutOfRange s f n, ?_⟩
+    unfold justified_slots_ops.is_slot_justified
+    simp [ho, ha, he]
+
 /-- `extend_to_slot` no cambia ninguna respuesta que ya se podia leer. -/
 theorem extend_to_slot_conserva_respuestas
     (slots slots' : ssz.SszBitlist 262144#usize) (f t s : Std.U64) (b : Bool)
@@ -839,12 +884,12 @@ theorem finalizar_conserva_justificados
     (delta : Std.Usize) (b : Bool)
     (hff : f.val ≤ f'.val) (hfs : f'.val < s.val)
     (hdelta : delta.val = f'.val - f.val)
-    (hfit : s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits)
     (hj : justified_slots_ops.is_slot_justified slots f s =
             ok (core.result.Result.Ok b))
     (hsh : justified_slots_ops.shift_window slots delta = ok slots') :
     justified_slots_ops.is_slot_justified slots' f' s =
       ok (core.result.Result.Ok b) := by
+  have hfit := entra_si_responde slots f s b (by omega) hj
   obtain ⟨idx, ho, hidx⟩ := relative_index_arriba s f (by omega) hfit
   obtain ⟨idx', ho', hidx'⟩ := relative_index_arriba s f' hfs (by omega)
   have hbit := is_slot_justified_lee slots f s idx b ho hj
@@ -1449,7 +1494,6 @@ theorem finalizar_conserva_justificados_total
     (delta : Std.Usize) (b : Bool)
     (hff : f.val ≤ f'.val) (hfs : f'.val < s.val)
     (hdelta : delta.val = f'.val - f.val)
-    (hfit : s.val - f.val - 1 < 2 ^ UScalarTy.Usize.numBits)
     (hcap : slots.bits.val.length ≤ 262144)
     (hj : justified_slots_ops.is_slot_justified slots f s =
             ok (core.result.Result.Ok b)) :
@@ -1458,7 +1502,7 @@ theorem finalizar_conserva_justificados_total
         ok (core.result.Result.Ok b) := by
   obtain ⟨slots', hsh, -⟩ := shift_window_devuelve slots delta hcap
   exact ⟨slots', hsh,
-    finalizar_conserva_justificados slots slots' f f' s delta b hff hfs hdelta hfit hj hsh⟩
+    finalizar_conserva_justificados slots slots' f f' s delta b hff hfs hdelta hj hsh⟩
 
 /- ====================================================================
    En el punto de uso: `set_justified` no falla en `process_attestations`.
@@ -1552,8 +1596,8 @@ end NP
    ventana deja `process_block_header`: la de entrada pasada por
    `extend_to_slot` hasta `block.slot - 1`, con el mismo slot finalizado.
 
-   Las dos piden que las distancias entren en un `usize`, por el mismo
-   `as usize` del teorema 9.
+   Hasta el 16 dic 2026 las dos pedian que las distancias entraran en un
+   `usize`, por el mismo `as usize` del teorema 9. Ya no hace falta.
 
    Lo que NO esta aca: que la hipotesis de `tras_header_rechaza` se conserve
    a lo largo de la transicion. Es el invariante "la ventana llega
@@ -1847,9 +1891,7 @@ theorem tras_header_cubre (state state' : tipos.State) (block : tipos.Block)
     (s : Std.U64)
     (h : stf.process_block_header state block =
            ok (core.result.Result.Ok (), state'))
-    (hs : s.val < block.slot.val)
-    (hfit : block.slot.val - (FinTrasHeader state).val <
-              2 ^ UScalarTy.Usize.numBits) :
+    (hs : s.val < block.slot.val) :
     ∃ b, justified_slots_ops.is_slot_justified state'.justified_slots
         state'.latest_finalized.slot s = ok (core.result.Result.Ok b) := by
   obtain ⟨ult, hult, hext, hfin⟩ :=
@@ -1869,7 +1911,6 @@ theorem tras_header_cubre (state state' : tipos.State) (block : tipos.Block)
       have := hosnone.mpr (by omega)
       simp at this
     have hk := hosval k rfl
-    obtain ⟨ha, hav⟩ := a_usize_entra k (by omega)
     obtain ⟨ou, hou, hounone, houval⟩ :=
       relative_index_eq ult (FinTrasHeader state)
     cases ou with
@@ -1879,6 +1920,9 @@ theorem tras_header_cubre (state state' : tipos.State) (block : tipos.Block)
       have hlen := hsome iu hou
       have hge : iu.val + 1 ≤ state'.justified_slots.bits.val.length := by
         rw [hlen]; exact Nat.le_max_right _ _
+      have hcap : state'.justified_slots.bits.val.length ≤ Usize.max :=
+        state'.justified_slots.bits.property
+      obtain ⟨ha, hav⟩ := a_usize_entra k (by scalar_tac)
       exact is_slot_justified_dentro _ _ _ _ ⟨k, hos, ha⟩ (by rw [hav]; omega)
 
 /-- Y si la ventana de entrada no llegaba mas alla del slot anterior al
@@ -1890,15 +1934,17 @@ theorem tras_header_rechaza (state state' : tipos.State) (block : tipos.Block)
            ok (core.result.Result.Ok (), state'))
     (hlen : state.justified_slots.bits.val.length +
               (FinTrasHeader state).val + 1 ≤ block.slot.val)
-    (hs : block.slot.val ≤ s.val)
-    (hfit : s.val - (FinTrasHeader state).val - 1 <
-              2 ^ UScalarTy.Usize.numBits) :
+    (hs : block.slot.val ≤ s.val) :
     ∃ e, justified_slots_ops.is_slot_justified state'.justified_slots
         state'.latest_finalized.slot s = ok (core.result.Result.Err e) := by
   obtain ⟨ult, hult, hext, hfin⟩ :=
     of_triple_mayThrow (header_ventana_spec state block) h rfl
   rw [hfin]
   obtain ⟨hnone, hsome⟩ := extend_to_slot_largo _ _ _ _ hext
+  by_cases hfit : s.val - (FinTrasHeader state).val - 1 <
+      2 ^ UScalarTy.Usize.numBits
+  swap
+  · exact rechaza_si_no_entra _ _ s (by omega) hfit
   obtain ⟨idx, hos, hidx⟩ :=
     relative_index_arriba s (FinTrasHeader state) (by omega) hfit
   obtain ⟨ou, hou, hounone, houval⟩ :=
@@ -1952,10 +1998,12 @@ end VC
    ventana, y eso lo da `is_valid_vote`: solo acepta el voto si
    `is_slot_justified` respondio `Ok(true)` sobre el source.
 
-   Todo el teorema lleva la hipotesis `h64`: que `usize` es de 64 bits. Es el
-   mismo `as usize` de los teoremas 9 y 11, que aca aparece tres veces (el
-   indice del source, el `delta` de `shift_window`, el indice del ultimo slot
-   en el header). En 32 bits esos casts truncan y la cuenta no cierra.
+   Hasta el 16 dic 2026 todo el teorema pedia que `usize` fuera de 64 bits,
+   por tres `as usize` (el indice del source, el `delta` de `shift_window`,
+   el indice del ultimo slot en el header) que en 32 bits truncaban. Con el
+   parche de ethlambda las tres conversiones son chequeadas. La unica que
+   podria no entrar es el `delta`, y no pasa: el source esta justificado, asi
+   que su indice cae adentro de la ventana.
 
    Lo que NO esta aca: que la ventana no pase de 262144 bits. De
    `VentanaNoPasa` sale que no pasa del slot del header; falta acotar ese
@@ -1971,10 +2019,10 @@ open ST3 JS NP VC
 set_option mvcgen.warning false
 set_option maxHeartbeats 8000000
 
-/-- En 64 bits, pasar un `u64` a `usize` no cambia el valor. -/
-theorem cast_usize_64 (h64 : UScalarTy.Usize.numBits = 64) (x : Std.U64) :
+/-- Pasar un `u64` a `usize` no cambia el valor, si entra. -/
+theorem cast_usize_entra (x : Std.U64) (h : x.val ≤ Usize.max) :
     (UScalar.cast .Usize x).val = x.val := by
-  rw [UScalar.cast_val_eq, h64]
+  rw [UScalar.cast_val_eq]
   exact Nat.mod_eq_of_lt (by scalar_tac)
 
 theorem serialize_no_toca_ventana
@@ -2073,16 +2121,21 @@ theorem filtrado_spec (m : mapa.MapaVotos) (s : Slice Bool) :
     ⦃ ⌜ True ⌝ ⦄ mapa.MapaVotos.filtrado m s
     ⦃ PostCond.mayThrow (fun _ => ⌜ True ⌝) ⦄ := trivial_spec _
 
-/-- En 64 bits `a_usize` devuelve siempre un indice, y vale lo mismo. -/
-theorem a_usize_64_spec (x : Std.U64) :
+/-- `a_usize`, sin suponer el tamano de `usize`: si no devuelve un indice,
+    el numero no entra; si lo devuelve, vale lo mismo. -/
+theorem a_usize_valor_spec (x : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ justified_slots_ops.a_usize x
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        ∃ d : Std.Usize, r = some d ∧ d.val = x.val ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 => by
-    obtain ⟨ha, hav⟩ := a_usize_entra x (by rw [h64]; scalar_tac)
-    rw [hv] at ha
-    simp only [RustM.ok.injEq] at ha
-    exact ⟨_, ha, hav⟩)
+    ⦃ PostCond.mayThrow (fun r => ⌜ (r = none → Usize.max < x.val) ∧
+        (∀ d : Std.Usize, r = some d → d.val = x.val) ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv => by
+    refine ⟨fun hn => ?_, fun d hd => a_usize_some_val x d (by rw [hv, hd])⟩
+    by_contra hle
+    have he := (a_usize_entra x (by scalar_tac)).1
+    rw [hv, hn] at he
+    simp at he)
+
+theorem usize_max_val : core.num.Usize.MAX.val = Usize.max := by
+  simp [core.num.Usize.MAX]
 
 /-- La suma chequeada de `usize`: si devuelve algo, es la suma. -/
 theorem suma_usize_exacta_spec (a b : Std.Usize) :
@@ -2099,12 +2152,13 @@ theorem suma_u64_trivial_spec (a b : Std.U64) :
 
 section
 attribute [local spec] hay_slot_spec inc_fin_spec vec_new_spec largo_spec
-  tf_loop_spec vec_deref_spec filtrado_spec shift_eco_spec a_usize_64_spec
+  tf_loop_spec vec_deref_spec filtrado_spec shift_eco_spec a_usize_valor_spec
   suma_u64_trivial_spec
 
 /-- Que le hace `try_finalize` a la ventana: o no toca nada, o pone la
     finalidad en el `source` y corre la ventana esa distancia. La distancia
-    pasa por `a_usize` desde dic 2026; en 64 bits es la resta tal cual. -/
+    pasa por `a_usize` desde dic 2026: es la resta tal cual, o el maximo de
+    un `usize` si la resta no entra. -/
 theorem try_finalize_ventana_spec (state : tipos.State)
     (source target : tipos.Checkpoint) (j : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
@@ -2117,8 +2171,8 @@ theorem try_finalize_ventana_spec (state : tipos.State)
         (r.1.latest_finalized = source ∧
          state.latest_finalized.slot.val < source.slot.val ∧
          ∃ delta : Std.Usize,
-           (UScalarTy.Usize.numBits = 64 →
-              delta.val = source.slot.val - state.latest_finalized.slot.val) ∧
+           (delta.val = source.slot.val - state.latest_finalized.slot.val ∨
+            Usize.max < source.slot.val - state.latest_finalized.slot.val) ∧
            justified_slots_ops.shift_window state.justified_slots delta =
              ok r.1.justified_slots) ⌝) ⦄ := by
   unfold stf.try_finalize
@@ -2130,12 +2184,13 @@ theorem try_finalize_ventana_spec (state : tipos.State)
   all_goals (
     refine Or.inr ⟨trivial, ?_, _, ?_, by assumption⟩
     · scalar_tac
-    · intro h64
-      obtain ⟨d, hd, hdv⟩ :=
-        (by assumption : _ = 64 → ∃ d : Std.Usize, _ = some d ∧ _) h64
+    · obtain ⟨hnada, hda⟩ := (by assumption :
+        (_ → Usize.max < _) ∧ (∀ d : Std.Usize, _ = some d → d.val = _))
       first
-        | (simp_all; done)
-        | (simp_all; scalar_tac))
+        | (left; have hd := hda _ (by assumption); simp_all; done)
+        | (left; have hd := hda _ (by assumption); simp_all; scalar_tac)
+        | (right; have hd := hnada (by assumption); simp_all; done)
+        | (right; have hd := hnada (by assumption); simp_all; scalar_tac))
 end
 
 section
@@ -2166,19 +2221,25 @@ end
     `src`. -/
 theorem ventana_tras_finalizar (js0 js js' : ssz.SszBitlist 262144#usize)
     (f src : Std.U64) (delta : Std.Usize) (L : Nat)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hlen : js.bits.val.length = js0.bits.val.length)
     (hq : js0.bits.val.length + f.val + 1 = L)
     (hlt : f.val < src.val)
     (hsrc : justified_slots_ops.is_slot_justified js0 f src =
               ok (core.result.Result.Ok true))
-    (hdelta : delta.val = src.val - f.val)
+    (hdelta : delta.val = src.val - f.val ∨ Usize.max < src.val - f.val)
     (hsh : justified_slots_ops.shift_window js delta = ok js') :
     js'.bits.val.length + src.val + 1 = L := by
-  have hs : src.val < 2 ^ 64 := by scalar_tac
-  obtain ⟨idx, ho, hidx⟩ := relative_index_arriba src f hlt (by rw [h64]; omega)
+  have hlargo : js0.bits.val.length ≤ Usize.max := js0.bits.property
+  -- El source esta justificado, asi que su indice entra en un `usize` y cae
+  -- adentro de la ventana.
+  have hfit := entra_si_responde js0 f src true hlt hsrc
+  obtain ⟨idx, ho, hidx⟩ := relative_index_arriba src f hlt hfit
   have hbit := is_slot_justified_lee js0 f src idx true ho hsrc
   obtain ⟨hin, -⟩ := List.getElem?_eq_some_iff.mp hbit
+  have hdelta : delta.val = src.val - f.val := by
+    rcases hdelta with h | h
+    · exact h
+    · omega
   rw [shift_window_eq js js' _ hsh, List.length_drop, hdelta, hlen]
   omega
 
@@ -2188,7 +2249,6 @@ theorem ventana_tras_finalizar (js0 js js' : ssz.SszBitlist 262144#usize)
 theorem cierre_ventana (st r : tipos.State) (sb : ssz.SszBitlist 262144#usize)
     (src : tipos.Checkpoint) (v : Bool)
     (res : core.result.Result Bool stf.Error) (L : Nat)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hinv : st.justified_slots.bits.val.length +
               st.latest_finalized.slot.val + 1 = L)
     (hvoto : res = core.result.Result.Ok true →
@@ -2201,8 +2261,8 @@ theorem cierre_ventana (st r : tipos.State) (sb : ssz.SszBitlist 262144#usize)
             (r.latest_finalized = src ∧
              st.latest_finalized.slot.val < src.slot.val ∧
              ∃ delta : Std.Usize,
-               (UScalarTy.Usize.numBits = 64 →
-                  delta.val = src.slot.val - st.latest_finalized.slot.val) ∧
+               (delta.val = src.slot.val - st.latest_finalized.slot.val ∨
+                Usize.max < src.slot.val - st.latest_finalized.slot.val) ∧
                justified_slots_ops.shift_window sb delta =
                  ok r.justified_slots)) :
     r.justified_slots.bits.val.length + r.latest_finalized.slot.val + 1 = L := by
@@ -2210,8 +2270,8 @@ theorem cierre_ventana (st r : tipos.State) (sb : ssz.SszBitlist 262144#usize)
   · rw [e1, e2, hset]; exact hinv
   · rw [e1]
     exact ventana_tras_finalizar st.justified_slots sb r.justified_slots
-      st.latest_finalized.slot src.slot delta L h64 hset hinv hlt
-      (hvoto (by rw [hres, hv])) (hdelta h64) hsh
+      st.latest_finalized.slot src.slot delta L hset hinv hlt
+      (hvoto (by rw [hres, hv])) hdelta hsh
 
 section
 attribute [local spec] is_none_spec dato_en_spec bits_en_uno_en_spec
@@ -2227,7 +2287,7 @@ theorem process_attestations_loop_ventana
     (j0 : mapa.MapaVotos)
     (rts : std.collections.hash.map.HashMap tipos.H256 Std.U64
              std.hash.random.RandomState alloc.alloc.Global)
-    (L : Nat) (h64 : UScalarTy.Usize.numBits = 64)
+    (L : Nat)
     (h0 : s0.justified_slots.bits.val.length +
             s0.latest_finalized.slot.val + 1 = L) :
     ⦃ ⌜ True ⌝ ⦄
@@ -2258,7 +2318,7 @@ theorem process_attestations_loop_ventana
       | simp [PostCond.div, PostCond.mayThrow]
       | (simp_all [PostCond.okAssertion, PostCond.mayThrow]; done)
     all_goals first
-      | exact cierre_ventana _ _ _ _ _ _ _ h64 hinv (by assumption)
+      | exact cierre_ventana _ _ _ _ _ _ _ hinv (by assumption)
           (by assumption) (by assumption) (by assumption) (by assumption)
       -- Dic 2026: `set_justified` devolvio error. No se llega a
       -- `try_finalize`; la ventana tiene el mismo largo y la finalidad no
@@ -2283,13 +2343,12 @@ theorem process_attestations_loop_ventana_spec
     stf.process_attestations_loop { start := 0#usize, «end» := n } s0
       attestations validator_count 0#u64 j0 rts core.option.Option.None
     ⦃ PostCond.mayThrow
-        (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-            r.1.justified_slots.bits.val.length + r.1.latest_finalized.slot.val =
+        (fun r => ⌜ r.1.justified_slots.bits.val.length + r.1.latest_finalized.slot.val =
             s0.justified_slots.bits.val.length + s0.latest_finalized.slot.val ⌝) ⦄ :=
-  triple_mayThrow_of (fun _ hv h64 => by
+  triple_mayThrow_of (fun _ hv => by
     have := of_triple_mayThrow
       (process_attestations_loop_ventana s0 attestations validator_count n j0 rts
-        _ h64 rfl) hv
+        _ rfl) hv
     omega)
 
 theorem serialize_ventana_spec (st : tipos.State) (j : mapa.MapaVotos)
@@ -2309,8 +2368,7 @@ attribute [local spec] timer_spec inc_procesadas_spec contar_datos_spec
 
 /-- `process_attestations` conserva "largo de la ventana + slot finalizado". -/
 theorem process_attestations_ventana (state : tipos.State)
-    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
-    (h64 : UScalarTy.Usize.numBits = 64) :
+    (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_attestations state atts
     ⦃ PostCond.mayThrow
@@ -2324,8 +2382,9 @@ theorem process_attestations_ventana (state : tipos.State)
     | rfl
     | trivial
     | simp [PostCond.div, PostCond.mayThrow]
-    | exact (by assumption : _ = 64 → _) h64
-    | (have a := (by assumption : _ = 64 → _) h64
+    | assumption
+    | (have a := (by assumption : _ + _ = state.justified_slots.bits.val.length +
+         state.latest_finalized.slot.val)
        obtain ⟨b1, b2⟩ := (by assumption : _ = _ ∧ _ = _)
        rw [b1, b2]; exact a)
 end
@@ -2455,7 +2514,6 @@ theorem ventanaJusta_noPasa {st : tipos.State} (h : VentanaJusta st) :
     acepta el bloque, queda justa. -/
 theorem header_ventana (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hp : VentanaNoPasa state)
     (h : stf.process_block_header state block = ok (res, state')) :
     VentanaNoPasa state' ∧
@@ -2497,12 +2555,11 @@ theorem header_ventana (state state' : tipos.State) (block : tipos.Block)
 theorem atts_ventana (state state' : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hj : VentanaJusta state)
     (h : stf.process_attestations state atts = ok (res, state')) :
     VentanaJusta state' := by
   unfold VentanaJusta at hj ⊢
-  have hs := of_triple_mayThrow (process_attestations_ventana state atts h64) h
+  have hs := of_triple_mayThrow (process_attestations_ventana state atts) h
   have hh := of_triple_mayThrow (ST2.process_attestations_header_spec state atts) h
   simp only at hs hh
   rw [hh]
@@ -2521,22 +2578,20 @@ theorem slots_ventana (state state' : tipos.State) (t : Std.U64)
 
 theorem header_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        VentanaNoPasa state →
+    ⦃ PostCond.mayThrow (fun r => ⌜ VentanaNoPasa state →
         (VentanaNoPasa r.2 ∧
          (r.1 = core.result.Result.Ok () → VentanaJusta r.2)) ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hp => by
+  triple_mayThrow_of (fun v hv hp => by
     obtain ⟨res, st'⟩ := v
-    exact header_ventana state st' block res h64 hp hv)
+    exact header_ventana state st' block res hp hv)
 
 theorem atts_inv_spec (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        VentanaJusta state → VentanaJusta r.2 ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hj => by
+    ⦃ PostCond.mayThrow (fun r => ⌜ VentanaJusta state → VentanaJusta r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hj => by
     obtain ⟨res, st'⟩ := v
-    exact atts_ventana state st' atts res h64 hj hv)
+    exact atts_ventana state st' atts res hj hv)
 
 theorem slots_inv_spec (state : tipos.State) (t : Std.U64) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_slots state t
@@ -2551,23 +2606,21 @@ attribute [local spec] branch_modelo_spec ST7.from_residual_err_spec
 
 theorem process_block_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        VentanaNoPasa state →
+    ⦃ PostCond.mayThrow (fun r => ⌜ VentanaNoPasa state →
         (VentanaNoPasa r.2 ∧
          (r.1 = core.result.Result.Ok () → VentanaJusta r.2)) ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals (
-    have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
     have hp := (by assumption : VentanaNoPasa state)
     obtain ⟨hnp, hju⟩ :=
-      (by assumption : _ = 64 → VentanaNoPasa state → _) h64 hp
+      (by assumption : VentanaNoPasa state → _) hp
     first
       -- el header acepto: la ventana quedo justa y attestations la conserva.
       | (have hj1 := hju ((by assumption :
            ∀ v : Unit, _ = core.result.Result.Ok v) ())
          have hj2 := (by assumption :
-           _ = 64 → VentanaJusta _ → VentanaJusta _) h64 hj1
+           VentanaJusta _ → VentanaJusta _) hj1
          first
            | exact ⟨ventanaJusta_noPasa hj2, hj2⟩
            | exact ⟨ventanaJusta_noPasa hj2, fun _ => hj2⟩)
@@ -2583,32 +2636,28 @@ attribute [local spec] branch_modelo_spec ST7.from_residual_err_spec
 
 theorem state_transition_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        VentanaNoPasa state →
+    ⦃ PostCond.mayThrow (fun r => ⌜ VentanaNoPasa state →
         (VentanaNoPasa r.2 ∧
          (r.1 = core.result.Result.Ok () → VentanaJusta r.2)) ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   -- 1. `process_block` acepto y la raiz del estado no coincide: se devuelve
   --    `Err`, con la ventana como la dejo `process_block`.
-  · have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
-    have hp := (by assumption : VentanaNoPasa state)
+  · have hp := (by assumption : VentanaNoPasa state)
     have hs := (by assumption : VentanaNoPasa state → VentanaNoPasa _) hp
-    have hb := (by assumption : _ = 64 → VentanaNoPasa _ → _ ∧ _) h64 hs
+    have hb := (by assumption : VentanaNoPasa _ → _ ∧ _) hs
     refine ⟨hb.1, fun h => ?_⟩
     cases h
   -- 2. `process_block` acepto y la raiz coincide: se devuelve `Ok`.
-  · have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
-    have hp := (by assumption : VentanaNoPasa state)
+  · have hp := (by assumption : VentanaNoPasa state)
     have hs := (by assumption : VentanaNoPasa state → VentanaNoPasa _) hp
-    have hb := (by assumption : _ = 64 → VentanaNoPasa _ → _ ∧ _) h64 hs
+    have hb := (by assumption : VentanaNoPasa _ → _ ∧ _) hs
     exact ⟨hb.1, hb.2 ((by assumption :
       ∀ v : Unit, _ = core.result.Result.Ok v) ())⟩
   -- 3. `process_block` rechazo.
-  · have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
-    have hp := (by assumption : VentanaNoPasa state)
+  · have hp := (by assumption : VentanaNoPasa state)
     have hs := (by assumption : VentanaNoPasa state → VentanaNoPasa _) hp
-    have hb := (by assumption : _ = 64 → VentanaNoPasa _ → _ ∧ _) h64 hs
+    have hb := (by assumption : VentanaNoPasa _ → _ ∧ _) hs
     exact ⟨hb.1, fun h => absurd h ((by assumption :
       ∀ v : Unit, _ ≠ core.result.Result.Ok v) ())⟩
   -- 4. `process_slots` rechazo.
@@ -2636,22 +2685,20 @@ theorem ventanaNoPasa_inicial (st : tipos.State)
 theorem state_transition_conserva_ventana
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hp : VentanaNoPasa state)
     (h : stf.state_transition state block = ok (res, state')) :
     VentanaNoPasa state' :=
-  (of_triple_mayThrow (state_transition_inv_spec state block) h h64 hp).1
+  (of_triple_mayThrow (state_transition_inv_spec state block) h hp).1
 
 /-- Y si acepta el bloque, la ventana queda JUSTA: termina exactamente en el
     slot anterior al del bloque. -/
 theorem state_transition_ventana_justa
     (state state' : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hp : VentanaNoPasa state)
     (h : stf.state_transition state block =
            ok (core.result.Result.Ok (), state')) :
     VentanaJusta state' :=
-  (of_triple_mayThrow (state_transition_inv_spec state block) h h64 hp).2 rfl
+  (of_triple_mayThrow (state_transition_inv_spec state block) h hp).2 rfl
 
 /-- El "exactly" del comentario de `is_valid_vote`, ahora con el invariante
     en lugar de la hipotesis suelta sobre el largo: si la ventana no pasaba,
@@ -2661,16 +2708,14 @@ theorem tras_header_rechaza_inv (state state' : tipos.State) (block : tipos.Bloc
     (h : stf.process_block_header state block =
            ok (core.result.Result.Ok (), state'))
     (hp : VentanaNoPasa state)
-    (hs : block.slot.val ≤ s.val)
-    (hfit : s.val - state.latest_finalized.slot.val - 1 <
-              2 ^ UScalarTy.Usize.numBits) :
+    (hs : block.slot.val ≤ s.val) :
     ∃ e, justified_slots_ops.is_slot_justified state'.justified_slots
         state'.latest_finalized.slot s = ok (core.result.Result.Err e) := by
   obtain ⟨-, -, -, -, -, hlt⟩ :=
     (of_triple_mayThrow (header_todo_spec state block) h).1 rfl
   unfold VentanaNoPasa at hp
   have hF := fin_tras_header_val state hp
-  exact tras_header_rechaza state state' block s h (by omega) hs (by omega)
+  exact tras_header_rechaza state state' block s h (by omega) hs
 
 end VI
 
@@ -2713,8 +2758,8 @@ end VI
    (hasta ahora solo estaba que agrega al final), y que `process_attestations`
    no toca el historial sin ninguna hipotesis.
 
-   Lleva la misma hipotesis `h64` del teorema 12: la cantidad de slots vacios
-   pasa por un `as usize`.
+   Como el teorema 12, hasta el 16 dic 2026 pedia `usize` de 64 bits, por la
+   cantidad de slots vacios. Ya no.
    =========================================================================== -/
 
 namespace HC
@@ -2810,15 +2855,14 @@ attribute [local spec] ssz_len_modelo_spec ST3H.current_proposer_spec
   ST3H.ok_or_spec ST3H.branch_spec ST3H.header_hash_spec ST3H.ne_default_spec
   ST7.take_modelo_spec ST7.into_inner_modelo_spec push_exacto_spec
   header_loop_largo_spec ST7.try_from_modelo_spec ST7.expect_modelo_spec
-  ST3H.extend_spec a_usize_64_spec suma_usize_exacta_spec ST3H.body_hash_spec
+  ST3H.extend_spec a_usize_valor_spec suma_usize_exacta_spec ST3H.body_hash_spec
   ST7.from_residual_err_spec
 
 /-- Lo que `process_block_header` le hace al historial y al slot del header. -/
 theorem header_historial_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄
     stf.process_block_header state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        state.historical_block_hashes.items.val.length =
+    ⦃ PostCond.mayThrow (fun r => ⌜ state.historical_block_hashes.items.val.length =
           state.latest_block_header.slot.val →
         (r.1 = core.result.Result.Ok () →
            r.2.historical_block_hashes.items.val.length = block.slot.val ∧
@@ -2837,7 +2881,6 @@ theorem header_historial_spec (state : tipos.State) (block : tipos.Block) :
   -- El historial nuevo es el viejo, mas la raiz del padre, mas un cero por
   -- cada slot vacio: en total queda del largo `block.slot`.
   all_goals (
-    have h64 := (by assumption : UScalarTy.Usize.numBits = 64)
     have e1 := (by assumption :
       ∀ l : ssz.SszList tipos.H256 262144#usize,
         _ = core.result.Result.Ok l → l.items = _) _ (by assumption)
@@ -2849,16 +2892,13 @@ theorem header_historial_spec (state : tipos.State) (block : tipos.Block) :
           ssz.SszList tipos.H256 262144#usize)))
     have e4 := (by assumption : Prod.fst _ = state.historical_block_hashes)
     have hlim := limite_val
-    obtain ⟨d, hd, hdv⟩ :=
-      (by assumption : _ = 64 → ∃ d : Std.Usize, _ = some d ∧ _) h64
-    injection hd with hd
-    subst hd
+    have hdv := (by assumption :
+      (_ → Usize.max < _) ∧ (∀ d : Std.Usize, some _ = some d → d.val = _)).2 _ rfl
     have s1 := (by assumption :
       ∀ s : Std.Usize, some _ = some s → s.val = _ + (1#usize : Std.Usize).val) _ rfl
     have s2 := (by assumption :
       ∀ s : Std.Usize, some _ = some s →
         s.val = (_ : Std.Usize).val + (_ : Std.Usize).val) _ rfl
-    try simp only [cast_usize_64 h64] at *
     rw [e4] at e3
     simp at e2 e3
     refine ⟨⟨?_, trivial, ?_⟩, fun h => absurd rfl h⟩
@@ -2964,12 +3004,11 @@ def HistorialAcotado (st : tipos.State) : Prop :=
 
 theorem header_historial (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hh : HistorialAcotado state)
     (h : stf.process_block_header state block = ok (res, state')) :
     HistorialAcotado state' := by
   obtain ⟨hok, hfail⟩ :=
-    of_triple_mayThrow (header_historial_spec state block) h h64 hh.1
+    of_triple_mayThrow (header_historial_spec state block) h hh.1
   by_cases hres : res = core.result.Result.Ok ()
   · obtain ⟨e1, e2, e3⟩ := hok hres
     exact ⟨by rw [e1, e2], by rw [e2]; exact e3⟩
@@ -2997,11 +3036,10 @@ theorem slots_historial (state state' : tipos.State) (t : Std.U64)
 
 theorem header_hist_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ :=
-  triple_mayThrow_of (fun v hv h64 hh => by
+    ⦃ PostCond.mayThrow (fun r => ⌜ HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ :=
+  triple_mayThrow_of (fun v hv hh => by
     obtain ⟨res, st'⟩ := v
-    exact header_historial state st' block res h64 hh hv)
+    exact header_historial state st' block res hh hv)
 
 theorem atts_hist_inv_spec (state : tipos.State)
     (atts : ssz.SszList tipos.AggregatedAttestation 4096#usize) :
@@ -3026,8 +3064,7 @@ attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
 
 theorem process_block_hist_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ := by
+    ⦃ PostCond.mayThrow (fun r => ⌜ HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ := by
   unfold stf.process_block
   hax_mvcgen
   all_goals solve_by_elim
@@ -3040,8 +3077,7 @@ attribute [local spec] ST3H.branch_spec ST3H.from_residual_spec
 
 theorem state_transition_hist_inv_spec (state : tipos.State) (block : tipos.Block) :
     ⦃ ⌜ True ⌝ ⦄ stf.state_transition state block
-    ⦃ PostCond.mayThrow (fun r => ⌜ UScalarTy.Usize.numBits = 64 →
-        HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ := by
+    ⦃ PostCond.mayThrow (fun r => ⌜ HistorialAcotado state → HistorialAcotado r.2 ⌝) ⦄ := by
   unfold stf.state_transition
   hax_mvcgen
   all_goals solve_by_elim
@@ -3064,23 +3100,21 @@ theorem historialAcotado_inicial (st : tipos.State)
 theorem state_transition_conserva_historial
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hh : HistorialAcotado state)
     (h : stf.state_transition state block = ok (res, state')) :
     HistorialAcotado state' :=
-  of_triple_mayThrow (state_transition_hist_inv_spec state block) h h64 hh
+  of_triple_mayThrow (state_transition_hist_inv_spec state block) h hh
 
 /-- Si el historial tiene un hash por slot, `process_block_header` no acepta
     ningun bloque con slot mayor que 262144. -/
 theorem header_acepta_slot_acotado
     (state state' : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hlen : state.historical_block_hashes.items.val.length =
               state.latest_block_header.slot.val)
     (h : stf.process_block_header state block =
            ok (core.result.Result.Ok (), state')) :
     block.slot.val ≤ 262144 :=
-  ((of_triple_mayThrow (header_historial_spec state block) h h64 hlen).1 rfl).2.2
+  ((of_triple_mayThrow (header_historial_spec state block) h hlen).1 rfl).2.2
 
 /-- Con los dos invariantes, la ventana no pasa de su capacidad. -/
 theorem ventana_en_capacidad (st : tipos.State)
@@ -3103,11 +3137,10 @@ theorem shift_window_no_falla (st : tipos.State) (delta : Std.Usize)
 theorem state_transition_conserva_acotado
     (state state' : tipos.State) (block : tipos.Block)
     (res : core.result.Result Unit stf.Error)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hv : VentanaNoPasa state) (hh : HistorialAcotado state)
     (h : stf.state_transition state block = ok (res, state')) :
     VentanaNoPasa state' ∧ HistorialAcotado state' :=
-  ⟨state_transition_conserva_ventana state state' block res h64 hv h,
-   state_transition_conserva_historial state state' block res h64 hh h⟩
+  ⟨state_transition_conserva_ventana state state' block res hv h,
+   state_transition_conserva_historial state state' block res hh h⟩
 
 end HC

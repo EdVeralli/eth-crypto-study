@@ -59,7 +59,7 @@ open Std.Do
    - `state_transition_devuelve_desde_genesis`: la transicion no entra en
      panico en ningun estado alcanzable.
 
-   Lo que el resultado final pide: `usize` de 64 bits; que el hash devuelva;
+   Lo que el resultado final pide: que el hash devuelva;
    y UNA cosa del bloque, que su lista de attestations no tenga mas de 4096
    elementos. Eso ultimo es la capacidad del tipo: en Rust el campo de
    `SszList` es privado y `try_from` la chequea, asi que un bloque no puede
@@ -1272,7 +1272,6 @@ theorem process_attestations_total_fino (state : tipos.State)
     (hrb : RaicesBuenas state)
     (hhist : state.historical_block_hashes.items.val.length ≤ 262144)
     (hatts : atts.items.val.length ≤ 4096)
-    (hfin : state.latest_finalized.slot.val < U64.max)
     (hcap : state.justified_slots.bits.val.length ≤ 262144) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_attestations state atts ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   have hraices := raicesBuenas_cota hrb
@@ -1323,9 +1322,9 @@ theorem poner_si_falta_no_repite (m m' : mapa.MapaVotos) (k : tipos.H256)
 /-- En todo estado alcanzable hay a lo sumo tantas raices pendientes como
     hashes en el historial, y por lo tanto a lo sumo 262144. -/
 theorem raices_pendientes_acotadas (st : tipos.State)
-    (h64 : UScalarTy.Usize.numBits = 64) (ha : Alcanzable st) :
+    (ha : Alcanzable st) :
     st.justifications_roots.items.val.length ≤ 262144 := by
-  obtain ⟨-, hh, -, -⟩ := alcanzable_cumple st h64 ha
+  obtain ⟨-, hh, -, -⟩ := alcanzable_cumple st ha
   have := raicesBuenas_cota (alcanzable_raices st ha)
   have := hh.1
   have := hh.2
@@ -1341,15 +1340,11 @@ theorem process_attestations_devuelve_con_invariante (state : tipos.State)
     (hrb : RaicesBuenas state) :
     ∃ r, stf.process_attestations state atts = ok r := by
   have hcap := ventana_en_capacidad state hv hh
-  have hfin : state.latest_finalized.slot.val < U64.max := by
-    unfold VentanaNoPasa at hv
-    have := hh.2
-    scalar_tac
   have hhist : state.historical_block_hashes.items.val.length ≤ 262144 := by
     rw [hh.1]
     exact hh.2
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (process_attestations_total_fino state atts hval hrb hhist hatts hfin hcap)
+    (process_attestations_total_fino state atts hval hrb hhist hatts hcap)
   exact ⟨r, hr⟩
 
 theorem slots_fino_spec (state : tipos.State) (t : Std.U64)
@@ -1366,19 +1361,18 @@ theorem slots_fino_spec (state : tipos.State) (t : Std.U64)
     e.1, slots_raices state st' t res hrb hr⟩
 
 theorem header_fino_spec (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve) (hv : VentanaNoPasa state) (hh : HistorialAcotado state)
     (hrb : RaicesBuenas state) :
     ⦃ ⌜ True ⌝ ⦄ stf.process_block_header state block
     ⦃ ⇓ r => ⌜ VentanaNoPasa r.2 ∧ HistorialAcotado r.2 ∧
                 r.2.validators = state.validators ∧ RaicesBuenas r.2 ⌝ ⦄ := by
-  obtain ⟨r, hr⟩ := process_block_header_devuelve state block h64
+  obtain ⟨r, hr⟩ := process_block_header_devuelve state block
     (hd.header _) (hd.cuerpo _)
   obtain ⟨res, st'⟩ := r
   have e := of_triple_mayThrow (header_registro_spec state block) hr
   exact triple_total_of ⟨(res, st'), hr,
-    (header_ventana state st' block res h64 hv hr).1,
-    header_historial state st' block res h64 hh hr, e.1,
+    (header_ventana state st' block res hv hr).1,
+    header_historial state st' block res hh hr, e.1,
     header_raices state st' block res hrb hr⟩
 
 theorem atts_fino_spec (state : tipos.State)
@@ -1396,7 +1390,6 @@ attribute [local spec] time_block_total header_fino_spec
   atts_fino_spec branch_total from_residual_total
 
 theorem process_block_total_fino (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hatts : block.body.attestations.items.val.length ≤ 4096)
@@ -1416,7 +1409,6 @@ attribute [local spec] time_transition_total slots_fino_spec
   from_residual_total
 
 theorem state_transition_total_fino (state : tipos.State) (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hatts : block.body.attestations.items.val.length ≤ 4096)
@@ -1434,7 +1426,6 @@ end
     la cota de raices por bloque. -/
 theorem state_transition_devuelve_con_invariante (state : tipos.State)
     (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64)
     (hd : HashDevuelve)
     (hval : state.validators.items.val.length ≤ 4096)
     (hatts : block.body.attestations.items.val.length ≤ 4096)
@@ -1442,7 +1433,7 @@ theorem state_transition_devuelve_con_invariante (state : tipos.State)
     (hrb : RaicesBuenas state) :
     ∃ r, stf.state_transition state block = ok r := by
   obtain ⟨r, hr, -⟩ := of_triple_total
-    (state_transition_total_fino state block h64 hd hval hatts hv hh hrb)
+    (state_transition_total_fino state block hd hval hatts hv hh hrb)
   exact ⟨r, hr⟩
 
 /-- La transicion no entra en panico en ningun estado alcanzable desde el
@@ -1450,12 +1441,12 @@ theorem state_transition_devuelve_con_invariante (state : tipos.State)
     respete la capacidad de su tipo. -/
 theorem state_transition_devuelve_desde_genesis (st : tipos.State)
     (block : tipos.Block)
-    (h64 : UScalarTy.Usize.numBits = 64) (hd : HashDevuelve)
+    (hd : HashDevuelve)
     (ha : Alcanzable st)
     (hatts : block.body.attestations.items.val.length ≤ 4096) :
     ∃ r, stf.state_transition st block = ok r := by
-  obtain ⟨hv, hh, hval, -⟩ := alcanzable_cumple st h64 ha
-  exact state_transition_devuelve_con_invariante st block h64 hd hval hatts hv hh
+  obtain ⟨hv, hh, hval, -⟩ := alcanzable_cumple st ha
+  exact state_transition_devuelve_con_invariante st block hd hval hatts hv hh
     (alcanzable_raices st ha)
 
 end RZ
