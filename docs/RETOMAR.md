@@ -1,6 +1,6 @@
 # Retomar trabajo
 
-_Ultima actualizacion: 2026-12-14_
+_Ultima actualizacion: 2026-12-17_
 
 > **Estado al 4 dic 2026.** Las entradas de abajo llegan hasta el 22 oct y no se
 > reescribieron. Lo que vino despues (23 oct - 6 nov) es el paquete
@@ -10,6 +10,12 @@ _Ultima actualizacion: 2026-12-14_
 > queda esta en el pendiente 10 del `README.md` de la raiz y, punto por punto, en
 > `tooling/hax-lean/mini-stf/RESPUESTA_REVISION.md`. Los comandos del entorno
 > estan en la seccion "Entorno" de ese mismo `README.md`.
+>
+> **17 dic 2026, tema nuevo: TLA+.** En `tooling/tla/eleccion-de-rama/` hay un
+> modelo chico de como un nodo de ethlambda elige rama, finaliza y borra datos.
+> Encontro un caso donde el nodo borra un estado que despues necesita para
+> arrancar, y esta reproducido con el codigo de ellos. Se entra por el `README.md`
+> de esa carpeta. Todavia no se les aviso.
 >
 > **Lo ultimo, 14 a 16 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
 > el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta

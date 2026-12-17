@@ -157,6 +157,10 @@ abajo hacia arriba, porque cada piso usa al anterior:
 | 4 | `Kzg/Fft.lean`, `Kzg/Core.lean` | pendiente |
 | 5 | `Proofs/Kzg/CeremonyChecks.lean` | pendiente |
 
+Aparte, desde el 17 dic 2026, en
+**[`tooling/tla/eleccion-de-rama/`](tooling/tla/eleccion-de-rama/)** hay un
+modelo en TLA+ de cómo un nodo de ethlambda elige qué rama seguir.
+
 ### Cómo ver las páginas
 
 Son archivos HTML. Si los abrís desde la web de GitHub vas a ver el código
