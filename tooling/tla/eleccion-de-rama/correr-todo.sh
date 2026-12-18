@@ -24,6 +24,9 @@ probar 4-poda-prudente cumple
 probar 4-poda-prudente-menor cumple
 probar bifurcacion-reglas cumple
 probar bifurcacion-poda-prudente cumple
+probar cambio-de-justificado-existe HistoriaInalcanzable
+probar cambio-de-justificado-reglas cumple
+probar cambio-de-justificado-poda-prudente FinalizadoConEstado
 probar control-finalizado-maximo FinalizadoEnRamaDeCabeza
 probar control-justificado-ultimo JustificadoNoBaja
 probar control-parte-del-finalizado CabezaDesciendeDeJustificado

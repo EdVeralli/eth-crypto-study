@@ -4,6 +4,8 @@
 #   2. la regresion con la correccion: tiene que pasar
 #   3. con "todo": las pruebas que ya tienen los crates que toca el cambio
 #   4. cuantos estados guarda cada forma de podar
+#   5. el caso que la correccion no cubre (cambio_de_justificado.rs): pasa si el nodo,
+#      con la correccion puesta, igual pierde el estado del finalizado
 # No sube ni cambia nada en el repo de ethlambda.
 set -euo pipefail
 aqui="$(cd "$(dirname "$0")" && pwd)"
@@ -47,4 +49,10 @@ docker run --rm -v "$aqui":/prueba:ro -v tla-eth-fuente:/fuente \
 
     echo "== 4. retencion"
     cat /prueba/retencion.rs >> crates/blockchain/src/store.rs
-    probar retencion_segun_la_poda 2>&1 | grep -E "poda|test result|error|panicked"'
+    probar retencion_segun_la_poda 2>&1 | grep -E "poda|test result|error|panicked"
+
+    echo "== 5. el caso que la correccion no cubre"
+    cat /prueba/cambio_de_justificado.rs >> crates/blockchain/src/store.rs
+    probar la_poda_prudente_no_cubre_el_cambio_de_justificado >/tmp/5 2>&1 ||
+      { grep -vE "^ +[0-9]+: |^ +at " /tmp/5 | tail -40; echo "MAL: no se reprodujo"; exit 1; }
+    grep -E "^antes|^despues|^al reiniciar|test result" /tmp/5'

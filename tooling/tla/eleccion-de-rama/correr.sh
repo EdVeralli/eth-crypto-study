@@ -12,9 +12,9 @@ mkdir -p "$dir"
 obtenida="$(shasum -a 256 "$dir/$jar" | cut -d' ' -f1)"
 [ "$obtenida" = "$HUELLA" ] || { echo "la huella de $jar no coincide" >&2; exit 3; }
 cfg="$1"; shift
-# Las de SpecBifurcacion usan el otro modulo.
-modulo=EleccionDeRama
-! grep -q "SpecBifurcacion" "$aqui/$cfg" || modulo=Bifurcacion
+# Cada configuracion nombra su modulo en SPECIFICATION: Spec<Modulo>.
+modulo="$(sed -n 's/^SPECIFICATION Spec//p' "$aqui/$cfg")"
+modulo="${modulo:-EleccionDeRama}"
 exec docker run --rm --network none -v "$aqui":/modelo:ro -v "$dir":/tla:ro \
   --tmpfs /tmp -w /modelo "$JAVA" \
   java -XX:+UseParallelGC -XX:MaxRAMPercentage=70 -cp "/tla/$jar" tlc2.TLC \

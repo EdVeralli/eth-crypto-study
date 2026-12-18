@@ -16,7 +16,8 @@ _Ultima actualizacion: 2026-12-17_
 > Encontro un caso donde el nodo borra un estado que despues necesita para
 > arrancar, y esta reproducido con el codigo de ellos. Se entra por el `README.md`
 > de esa carpeta. La correccion esta probada en Rust y propuesta en el pull
-> request 1137 de ethlambda, que espera revision.
+> request 1137 de ethlambda, que espera revision. Despues encontramos un caso que la
+> correccion no cubre (el justificado cambia de rama); esta en ese mismo `README.md`.
 >
 > **Lo ultimo, 14 a 16 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
 > el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta

@@ -60,6 +60,9 @@ Decidir qué borrar según el finalizado que figura **en el estado del
 justificado**, en vez del finalizado de la cabeza. La cabeza siempre desciende
 del justificado, y en una misma rama la finalización no retrocede.
 
+Eso vale mientras el justificado no cambie de rama. Si cambia, la corrección no
+alcanza: está más abajo, en "El caso que la corrección no cubre".
+
 [`poda-prudente.patch`](poda-prudente.patch) lo aplica sobre ethlambda
 `a1a6bd30`. Cambia sólo la poda de la red Lean; la de la red actual queda igual.
 Trae una prueba de regresión en inglés. Está propuesto a ethlambda en el
@@ -73,7 +76,8 @@ se comprobó:
 | Formato y `clippy -D warnings` de los dos crates | sin avisos |
 | Pruebas que ya tenían `ethlambda-storage` y `ethlambda-blockchain` | pasan: 383 y 537 (2 y 46 están marcadas por ellos para no correr) |
 | Todas las pruebas de ethlambda (`make test`), corridas aparte sobre la rama del pull request | pasan las 6298 |
-| La regla en el modelo (`Poda = "prudente"`) | se cumple |
+| La regla en el modelo (`Poda = "prudente"`), con 4 turnos y con la historia de 5 | se cumple |
+| La misma regla, con la historia de 7 turnos | **se rompe**: ver "El caso que la corrección no cubre" |
 
 **Cuánto más se guarda.** Los estados se borran un poco más tarde, porque el
 dato del justificado va unos turnos atrás del de la cabeza. Medido sobre 2200
@@ -86,8 +90,52 @@ turnos, un bloque por turno, con votos de 3 de 4 validadores:
 | en 8 de cada 64 turnos | 1031 | 1088 |
 
 En estas mediciones el atraso es más o menos el tiempo entre dos
-finalizaciones. Con la red finalizando seguido es un turno. Si la finalización se frena, ninguna de las
-dos formas borra nada.
+finalizaciones. Con la red finalizando seguido es un turno. Si la finalización
+se frena, ninguna de las dos formas borra nada.
+
+### El caso que la corrección no cubre
+
+**La corrección no alcanza si el justificado pasa a una rama que finalizó
+menos.** El nodo ya borró según la rama anterior, y vuelve a quedarse sin el
+estado del finalizado. El código sin la corrección falla en este caso también.
+
+Para que pase, dos tercios de los validadores tienen que votar por una rama,
+después por la otra, volver a la primera y terminar en la segunda:
+
+```text
+0 --- 1 --- 2 --- 4 --- 5        rama X: finaliza el 1 y justifica el 4
+             \
+              3 --- 6 --- 7      rama Y: justifica el 6 y no finaliza nada
+```
+
+1. Con la rama X el nodo tiene justificado el 4. El estado del 4 da por
+   finalizado el 1, así que la corrección borra el estado del 0.
+2. Llega la rama Y, que justifica el 6. Como el 6 es más nuevo que el 4, el
+   justificado pasa a Y, y la cabeza lo sigue.
+3. La rama Y nunca finalizó nada: el finalizado vuelve al 0, y su estado no está.
+
+En esa historia cada validador vota una sola vez por turno, y ningún voto
+encierra a otro suyo (fuente anterior y destino posterior). No hace falta el
+tipo de voto doble que se suele castigar. El modelo no dice si validadores
+honestos llegarían a votar así: eso depende de qué ve cada uno de la red, y no
+está modelado.
+
+[`CambioDeJustificado.tla`](CambioDeJustificado.tla) arma esa historia con las reglas del modelo
+y TLC encuentra la falla. [`cambio_de_justificado.rs`](cambio_de_justificado.rs) la repite con el
+código de ethlambda y la corrección puesta, con turnos reales:
+
+```text
+antes:   justificado 1036, finalizado 1024, borrado lo anterior a 1024
+despues: justificado 1048, finalizado 992
+al reiniciar: the state for the checkpoint at slot 992 (...) is missing;
+wipe the data directory, or configure a checkpoint-sync URL to re-anchor
+```
+
+La corrección sigue siendo una mejora: nunca borra más que el código actual, y
+cubre el caso de un solo cambio de cabeza, que no necesita nada raro. Cerrar
+este otro caso pide otra clase de cambio, por ejemplo conservar aparte el
+estado de cada finalizado que todavía figure en un estado guardado. No lo
+probamos.
 
 ## Qué se comprobó
 
@@ -106,7 +154,11 @@ Con 3 validadores y 4 turnos TLC agota los estados: 894.254 distintos. Cada
 corrida se repite con los dos desempates posibles entre ramas de igual peso.
 
 `Bifurcacion.tla` agrega una historia de 5 turnos con votos contradictorios.
-Ahí las reglas también se cumplen.
+Ahí las reglas también se cumplen, y la corrección aguanta.
+
+`CambioDeJustificado.tla` agrega una historia de 7 turnos donde el justificado cambia de
+rama. Las siete primeras reglas se cumplen. La última se rompe también con la
+corrección. Una configuración aparte comprueba que esa historia se puede armar.
 
 **Controles.** Cuatro errores puestos a propósito, y TLC encuentra los cuatro:
 guardar el mayor finalizado visto (lo que ethlambda corrigió en #437), guardar
@@ -120,7 +172,7 @@ Hace falta Docker. Ni Java ni Rust tienen que estar instalados.
 bash correr-todo.sh
 ```
 
-Corre las 12 configuraciones y compara con lo esperado (unos 6 minutos).
+Corre las 15 configuraciones y compara con lo esperado (unos 6 minutos).
 
 ```bash
 bash probar-en-ethlambda.sh
@@ -133,8 +185,9 @@ sus dependencias, y eso tarda bastante más que las siguientes.
 bash probar-correccion.sh todo
 ```
 
-Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
-`todo` saltea las pruebas que ya tenía ethlambda, que son lo más lento.
+Aplica la corrección a esa copia y comprueba lo de la tabla de arriba, la
+medición y el caso que no cubre. Sin `todo` saltea las pruebas que ya tenía
+ethlambda, que son lo más lento.
 
 ## Qué no cubre
 
@@ -142,6 +195,8 @@ Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
   `mini-stf`. Puede tener errores propios. Por eso el hallazgo se reprodujo
   aparte con el código real.
 - **Es chico**: 3 validadores y 4 turnos. No dice nada seguro de tamaños mayores.
+  Las historias de 5 y de 7 turnos son una sola cada una, elegida a mano: TLC
+  recorre todos los órdenes de llegada, no todas las historias de ese largo.
 - **Los votos están simplificados**: en cada turno votan todos lo mismo o no
   vota nadie. El nodo los recibe de a uno, en cualquier orden, o nunca.
 - **Los votos a medio juntar no pasan de un bloque a otro**: un bloque trae los
@@ -152,7 +207,7 @@ Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
 - **La prueba en Rust** usa el disco en memoria que traen las pruebas de
   ethlambda, y no verifica firmas.
 - **La corrección** se probó con un caso y con las pruebas de ethlambda, no en
-  una red. Tampoco con varias bifurcaciones seguidas de votos contradictorios.
+  una red. No cubre el cambio de rama del justificado, como se explica arriba.
 - **La medición** es una simulación con cuatro validadores, sin bifurcaciones.
 
 ## Archivos
@@ -161,8 +216,10 @@ Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
 |---|---|
 | `EleccionDeRama.tla` | el modelo y las reglas |
 | `Bifurcacion.tla` | la historia con votos contradictorios |
+| `CambioDeJustificado.tla` | la historia donde el justificado cambia de rama |
 | `configs/` | una configuración por pregunta |
 | `correr.sh`, `correr-todo.sh` | una corrida, o todas |
 | `finalidad_baja.rs`, `probar-en-ethlambda.sh` | la prueba contra el código real |
 | `poda-prudente.patch` | la corrección y su prueba de regresión |
 | `retencion.rs`, `probar-correccion.sh` | la medición, y el script que prueba la corrección |
+| `cambio_de_justificado.rs` | el caso que la corrección no cubre, contra el código real |
