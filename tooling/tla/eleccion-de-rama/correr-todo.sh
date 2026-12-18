@@ -22,6 +22,8 @@ probar 2-finalizado-baja FinalizadoNoBaja
 probar 3-estado-borrado FinalizadoConEstado
 probar 4-poda-prudente cumple
 probar 4-poda-prudente-menor cumple
+probar 5-memoria cumple
+probar 5-memoria-poda-prudente cumple
 probar bifurcacion-reglas cumple
 probar bifurcacion-poda-prudente cumple
 probar cambio-de-justificado-existe HistoriaInalcanzable

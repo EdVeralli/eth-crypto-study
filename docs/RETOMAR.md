@@ -18,6 +18,10 @@ _Ultima actualizacion: 2026-12-17_
 > de esa carpeta. La correccion esta probada en Rust y propuesta en el pull
 > request 1137 de ethlambda, que espera revision. Despues encontramos un caso que la
 > correccion no cubre (el justificado cambia de rama); esta en ese mismo `README.md`.
+> El 18 dic se comparo el modelo con 100 corridas al azar del codigo real
+> (`validar-trazas.sh`): las acepta todas, y la comparacion encontro que el nodo
+> importa bloques atrasados sobre estados ya borrados del disco, porque los guarda
+> en memoria. El modelo ya lo contempla; a ethlambda no se le aviso.
 >
 > **Lo ultimo, 14 a 16 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
 > el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta

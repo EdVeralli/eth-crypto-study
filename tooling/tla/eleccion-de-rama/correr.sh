@@ -12,10 +12,12 @@ mkdir -p "$dir"
 obtenida="$(shasum -a 256 "$dir/$jar" | cut -d' ' -f1)"
 [ "$obtenida" = "$HUELLA" ] || { echo "la huella de $jar no coincide" >&2; exit 3; }
 cfg="$1"; shift
+# MODELO: otra carpeta con los .tla y la configuracion (validar-trazas.sh).
+modelo="${MODELO:-$aqui}"
 # Cada configuracion nombra su modulo en SPECIFICATION: Spec<Modulo>.
-modulo="$(sed -n 's/^SPECIFICATION Spec//p' "$aqui/$cfg")"
+modulo="$(sed -n 's/^SPECIFICATION Spec//p' "$modelo/$cfg")"
 modulo="${modulo:-EleccionDeRama}"
-exec docker run --rm --network none -v "$aqui":/modelo:ro -v "$dir":/tla:ro \
+exec docker run --rm --network none -v "$modelo":/modelo:ro -v "$dir":/tla:ro \
   --tmpfs /tmp -w /modelo "$JAVA" \
   java -XX:+UseParallelGC -XX:MaxRAMPercentage=70 -cp "/tla/$jar" tlc2.TLC \
   -workers auto -deadlock -metadir /tmp/tlc -config "$cfg" "$@" "$modulo.tla"

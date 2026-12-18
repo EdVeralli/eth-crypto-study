@@ -24,6 +24,7 @@ CONSTANTS
     Intervalo,    \* cada cuantos turnos hay un estado completo (real: 1024)
     Desempate,    \* "mayor" o "menor": que bloque gana con igual peso
     Poda,         \* "actual" (como el codigo) o "prudente" (alternativa)
+    Memoria,      \* TRUE: el nodo todavia lee estados que ya borro del disco
     Falla         \* "ninguna", o un error puesto a proposito
 
 VARIABLES
@@ -55,7 +56,9 @@ SinVoto     == [turno |-> 0, cabeza |-> 0]
 Justificable(t, f) ==
     /\ t > f
     /\ \/ t - f <= 5
-       \/ \E n \in 1..(t - f) : n * n = t - f \/ n * (n + 1) = t - f
+       \/ \E n \in 1..(t - f) :
+            \/ n * n = t - f
+            \/ Falla # "sinOblongos" /\ n * (n + 1) = t - f
 
 -----------------------------------------------------------------------------
 (* Funcion de transicion: que justifica y finaliza un bloque.              *)
@@ -213,11 +216,24 @@ NuevoCorte(f, j) ==
         c    == (T(base) \div Intervalo) * Intervalo
     IN IF c > corte THEN c ELSE corte
 
+\* get_state busca primero en una memoria de 32 estados, y borrar del disco
+\* no la vacia: un estado borrado sigue legible hasta que sale de esa memoria
+\* o el nodo reinicia. Con Memoria se supone que sigue legible siempre; sin
+\* ella, nunca. La diferencia la encontro la comparacion con trazas.
+PadreLegible(b) ==
+    LET p == arbol[b].padre
+    IN p \in importados /\ (Memoria \/ T(p) >= corte)
+
+\* Lo que el nodo pide para importar. TrazaEleccionDeRama lo compara con lo
+\* que acepto y rechazo el codigo real.
+PuedeImportar(b) ==
+    /\ b \notin importados
+    /\ PadreLegible(b)
+    /\ T(b) > T(fin)
+
 Importar(b) ==
     /\ etapa = "nodo"
-    /\ b \notin importados
-    /\ TieneEstado(arbol[b].padre)
-    /\ T(b) > T(fin)
+    /\ PuedeImportar(b)
     /\ LET sube == T(arbol[b].j) > T(jus)
            j    == IF sube \/ Falla = "justificadoUltimo"
                    THEN arbol[b].j ELSE jus
@@ -228,12 +244,14 @@ Importar(b) ==
           /\ corte' = NuevoCorte(fin', j)
     /\ UNCHANGED red
 
+\* validate_attestation_data, en lo que mira del nodo.
+VotoAceptable(v) == v.cabeza \in importados /\ EnRama(fin, v.cabeza)
+
 \* Llega un voto por la red y entra en la cuenta.
 RecibirVoto(v) ==
     /\ etapa = "nodo"
-    /\ v.cabeza \in importados
+    /\ VotoAceptable(v)
     /\ v.turno > visto[v.quien].turno
-    /\ EnRama(fin, v.cabeza)
     /\ LET vis == Registrar(visto, {v})
        IN /\ visto' = vis
           /\ ActualizarCabeza(jus, vivos, vis)

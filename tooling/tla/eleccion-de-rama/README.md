@@ -164,6 +164,86 @@ corrección. Una configuración aparte comprueba que esa historia se puede armar
 guardar el mayor finalizado visto (lo que ethlambda corrigió en #437), guardar
 el último justificado, buscar la cabeza desde el finalizado y podar de más.
 
+Dos configuraciones más repiten las reglas con la memoria del nodo, que se
+explica en la sección que sigue. Se cumplen igual.
+
+## El modelo contra corridas del código
+
+El modelo está escrito a mano. Para saber si describe lo que hace ethlambda, y
+no lo que creemos que hace, se lo compara con corridas reales. Es lo que en
+`spawned` llaman validar trazas.
+
+**Cómo.** [`trazas.rs`](trazas.rs) arma 100 historias al azar: bloques con
+bifurcaciones, votos, y entregas en desorden o demoradas. Se las entrega a un
+nodo real y anota una traza: por cada entrega, si el nodo la aceptó, y qué
+cabeza, justificado y finalizado le quedaron y hasta dónde borró.
+[`TrazaEleccionDeRama.tla`](TrazaEleccionDeRama.tla) le hace dar al modelo los
+mismos pasos. Una traza se acepta si en cada paso el modelo acepta y rechaza lo
+mismo que el código, y queda con los mismos cuatro valores. Aparte compara,
+bloque por bloque, qué justifica y qué finaliza según el modelo y según el
+código.
+
+Las historias salen de una semilla: son las mismas en cada corrida. Una de cada
+tres empieza en el génesis. Las otras empiezan en el turno 1028, para que el
+nodo cruce el 1024 y borre.
+
+| | Código como está | Con la corrección |
+|---|---|---|
+| Trazas que el modelo acepta | 100 de 100 | 100 de 100 |
+| Entregas seguidas paso a paso | 2.874 | 2.874 |
+| Historias donde el nodo borra estados | 32 | 17 |
+| Historias donde el finalizado queda sin estado | 4 | 0 |
+
+La última fila es el hallazgo de arriba, que acá aparece solo: en 4 de las 100
+historias al azar el nodo termina sin el estado del finalizado. Con la
+corrección, en ninguna.
+
+En las trazas hay 1.240 bloques, 215 bifurcaciones, 95 cambios de rama de la
+cabeza, 7 pasos donde el finalizado retrocede y 956 entregas que el nodo
+rechaza.
+
+**Controles.** Si el modelo aceptara cualquier cosa, la comparación no probaría
+nada. Por eso se repite con ocho errores puestos a propósito en el modelo. Los
+ocho se detectan, con las trazas de las dos versiones:
+
+| Error puesto en el modelo | Código como está | Con la corrección |
+|---|---|---|
+| guardar el mayor finalizado visto | rechaza 6 trazas | rechaza 6 |
+| guardar el último justificado | rechaza 77 | rechaza 77 |
+| buscar la cabeza desde el finalizado | rechaza 43 | rechaza 43 |
+| podar de más | rompe una regla | rompe una regla |
+| olvidar los turnos justificables de la forma n·(n+1) | la transición no coincide | la transición no coincide |
+| desempatar por el bloque menor | rechaza 53 | rechaza 53 |
+| podar de la otra forma | rechaza 32 | rechaza 32 |
+| no contar la memoria del nodo | rechaza 8 | rechaza 3 |
+
+### Lo que encontró la comparación
+
+Una diferencia entre el modelo y el código. El nodo guarda en memoria los
+últimos 32 estados que usó, y borrar del disco no vacía esa memoria. Por eso
+acepta un bloque atrasado cuyo padre ya no tiene estado en disco. El modelo
+decía que no podía.
+
+Pasó en 8 de las 100 historias (en 3 con la corrección, que borra menos).
+Siempre es un bloque que no desciende del finalizado: sale de una rama que se
+separó antes.
+
+Se corrigió el modelo. La constante `Memoria` dice si el nodo todavía puede
+leer los estados que borró. Con `Memoria` el modelo acepta las 100 trazas; sin
+ella rechaza esas 8.
+
+Con `Memoria`, la exploración de 3 validadores y 4 turnos da lo mismo que sin
+ella: las reglas se cumplen igual y se llega a los mismos 894.254 estados. A
+ese tamaño, todo bloque que el nodo importa tarde lo podría haber importado
+antes. No sabemos si vale para historias más largas.
+
+En el código, el comentario de `has_state` dice que un estado en memoria ya
+borrado del disco no molesta, "because nothing below finality is ever asked for
+as a parent again". Las trazas muestran que sí se pide: lo pide un bloque
+atrasado de otra rama. En estas corridas eso no cambió la cabeza, el
+justificado ni el finalizado. Lo que cambia es que el mismo bloque se acepta o
+se rechaza según el nodo haya reiniciado o no. No está avisado a ethlambda.
+
 ## Cómo correrlo
 
 Hace falta Docker. Ni Java ni Rust tienen que estar instalados.
@@ -172,7 +252,7 @@ Hace falta Docker. Ni Java ni Rust tienen que estar instalados.
 bash correr-todo.sh
 ```
 
-Corre las 15 configuraciones y compara con lo esperado (unos 6 minutos).
+Corre las 17 configuraciones y compara con lo esperado (unos 8 minutos).
 
 ```bash
 bash probar-en-ethlambda.sh
@@ -189,11 +269,30 @@ Aplica la corrección a esa copia y comprueba lo de la tabla de arriba, la
 medición y el caso que no cubre. Sin `todo` saltea las pruebas que ya tenía
 ethlambda, que son lo más lento.
 
+```bash
+bash validar-trazas.sh actual
+```
+
+```bash
+bash validar-trazas.sh prudente
+```
+
+Genera las 100 trazas con el código real (`actual`) o con la corrección
+(`prudente`), y las compara con el modelo y con los ocho controles. Una vez
+compilado ethlambda, cada una tarda unos 6 minutos.
+
 ## Qué no cubre
 
 - **Es un modelo escrito a mano**, no una traducción del código como la de
   `mini-stf`. Puede tener errores propios. Por eso el hallazgo se reprodujo
-  aparte con el código real.
+  aparte con el código real, y el modelo se compara con trazas.
+- **Las trazas no son el nodo entero.** La prueba llama a las funciones del
+  nodo, no al programa completo. Tres cosas que hace el programa alrededor se
+  repiten a mano en la prueba: descartar los bloques de turnos ya finalizados,
+  borrar al terminar de importar, y contar los votos nuevos al final del turno.
+- **Que el modelo acepte 100 trazas** dice que esas corridas coinciden con él.
+  No dice nada de las que no se corrieron. Son historias de unos 12 turnos, con
+  4 validadores, y cada voto dentro de un bloque trae los dos tercios.
 - **Es chico**: 3 validadores y 4 turnos. No dice nada seguro de tamaños mayores.
   Las historias de 5 y de 7 turnos son una sola cada una, elegida a mano: TLC
   recorre todos los órdenes de llegada, no todas las historias de ese largo.
@@ -201,7 +300,8 @@ ethlambda, que son lo más lento.
   vota nadie. El nodo los recibe de a uno, en cualquier orden, o nunca.
 - **Los votos a medio juntar no pasan de un bloque a otro**: un bloque trae los
   dos tercios completos, o no justifica nada.
-- **El intervalo de borrado es 1** en el modelo. En el código es 1024.
+- **El intervalo de borrado es 1** en el modelo. En el código es 1024, y con
+  ese valor se comparan las trazas.
 - **No están** las firmas, el reloj dentro del turno, el objetivo seguro, la
   agregación ni la escritura a disco en otro hilo.
 - **La prueba en Rust** usa el disco en memoria que traen las pruebas de
@@ -223,3 +323,6 @@ ethlambda, que son lo más lento.
 | `poda-prudente.patch` | la corrección y su prueba de regresión |
 | `retencion.rs`, `probar-correccion.sh` | la medición, y el script que prueba la corrección |
 | `cambio_de_justificado.rs` | el caso que la corrección no cubre, contra el código real |
+| `TrazaEleccionDeRama.tla`, `traza.cfg` | el modelo siguiendo, paso a paso, una corrida real |
+| `trazas.rs`, `generar-trazas.sh` | las historias al azar contra el código real |
+| `validar-trazas.sh` | la comparación de esas trazas con el modelo, y sus controles |
