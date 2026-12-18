@@ -15,7 +15,8 @@ _Ultima actualizacion: 2026-12-17_
 > modelo chico de como un nodo de ethlambda elige rama, finaliza y borra datos.
 > Encontro un caso donde el nodo borra un estado que despues necesita para
 > arrancar, y esta reproducido con el codigo de ellos. Se entra por el `README.md`
-> de esa carpeta. Todavia no se les aviso.
+> de esa carpeta. La correccion esta probada en Rust y propuesta en el pull
+> request 1137 de ethlambda, que espera revision.
 >
 > **Lo ultimo, 14 a 16 dic 2026:** `mini-stf` esta hecho sobre ethlambda `db13562` con
 > el parche que ellos mandaron como archivo (no lo van a publicar como commit; esta

@@ -62,7 +62,9 @@ del justificado, y en una misma rama la finalización no retrocede.
 
 [`poda-prudente.patch`](poda-prudente.patch) lo aplica sobre ethlambda
 `a1a6bd30`. Cambia sólo la poda de la red Lean; la de la red actual queda igual.
-Trae una prueba de regresión en inglés. Lo que se comprobó:
+Trae una prueba de regresión en inglés. Está propuesto a ethlambda en el
+[pull request 1137](https://github.com/lambdaclass/ethlambda/pull/1137). Lo que
+se comprobó:
 
 | Comprobación | Resultado |
 |---|---|
@@ -70,6 +72,7 @@ Trae una prueba de regresión en inglés. Lo que se comprobó:
 | La regresión, con la corrección | pasa |
 | Formato y `clippy -D warnings` de los dos crates | sin avisos |
 | Pruebas que ya tenían `ethlambda-storage` y `ethlambda-blockchain` | pasan: 383 y 537 (2 y 46 están marcadas por ellos para no correr) |
+| Todas las pruebas de ethlambda (`make test`), corridas aparte sobre la rama del pull request | pasan las 6298 |
 | La regla en el modelo (`Poda = "prudente"`) | se cumple |
 
 **Cuánto más se guarda.** Los estados se borran un poco más tarde, porque el
@@ -148,9 +151,8 @@ Aplica la corrección a esa copia y comprueba lo de la tabla de arriba. Sin
   agregación ni la escritura a disco en otro hilo.
 - **La prueba en Rust** usa el disco en memoria que traen las pruebas de
   ethlambda, y no verifica firmas.
-- **La corrección** se probó con un caso y con las pruebas de dos crates, no con
-  toda la suite de ethlambda ni en una red. Tampoco con varias bifurcaciones
-  seguidas de votos contradictorios.
+- **La corrección** se probó con un caso y con las pruebas de ethlambda, no en
+  una red. Tampoco con varias bifurcaciones seguidas de votos contradictorios.
 - **La medición** es una simulación con cuatro validadores, sin bifurcaciones.
 
 ## Archivos

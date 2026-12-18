@@ -1,5 +1,5 @@
 diff --git a/crates/blockchain/src/store.rs b/crates/blockchain/src/store.rs
-index dcbe499..bd2267e 100644
+index dcbe4991..bd2267ef 100644
 --- a/crates/blockchain/src/store.rs
 +++ b/crates/blockchain/src/store.rs
 @@ -1609,6 +1609,116 @@ mod tests {
@@ -120,7 +120,7 @@ index dcbe499..bd2267e 100644
      ///
      /// Empty body means `get_block_header` resolves it without a body row, which
 diff --git a/crates/storage/src/store.rs b/crates/storage/src/store.rs
-index 789c036..43ab795 100644
+index 789c036e..c942b17a 100644
 --- a/crates/storage/src/store.rs
 +++ b/crates/storage/src/store.rs
 @@ -3755,7 +3755,9 @@ impl Store {
@@ -134,7 +134,7 @@ index 789c036..43ab795 100644
              info!(
                  from_slot = pruned.start,
                  below_slot = pruned.end,
-@@ -4080,9 +4082,51 @@ impl Store {
+@@ -4080,9 +4082,53 @@ impl Store {
      /// keys: keys below a slot sort before its prefix, and keys at that slot
      /// extend it with a root and so sort after it (see
      /// [`prune_old_block_proofs`](Self::prune_old_block_proofs)).
@@ -157,7 +157,9 @@ index 789c036..43ab795 100644
 +    /// moves back to, which [`verify_anchor_states`](Self::verify_anchor_states)
 +    /// requires on the next resume. The head always descends from the justified
 +    /// block and finality never moves back along one branch, so no head can
-+    /// finalize less than the justified block's own state does.
++    /// finalize less than the justified block's own state does. Only a
++    /// justified checkpoint that moves to a conflicting branch could, which
++    /// takes conflicting votes from a third of the validators.
 +    ///
 +    /// `None` when there is nothing to prune, or no justified state to judge by.
 +    fn lean_state_prune_anchor(&self) -> Result<Option<Checkpoint>, Error> {
@@ -188,7 +190,7 @@ index 789c036..43ab795 100644
          // The checkpoint's slot is never below its block's, so if even that
          // upper bound's interval start is at or below the watermark there is
 diff --git a/docs/data_storage.md b/docs/data_storage.md
-index 380a835..c407f7a 100644
+index 380a8353..62f85e80 100644
 --- a/docs/data_storage.md
 +++ b/docs/data_storage.md
 @@ -1136,6 +1136,9 @@ processed):
@@ -197,7 +199,7 @@ index 380a835..c407f7a 100644
    after every tick and import, where the common case is one metadata read.
 +  Lean does not use its current finalized checkpoint for `cut`, since a reorg
 +  can move it back: it uses the finalized checkpoint recorded in the justified
-+  block's state, which no later head can finalize less than.
++  block's state, which no head built on that block can finalize less than.
  
  **Never pruned, by design:** `BlockHeaders`, `BlockBodies`, `BlockRoots`, and
  `Metadata`. Headers, bodies and the canonical slot index are the full
