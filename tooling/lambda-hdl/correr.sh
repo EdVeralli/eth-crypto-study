@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Un solo comando: compila el ejemplo con Lean (pruebas incluidas), lista los
-# axiomas de cada teorema, simula el circuito y genera los archivos en salida/.
-# Hace falta elan (trae Lean) y red la primera vez. Nada mas.
+# Sin Docker: solo la parte de Lean. Compila los ejemplos (pruebas incluidas),
+# lista los axiomas de cada teorema, simula los circuitos y genera los
+# archivos en salida/. Hace falta elan (trae Lean) y red la primera vez.
+# El recorrido completo, con Z3, firtool e Icarus, es ./correr-en-docker.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
 

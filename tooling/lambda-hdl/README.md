@@ -231,98 +231,137 @@ circuito simulado y los compara con valores conocidos. El tercero
 
 ## Cómo correr los dos ejemplos
 
-Hace falta [elan](https://github.com/leanprover/elan) (trae Lean) y red la
-primera vez. Nada más.
+### Con Docker (la forma recomendada)
+
+Hace falta Docker y red. Nada más: Lean y las demás herramientas van adentro
+de la imagen.
 
 ```bash
 cd tooling/lambda-hdl
 ```
 
 ```bash
+bash correr-en-docker.sh
+```
+
+Ese comando hace dos cosas:
+
+1. **Arma una imagen** (`lambda-hdl-ejemplos`) con Lean, Z3, firtool e Icarus
+   Verilog, y una copia de esta carpeta adentro. La primera vez baja cerca de
+   1 GB y tarda unos minutos.
+2. **Corre el recorrido** dentro de un contenedor. Son 10 pasos y tardó 95
+   segundos en esta Mac. No escribe nada en la máquina.
+
+El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
+("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante y
+después la salida real, con `|` adelante. Si un paso falla, lo marca con
+`FALLO` y el comando termina con error.
+
+Los 10 pasos:
+
+| Paso | Qué hace |
+|---|---|
+| 1 | Muestra las versiones de las herramientas. |
+| 2 | Muestra qué revisión de lambda-hdl está fijada. |
+| 3 | Muestra el código de los dos circuitos. |
+| 4 | Baja lambda-hdl y compila. Acá Lean revisa todas las demostraciones. |
+| 5 | Lista los axiomas de cada teorema. |
+| 6 | Simula los circuitos en Lean y genera Verilog, FIRRTL y pedidos para Z3. |
+| 7 | Muestra el Verilog generado para la mezcla. |
+| 8 | Z3 resuelve los pedidos. |
+| 9 | firtool compila el FIRRTL; Icarus Verilog simula y compara con Lean. |
+| 10 | Compara lo recién generado con lo versionado en [`salida/`](salida/). |
+
+Un paso de muestra, tal como sale (21 dic 2026):
+
+```text
+==============================================================================
+ PASO 8 de 10: Z3 revisa los pedidos (herramienta que no es Lean)
+==============================================================================
+ Que:    Z3 es un demostrador automatico. Cada archivo .smt2 le pregunta:
+         'existe algun caso donde la propiedad falle?'
+           unsat = no existe ninguno: la propiedad vale.
+           sat   = existe: encontro un caso.
+ Donde:  Los archivos .smt2 de salida/, escritos por lambda-hdl en el paso 6.
+
+ -- Contador --
+
+ $ z3 salida/ContadorCiclico5_bmc.smt2
+   | unsat
+   BIEN: se esperaba 'unsat'. En 12 ciclos desde el arranque, la cuenta no pasa de 4.
+
+ $ z3 salida/ContadorCiclico5_induccion.smt2
+   | unsat
+   BIEN: se esperaba 'unsat'. Paso de induccion: si no paso de 4, en el ciclo siguiente tampoco.
+
+ $ z3 salida/ContadorCiclico5_alcanza_tope.smt2
+   | sat
+   BIEN: se esperaba 'sat'. La cuenta llega a 4 de verdad (la propiedad no vale 'de vacio').
+
+ $ z3 salida/ContadorRoto_bmc.smt2
+   | sat
+   BIEN: se esperaba 'sat'. Control negativo: en un contador roto a proposito, Z3 encuentra el error.
+```
+
+Y el final:
+
+```text
+==============================================================================
+ PASO 10 de 10: Lo generado aca es igual a lo que esta en el repo
+==============================================================================
+ Que:    Comparar los archivos recien generados con los que estan versionados
+         en salida/. Si son iguales, lo que se lee en GitHub es lo que sale de
+         correr esto.
+ Donde:  /trabajo/salida (recien generado) contra /salida-del-repo (la copia
+         que guardo el Dockerfile antes de correr nada).
+
+ $ diff -r /salida-del-repo /trabajo/salida
+   BIEN: 15 archivos, ninguna diferencia.
+
+ RESULTADO FINAL: TODO BIEN. Ningun paso fallo.
+```
+
+Cómo leer los pasos 8 a 10:
+
+- **Paso 8, contador.** Z3 llega por su lado a lo mismo que el teorema
+  `siempre_en_rango`: el arranque más el paso de inducción dan la propiedad
+  para siempre. El **control negativo** es un circuito roto a propósito (suma
+  sin mirar el tope): ahí Z3 tiene que encontrar el error, y lo encuentra.
+- **Paso 8, mezcla.** Z3 arma su propia versión del circuito y no encuentra
+  diferencia con las salidas de Lean en 8 mezclas. Con una salida cambiada a
+  propósito, la encuentra.
+- **Paso 9.** firtool 1.163.0, la versión que nombra el `flake.nix` de ellos,
+  acepta los dos FIRRTL. Icarus Verilog simula los Verilog con las mismas
+  entradas que usó Lean y las salidas coinciden: 12 ciclos del contador y 82
+  mezclas (dos casos de borde y 80 seguidas, donde la salida de una entra en la
+  siguiente). Son casos, no una demostración: la misma clase de evidencia que
+  el `make difftest` de ellos, en chiquito.
+- **Paso 10.** Los 15 archivos generados son idénticos a los del repo. Lo que
+  se lee en GitHub es lo que sale de correr esto.
+
+Los axiomas que aparecen en el paso 5 (`propext`, `Classical.choice` y
+`Quot.sound`) son los tres normales de Lean. No aparece `sorryAx` (prueba sin
+terminar) ni `Lean.ofReduceBool` (confiar en el compilador).
+
+Probado solo en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac
+con chip Apple debería andar por emulación, más lento. No lo probamos.
+
+### Sin Docker (solo la parte de Lean)
+
+Con [elan](https://github.com/leanprover/elan) instalado se puede correr lo
+que hace Lean, sin Z3, firtool ni Icarus. Son los pasos 4, 5 y 6:
+
+```bash
 bash correr.sh
 ```
 
-Desde cero tardó 1 minuto 25 segundos en esta Mac: baja lambda-hdl y compila
-solo los módulos que los ejemplos usan, no los 64.
+Desde cero tardó 1 minuto 25 segundos: baja lambda-hdl y compila solo los
+módulos que los ejemplos usan, no los 64.
 
-Salida real (21 dic 2026), sin las líneas de avance de la compilación:
+### El Verilog que sale
 
-```text
-### Compilar (Lean revisa todas las pruebas)
-Build completed successfully (27 jobs).
-
-### Axiomas de los que depende cada teorema
-'Ejemplo.pasa_el_chequeador' depends on axioms: [propext, Quot.sound]
-'Ejemplo.contador_eq' does not depend on any axioms
-'Ejemplo.paso' depends on axioms: [propext, Quot.sound]
-'Ejemplo.siempre_en_rango' depends on axioms: [propext, Quot.sound]
-'Ejemplo.cuenta_es_n_mod_5' depends on axioms: [propext, Quot.sound]
-'Ejemplo.pulso_cada_cinco' depends on axioms: [propext, Quot.sound]
-'Ejemplo.Blake2s.pasa_el_chequeador' depends on axioms: [propext, Quot.sound]
-'Ejemplo.Blake2s.circuito_calcula_G' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Ejemplo.Blake2s.mezclaDelCircuito_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Ejemplo.Blake2s.abc_oficial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Ejemplo.Blake2s.vacio_oficial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Ejemplo.Blake2s.abc_con_el_circuito' depends on axioms: [propext, Classical.choice, Quot.sound]
-
-### Simular y generar
-#### Contador
-== C1. Chequeo estatico (Check.checkDesign) ==
-  bien: el diseno pasa el chequeador
-== C2. Reglas ==
-  regla avanzar: escribe [cuenta]
-  regla volver: escribe [cuenta]
-=== LambdaHDL Rule Schedule Analysis: ContadorCiclico5 ===
-  Atomic Rules: 2 | Rule Pairs: 1 (CF=0, SB=0, SA=0, C=1)
-== C3. Simulacion en Lean (runDesign), 12 ciclos ==
-  ciclo  habilitar  cuenta  pulso
-   0     1          0       0
-   1     1          1       0
-   2     1          2       0
-   3     1          3       0
-   4     1          4       1
-   5     1          0       0
-   6     1          1       0
-   7     0          2       0
-   8     0          2       0
-   9     1          2       0
-  10     1          3       0
-  11     1          4       1
-  bien: coincide con la cuenta esperada
-== C4. Archivos generados ==
-  escrito salida/ContadorCiclico5.sv (951 caracteres)
-  escrito salida/ContadorCiclico5.fir (699 caracteres)
-  escrito salida/ContadorCiclico5_bmc.smt2 (6217 caracteres)
-  escrito salida/ContadorCiclico5_induccion.smt2 (916 caracteres)
-  escrito salida/ContadorCiclico5_alcanza_tope.smt2 (6198 caracteres)
-  escrito salida/ContadorCiclico5.vcd (749 caracteres)
-  escrito salida/traza_lean.txt (72 caracteres)
-  escrito salida/ContadorRoto_bmc.smt2 (5165 caracteres)
-
-#### BLAKE2s: la funcion de mezcla G
-== B1. Chequeo estatico (Check.checkDesign) ==
-  bien: el diseno pasa el chequeador
-== B2. BLAKE2s completo, usando el circuito simulado como mezcla ==
-  "abc" -> 508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982
-  "" -> 69217a3079908094e11121d042354a7c1f55b6482ca1a51e1b250dfd1ed0eef9
-  "ethlambda" -> 621e36e8d313abd5c77d4cfeae7d8af26212ba8a039ef057198817ff0083c516
-  bien: los tres coinciden con los valores conocidos
-== B3. Mezclas sueltas: el circuito contra la funcion G ==
-  bien: 82 mezclas iguales a G
-== B4. Archivos generados ==
-  escrito salida/Blake2sG.sv (1364 caracteres)
-  escrito salida/Blake2sG.fir (1111 caracteres)
-  escrito salida/traza_g_lean.txt (7380 caracteres)
-  escrito salida/Blake2sG_traza.smt2 (12486 caracteres)
-  escrito salida/Blake2sG_traza_rota.smt2 (12486 caracteres)
-```
-
-Los axiomas `propext`, `Classical.choice` y `Quot.sound` son los tres normales
-de Lean. No aparece `sorryAx` (prueba sin terminar) ni `Lean.ofReduceBool`
-(confiar en el compilador).
-
-El Verilog que sale está en [`salida/ContadorCiclico5.sv`](salida/ContadorCiclico5.sv)
-y [`salida/Blake2sG.sv`](salida/Blake2sG.sv). La parte central del contador:
+Está en [`salida/ContadorCiclico5.sv`](salida/ContadorCiclico5.sv) y
+[`salida/Blake2sG.sv`](salida/Blake2sG.sv). La parte central del contador:
 
 ```systemverilog
 // rule: avanzar
@@ -342,75 +381,8 @@ assign a1 = ((((a) + (b))) + (x));
 assign d1 = {_sl_0[15:0], _sl_1[31:16]};
 ```
 
-### Comprobación con herramientas de afuera (opcional)
-
-Lean genera los archivos, pero no los usa. Este segundo paso los pasa por
-herramientas que no son Lean, dentro de Docker. La primera vez arma una imagen
-de unos 500 MB (`lambda-hdl-herramientas`).
-
-```bash
-bash comprobar-con-herramientas.sh
-```
-
-Salida real (21 dic 2026), con los ciclos del medio recortados:
-
-```text
-Z3 version 4.8.12 - 64 bit
-CIRCT firtool-1.163.0
-
-#### Contador
-== A. Z3 sobre los pedidos que genero lambda-hdl ==
-  bien   z3 ContadorCiclico5_bmc.smt2 -> unsat   (12 ciclos desde el arranque: la cuenta no pasa de 4)
-  bien   z3 ContadorCiclico5_induccion.smt2 -> unsat   (paso de induccion: si no paso de 4, en el ciclo siguiente tampoco)
-  bien   z3 ContadorCiclico5_alcanza_tope.smt2 -> sat   (la cuenta llega a 4 de verdad)
-  bien   z3 ContadorRoto_bmc.smt2 -> sat   (control negativo: en el circuito roto Z3 encuentra el error)
-== B. firtool (CIRCT) compila el FIRRTL a SystemVerilog ==
-  bien   escrito salida/ContadorCiclico5_firtool.sv
-== C. El Verilog directo, simulado, contra la traza de Lean ==
-  ciclo 0: cuenta=0 pulso=0  igual que Lean
-  ...
-  ciclo 11: cuenta=4 pulso=1  igual que Lean
-RESULTADO: BIEN (12 ciclos iguales)
-== D. El Verilog que saco firtool, simulado, contra la traza de Lean ==
-  ciclo 0: cuenta=0 pulso=0  igual que Lean
-  ...
-  ciclo 11: cuenta=4 pulso=1  igual que Lean
-RESULTADO: BIEN (12 ciclos iguales)
-
-#### BLAKE2s: la funcion de mezcla G
-== E. Z3: su version del circuito contra las salidas de Lean ==
-  bien   z3 Blake2sG_traza.smt2 -> unsat   (8 mezclas: Z3 no encuentra diferencia con Lean)
-  bien   z3 Blake2sG_traza_rota.smt2 -> sat   (control negativo: con una salida cambiada, Z3 la encuentra)
-== F. firtool (CIRCT) compila el FIRRTL a SystemVerilog ==
-  bien   escrito salida/Blake2sG_firtool.sv
-== G. El Verilog directo, simulado, contra la traza de Lean ==
-RESULTADO: BIEN (82 mezclas iguales)
-== H. El Verilog que saco firtool, simulado, contra la traza de Lean ==
-RESULTADO: BIEN (82 mezclas iguales)
-
-TODO BIEN: las herramientas de afuera coinciden con Lean.
-```
-
-Qué comprueba cada parte:
-
-- **A.** Z3 llega por su lado a lo mismo que el teorema `siempre_en_rango`: el
-  arranque más el paso de inducción dan la propiedad para siempre. El **control
-  negativo** es un circuito roto a propósito (suma sin mirar el tope): ahí Z3
-  tiene que encontrar el error, y lo encuentra.
-- **B y F.** firtool 1.163.0, la versión que nombra el `flake.nix` de ellos,
-  acepta los dos FIRRTL.
-- **C, D, G y H.** Icarus Verilog simula los Verilog con las mismas entradas
-  que usó Lean. Las salidas coinciden: 12 ciclos del contador y 82 mezclas
-  (dos casos de borde y 80 seguidas, donde la salida de una entra en la
-  siguiente). Probamos aparte que los bancos de
-  prueba detectan una diferencia: les cambiamos un número a las trazas y
-  avisaron.
-- **E.** Z3 arma su propia versión del circuito de mezcla y no encuentra
-  diferencia con las salidas de Lean en 8 mezclas. Con una salida cambiada a
-  propósito, la encuentra.
-
-De C a H son casos, no una demostración. Es la misma clase de evidencia que el
-`make difftest` de ellos, en chiquito.
+Probamos aparte que los bancos de prueba detectan una diferencia: les
+cambiamos un número a las trazas y avisaron.
 
 ## Qué se puede hacer hoy
 
@@ -499,8 +471,10 @@ tiene muchos frentes y un solo autor.
 | [`Ejemplo/Blake2s/Teoremas.lean`](Ejemplo/Blake2s/Teoremas.lean) | Sus pruebas. |
 | [`Auditoria.lean`](Auditoria.lean) | Lista los axiomas de cada teorema. |
 | [`Generar.lean`](Generar.lean) | Chequea, simula y escribe `salida/`. Define el contador roto. |
-| [`correr.sh`](correr.sh) | El comando único. |
-| [`comprobar-con-herramientas.sh`](comprobar-con-herramientas.sh) | El paso opcional con Docker. |
-| [`herramientas/`](herramientas/) | La imagen de Docker, los dos bancos de prueba y el guion que corre adentro. |
+| [`correr-en-docker.sh`](correr-en-docker.sh) | El comando único: arma la imagen y corre el recorrido. |
+| [`Dockerfile`](Dockerfile) | La receta de la imagen: Lean, Z3, firtool e Icarus Verilog. |
+| [`herramientas/recorrido.sh`](herramientas/recorrido.sh) | El guion que corre adentro y explica cada paso. |
+| [`herramientas/banco.sv`](herramientas/banco.sv), [`banco_g.sv`](herramientas/banco_g.sv) | Los bancos de prueba para simular el Verilog. |
+| [`correr.sh`](correr.sh) | Solo la parte de Lean, sin Docker. |
 | [`salida/`](salida/) | Lo generado. Está versionado para poder leerlo sin correr nada. |
 | `lakefile.lean`, `lake-manifest.json`, `lean-toolchain` | Fijan Lean `v4.32.1` y la revisión de lambda-hdl. |
