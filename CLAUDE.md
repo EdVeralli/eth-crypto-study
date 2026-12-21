@@ -60,6 +60,10 @@ mantiene despierto con corriente. Con batería se duerme y la corrida no avanza.
 
 Leer esos seis antes de proponer el próximo paso.
 
+Tema aparte: `tooling/lambda-hdl/README.md` (21 dic 2026) — la revisión de
+`lambdaclass/lambda-hdl` y un ejemplo básico. Se lee solo si el trabajo es
+sobre eso.
+
 ## Vocabulario
 
 - **"cadena" sola está prohibida.** La palabra tiene dos sentidos en este repo y se

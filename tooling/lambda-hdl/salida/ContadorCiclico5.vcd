@@ -1,0 +1,119 @@
+$version LambdaHDL v0.2 Pure Lean VCD Dumper $end
+$timescale 1ns $end
+$scope module ContadorCiclico5 $end
+$var wire 1 ! clock $end
+$var wire 1 " reset $end
+$var wire 1 # habilitar $end
+$var wire 3 $ cuenta_o $end
+$var wire 1 % pulso $end
+$var wire 3 & reg_cuenta $end
+$upscope $end
+$enddefinitions $end
+#0
+1!
+0"
+1#
+b000 $
+0%
+b001 &
+#5
+0!
+#10
+1!
+0"
+1#
+b001 $
+0%
+b010 &
+#15
+0!
+#20
+1!
+0"
+1#
+b010 $
+0%
+b011 &
+#25
+0!
+#30
+1!
+0"
+1#
+b011 $
+0%
+b100 &
+#35
+0!
+#40
+1!
+0"
+1#
+b100 $
+1%
+b000 &
+#45
+0!
+#50
+1!
+0"
+1#
+b000 $
+0%
+b001 &
+#55
+0!
+#60
+1!
+0"
+1#
+b001 $
+0%
+b010 &
+#65
+0!
+#70
+1!
+0"
+0#
+b010 $
+0%
+b010 &
+#75
+0!
+#80
+1!
+0"
+0#
+b010 $
+0%
+b010 &
+#85
+0!
+#90
+1!
+0"
+1#
+b010 $
+0%
+b011 &
+#95
+0!
+#100
+1!
+0"
+1#
+b011 $
+0%
+b100 &
+#105
+0!
+#110
+1!
+0"
+1#
+b100 $
+1%
+b000 &
+#115
+0!

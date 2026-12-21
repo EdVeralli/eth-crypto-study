@@ -210,6 +210,12 @@ una extensión de Python) de los **teoremas** (demostraciones que Lean solo
 revisa, nunca ejecuta; se apoyan en Mathlib, la biblioteca matemática de Lean). El detalle de cómo se enlazan está en
 [`docs/notas-investigacion.md`](docs/notas-investigacion.md).
 
+Tema aparte, del 21 dic 2026: en
+**[`tooling/lambda-hdl/`](tooling/lambda-hdl/)** está la revisión de
+[`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl) (un
+lenguaje para describir circuitos, hecho en Lean 4) y un ejemplo básico que
+corre con un comando. No tiene que ver con la criptografía ni con `mini-stf`.
+
 ## Estado: lo que ya está cerrado
 
 | Paso | Estado |
