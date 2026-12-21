@@ -61,7 +61,8 @@ mantiene despierto con corriente. Con batería se duerme y la corrida no avanza.
 Leer esos seis antes de proponer el próximo paso.
 
 Tema aparte: `tooling/lambda-hdl/README.md` (21 dic 2026) — la revisión de
-`lambdaclass/lambda-hdl` y un ejemplo básico. Se lee solo si el trabajo es
+`lambdaclass/lambda-hdl` y dos ejemplos básicos (un contador y la mezcla de
+BLAKE2s). Se lee solo si el trabajo es
 sobre eso.
 
 ## Vocabulario

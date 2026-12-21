@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ ! -f salida/traza_lean.txt ]; then
+if [ ! -f salida/traza_lean.txt ] || [ ! -f salida/traza_g_lean.txt ]; then
   echo "Falta salida/. Corre primero: bash correr.sh" >&2
   exit 1
 fi

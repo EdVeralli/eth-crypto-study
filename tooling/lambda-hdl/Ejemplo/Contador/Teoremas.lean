@@ -1,4 +1,4 @@
-import Ejemplo.Circuito
+import Ejemplo.Contador.Circuito
 import LambdaHDL.Protocols.Streaming
 import LambdaHDL.Tactics.BitBlast
 
