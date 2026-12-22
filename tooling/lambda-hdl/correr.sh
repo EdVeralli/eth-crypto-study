@@ -11,7 +11,8 @@ lake build
 
 echo
 echo "### Axiomas de los que depende cada teorema"
-lake env lean Auditoria.lean
+lake env lean Auditoria/Contador.lean
+lake env lean Auditoria/Blake2s.lean
 
 echo
 echo "### Simular y generar"

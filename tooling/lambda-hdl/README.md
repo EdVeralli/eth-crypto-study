@@ -122,7 +122,7 @@ trivial, porque en 3 bits no entra nada más grande. Con 5 hay que demostrarla.
    - `pulso_cada_cinco`: el pulso sale en los ciclos 4, 9, 14, ... y en ningún
      otro.
    - `pasa_el_chequeador`: el chequeador de lambda-hdl acepta el diseño.
-2. **Lista de qué axiomas depende cada teorema** ([`Auditoria.lean`](Auditoria.lean)).
+2. **Lista de qué axiomas depende cada teorema** ([`Auditoria/Contador.lean`](Auditoria/Contador.lean)).
 3. **Lo simula en Lean** 12 ciclos y compara con la cuenta esperada.
 4. **Genera los archivos** en [`salida/`](salida/): SystemVerilog, FIRRTL,
    tres pedidos para Z3 y la forma de onda.
@@ -229,7 +229,7 @@ circuito simulado y los compara con valores conocidos. El tercero
 - La especificación está atada a un valor publicado, no solo a nuestro
   criterio.
 
-## Cómo correr los dos ejemplos
+## Cómo correrlo
 
 ### Con Docker (la forma recomendada)
 
@@ -247,10 +247,13 @@ bash correr-en-docker.sh
 Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-ejemplos`) con Lean, Z3, firtool e Icarus
-   Verilog, y una copia de esta carpeta adentro. La primera vez baja cerca de
-   1 GB y tarda unos minutos.
-2. **Corre el recorrido** dentro de un contenedor. Son 10 pasos y tardó 95
+   Verilog, y una copia de esta carpeta adentro. La primera vez tarda unos
+   minutos. La imagen ocupa unos 3,5 GB.
+2. **Corre el recorrido** dentro de un contenedor. Son 10 pasos y tardó 93
    segundos en esta Mac. No escribe nada en la máquina.
+
+El recorrido es **solo del ejemplo 2, la mezcla de BLAKE2s**. El contador no
+entra: es el "hola mundo" y se comprueba aparte (ver más abajo).
 
 El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
 ("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante y
@@ -263,11 +266,11 @@ Los 10 pasos:
 |---|---|
 | 1 | Muestra las versiones de las herramientas. |
 | 2 | Muestra qué revisión de lambda-hdl está fijada. |
-| 3 | Muestra el código de los dos circuitos. |
+| 3 | Muestra la especificación de `G` y el circuito. |
 | 4 | Baja lambda-hdl y compila. Acá Lean revisa todas las demostraciones. |
 | 5 | Lista los axiomas de cada teorema. |
-| 6 | Simula los circuitos en Lean y genera Verilog, FIRRTL y pedidos para Z3. |
-| 7 | Muestra el Verilog generado para la mezcla. |
+| 6 | Simula el circuito en Lean y genera Verilog, FIRRTL y pedidos para Z3. |
+| 7 | Muestra el Verilog generado. |
 | 8 | Z3 resuelve los pedidos. |
 | 9 | firtool compila el FIRRTL; Icarus Verilog simula y compara con Lean. |
 | 10 | Compara lo recién generado con lo versionado en [`salida/`](salida/). |
@@ -278,78 +281,68 @@ Un paso de muestra, tal como sale (21 dic 2026):
 ==============================================================================
  PASO 8 de 10: Z3 revisa los pedidos (herramienta que no es Lean)
 ==============================================================================
- Que:    Z3 es un demostrador automatico. Cada archivo .smt2 le pregunta:
-         'existe algun caso donde la propiedad falle?'
-           unsat = no existe ninguno: la propiedad vale.
-           sat   = existe: encontro un caso.
+ Que:    Z3 es un demostrador automatico. Arma su propia version del circuito
+         y se le pregunta: 'existe algun caso donde tus salidas sean distintas
+         de las que dio Lean?'
+           unsat = no existe ninguno: coinciden.
+           sat   = existe: encontro una diferencia.
  Donde:  Los archivos .smt2 de salida/, escritos por lambda-hdl en el paso 6.
 
- -- Contador --
-
- $ z3 salida/ContadorCiclico5_bmc.smt2
+ $ z3 salida/Blake2sG_traza.smt2
    | unsat
-   BIEN: se esperaba 'unsat'. En 12 ciclos desde el arranque, la cuenta no pasa de 4.
+   BIEN: se esperaba 'unsat'. En 8 mezclas, la version de Z3 del circuito no difiere de Lean.
 
- $ z3 salida/ContadorCiclico5_induccion.smt2
-   | unsat
-   BIEN: se esperaba 'unsat'. Paso de induccion: si no paso de 4, en el ciclo siguiente tampoco.
-
- $ z3 salida/ContadorCiclico5_alcanza_tope.smt2
+ $ z3 salida/Blake2sG_traza_rota.smt2
    | sat
-   BIEN: se esperaba 'sat'. La cuenta llega a 4 de verdad (la propiedad no vale 'de vacio').
-
- $ z3 salida/ContadorRoto_bmc.smt2
-   | sat
-   BIEN: se esperaba 'sat'. Control negativo: en un contador roto a proposito, Z3 encuentra el error.
+   BIEN: se esperaba 'sat'. Control negativo: con una salida cambiada a proposito, Z3 la encuentra.
 ```
 
-Y el final:
+Y la última línea:
 
 ```text
-==============================================================================
- PASO 10 de 10: Lo generado aca es igual a lo que esta en el repo
-==============================================================================
- Que:    Comparar los archivos recien generados con los que estan versionados
-         en salida/. Si son iguales, lo que se lee en GitHub es lo que sale de
-         correr esto.
- Donde:  /trabajo/salida (recien generado) contra /salida-del-repo (la copia
-         que guardo el Dockerfile antes de correr nada).
-
- $ diff -r /salida-del-repo /trabajo/salida
-   BIEN: 15 archivos, ninguna diferencia.
-
  RESULTADO FINAL: TODO BIEN. Ningun paso fallo.
 ```
 
-Cómo leer los pasos 8 a 10:
+Cómo leer los pasos 5 y 8 a 10:
 
-- **Paso 8, contador.** Z3 llega por su lado a lo mismo que el teorema
-  `siempre_en_rango`: el arranque más el paso de inducción dan la propiedad
-  para siempre. El **control negativo** es un circuito roto a propósito (suma
-  sin mirar el tope): ahí Z3 tiene que encontrar el error, y lo encuentra.
-- **Paso 8, mezcla.** Z3 arma su propia versión del circuito y no encuentra
-  diferencia con las salidas de Lean en 8 mezclas. Con una salida cambiada a
-  propósito, la encuentra.
+- **Paso 5.** Los axiomas que aparecen (`propext`, `Classical.choice` y
+  `Quot.sound`) son los tres normales de Lean. No aparece `sorryAx` (prueba
+  sin terminar) ni `Lean.ofReduceBool` (confiar en el compilador).
+- **Paso 8.** Z3 arma su propia versión del circuito y no encuentra diferencia
+  con las salidas de Lean en 8 mezclas. El **control negativo** es la misma
+  pregunta con una salida cambiada a propósito: ahí Z3 tiene que encontrar la
+  diferencia, y la encuentra.
 - **Paso 9.** firtool 1.163.0, la versión que nombra el `flake.nix` de ellos,
-  acepta los dos FIRRTL. Icarus Verilog simula los Verilog con las mismas
-  entradas que usó Lean y las salidas coinciden: 12 ciclos del contador y 82
-  mezclas (dos casos de borde y 80 seguidas, donde la salida de una entra en la
-  siguiente). Son casos, no una demostración: la misma clase de evidencia que
-  el `make difftest` de ellos, en chiquito.
-- **Paso 10.** Los 15 archivos generados son idénticos a los del repo. Lo que
+  acepta el FIRRTL. Icarus Verilog simula los dos Verilog con las mismas
+  entradas que usó Lean y las salidas coinciden en 82 mezclas (dos casos de
+  borde y 80 seguidas, donde la salida de una entra en la siguiente). Son
+  casos, no una demostración: la misma clase de evidencia que el
+  `make difftest` de ellos, en chiquito.
+- **Paso 10.** Los 6 archivos generados son idénticos a los del repo. Lo que
   se lee en GitHub es lo que sale de correr esto.
-
-Los axiomas que aparecen en el paso 5 (`propext`, `Classical.choice` y
-`Quot.sound`) son los tres normales de Lean. No aparece `sorryAx` (prueba sin
-terminar) ni `Lean.ofReduceBool` (confiar en el compilador).
 
 Probado solo en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac
 con chip Apple debería andar por emulación, más lento. No lo probamos.
 
+### El contador, aparte
+
+La misma imagen sirve para comprobar el contador. No explica paso a paso:
+compila, genera y pasa lo generado por Z3, firtool e Icarus Verilog.
+
+```bash
+bash correr-en-docker.sh contador
+```
+
+Qué comprueba: Z3 llega por su lado a lo mismo que el teorema
+`siempre_en_rango` (el arranque más el paso de inducción dan la propiedad para
+siempre) y encuentra el error en un contador roto a propósito, que suma sin
+mirar el tope. firtool acepta el FIRRTL. El Verilog simulado coincide con Lean
+en 12 ciclos.
+
 ### Sin Docker (solo la parte de Lean)
 
 Con [elan](https://github.com/leanprover/elan) instalado se puede correr lo
-que hace Lean, sin Z3, firtool ni Icarus. Son los pasos 4, 5 y 6:
+que hace Lean, sin Z3, firtool ni Icarus, para los dos ejemplos:
 
 ```bash
 bash correr.sh
@@ -469,11 +462,13 @@ tiene muchos frentes y un solo autor.
 | [`Ejemplo/Blake2s/Especificacion.lean`](Ejemplo/Blake2s/Especificacion.lean) | BLAKE2s como funciones de Lean (no es circuito). |
 | [`Ejemplo/Blake2s/Circuito.lean`](Ejemplo/Blake2s/Circuito.lean) | La mezcla `G` como circuito. |
 | [`Ejemplo/Blake2s/Teoremas.lean`](Ejemplo/Blake2s/Teoremas.lean) | Sus pruebas. |
-| [`Auditoria.lean`](Auditoria.lean) | Lista los axiomas de cada teorema. |
-| [`Generar.lean`](Generar.lean) | Chequea, simula y escribe `salida/`. Define el contador roto. |
+| [`Auditoria/`](Auditoria/) | Lista los axiomas de cada teorema, un archivo por ejemplo. |
+| [`Generacion/`](Generacion/) | Chequea, simula y escribe `salida/`, un archivo por ejemplo. El del contador define el contador roto. |
+| [`Generar.lean`](Generar.lean), [`GenerarBlake2s.lean`](GenerarBlake2s.lean) | Los dos programas: `generar` (los dos ejemplos) y `generar_blake2s` (el que usa Docker). |
 | [`correr-en-docker.sh`](correr-en-docker.sh) | El comando único: arma la imagen y corre el recorrido. |
 | [`Dockerfile`](Dockerfile) | La receta de la imagen: Lean, Z3, firtool e Icarus Verilog. |
-| [`herramientas/recorrido.sh`](herramientas/recorrido.sh) | El guion que corre adentro y explica cada paso. |
+| [`herramientas/recorrido.sh`](herramientas/recorrido.sh) | El guion que corre adentro y explica cada paso (BLAKE2s). |
+| [`herramientas/comprobar-contador.sh`](herramientas/comprobar-contador.sh) | La comprobación aparte del contador. |
 | [`herramientas/banco.sv`](herramientas/banco.sv), [`banco_g.sv`](herramientas/banco_g.sv) | Los bancos de prueba para simular el Verilog. |
 | [`correr.sh`](correr.sh) | Solo la parte de Lean, sin Docker. |
 | [`salida/`](salida/) | Lo generado. Está versionado para poder leerlo sin correr nada. |

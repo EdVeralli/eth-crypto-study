@@ -1,5 +1,5 @@
 # Una sola imagen con todo lo que hace falta para correr los dos ejemplos:
-#   elan + Lean  compila los ejemplos y revisa las demostraciones
+#   elan + Lean  compila y revisa las demostraciones
 #   z3           resuelve los pedidos .smt2
 #   firtool      (CIRCT) compila el FIRRTL a SystemVerilog
 #   iverilog     simula el SystemVerilog

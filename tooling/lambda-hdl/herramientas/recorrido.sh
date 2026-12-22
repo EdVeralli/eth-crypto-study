@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Corre DENTRO del contenedor. Lo llama ../correr-en-docker.sh.
-# Recorre los dos ejemplos de punta a punta y va contando, en cada paso, que
-# se ejecuta, con que comando y sobre que archivos.
+# Recorre el ejemplo de BLAKE2s de punta a punta y va contando, en cada paso,
+# que se ejecuta, con que comando y sobre que archivos.
+# El contador no entra aca: se comprueba con herramientas/comprobar-contador.sh.
 set -u -o pipefail
 cd /trabajo
 
@@ -66,18 +67,17 @@ simular() { # simular <banco.sv> <archivo.sv> <nombre>
 }
 
 raya
-echo " lambda-hdl: recorrido de los dos ejemplos"
+echo " lambda-hdl: la funcion de mezcla de BLAKE2s como circuito"
 raya
 cat <<'TEXTO'
  lambda-hdl es un lenguaje para describir circuitos electronicos, escrito
- dentro de Lean 4. Aca se recorren dos circuitos chicos hechos con el:
+ dentro de Lean 4. Aca se recorre un circuito chico hecho con el: la funcion
+ de mezcla G de BLAKE2s (RFC 7693), la pieza que ese hash repite 80 veces por
+ bloque. BLAKE2s es el hash que usan hoy las firmas de ethlambda.
 
-   1. Un contador que da una vuelta cada 5 pasos.
-   2. La funcion de mezcla G de BLAKE2s (RFC 7693).
-
- Para cada uno: Lean demuestra propiedades, simula el circuito y genera
- Verilog, FIRRTL y pedidos para Z3. Despues, herramientas que no son Lean
- (Z3, firtool, Icarus Verilog) revisan esos archivos.
+ Lean demuestra que el circuito calcula G, lo simula y genera Verilog, FIRRTL
+ y pedidos para Z3. Despues, herramientas que no son Lean (Z3, firtool,
+ Icarus Verilog) revisan esos archivos.
 
  Todo corre dentro de este contenedor, en la carpeta /trabajo, que es una
  copia de tooling/lambda-hdl del repo. Cada paso dice que se ejecuta ("Que"),
@@ -96,19 +96,22 @@ correr "firtool --version | grep -i 'firtool\|circt' | sed 's/^ *//'"
 correr "iverilog -V 2>/dev/null | head -n 1"
 
 titulo "Que version de lambda-hdl se usa"
-que "Los ejemplos usan lambda-hdl como biblioteca, sin copiar su codigo." \
+que "El ejemplo usa lambda-hdl como biblioteca, sin copiar su codigo." \
     "La revision esta fijada: es la que revisamos (commit f262f06, 6 dic 2026)."
 donde "lakefile.lean (lo que pedimos) y lake-manifest.json (lo que quedo fijado)."
 correr "grep -n -A1 'require' lakefile.lean"
 correr "grep -n '\"url\"\|\"rev\"' lake-manifest.json"
 
-titulo "Los circuitos, tal como estan escritos"
-que "Mostrar el codigo de los dos circuitos. Son valores de Lean: una" \
-    "descripcion del circuito que despues se puede simular, demostrar o imprimir."
-donde "Ejemplo/Contador/Circuito.lean y Ejemplo/Blake2s/Circuito.lean."
-mostrar Ejemplo/Contador/Circuito.lean 22 44
+titulo "El circuito y su especificacion, tal como estan escritos"
+que "Mostrar dos cosas:" \
+    "a) La especificacion: G como funcion comun de Lean, copiada del RFC." \
+    "   No es un circuito; es la vara contra la que se mide." \
+    "b) El circuito: un valor de Lean que describe cables y operaciones, y" \
+    "   que despues se puede simular, demostrar o imprimir como Verilog."
+donde "Ejemplo/Blake2s/Especificacion.lean y Ejemplo/Blake2s/Circuito.lean."
+correr "grep -n -B2 -A12 '^def G ' Ejemplo/Blake2s/Especificacion.lean"
 mostrar Ejemplo/Blake2s/Circuito.lean 19 54
-nota "En la mezcla, cada 'wire' es una linea de G en el RFC 7693." \
+nota "En el circuito, cada 'wire' es una linea de G en el RFC 7693." \
      "Los giros (girar16, girar12...) no gastan compuertas: son recablear."
 
 titulo "Compilar: Lean revisa todas las demostraciones"
@@ -116,17 +119,14 @@ que "lake baja lambda-hdl de GitHub en la revision fijada y compila." \
     "Compilar un archivo de teoremas ES revisar sus demostraciones: si una" \
     "estuviera mal, este paso falla. No hay otra etapa de 'verificar'."
 donde "Lo bajado y lo compilado queda en /trabajo/.lake (dentro del contenedor)." \
-      "Los teoremas estan en Ejemplo/Contador/Teoremas.lean y" \
-      "Ejemplo/Blake2s/Teoremas.lean. La especificacion de BLAKE2s, contra la" \
-      "que se compara el circuito, en Ejemplo/Blake2s/Especificacion.lean."
+      "Los teoremas estan en Ejemplo/Blake2s/Teoremas.lean."
 nota "Tarda uno o dos minutos. Cada linea 'Built' es un archivo revisado."
-correr "lake build"
+correr "lake build Ejemplo.Blake2s.Teoremas"
 echo
 echo " Los teoremas principales que acaba de revisar:"
-echo "   siempre_en_rango      la cuenta nunca pasa de 4, en ningun ciclo."
-echo "   cuenta_es_n_mod_5     con 'habilitar' siempre en 1, tras n ciclos vale n mod 5."
 echo "   circuito_calcula_G    para CUALQUIER entrada, el circuito da lo mismo que G."
 echo "   abc_oficial           la especificacion da el BLAKE2s publicado de \"abc\"."
+echo "   vacio_oficial         y el del mensaje vacio."
 echo "   abc_con_el_circuito   BLAKE2s armado con el circuito da ese mismo hash."
 
 titulo "De que axiomas depende cada teorema"
@@ -134,42 +134,40 @@ que "Pedirle a Lean la lista de axiomas que usa cada demostracion." \
     "Lo normal es propext, Classical.choice y Quot.sound. No tiene que" \
     "aparecer sorryAx (prueba sin terminar) ni Lean.ofReduceBool (confiar" \
     "en el compilador en lugar del nucleo)."
-donde "Auditoria.lean: una linea '#print axioms' por teorema."
-correr "lake env lean Auditoria.lean"
-if lake env lean Auditoria.lean 2>&1 | grep -q "sorryAx\|ofReduceBool"; then
+donde "Auditoria/Blake2s.lean: una linea '#print axioms' por teorema."
+correr "lake env lean Auditoria/Blake2s.lean"
+if lake env lean Auditoria/Blake2s.lean 2>&1 | grep -q "sorryAx\|ofReduceBool"; then
   echo "   FALLO: aparece un axioma que no deberia."; fallas=$((fallas + 1))
 else
   echo "   BIEN: no aparece sorryAx ni Lean.ofReduceBool."
 fi
 
-titulo "Simular los circuitos en Lean y generar los archivos"
-que "Compilar y correr el programa 'generar'. Para cada circuito:" \
-    "pasa el chequeo estatico de lambda-hdl, lo simula con la semantica de" \
-    "referencia (la misma sobre la que hablan los teoremas) y escribe Verilog," \
-    "FIRRTL, los pedidos para Z3 y las trazas de la simulacion."
-donde "El programa es Generar.lean. Escribe en /trabajo/salida."
+titulo "Simular el circuito en Lean y generar los archivos"
+que "Compilar y correr el programa 'generar_blake2s'. Pasa el chequeo" \
+    "estatico de lambda-hdl, simula el circuito con la semantica de referencia" \
+    "(la misma sobre la que hablan los teoremas) y escribe Verilog, FIRRTL, los" \
+    "pedidos para Z3 y la traza de la simulacion."
+donde "El programa es GenerarBlake2s.lean, que llama a Generacion/Blake2s.lean." \
+      "Escribe en /trabajo/salida. Antes se vacia esa carpeta, para que todo" \
+      "lo que quede ahi sea recien generado."
 nota "En B2 calcula tres hashes BLAKE2s completos usando el circuito simulado" \
      "como funcion de mezcla, y los compara con valores conocidos."
-correr "lake exe generar"
+correr "rm -rf salida && mkdir salida"
+correr "lake exe generar_blake2s"
 
 titulo "El Verilog que salio"
 que "Mostrar el Verilog de la mezcla, generado por lambda-hdl." \
     "Se ve que los giros son solo reordenar bits: {x[15:0], x[31:16]}."
-donde "salida/Blake2sG.sv. El del contador esta en salida/ContadorCiclico5.sv."
+donde "salida/Blake2sG.sv."
 correr "cat salida/Blake2sG.sv"
 
 titulo "Z3 revisa los pedidos (herramienta que no es Lean)"
-que "Z3 es un demostrador automatico. Cada archivo .smt2 le pregunta:" \
-    "'existe algun caso donde la propiedad falle?'" \
-    "  unsat = no existe ninguno: la propiedad vale." \
-    "  sat   = existe: encontro un caso."
+que "Z3 es un demostrador automatico. Arma su propia version del circuito" \
+    "y se le pregunta: 'existe algun caso donde tus salidas sean distintas" \
+    "de las que dio Lean?'" \
+    "  unsat = no existe ninguno: coinciden." \
+    "  sat   = existe: encontro una diferencia."
 donde "Los archivos .smt2 de salida/, escritos por lambda-hdl en el paso 6."
-echo; echo " -- Contador --"
-pedir_a_z3 ContadorCiclico5_bmc.smt2 unsat "En 12 ciclos desde el arranque, la cuenta no pasa de 4."
-pedir_a_z3 ContadorCiclico5_induccion.smt2 unsat "Paso de induccion: si no paso de 4, en el ciclo siguiente tampoco."
-pedir_a_z3 ContadorCiclico5_alcanza_tope.smt2 sat "La cuenta llega a 4 de verdad (la propiedad no vale 'de vacio')."
-pedir_a_z3 ContadorRoto_bmc.smt2 sat "Control negativo: en un contador roto a proposito, Z3 encuentra el error."
-echo; echo " -- Mezcla de BLAKE2s --"
 pedir_a_z3 Blake2sG_traza.smt2 unsat "En 8 mezclas, la version de Z3 del circuito no difiere de Lean."
 pedir_a_z3 Blake2sG_traza_rota.smt2 sat "Control negativo: con una salida cambiada a proposito, Z3 la encuentra."
 
@@ -179,20 +177,16 @@ que "Dos cosas:" \
     "   camino al Verilog, que no pasa por el emisor de Verilog de lambda-hdl." \
     "b) Icarus Verilog simula los dos Verilog (el directo y el de firtool)" \
     "   con las mismas entradas que uso Lean, y compara las salidas."
-donde "Entradas: salida/*.fir y salida/*.sv. Bancos de prueba:" \
-      "herramientas/banco.sv y herramientas/banco_g.sv. Las salidas de Lean" \
-      "contra las que se compara: salida/traza_lean.txt y salida/traza_g_lean.txt."
-nota "Esto son casos, no una demostracion: 12 ciclos del contador y 82 mezclas."
+donde "Entradas: salida/Blake2sG.fir y salida/Blake2sG.sv. Banco de prueba:" \
+      "herramientas/banco_g.sv. Las salidas de Lean contra las que se" \
+      "compara: salida/traza_g_lean.txt."
+nota "Esto son casos, no una demostracion: 82 mezclas (dos casos de borde y" \
+     "80 seguidas, donde la salida de una entra en la siguiente)."
 echo; echo " -- a) firtool --"
-compilar_fir ContadorCiclico5
 compilar_fir Blake2sG
-echo; echo " -- b) Contador: Verilog directo --"
-simular banco.sv ContadorCiclico5.sv directo
-echo; echo " -- b) Contador: Verilog de firtool --"
-simular banco.sv ContadorCiclico5_firtool.sv firtool
-echo; echo " -- b) Mezcla: Verilog directo --"
+echo; echo " -- b) Verilog directo --"
 simular banco_g.sv Blake2sG.sv g_directo
-echo; echo " -- b) Mezcla: Verilog de firtool --"
+echo; echo " -- b) Verilog de firtool --"
 simular banco_g.sv Blake2sG_firtool.sv g_firtool
 
 titulo "Lo generado aca es igual a lo que esta en el repo"
@@ -201,12 +195,20 @@ que "Comparar los archivos recien generados con los que estan versionados" \
     "correr esto."
 donde "/trabajo/salida (recien generado) contra /salida-del-repo (la copia" \
       "que guardo el Dockerfile antes de correr nada)."
-echo; echo " \$ diff -r /salida-del-repo /trabajo/salida"
-if ! diff -r /salida-del-repo /trabajo/salida > /tmp/diferencias.txt 2>&1; then
-  sed 's/^/   | /' /tmp/diferencias.txt | head -n 40
-  echo "   FALLO: hay diferencias."; fallas=$((fallas + 1))
-else
-  echo "   BIEN: $(ls salida | wc -l | tr -d ' ') archivos, ninguna diferencia."
+iguales=0
+for f in salida/*; do
+  n=$(basename "$f")
+  echo; echo " \$ diff /salida-del-repo/$n salida/$n"
+  if diff "/salida-del-repo/$n" "salida/$n" > /tmp/diferencias.txt 2>&1; then
+    echo "   BIEN: iguales."; iguales=$((iguales + 1))
+  else
+    sed 's/^/   | /' /tmp/diferencias.txt | head -n 20
+    echo "   FALLO: hay diferencias."; fallas=$((fallas + 1))
+  fi
+done
+echo; echo " $iguales archivos iguales a los del repo."
+if [ "$iguales" -lt 6 ] && [ "$fallas" -eq 0 ]; then
+  echo "   FALLO: se esperaban 6 archivos."; fallas=$((fallas + 1))
 fi
 
 echo; echo; raya
@@ -217,14 +219,14 @@ echo " Tiempo dentro del contenedor: $((fin - inicio)) segundos."
 echo
 cat <<'TEXTO'
  Que quedo DEMOSTRADO (por Lean, para todos los casos):
-   - El contador nunca pasa de 4 y cuenta modulo 5.
    - El circuito de mezcla calcula exactamente la funcion G de BLAKE2s.
    - La especificacion usada da el hash publicado de "abc" y del mensaje vacio.
+   - BLAKE2s armado con el circuito da el hash publicado de "abc".
 
  Que quedo COMPROBADO CON CASOS (por herramientas de afuera):
-   - Z3 coincide con Lean y detecta los dos errores puestos a proposito.
-   - firtool acepta los dos FIRRTL.
-   - El Verilog simulado coincide con Lean: 12 ciclos y 82 mezclas.
+   - Z3 coincide con Lean en 8 mezclas y detecta el error puesto a proposito.
+   - firtool acepta el FIRRTL.
+   - El Verilog simulado coincide con Lean en 82 mezclas.
 
  Que NO es esto:
    - No es BLAKE2s completo en hardware: es su funcion de mezcla.
@@ -232,6 +234,7 @@ cat <<'TEXTO'
    - No esta sintetizado: no se midio cuanto ocupa ni a que velocidad anda.
    - Las demostraciones hablan del circuito segun Lean. Que el Verilog
      generado haga lo mismo esta comprobado con casos, no demostrado.
+   - Se uso el BLAKE2s del RFC 7693. No se reviso si leanVM lo usa tal cual.
 
  Mas detalle, limites e ideas: README.md de esta carpeta.
 TEXTO
