@@ -71,14 +71,15 @@ def marca (b : Bool) : Char := if b then '#' else '.'
 
 def siNo (b : Bool) : String := if b then "si" else "no"
 
-/-- Dibuja varias filas entre los tics `desde` y `hasta`, con la regla arriba. -/
+/-- Dibuja varias filas entre los tics `desde` y `hasta`, con la regla arriba:
+    un renglon con el numero de tic cada diez columnas, escrito desde su
+    columna, y otro con la unidad de cada tic. -/
 def dibujar (desde hasta : Nat) (filas : List (String × (Nat → Char))) : IO Unit := do
   let tics := (List.range (hasta - desde)).map (· + desde)
   let etiqueta (s : String) : String := "    " ++ rellenar s 10
-  IO.println (sinEspaciosAlFinal (etiqueta "tic" ++ String.ofList (tics.map fun i =>
-    if i % 10 == 0 then Char.ofNat (48 + (i / 100) % 10) else ' ')))
-  IO.println (sinEspaciosAlFinal (etiqueta "" ++ String.ofList (tics.map fun i =>
-    if i % 10 == 0 then Char.ofNat (48 + (i / 10) % 10) else ' ')))
+  let numeros : String := tics.foldl (init := "") fun r i =>
+    if i % 10 == 0 then rellenar r (i - desde) ++ toString i else r
+  IO.println (etiqueta "tic" ++ numeros)
   IO.println (etiqueta "" ++ String.ofList (tics.map fun i => Char.ofNat (48 + i % 10)))
   for (nombre, f) in filas do
     IO.println (sinEspaciosAlFinal (etiqueta nombre ++ String.ofList (tics.map f)))
@@ -421,25 +422,27 @@ def generarI2C : IO UInt32 := do
   let sueltaC (i : Nat) : Bool := (sal i).bits "suelta_c"
   let sueltaP (i : Nat) : Bool := (sal i).bits "suelta_p"
   let guardado (i : Nat) : BitVec 8 := (sal i).bvs 8 "guardado"
+  -- Quien tira del cable de datos a 0: el controlador (c), el periferico (p),
+  -- nadie (-) o los dos (X: en este bus no pasa nunca, y mas abajo se comprueba).
+  let tira (i : Nat) : Char :=
+    match sueltaC i, sueltaP i with
+    | false, false => 'X'
+    | false, true => 'c'
+    | true, false => 'p'
+    | true, true => '-'
   let filas : List (String × (Nat → Char)) := [
-    ("pedir", fun i => marca (pedidoEn i).pedir), ("listo", fun i => marca (listo i)),
     ("parte", letraEn), ("scl", fun i => marca (scl i)), ("sda", fun i => marca (sda i)),
-    ("suelta_c", fun i => marca (sueltaC i)), ("suelta_p", fun i => marca (sueltaP i)),
-    ("termino", fun i => marca (termino i))]
+    ("tira", tira)]
   IO.println ""
-  IO.println "  Los dibujos: una columna por tic, '#' = 1, '.' = 0. Las filas:"
-  IO.println "    pedir     le piden algo al controlador (entrada)"
-  IO.println "    listo     el controlador esta libre"
-  IO.println "    parte     que parte de la conversacion hay en el cable de datos. Cada"
-  IO.println "              letra vale para su columna y las tres que siguen:"
-  IO.println "              A = arranque, 6 a 0 = los bits de la direccion, L = el"
-  IO.println "              sentido (0 escribir, 1 leer), R = respuesta, 7 a 0 = los"
-  IO.println "              bits del dato, P = parada"
-  IO.println "    scl       el cable de reloj"
-  IO.println "    sda       el cable de datos: vale 1 solo si las dos puntas lo sueltan"
-  IO.println "    suelta_c  el controlador suelta el cable de datos ('.' = tira a 0)"
-  IO.println "    suelta_p  el periferico suelta el cable de datos ('.' = tira a 0)"
-  IO.println "    termino   el controlador avisa que termino"
+  IO.println "  Los dibujos: una columna por tic. En scl y sda, '#' = 1 y '.' = 0."
+  IO.println "    parte  que se esta diciendo. Cada letra vale para su columna y las"
+  IO.println "           tres que siguen: A = arranque, 6 a 0 = los bits de la"
+  IO.println "           direccion, L = el sentido (0 escribir, 1 leer), R = respuesta,"
+  IO.println "           7 a 0 = los bits del dato, P = parada"
+  IO.println "    scl    el cable de reloj"
+  IO.println "    sda    el cable de datos. Se lo lee con el reloj en '#'"
+  IO.println "    tira   quien tira del cable de datos a 0: c = el controlador,"
+  IO.println "           p = el periferico, - = nadie (ahi sda queda en '#')"
   IO.println ""
   IO.println "  a) La escritura, primera mitad: el arranque, la direccion 0x50 (en bits,"
   IO.println "     1010000), el sentido (0 = escribir) y la respuesta del periferico."
@@ -450,8 +453,8 @@ def generarI2C : IO UInt32 := do
   dibujar 42 89 filas
   IO.println ""
   IO.println "  c) La lectura, segunda mitad: ahora el dato lo pone el periferico (mirar"
-  IO.println "     suelta_p). Despues, el controlador no tira en la respuesta: es su forma"
-  IO.println "     de avisar que no quiere mas."
+  IO.println "     la fila tira). Despues, el controlador no tira en la respuesta: es su"
+  IO.println "     forma de avisar que no quiere mas."
   dibujar 120 167 filas
   IO.println ""
   IO.println "  d) El llamado a la direccion 0x21 (0100001), donde no hay nadie: en la"

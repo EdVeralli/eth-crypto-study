@@ -155,8 +155,7 @@ Ese comando hace dos cosas:
    unos 3,95 GB, pero comparte casi todo con la de la demo serie
    (`lambda-hdl-serie`): si esa ya está, lo nuevo ocupa unos 2 MB.
 2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tarda unos
-   3 minutos en esta Mac (191 segundos la última vez). No escribe nada en la
-   máquina.
+   3 minutos en esta Mac. No escribe nada en la máquina.
 
 El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
 ("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante
@@ -177,7 +176,8 @@ y después la salida real, con `|` adelante. Si un paso falla, lo marca con
 | 10 | Yosys cuenta cuántas piezas ocuparía en un chip. |
 | 11 | Compara lo recién generado con lo versionado en [`salida/`](salida/). |
 
-Un tramo de muestra, tal como sale (23 dic 2026):
+Un tramo de muestra, tal como sale (23 dic 2026; los segundos cambian un poco
+de una corrida a otra):
 
 ```text
  $ sed -E -f herramientas/a_ecuaciones.sed salida/BusPlano_se_lee.smt2 > /tmp/BusPlano_se_lee.smt2
@@ -244,77 +244,64 @@ columna por tic. Salida real (23 dic 2026):
     en el tic 166 se pide escribir 0xFF en la direccion 0x21
   En la direccion 0x50 esta el periferico. En la 0x21 no hay nadie.
 
-  Los dibujos: una columna por tic, '#' = 1, '.' = 0. Las filas:
-    pedir     le piden algo al controlador (entrada)
-    listo     el controlador esta libre
-    parte     que parte de la conversacion hay en el cable de datos. Cada
-              letra vale para su columna y las tres que siguen:
-              A = arranque, 6 a 0 = los bits de la direccion, L = el
-              sentido (0 escribir, 1 leer), R = respuesta, 7 a 0 = los
-              bits del dato, P = parada
-    scl       el cable de reloj
-    sda       el cable de datos: vale 1 solo si las dos puntas lo sueltan
-    suelta_c  el controlador suelta el cable de datos ('.' = tira a 0)
-    suelta_p  el periferico suelta el cable de datos ('.' = tira a 0)
-    termino   el controlador avisa que termino
+  Los dibujos: una columna por tic. En scl y sda, '#' = 1 y '.' = 0.
+    parte  que se esta diciendo. Cada letra vale para su columna y las
+           tres que siguen: A = arranque, 6 a 0 = los bits de la
+           direccion, L = el sentido (0 escribir, 1 leer), R = respuesta,
+           7 a 0 = los bits del dato, P = parada
+    scl    el cable de reloj
+    sda    el cable de datos. Se lo lee con el reloj en '#'
+    tira   quien tira del cable de datos a 0: c = el controlador,
+           p = el periferico, - = nadie (ahi sda queda en '#')
 
   a) La escritura, primera mitad: el arranque, la direccion 0x50 (en bits,
      1010000), el sentido (0 = escribir) y la respuesta del periferico.
-    tic       0         0         0         0         0
-              0         1         2         3         4
+    tic       0         10        20        30        40
               01234567890123456789012345678901234567890123456
-    pedir     ..#............................................
-    listo     ###............................................
     parte         A   6   5   4   3   2   1   0   L   R   7
     scl       ######...##..##..##..##..##..##..##..##..##..##
     sda       ####....####....####........................###
-    suelta_c  ####....####....####....................#######
-    suelta_p  ########################################....###
-    termino   ...............................................
+    tira      ----cccc----cccc----ccccccccccccccccccccpppp---
 ```
 
 Qué mirar en el dibujo a):
 
-- **Tic 2:** le piden y el controlador está libre. Toma el pedido. Desde el
-  tic siguiente `listo` baja: está ocupado.
+- **La fila `tira`** dice quién tira del cable de datos. Donde tiene una
+  letra, `sda` está en `.`: el cable vale 0 cuando alguien tira, y 1 cuando
+  lo sueltan todos. Nunca tiran los dos a la vez.
 - **Tic 4:** el arranque. El cable de datos (`sda`) baja y el reloj (`scl`)
   todavía está alto.
 - **Tics 8 a 35:** los 7 bits de la dirección `0x50`, que es `1010000`. Se
   ven los dos unos (tics 8 a 11 y 16 a 19). Cada vez que `sda` cambia, `scl`
   está en `.`: cambia solo con el reloj bajo.
 - **Tics 36 a 39:** el sentido. Vale 0: es una escritura.
-- **Tics 40 a 43:** la respuesta. El controlador suelta el cable (`suelta_c`
-  pasa a `#`) y el que tira es el periférico (`suelta_p` en `.`). Reconoció
-  su dirección.
-- En ninguna columna están `suelta_c` y `suelta_p` las dos en `.`: habla uno
-  solo.
+- **Tics 40 a 43:** la respuesta. El controlador suelta el cable y el que
+  tira es el periférico (la `p`). Reconoció su dirección.
+
+El pedido se había tomado en el tic 2: le piden al controlador, que está
+libre, y desde el tic siguiente queda ocupado.
 
 La lectura, del lado del dato:
 
 ```text
   c) La lectura, segunda mitad: ahora el dato lo pone el periferico (mirar
-     suelta_p). Despues, el controlador no tira en la respuesta: es su forma
-     de avisar que no quiere mas.
-    tic       1         1         1         1         1
-              2         3         4         5         6
+     la fila tira). Despues, el controlador no tira en la respuesta: es su
+     forma de avisar que no quiere mas.
+    tic       120       130       140       150       160
               01234567890123456789012345678901234567890123456
-    pedir     ..............................................#
-    listo     .............................................##
     parte       R   7   6   5   4   3   2   1   0   R   P
     scl       #..##..##..##..##..##..##..##..##..##..##..####
     sda       ##....####....####........################..###
-    suelta_c  ##########################################..###
-    suelta_p  ##....####....####........#####################
-    termino   ............................................#..
+    tira      --pppp----pppp----pppppppp----------------cc---
 ```
 
 - **Tics 126 a 157:** los 8 bits de `0xA7` (`10100111`), el byte que se había
-  escrito antes. Ahora los pone el periférico: el dibujo de `sda` es el de
-  `suelta_p`, y el controlador no toca el cable.
+  escrito antes. Ahora los pone el periférico: en `tira` hay una `p` en cada
+  cero del dato, y el controlador no toca el cable.
 - **Tics 158 a 161:** la segunda respuesta. En una lectura le toca al
   controlador, y no tira: en I2C es la forma de decir "no quiero más bytes".
 - **Tics 162 a 164:** la parada. El controlador baja el dato, sube el reloj y
-  después suelta el dato. En el tic 164 avisa (`termino`).
+  después suelta el dato. En el tic 164 avisa que terminó.
 
 Los otros dos dibujos muestran la segunda mitad de la escritura y el llamado
 a la dirección `0x21`, donde no hay nadie: en la respuesta ninguno tira, el
@@ -481,8 +468,8 @@ Hacen falta los dos. Lo medimos con Z3 5.4.1 (23 dic 2026):
 | Como ecuaciones, con la estrategia indicada | `unsat` en 0,6 s | `sat` en 0,2 s |
 
 "Sin respuesta" quiere decir que lo cortamos nosotros a ese tiempo. Los
-pedidos de cada circuito solo son más chicos y responden tal cual, en un
-segundo o menos.
+pedidos de cada circuito solo son más chicos y responden tal cual, en un par
+de segundos o menos.
 
 **Hasta dónde llega Z3.** El último pedido de la tabla es el paso de
 inducción para el bus completo, y responde `sat`. No es un error del

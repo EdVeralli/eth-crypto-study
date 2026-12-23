@@ -302,31 +302,19 @@ fi
 
 titulo "Simular el bus en Lean y generar los archivos"
 que "Compilar y correr el programa 'generar'. Hace seis cosas:" \
-    "  S1  pasa los tres circuitos por el chequeador estatico de lambda-hdl," \
-    "      y le da tres cajas mal armadas para ver que las rechaza." \
-    "  S2  lista las reglas y el analisis de reglas de lambda-hdl." \
-    "  S3  hace tres conversaciones por el bus y dibuja los dos cables." \
-    "  S4  escribe y lee los 256 bytes posibles, y llama a las 128" \
-    "      direcciones posibles." \
-    "  S5  deja al periferico solo, contra otro controlador armado a mano." \
-    "  S6  escribe Verilog, FIRRTL, los pedidos para Z3, la forma de onda y" \
-    "      la traza. Muestra tambien que responde lambda-hdl cuando se le" \
-    "      piden los pedidos para Z3 de la caja con sus dos piezas adentro." \
+    "  S1  el chequeador de lambda-hdl revisa los circuitos." \
+    "  S2  lista las reglas de cada circuito." \
+    "  S3  LO PRINCIPAL: tres conversaciones, con el dibujo de los cables." \
+    "  S4  prueba los 256 bytes y las 128 direcciones posibles." \
+    "  S5  deja al periferico solo, contra otro controlador." \
+    "  S6  escribe Verilog, FIRRTL y los pedidos para Z3." \
     "Usa la semantica de referencia de lambda-hdl (runDesign), la misma" \
     "sobre la que hablan los teoremas."
 donde "El programa es Generar.lean. Escribe en /trabajo/salida. Antes se" \
       "vacia esa carpeta, para que todo lo que quede ahi sea recien generado."
-nota "En S3 salen cuatro dibujos: una columna por tic del reloj, '#' = 1," \
-     "'.' = 0. Que mirar:" \
-     "- La fila 'scl' es el reloj del bus: sube y baja una vez por bit." \
-     "- La fila 'sda' es el cable de datos. Cambia solo con 'scl' en '.'," \
-     "  salvo en el arranque (A) y la parada (P), que es como se reconocen." \
-     "- 'suelta_c' y 'suelta_p' dicen quien tira del cable. Nunca estan las" \
-     "  dos en '.' en la misma columna: habla uno solo." \
-     "- En la respuesta (R) el que tira es el periferico. En el dibujo d)," \
-     "  donde no hay nadie, no tira ninguno y el cable queda en '#'." \
-     "Despues del dibujo, un 'analizador logico' de juguete lee los dos" \
-     "cables sin saber nada de los circuitos y escribe lo que ve."
+nota "Para leer los dibujos de S3: la fila 'tira' dice quien tira del cable" \
+     "de datos. Donde tiene una letra, 'sda' esta en '.': el cable vale 0" \
+     "cuando alguien tira, y 1 cuando lo sueltan todos."
 correr "rm -rf salida && mkdir salida"
 correr "lake exe generar"
 
