@@ -8,6 +8,8 @@ llega a la lista de piezas que ocuparía en un chip.
 lambda-hdl es un lenguaje para describir circuitos digitales, escrito dentro
 de Lean 4. La revisión general de la herramienta está en
 [`../lambda-hdl/README.md`](../lambda-hdl/README.md). Acá hay un solo ejemplo.
+Hay otra demo aparte, la comunicación serie, en
+[`../lambda-hdl-serie/`](../lambda-hdl-serie/).
 
 Para verlo andar hace falta solo Docker:
 

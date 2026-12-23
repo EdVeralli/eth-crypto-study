@@ -215,10 +215,15 @@ Tema aparte, del 21 dic 2026: en
 [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl) (un
 lenguaje para describir circuitos electrónicos digitales, hecho en Lean 4) y
 dos ejemplos básicos que corren con un comando: un contador y una pieza del
-hash BLAKE2s. Y en **[`tooling/lambda-hdl-alarma/`](tooling/lambda-hdl-alarma/)**
-(23 dic 2026) hay una demo aparte, con su propio Docker: una alarma de gas,
-con un sensor, un botón y un LED. No tiene que ver con la criptografía ni con
-`mini-stf`.
+hash BLAKE2s. Hay además dos demos aparte, del 23 dic 2026, cada una en su
+carpeta y con su propio Docker:
+**[`tooling/lambda-hdl-alarma/`](tooling/lambda-hdl-alarma/)**, una alarma de
+gas con un sensor, un botón y un LED, y
+**[`tooling/lambda-hdl-serie/`](tooling/lambda-hdl-serie/)**, la comunicación
+serie (UART): un transmisor, un cable y un receptor, con la demostración de
+que lo que se manda es lo que llega. Esta última anota qué piezas de
+lambda-hdl se usaron y qué se vio al usarlas. Nada de esto tiene que ver con
+la criptografía ni con `mini-stf`.
 
 ## Estado: lo que ya está cerrado
 

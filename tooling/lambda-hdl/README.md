@@ -19,6 +19,13 @@ Hay un tercer circuito, en carpeta aparte y con su propio Docker: **una alarma
 de gas** (un sensor, un botón y un LED), del 23 dic 2026. Es la demo de cómo
 se modela un aparato. Está en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/).
 
+Y un cuarto, también en carpeta aparte y con su propio Docker: **la
+comunicación serie** (un transmisor, un cable y un receptor), del 23 dic 2026.
+Usa el transmisor que trae lambda-hdl y demuestra que lo que se manda es lo
+que llega. Su README anota qué piezas de lambda-hdl se usaron y qué se vio al
+usarlas: es la segunda parte de esta revisión. Está en
+[`../lambda-hdl-serie/`](../lambda-hdl-serie/).
+
 ## Qué es lambda-hdl
 
 Un lenguaje para describir circuitos digitales, escrito **dentro de Lean 4**.
@@ -390,7 +397,9 @@ cambiamos un número a las trazas y avisaron.
 - Declarar propiedades (`assertProp`, `assumeProp`, `coverProp`) y dárselas a
   Z3: hasta cierta cantidad de ciclos, o para siempre por inducción.
 - Demostrar teoremas en Lean sobre un circuito, a mano.
-- Reusar la biblioteca de protocolos (AXI, UART, SPI, colas).
+- Reusar la biblioteca de protocolos (AXI, UART, SPI, colas). Lo hicimos con
+  el transmisor serie, metido adentro de un circuito nuestro
+  ([`../lambda-hdl-serie/`](../lambda-hdl-serie/)).
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -401,7 +410,9 @@ Los que ellos declaran (`docs/ROADMAP.md`):
 1. Los emisores no están demostrados (ver la tabla de arriba).
 2. El reset no existe en la semántica de Lean; varios relojes, a medias.
 3. Faltan cosas de lenguaje: registros con campos, enumerados, división,
-   métodos con guarda entre módulos, memorias con dos puertos de escritura.
+   métodos con guarda entre módulos, memorias con dos puertos de escritura,
+   patas de dos sentidos (las que hacen falta para un cable que manejan las
+   dos puntas, como el de datos de I2C).
 4. Las propiedades son de un solo ciclo. No hay "todo pedido recibe respuesta
    en N ciclos".
 5. La búsqueda de diseños cubre solo circuitos combinacionales de una salida.
@@ -418,8 +429,10 @@ Los que vimos nosotros armando los ejemplos:
    uno pase el módulo por `autoScheduleModule`.
 8. **Demostrar algo de un circuito propio es artesanal.** No hay una táctica ni
    un lema general del tipo "si esto vale al arrancar y se conserva en un
-   paso, vale siempre". El lema que usamos está dentro de un archivo de
-   ejemplos y sirve solo para módulos sin cables, memorias ni submódulos.
+   paso, vale siempre". Los lemas que hay para un ciclo de reloj
+   (`Support.stepModule_flat` y `Streaming.stepModule_plain`) sirven solo
+   para módulos sin memorias ni submódulos. Para un circuito con otros
+   adentro no hay ninguno: en la demo serie hubo que escribirlos.
 9. **`assertProp` y los teoremas de Lean no están conectados.** Z3 resuelve la
    propiedad sobre el SMT generado; Lean demuestra sobre `stepModule`. Que el
    SMT represente a `stepModule` es, otra vez, algo probado y no demostrado.
@@ -437,9 +450,29 @@ Los que vimos nosotros armando los ejemplos:
     calcula dos veces el mismo "o exclusivo" (`_sl_0` y `_sl_1`). No cambia el
     resultado y una herramienta de síntesis lo junta, pero ensucia la lectura.
 
+Los que vimos armando la demo serie (23 dic 2026). El detalle, con los
+números, está en
+[`../lambda-hdl-serie/README.md`](../lambda-hdl-serie/README.md#qué-usamos-de-lambda-hdl-y-qué-vimos-al-usarlo):
+
+14. **Trae transmisor serie pero no receptor, y sobre el transmisor no hay
+    ningún teorema.** El repo le revisa con Z3 que la línea descanse en 1 y
+    que los contadores no se pasen. Nada dice que mande el byte correcto.
+15. **Los teoremas de comportamiento del repo son todos sobre módulos sin
+    otros adentro.** Es el límite 8, visto de cerca: para un circuito armado
+    con dos adentro hubo que escribir unas 250 líneas de lemas.
+16. **Falta el lema que une simular con demostrar.** Se simula con `runDesign`
+    y los teoremas se escriben con `outN`; el repo no demuestra que sean lo
+    mismo.
+17. **Los pedidos para Z3 dependen de la versión de Z3.** Con el 5.4.1 (el que
+    trae su Nix) tardan segundos. Con el 4.8.12 que trae Debian, los largos
+    no responden: uno llenó 4 GB de memoria en 6 minutos. El repo no dice qué
+    versión hace falta.
+18. **Detalle:** el contador con que el transmisor serie mide cuánto dura
+    cada bit ocupa siempre 16 bits, aunque cuente de 0 a 3.
+
 ## Qué podríamos aportar
 
-Ideas, de la más chica a la más grande. Ninguna está hecha.
+Ideas, de la más chica a la más grande. Ninguna de estas seis está hecha.
 
 1. **Guía de primer circuito, sin Nix.** Lo que falta en la documentación. Esta
    carpeta es casi eso: habría que pasarla a inglés y ofrecerla.
@@ -457,6 +490,24 @@ Ideas, de la más chica a la más grande. Ninguna está hecha.
 6. **La prueba de refinamiento de la caché.** Es su prioridad 3: relacionar el
    circuito con una memoria abstracta, paso por paso. Es trabajo de prueba en
    Lean del mismo tipo que el de `mini-stf`.
+
+De la demo serie salieron tres cosas que ya están hechas acá, en
+[`../lambda-hdl-serie/`](../lambda-hdl-serie/), y se podrían ofrecer (habría
+que pasarlas a inglés y al estilo del repo):
+
+7. **Un receptor serie**, que el repo no tiene, con sus teoremas.
+8. **El teorema que le falta al transmisor del repo**: por el cable va la
+   trama correcta, para cualquier byte (`paso_tx` y `enlace_trama`).
+9. **El lema que une `runDesign` con `outN`** (`runDesign_eq_outN`). Vale para
+   cualquier diseño y son pocas líneas.
+
+Y dos que no están hechas:
+
+10. **Avisar qué versión de Z3 hace falta**, o escribir los pedidos como
+    ecuaciones, que también resuelve un Z3 viejo. Ataca el límite 17. Acá
+    está la medición y un guion de una línea que hace esa reescritura.
+11. **Lemas generales para circuitos con otros adentro**, para no repetir a
+    mano lo del límite 15 en cada diseño.
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.
