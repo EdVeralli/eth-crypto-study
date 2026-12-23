@@ -171,7 +171,7 @@ y después la salida real, con `|` adelante. Si un paso falla, lo marca con
 | 5 | Lista los axiomas de cada teorema, para ver que no haya trampa. |
 | 6 | Hace tres conversaciones y dibuja los dos cables. Prueba los 256 bytes y las 128 direcciones posibles. Deja al periférico solo contra otro controlador. Genera los archivos. |
 | 7 | Muestra el Verilog generado. |
-| 8 | Z3 busca casos que rompan lo que se le pide a cada circuito y al bus completo. |
+| 8 | Z3 busca casos que rompan lo que se le pide a cada circuito y al bus completo. También recibe el pedido que lambda-hdl rechazó, para ver qué responde. |
 | 9 | firtool e Icarus Verilog: se simula el Verilog y se compara con Lean. Una de las simulaciones usa un cable de verdad de simulación. |
 | 10 | Yosys cuenta cuántas piezas ocuparía en un chip. |
 | 11 | Compara lo recién generado con lo versionado en [`salida/`](salida/). |
@@ -437,6 +437,11 @@ cantidad de tics. firtool, Icarus Verilog y Yosys trabajan con casos.
 | `BusRoto_bmc` | `sat` | **Control negativo.** Con el periférico roto a propósito (no suelta el cable después de contestar), Z3 encuentra el error. |
 | `BusPlano_induccion` | `sat` | Ver abajo. |
 
+Aparte de esos trece, el recorrido le pasa a Z3 el pedido que lambda-hdl
+rechazó ([`salida/BusI2C_rechazado.smt2`](salida/BusI2C_rechazado.smt2)).
+Z3 responde `sat` sin revisar nada del bus. No es un resultado sobre el
+circuito: es el punto 4 de [más abajo](#qué-vimos).
+
 **Por qué "BusPlano".** lambda-hdl no arma pedidos para la caja con sus dos
 piezas adentro (punto 4 de [más abajo](#qué-vimos)). Los pedidos del bus
 completo se arman con el mismo bus escrito en un solo módulo, que hace
@@ -551,7 +556,7 @@ cosas a propósito (23 dic 2026):
   hubiera nadie, y avisa:
   `FALLO: el controlador aviso en [46, 128, 210], no en [82, 164, 210]`. Sin
   archivos generados fallan los pasos que siguen. El recorrido termina con
-  `HUBO 36 FALLA(S)` y el comando da error.
+  `HUBO 37 FALLA(S)` y el comando da error.
 - **Un cambio que en el bus no se nota.** A la regla `parada` del periférico
   le sacamos un renglón: al ver una parada ya no suelta el cable de datos.
   Dentro de la caja eso no cambia nada, porque mientras el periférico tira,
@@ -643,8 +648,9 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    `emitDesign…` (`BMC`, `KInductionStep`, `CoverBMC` y `TraceEquivCheck`)
    ordenan las piezas enteras, no señal por señal. Como cada pieza necesita
    algo de la otra, lo toman por un lazo. Es un límite que el código declara
-   en un comentario (`subCombSchedule`, en `Backend/SMT2.lean`). En lugar
-   del pedido escriben
+   en un comentario (`subCombSchedule`, en `Backend/SMT2.lean`), y que sus
+   propias pruebas registran como rechazo esperado con otro diseño
+   (`refusals`, en `Examples/Regressions.lean`). En lugar del pedido escriben
    `; ERROR: SMT2 self-check failed: undefined symbol '__lambdahdl_combinational_cycle_or_unsupported__' (fail-closed)`,
    que no dice que el diseño está bien y que el límite es del generador. Los
    dos `emitCompositional…` también la rechazan, con un mensaje que sí nombra
@@ -659,8 +665,18 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    que dice Z3 cree que el caso se alcanza. El comentario de esa función dice
    que al rechazar da `unsat`, y así lo hace cuando rechaza por otros
    motivos; el que deja `(assert true)` es el autochequeo general
-   (`guardScript`). Lo vimos con esta caja (23 dic 2026). Nuestro programa
-   no escribe ningún pedido que traiga la línea `; ERROR`.
+   (`guardScript`). Lo vimos con esta caja (23 dic 2026), y el recorrido lo
+   muestra en el paso 8: el pedido rechazado queda guardado tal cual en
+   [`salida/BusI2C_rechazado.smt2`](salida/BusI2C_rechazado.smt2), se lo
+   pasa a Z3 y Z3 responde `sat`. Es el único archivo de `salida/` que trae
+   la línea `; ERROR`: los demás pedidos pasan por un control de nuestro
+   programa que no deja escribir uno así.
+
+   lambda-hdl tiene esa misma defensa en su propio generador: `writeSMT2`
+   (en `Examples/Regressions.lean`) se niega a escribir un pedido que
+   empiece con `; ERROR`. Dentro de su flujo, entonces, un pedido rechazado
+   no llega a Z3. El problema aparece cuando se usa la función suelta y el
+   archivo lo escribe otro programa, como acá.
 5. **No hay una pasada que escriba un diseño en un solo módulo.** La
    escribimos para este caso: `aplanar`, unas 40 líneas en
    [`I2C/Plano.lean`](I2C/Plano.lean). Sirve para un solo nivel de piezas,
@@ -704,10 +720,14 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    (`runDesign_eq_outN`); son pocas líneas.
 10. **El análisis de reglas no mira las guardas.** En el controlador cuenta
     25 pares de reglas "en conflicto", de 78. En el periférico, 53 de 66.
-    Probamos todos los casos de lo que miran las guardas (2048 en el
-    controlador y 524288 en el periférico): nunca valen a la vez dos reglas
-    que escriban el mismo registro. El número del análisis no sirve para
-    saber si hay un problema.
+    Cuenta como conflicto dos cosas (`classifyPair`, en
+    `Core/Schedule.lean`): que dos reglas escriban el mismo registro, o que
+    cada una lea un registro que la otra escribe. Lo segundo no cambia lo
+    que hace el circuito, porque todas las reglas leen los valores de antes
+    del tic. Lo primero sí importaría, y es lo que probamos. Con todos los
+    casos de lo que miran las guardas (2048 en el controlador y 524288 en el
+    periférico), nunca valen a la vez dos reglas que escriban el mismo
+    registro. El número del análisis no sirve para saber si hay un problema.
 11. **Lo que tarda muchos tics no se puede escribir directo como
     afirmación.** Las afirmaciones hablan de un solo tic. Para "se lee lo
     escrito" hubo que agregar dos registros testigo. Y para que la inducción
@@ -763,5 +783,5 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
 | [`herramientas/bus_con_cable.sv`](herramientas/bus_con_cable.sv) | Las dos puntas unidas por un cable de simulación. Escrito a mano. |
 | [`herramientas/a_ecuaciones.sed`](herramientas/a_ecuaciones.sed) | Reescribe un pedido para Z3 como ecuaciones (punto 6). |
 | [`correr.sh`](correr.sh) | Solo la parte de Lean, sin Docker. |
-| [`salida/`](salida/) | Lo generado. Está versionado para poder leerlo sin correr nada. Los pedidos para Z3 del bus completo no están: pesan varios MB y se generan en cada corrida. |
+| [`salida/`](salida/) | Lo generado. Está versionado para poder leerlo sin correr nada. Los pedidos para Z3 del bus completo no están: pesan varios MB y se generan en cada corrida. Sí está el pedido que lambda-hdl rechazó (punto 4 de [Qué vimos](#qué-vimos)). |
 | `lakefile.lean`, `lake-manifest.json`, `lean-toolchain` | Fijan Lean `v4.32.1` y la revisión `f262f06` de lambda-hdl. |

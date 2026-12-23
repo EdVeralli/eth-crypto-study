@@ -358,16 +358,38 @@ pedir_a_z3 PerifericoI2C_induccion.smt2 unsat "Paso de induccion de lo mismo: va
 pedir_a_z3 PerifericoI2C_guarda.smt2 sat "Existe una senal que lo hace guardar un dato. Z3 la arma sola:" \
   "un arranque, la direccion 0x50 bit por bit, el sentido y los 8 bits."
 
-echo; echo " -- c) El bus completo: primero, dos datos para la revision --"
+echo; echo " -- c) El bus completo: primero, tres datos para la revision --"
 nota "Dato 1. lambda-hdl no arma pedidos para la caja con sus dos piezas:" \
      "como cada una necesita lo que saca la otra, lo toma por un lazo (se" \
      "vio en S6 del paso 6). Los pedidos del bus completo se arman con" \
      "BusPlano, el mismo bus escrito en un solo modulo. Los archivos se" \
-     "llaman BusPlano_*.smt2." \
-     "Dato 2. Esos pedidos son mas largos y, tal como los escribe" \
-     "lambda-hdl, Z3 no los responde. Se muestra con el mas facil: comparar" \
-     "el modulo contra la traza del paso 6, con todas las entradas ya" \
-     "fijas. Ahi no hay nada que buscar; es hacer la cuenta." \
+     "llaman BusPlano_*.smt2."
+nota "Dato 2. Ese rechazo, mirando solo a Z3, se lee como un exito. En el" \
+     "paso 6 se le pidio a lambda-hdl, para la caja, un pedido de 'existe" \
+     "un caso' (emitDesignCoverBMC): el bus llega a terminar una lectura?" \
+     "En un pedido asi, 'sat' es la respuesta buena. lambda-hdl no lo armo" \
+     "y devolvio lo que sigue, que quedo guardado tal cual:"
+if [ -f salida/BusI2C_rechazado.smt2 ]; then
+  correr "cat salida/BusI2C_rechazado.smt2"
+  echo "   No pregunta nada del bus: '(assert true)' quiere decir 'vale siempre'."
+  echo; echo " \$ z3 salida/BusI2C_rechazado.smt2"
+  r=$(timeout 60 z3 salida/BusI2C_rechazado.smt2 2>&1 | head -n 1)
+  echo "   | ${r:-(sin respuesta)}"
+  if [ "$r" = "sat" ]; then
+    echo "   COMO SE ESPERABA: Z3 responde 'sat' sin haber revisado nada del bus."
+    echo "         Quien mire solo esa respuesta cree que el caso se alcanza. El"
+    echo "         comentario de emitDesignCoverBMC dice que al rechazar da 'unsat'."
+  else
+    echo "   Distinto de lo que vimos: aca respondio '${r:-nada}'. No es una falla."
+  fi
+else
+  echo "   No esta salida/BusI2C_rechazado.smt2: el paso 6 no lo escribio. Mirar"
+  echo "   el paso 6 para saber por que. Aca no se cuenta como otra falla."
+fi
+nota "Dato 3. Los pedidos del bus completo son mas largos y, tal como los" \
+     "escribe lambda-hdl, Z3 no los responde. Se muestra con el mas facil:" \
+     "comparar el modulo contra la traza del paso 6, con todas las entradas" \
+     "ya fijas. Ahi no hay nada que buscar; es hacer la cuenta." \
      "Lo que sigue tarda 20 segundos a proposito."
 echo; echo " \$ timeout 20 z3 salida/BusPlano_traza.smt2"
 timeout 20 z3 salida/BusPlano_traza.smt2 > /tmp/z3_tal_cual.txt 2>&1
@@ -505,8 +527,8 @@ for f in /salida-del-repo/*; do
   fi
 done
 echo; echo " $iguales archivos iguales a los del repo."
-if [ "$iguales" -lt 11 ] && [ "$fallas" -eq 0 ]; then
-  echo "   FALLO: se esperaban 11 archivos."; fallas=$((fallas + 1))
+if [ "$iguales" -lt 12 ] && [ "$fallas" -eq 0 ]; then
+  echo "   FALLO: se esperaban 12 archivos."; fallas=$((fallas + 1))
 fi
 
 echo; echo; raya
@@ -571,7 +593,8 @@ cat <<'TEXTO'
      Hubo que escribir el bus en un solo modulo.
    - Ese rechazo deja el pedido en "(assert true)", y a eso Z3 responde
      'sat'. En un pedido de "existe un caso", 'sat' es la respuesta buena:
-     mirando solo a Z3, el rechazo se lee como un exito (S6 del paso 6).
+     mirando solo a Z3, el rechazo se lee como un exito (se ve en el
+     paso 8, donde se le pasa a Z3 el pedido rechazado).
    - Para nombrar la salida de un circuito que todavia no se declaro hay
      que escribir el nombre a mano. El chequeador revisa despues que
      exista (probado en S1 del paso 6, con un nombre mal escrito).

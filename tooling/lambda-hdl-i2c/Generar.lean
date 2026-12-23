@@ -394,8 +394,12 @@ def generarI2C : IO UInt32 := do
       IO.println s!"    regla {r.name}: escribe {r.targets}"
     IO.println (Schedule.reportSchedule m)
   IO.println "  Como leer el analisis de lambda-hdl: mira las reglas de a pares. 'C'"
-  IO.println "  cuenta los pares que escriben algun registro en comun. No mira cuando"
-  IO.println "  vale cada regla; si dos valen a la vez, gana la que esta escrita despues."
+  IO.println "  cuenta los pares que escriben algun registro en comun, y tambien los"
+  IO.println "  pares en que cada regla lee un registro que la otra escribe. Lo segundo"
+  IO.println "  no cambia lo que hace el circuito: todas las reglas leen los valores de"
+  IO.println "  antes del tic. El analisis no mira cuando vale cada regla. Si dos que"
+  IO.println "  escriben el mismo registro valen a la vez, gana la que esta escrita"
+  IO.println "  despues."
   let choquesC := choques controlador 2048 casoControlador
   let choquesP := choques periferico 524288 casoPeriferico
   if choquesC != 0 || choquesP != 0 then
@@ -713,7 +717,10 @@ def generarI2C : IO UInt32 := do
       IO.println s!"            {linea}"
     else
       IO.println s!"          {nombre}: SI arma el pedido"
-  -- Un detalle de ese rechazo, para la revision de lambda-hdl.
+  -- Un detalle de ese rechazo, para la revision de lambda-hdl. El pedido
+  -- rechazado se guarda tal cual, para pasarselo a Z3 despues y ver que
+  -- responde. Es el unico archivo de salida/ que trae "; ERROR": los demas
+  -- pasan por `escribirSMT`, que no deja escribir uno asi.
   if (primeraLinea pedidoExiste).startsWith "; ERROR" &&
       (pedidoExiste.splitOn "(assert true)").length > 1 then
     IO.println "  observado: el pedido rechazado queda reducido a '(assert true)', y a eso Z3"
@@ -721,7 +728,9 @@ def generarI2C : IO UInt32 := do
     IO.println "        bien. Pero emitDesignCoverBMC arma pedidos de \"existe un caso\", donde"
     IO.println "        'sat' es la respuesta buena: mirando solo a Z3 parece que el caso se"
     IO.println "        alcanza. Su comentario dice que al rechazar da 'unsat'."
-    IO.println "        Este programa no escribe ningun pedido que traiga '; ERROR'."
+    IO.println "        Ese pedido rechazado se guarda tal cual, para pasarselo a Z3 y ver"
+    IO.println "        la respuesta. Es el unico archivo de salida/ que trae '; ERROR'."
+    escribir (dir / "BusI2C_rechazado.smt2") pedidoExiste
   -- El pedido que compara el modulo plano, tal como lo ve Z3, contra lo que
   -- dio la caja en la simulacion de Lean. Si Z3 responde `unsat`, no hay
   -- ninguna diferencia en los 216 tics.

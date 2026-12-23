@@ -511,7 +511,11 @@ números, está en
     los generadores rechaza un pedido, lo deja reducido a `(assert true)`. En
     un pedido de "existe un caso" (`emitDesignCoverBMC`), `sat` es la
     respuesta buena: quien mire solo lo que dice Z3 toma el rechazo por un
-    éxito. El comentario de esa función dice que al rechazar da `unsat`.
+    éxito. El comentario de esa función dice que al rechazar da `unsat`. La
+    demo de I2C lo muestra en el paso 8 de su recorrido: le pasa a Z3 el
+    pedido rechazado y Z3 responde `sat`. Dentro de lambda-hdl está
+    contenido: su generador se niega a escribir un pedido rechazado
+    (`writeSMT2`). Aparece cuando se usa la función suelta.
 
 ## Qué podríamos aportar
 

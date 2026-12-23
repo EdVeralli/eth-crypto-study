@@ -45,8 +45,11 @@ theorem pasa_sirve {d : HDesign} (h : pasa d = true) : Check.checkDesign d = .ok
 /-- Los tres disenos pasan el chequeador estatico. El del bus incluye la
     conexion de ida y vuelta entre los dos circuitos de adentro.
 
-    La cuenta la hace el nucleo de Lean (`decide +kernel`): corre el chequeador
-    entero sobre cada diseno. -/
+    La cuenta la hace el nucleo de Lean, que corre el chequeador entero sobre
+    cada diseno. Ojo: `decide +kernel` no va directo sobre la igualdad
+    `Check.checkDesign d = .ok ()`. Asi no compila, porque a esa igualdad le
+    falta la instancia `Decidable`. Va sobre la igualdad de Bool
+    `pasa d = true`, y `pasa_sirve` la lleva a la forma de arriba. -/
 theorem pasan_el_chequeador :
     Check.checkDesign disenioControlador = .ok () ∧
     Check.checkDesign disenioPeriferico = .ok () ∧

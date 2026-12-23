@@ -181,8 +181,12 @@ def generarSerie : IO UInt32 := do
       IO.println s!"    regla {r.name}: escribe {r.targets}"
     IO.println (Schedule.reportSchedule m)
   IO.println "  Como leer el analisis de lambda-hdl: mira las reglas de a pares. 'C'"
-  IO.println "  cuenta los pares que escriben algun registro en comun. No mira cuando"
-  IO.println "  vale cada regla; si dos valen a la vez, gana la que esta escrita despues."
+  IO.println "  cuenta los pares que escriben algun registro en comun, y tambien los"
+  IO.println "  pares en que cada regla lee un registro que la otra escribe. Lo segundo"
+  IO.println "  no cambia lo que hace el circuito: todas las reglas leen los valores de"
+  IO.println "  antes del tic. El analisis no mira cuando vale cada regla. Si dos que"
+  IO.println "  escriben el mismo registro valen a la vez, gana la que esta escrita"
+  IO.println "  despues."
   let choques := choquesDelReceptor
   if choques != 0 then
     IO.println s!"  FALLO: en {choques} casos dos reglas del receptor escriben el mismo registro"

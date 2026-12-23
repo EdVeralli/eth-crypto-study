@@ -430,9 +430,13 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    (`runDesign_eq_outN`); son pocas líneas.
 5. **El análisis de reglas no mira las guardas.** En el receptor cuenta 22
    pares de reglas "en conflicto", de 28. En su propio transmisor, 6 de 6.
-   Probamos los 131072 casos posibles del receptor: nunca valen a la vez dos
-   reglas que escriban el mismo registro. El número del análisis no sirve
-   para saber si hay un problema.
+   Cuenta como conflicto dos cosas (`classifyPair`, en `Core/Schedule.lean`):
+   que dos reglas escriban el mismo registro, o que cada una lea un registro
+   que la otra escribe. Lo segundo no cambia lo que hace el circuito, porque
+   todas las reglas leen los valores de antes del tic. Lo primero sí
+   importaría, y es lo que probamos. En los 131072 casos posibles del
+   receptor, nunca valen a la vez dos reglas que escriban el mismo registro.
+   El número del análisis no sirve para saber si hay un problema.
 6. **Los pedidos para Z3 dependen de la versión de Z3.** Con el Z3 5.4.1, el
    que fija lambda-hdl, todos responden en segundos. Con el 4.8.12, el que
    trae Debian, los largos no responden. Lo medimos (23 dic 2026). El pedido
@@ -464,8 +468,9 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
     cable de datos lo manejan las dos puntas. lambda-hdl todavía no tiene
     patas de dos sentidos: lo anota como pendiente en su hoja de ruta
     ("Pads"). Se puede modelar igual, partiendo el cable en "lo que pongo" y
-    "lo que leo". Es lo que hace el propio repo con las patas de dos sentidos
-    de su demo para Tiny Tapeout (`uio_in`, `uio_out` y `uio_oe`).
+    "lo que leo". El propio repo ya parte así las patas de dos sentidos en
+    su demo para Tiny Tapeout (`uio_in`, `uio_out` y `uio_oe`), aunque ahí
+    las usa solo como entradas.
 
 ## Lo que esta demo no es
 
