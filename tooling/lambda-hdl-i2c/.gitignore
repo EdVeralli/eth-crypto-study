@@ -1,0 +1,4 @@
+# Los pedidos para Z3 del bus completo pesan varios MB. No se versionan: los
+# escribe `lake exe generar` (y el recorrido en Docker) cada vez.
+salida/BusPlano_*.smt2
+salida/BusRoto_*.smt2

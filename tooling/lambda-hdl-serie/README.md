@@ -16,8 +16,9 @@ Más abajo está anotado qué piezas del repo usamos y qué vimos al usarlas:
 
 lambda-hdl es un lenguaje para describir circuitos digitales, escrito dentro
 de Lean 4. La revisión general de la herramienta está en
-[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otra demo aparte,
-una alarma de gas, en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/).
+[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otras dos demos
+aparte: una alarma de gas, en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/),
+y el bus I2C, en [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
 
 Para verlo andar hace falta solo Docker:
 
@@ -444,6 +445,9 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    [`herramientas/a_ecuaciones.sed`](herramientas/a_ecuaciones.sed).
    El repo no dice qué versión de Z3 hace falta. Con su camino oficial (Nix)
    viene la 5.4.1; quien use el Z3 de su sistema puede encontrarse con esto.
+   Después, en la demo de I2C, vimos que con pedidos más grandes tampoco
+   responde el 5.4.1: ver el punto 6 de
+   [su README](../lambda-hdl-i2c/README.md#qué-vimos).
 7. **Lo que tarda muchos tics no se puede escribir directo como afirmación.**
    Las afirmaciones hablan de un solo tic. Para "llega lo que se mandó" hubo
    que agregar un registro testigo, y aun así la inducción de un paso no lo
@@ -456,12 +460,12 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    Verilog directo, el que sale por FIRRTL y firtool, y los pedidos a Z3 dan
    lo mismo que Lean en todo lo que probamos. Esto es comprobación con casos:
    los generadores no están demostrados.
-10. **I2C queda para otra demo.** Su cable de datos lo manejan las dos puntas.
-    lambda-hdl todavía no tiene patas de dos sentidos: lo anota como
-    pendiente en su hoja de ruta ("Pads"). Se puede modelar igual, partiendo
-    el cable en "lo que pongo" y "lo que leo". Es lo que hace el propio repo
-    con las patas de dos sentidos de su demo para Tiny Tapeout (`uio_in`,
-    `uio_out` y `uio_oe`).
+10. **I2C está en otra demo:** [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/). Su
+    cable de datos lo manejan las dos puntas. lambda-hdl todavía no tiene
+    patas de dos sentidos: lo anota como pendiente en su hoja de ruta
+    ("Pads"). Se puede modelar igual, partiendo el cable en "lo que pongo" y
+    "lo que leo". Es lo que hace el propio repo con las patas de dos sentidos
+    de su demo para Tiny Tapeout (`uio_in`, `uio_out` y `uio_oe`).
 
 ## Lo que esta demo no es
 
@@ -478,7 +482,7 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
 - **Las demostraciones hablan del circuito según Lean**, encendido desde
   cero. Que el Verilog generado haga lo mismo está comprobado con casos, no
   demostrado: lambda-hdl todavía no demuestra sus generadores.
-- **No es I2C.** Ver el punto 10 de arriba.
+- **No es I2C.** Esa es otra demo: [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
 
 ## Archivos
 

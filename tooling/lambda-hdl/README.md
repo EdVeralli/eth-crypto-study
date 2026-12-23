@@ -26,6 +26,13 @@ que llega. Su README anota qué piezas de lambda-hdl se usaron y qué se vio al
 usarlas: es la segunda parte de esta revisión. Está en
 [`../lambda-hdl-serie/`](../lambda-hdl-serie/).
 
+Y un quinto, también en carpeta aparte y con su propio Docker: **el bus I2C**
+(un controlador, un periférico y los dos cables), del 23 dic 2026. lambda-hdl
+no trae nada de I2C: es todo nuevo. Demuestra que lo que se escribe es lo que
+después se lee. Su README también anota qué piezas de lambda-hdl se usaron y
+qué se vio al usarlas: es la tercera parte de esta revisión. Está en
+[`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
+
 ## Qué es lambda-hdl
 
 Un lenguaje para describir circuitos digitales, escrito **dentro de Lean 4**.
@@ -400,6 +407,10 @@ cambiamos un número a las trazas y avisaron.
 - Reusar la biblioteca de protocolos (AXI, UART, SPI, colas). Lo hicimos con
   el transmisor serie, metido adentro de un circuito nuestro
   ([`../lambda-hdl-serie/`](../lambda-hdl-serie/)).
+- Conectar dos circuitos en los dos sentidos, como hace falta para un cable
+  que manejan las dos puntas. Lo hicimos con I2C
+  ([`../lambda-hdl-i2c/`](../lambda-hdl-i2c/)). Tiene sus vueltas: límites 19
+  y 23.
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -412,7 +423,8 @@ Los que ellos declaran (`docs/ROADMAP.md`):
 3. Faltan cosas de lenguaje: registros con campos, enumerados, división,
    métodos con guarda entre módulos, memorias con dos puertos de escritura,
    patas de dos sentidos (las que hacen falta para un cable que manejan las
-   dos puntas, como el de datos de I2C).
+   dos puntas, como el de datos de I2C). Ese cable se puede modelar igual: lo
+   hicimos en [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
 4. Las propiedades son de un solo ciclo. No hay "todo pedido recibe respuesta
    en N ciclos".
 5. La búsqueda de diseños cubre solo circuitos combinacionales de una salida.
@@ -466,9 +478,40 @@ números, está en
 17. **Los pedidos para Z3 dependen de la versión de Z3.** Con el 5.4.1 (el que
     trae su Nix) tardan segundos. Con el 4.8.12 que trae Debian, los largos
     no responden: uno llenó 4 GB de memoria en 6 minutos. El repo no dice qué
-    versión hace falta.
+    versión hace falta. Con pedidos más grandes tampoco responde el 5.4.1:
+    límite 21.
 18. **Detalle:** el contador con que el transmisor serie mide cuánto dura
     cada bit ocupa siempre 16 bits, aunque cuente de 0 a 3.
+
+Los que vimos armando la demo de I2C (23 dic 2026). El detalle, con los
+números, está en
+[`../lambda-hdl-i2c/README.md`](../lambda-hdl-i2c/README.md#qué-usamos-de-lambda-hdl-y-qué-vimos-al-usarlo):
+
+19. **Dos circuitos que se alimentan entre sí: los generadores de pedidos
+    para Z3 los rechazan.** El chequeador, la semántica y los generadores de
+    Verilog y FIRRTL aceptan la conexión de ida y vuelta, y está bien que la
+    acepten. Los seis generadores de pedidos para diseños con piezas adentro
+    ordenan las piezas enteras y la toman por un lazo. En cuatro de ellos lo
+    que se ve es un símbolo sin definir, no un mensaje que lo explique.
+20. **No hay una pasada que escriba un diseño en un solo módulo.** Hubo que
+    escribirla para poder pedirle algo a Z3 sobre el bus completo.
+21. **Los pedidos grandes, tal como los escribe lambda-hdl, Z3 no los
+    responde. Ni siquiera el 5.4.1.** Completa el límite 17. Hacen falta dos
+    ajustes juntos: escribirlos como ecuaciones e indicarle a Z3 la
+    estrategia. Con los dos, un pedido que no respondía en más de 7 minutos
+    responde en 0,2 segundos.
+22. **Dejar como teorema que un diseño pasa el chequeador no sale como dice
+    el repo.** Con circuitos de este tamaño `rfl` no termina, y a
+    `decide +kernel` le falta una instancia. Hay que dar una vuelta por un sí
+    o no.
+23. **Para conectar dos circuitos en los dos sentidos hay que escribir
+    nombres de señal a mano.** `submodTyped` da las salidas de un circuito
+    recién después de declararlo. El chequeador revisa los nombres después.
+24. **Un pedido rechazado puede responder `sat`.** Cuando el autochequeo de
+    los generadores rechaza un pedido, lo deja reducido a `(assert true)`. En
+    un pedido de "existe un caso" (`emitDesignCoverBMC`), `sat` es la
+    respuesta buena: quien mire solo lo que dice Z3 toma el rechazo por un
+    éxito. El comentario de esa función dice que al rechazar da `unsat`.
 
 ## Qué podríamos aportar
 
@@ -508,6 +551,27 @@ Y dos que no están hechas:
     está la medición y un guion de una línea que hace esa reescritura.
 11. **Lemas generales para circuitos con otros adentro**, para no repetir a
     mano lo del límite 15 en cada diseño.
+
+De la demo de I2C salieron otras dos que ya están hechas acá, en
+[`../lambda-hdl-i2c/`](../lambda-hdl-i2c/):
+
+12. **Un controlador y un periférico I2C**, que el repo no tiene, con sus
+    teoremas: el bus se comporta como una variable de un byte.
+13. **Una función que escribe un diseño en un solo módulo** (`aplanar`).
+    Cubre el caso de este bus: un solo nivel de piezas, sin cables internos
+    ni memorias. Está comprobada con casos; no tiene su demostración.
+
+Y cuatro que no están hechas:
+
+14. **Generalizar y demostrar esa función**, o hacer que los pedidos para Z3
+    de diseños con piezas adentro ordenen señal por señal. Ataca los límites
+    19 y 20.
+15. **Escribir los pedidos para Z3 como ecuaciones** e indicar la estrategia.
+    Ataca el límite 21. Acá está la medición.
+16. **Poder declarar primero los circuitos y conectarlos después**, para no
+    escribir nombres a mano. Ataca el límite 23.
+17. **Que un pedido de "existe un caso" rechazado responda `unsat`**, como
+    dice su comentario. Ataca el límite 24.
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.

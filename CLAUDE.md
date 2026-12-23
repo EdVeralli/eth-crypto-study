@@ -63,10 +63,13 @@ Leer esos seis antes de proponer el próximo paso.
 Tema aparte: `tooling/lambda-hdl/README.md` (21 dic 2026) — la revisión de
 `lambdaclass/lambda-hdl` y dos ejemplos básicos (un contador y la mezcla de
 BLAKE2s) —, `tooling/lambda-hdl-alarma/README.md` (23 dic 2026) — una demo
-aparte, con su propio Docker: una alarma de gas — y
+aparte, con su propio Docker: una alarma de gas —,
 `tooling/lambda-hdl-serie/README.md` (23 dic 2026) — otra demo aparte, con su
 propio Docker: la comunicación serie (UART), con el registro de qué se usó de
-lambda-hdl y qué se vio. Se leen solo si el trabajo es sobre eso.
+lambda-hdl y qué se vio — y `tooling/lambda-hdl-i2c/README.md` (23 dic 2026) —
+otra más, con su propio Docker: el bus I2C (un controlador, un periférico y
+dos cables), también con ese registro. Se leen solo si el trabajo es sobre
+eso.
 
 ## Vocabulario
 

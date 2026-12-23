@@ -465,10 +465,10 @@ cat <<'TEXTO'
    - Los pedidos para Z3 dependen de la version de Z3: con la 4.8.12 de
      Debian los largos se traban; con la 5.4.1 tardan segundos (paso 8).
    - El contador de tics del transmisor mide siempre 16 bits (paso 10).
-   - I2C queda para otra demo. Su cable de datos lo manejan las dos puntas
-     y lambda-hdl todavia no tiene patas de dos sentidos (lo anota como
-     pendiente en su ROADMAP). Habria que partir el cable en "lo que pongo"
-     y "lo que leo".
+   - I2C esta en otra demo: tooling/lambda-hdl-i2c. Su cable de datos lo
+     manejan las dos puntas y lambda-hdl todavia no tiene patas de dos
+     sentidos (lo anota como pendiente en su ROADMAP). Ahi se parte el
+     cable en "lo que suelto" y "lo que veo".
 
  Que NO es esto:
    - No hay dos aparatos de verdad ni cable: es una simulacion, y los dos
