@@ -62,8 +62,9 @@ Leer esos seis antes de proponer el próximo paso.
 
 Tema aparte: `tooling/lambda-hdl/README.md` (21 dic 2026) — la revisión de
 `lambdaclass/lambda-hdl` y dos ejemplos básicos (un contador y la mezcla de
-BLAKE2s). Se lee solo si el trabajo es
-sobre eso.
+BLAKE2s) — y `tooling/lambda-hdl-alarma/README.md` (23 dic 2026) — una demo
+aparte, con su propio Docker: una alarma de gas. Se leen solo si el trabajo
+es sobre eso.
 
 ## Vocabulario
 

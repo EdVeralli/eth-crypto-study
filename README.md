@@ -213,9 +213,12 @@ revisa, nunca ejecuta; se apoyan en Mathlib, la biblioteca matemática de Lean).
 Tema aparte, del 21 dic 2026: en
 **[`tooling/lambda-hdl/`](tooling/lambda-hdl/)** está la revisión de
 [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl) (un
-lenguaje para describir circuitos electrónicos, hecho en Lean 4) y dos
-ejemplos básicos que corren con un comando: un contador y una pieza del hash
-BLAKE2s. No tiene que ver con la criptografía ni con `mini-stf`.
+lenguaje para describir circuitos electrónicos digitales, hecho en Lean 4) y
+dos ejemplos básicos que corren con un comando: un contador y una pieza del
+hash BLAKE2s. Y en **[`tooling/lambda-hdl-alarma/`](tooling/lambda-hdl-alarma/)**
+(23 dic 2026) hay una demo aparte, con su propio Docker: una alarma de gas,
+con un sensor, un botón y un LED. No tiene que ver con la criptografía ni con
+`mini-stf`.
 
 ## Estado: lo que ya está cerrado
 

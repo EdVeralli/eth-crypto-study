@@ -1,6 +1,6 @@
 # lambda-hdl: revisión y dos ejemplos básicos
 
-Pablo pidió revisar bien [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl),
+Nos pidieron revisar bien [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl),
 armar un ejemplo básico y entender qué se puede hacer. Esta carpeta es la
 respuesta: la revisión, dos circuitos chicos nuestros que corren de punta a
 punta, y una lista de límites e ideas.
@@ -14,6 +14,10 @@ Los dos circuitos:
 Revisión hecha el 21 dic 2026 sobre la revisión `f262f06` de lambda-hdl (6 dic
 2026, la última de `main` a esa fecha). No tocamos ese repo: nuestro ejemplo lo
 usa como biblioteca.
+
+Hay un tercer circuito, en carpeta aparte y con su propio Docker: **una alarma
+de gas** (un sensor, un botón y un LED), del 23 dic 2026. Es la demo de cómo
+se modela un aparato. Está en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/).
 
 ## Qué es lambda-hdl
 
@@ -425,7 +429,11 @@ Los que vimos nosotros armando los ejemplos:
     Con elan compiló sin problema.
 11. **Detalle:** los archivos generados dicen versiones distintas (el Verilog
     "v0.1", el SMT "v0.15") y el paquete dice 0.18.0.
-12. **Detalle:** el Verilog directo repite cuentas. En la mezcla, cada giro
+12. **Es solo digital.** No hay forma de escribir una resistencia, un
+    transistor o la parte analógica de un sensor: un aparato se modela de la
+    pata digital para adentro. El porqué está explicado en
+    [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/README.md).
+13. **Detalle:** el Verilog directo repite cuentas. En la mezcla, cada giro
     calcula dos veces el mismo "o exclusivo" (`_sl_0` y `_sl_1`). No cambia el
     resultado y una herramienta de síntesis lo junta, pero ensucia la lectura.
 
@@ -450,8 +458,8 @@ Ideas, de la más chica a la más grande. Ninguna está hecha.
    circuito con una memoria abstracta, paso por paso. Es trabajo de prueba en
    Lean del mismo tipo que el de `mini-stf`.
 
-Antes de elegir conviene preguntarle a Pablo qué les sirve: la hoja de ruta
-tiene muchos frentes y un solo autor.
+Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
+muchos frentes y un solo autor.
 
 ## Archivos
 
