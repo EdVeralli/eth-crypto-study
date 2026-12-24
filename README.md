@@ -215,18 +215,21 @@ Tema aparte, del 21 dic 2026: en
 [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl) (un
 lenguaje para describir circuitos electrónicos digitales, hecho en Lean 4) y
 dos ejemplos básicos que corren con un comando: un contador y una pieza del
-hash BLAKE2s. Hay además tres demos aparte, del 23 dic 2026, cada una en su
+hash BLAKE2s. Hay además cuatro demos aparte, del 23 dic 2026, cada una en su
 carpeta y con su propio Docker:
 **[`tooling/lambda-hdl-alarma/`](tooling/lambda-hdl-alarma/)**, una alarma de
 gas con un sensor, un botón y un LED;
 **[`tooling/lambda-hdl-serie/`](tooling/lambda-hdl-serie/)**, la comunicación
 serie (UART): un transmisor, un cable y un receptor, con la demostración de
-que lo que se manda es lo que llega; y
+que lo que se manda es lo que llega;
 **[`tooling/lambda-hdl-i2c/`](tooling/lambda-hdl-i2c/)**, el bus I2C: un
 controlador, un periférico y dos cables, con la demostración de que lo que se
-escribe es lo que después se lee. Las dos últimas anotan qué piezas de
-lambda-hdl se usaron y qué se vio al usarlas. Nada de esto tiene que ver con
-la criptografía ni con `mini-stf`.
+escribe es lo que después se lee; y
+**[`tooling/lambda-hdl-wifi/`](tooling/lambda-hdl-wifi/)**, una trama WiFi: un
+emisor, el aire y un receptor, con la demostración de que sin ruido llega lo
+que se mandó y de que un bit cambiado en el aire se nota siempre. Las tres
+últimas anotan qué piezas de lambda-hdl se usaron y qué se vio al usarlas.
+Nada de esto tiene que ver con la criptografía ni con `mini-stf`.
 
 ## Estado: lo que ya está cerrado
 

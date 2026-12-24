@@ -16,9 +16,10 @@ Más abajo está anotado qué piezas del repo usamos y qué vimos al usarlas:
 
 lambda-hdl es un lenguaje para describir circuitos digitales, escrito dentro
 de Lean 4. La revisión general de la herramienta está en
-[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otras dos demos
+[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otras tres demos
 aparte: una alarma de gas, en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/),
-y el bus I2C, en [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
+el bus I2C, en [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/), y una trama WiFi,
+en [`../lambda-hdl-wifi/`](../lambda-hdl-wifi/).
 
 Para verlo andar hace falta solo Docker:
 

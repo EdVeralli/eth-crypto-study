@@ -33,6 +33,15 @@ después se lee. Su README también anota qué piezas de lambda-hdl se usaron y
 qué se vio al usarlas: es la tercera parte de esta revisión. Está en
 [`../lambda-hdl-i2c/`](../lambda-hdl-i2c/).
 
+Y un sexto, también en carpeta aparte y con su propio Docker: **una trama
+WiFi** (un emisor, el aire y un receptor), del 23 dic 2026. Hace lo que el
+WiFi le hace a un paquete antes de mandarlo: le agrega el control de errores
+y mezcla los bits. Demuestra que sin ruido llega lo que se mandó y que un bit
+cambiado en el aire se nota siempre. Adentro usa una pieza de lambda-hdl con
+el teorema que trae. Su README también anota qué piezas de lambda-hdl se
+usaron y qué se vio al usarlas: es la cuarta parte de esta revisión. Está en
+[`../lambda-hdl-wifi/`](../lambda-hdl-wifi/).
+
 ## Qué es lambda-hdl
 
 Un lenguaje para describir circuitos digitales, escrito **dentro de Lean 4**.
@@ -411,6 +420,10 @@ cambiamos un número a las trazas y avisaron.
   que manejan las dos puntas. Lo hicimos con I2C
   ([`../lambda-hdl-i2c/`](../lambda-hdl-i2c/)). Tiene sus vueltas: límites 19
   y 23.
+- Reusar una pieza de la biblioteca con el teorema que trae, y apoyar en ese
+  teorema una demostración propia. Lo hicimos con su verificador genérico,
+  que en una trama WiFi hace la cuenta del control de errores
+  ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Tiene un tope: límite 25.
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -517,6 +530,26 @@ números, está en
     contenido: su generador se niega a escribir un pedido rechazado
     (`writeSMT2`). Aparece cuando se usa la función suelta.
 
+Los que vimos armando la demo de WiFi (23 dic 2026). El detalle, con los
+números, está en
+[`../lambda-hdl-wifi/README.md`](../lambda-hdl-wifi/README.md#qué-usamos-de-lambda-hdl-y-qué-vimos-al-usarlo):
+
+25. **La condición que pide su verificador genérico sale sola solo con pasos
+    cortos.** Para usar su teorema hay que mostrar que el circuito de la
+    cuenta calcula lo mismo que la función de Lean. Con un bit por tic sale
+    por definición, como en sus ejemplos. Con un byte por tic (ocho pasos,
+    uno tras otro) Lean se queda sin tiempo: habría que demostrarlo de otra
+    forma.
+26. **Con un CRC adentro, Z3 llega muy poco.** El aparato completo quedó
+    revisado hasta 52 tics, donde entran tramas de 2 bits. Cada 4 tics que
+    se agregan, el tiempo se multiplica varias veces: 10 segundos a 52 tics,
+    casi 3 minutos a 56, sin respuesta en 5 minutos a 60. Los dos ajustes
+    del límite 21 ganan unos pocos tics. Completa los límites 17 y 21.
+
+Y un dato a favor: con las piezas en fila, los generadores de pedidos para
+diseños con piezas adentro sí aceptan la caja. El límite 19 vale solo para
+piezas que se alimentan entre sí.
+
 ## Qué podríamos aportar
 
 Ideas, de la más chica a la más grande. Ninguna de estas seis está hecha.
@@ -576,6 +609,23 @@ Y cuatro que no están hechas:
     escribir nombres a mano. Ataca el límite 23.
 17. **Que un pedido de "existe un caso" rechazado responda `unsat`**, como
     dice su comentario. Ataca el límite 24.
+
+De la demo de WiFi salieron dos cosas que ya están hechas acá, en
+[`../lambda-hdl-wifi/`](../lambda-hdl-wifi/):
+
+18. **Un CRC-32 de a un bit por tic, con sus teoremas**, montado sobre su
+    verificador genérico: la cuenta es lineal, una trama con su control da
+    siempre el mismo número, y un bit cambiado se nota siempre. Es un primer
+    tramo del estudio de CRC que su hoja de ruta anota como pendiente.
+19. **Un emisor y un receptor con el mezclador de WiFi**, con sus teoremas y
+    comprobados contra los ejemplos de la norma.
+
+Y una que no está hecha:
+
+20. **Lo que falta de ese estudio:** el CRC de a un byte por tic y la
+    interfaz de "listo/válido" (ready/valid) que su hoja de ruta pide para
+    los dos. Para el de a un byte hay que demostrar de otra forma la
+    condición del verificador (límite 25).
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.
