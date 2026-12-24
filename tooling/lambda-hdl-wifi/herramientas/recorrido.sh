@@ -231,6 +231,8 @@ cat <<'TEXTO'
  Una condicion que llevan los de la caja: que el ruido no toque los 7
  primeros bits, los que el receptor usa para armar la semilla. Si los toca,
  el receptor desmezcla todo mal. Eso se ve en la simulacion (paso 6).
+ Al ruido en los otros 9 bits del arranque no le piden nada: puede haber
+ cualquiera.
 TEXTO
 
 titulo "Las piezas, tal como estan escritas"
@@ -276,24 +278,41 @@ nota "Esto no es parte de la demo. Para usar su teorema, lambda-hdl pide una" \
 correr "grep -n -A1 '^theorem pasoCrcE_impl' Wifi/Circuitos.lean"
 nota "Probamos lo mismo con pasos mas largos. Con dos bits por tic, esa" \
      "linea alcanza. Con un byte por tic (ocho pasos, uno tras otro), Lean" \
-     "se queda sin el tiempo que da por defecto. Lo que sigue lo muestra, y" \
-     "tarda medio minuto a proposito. El archivo no es parte de la" \
-     "biblioteca: esta hecho para que su ultimo teorema de error."
-correr "grep -n -A1 '^theorem de_a' herramientas/paso_de_a_un_byte.lean"
+     "se queda sin el tiempo que da por defecto:"
+correr "grep -n -A1 '^theorem de_a_dos_bits\|^theorem de_a_un_byte :' herramientas/paso_de_a_un_byte.lean"
+nota "Tiene salida: demostrarlo un paso por vez. Con 'rfl' se le pide a Lean" \
+     "que desarme los ocho pasos de una sola vez. Aca se demuestra para una" \
+     "tira de pasos cualquiera: un paso solo sale por definicion, y el resto" \
+     "lo hace la induccion sobre la tira. Sale en pocas lineas, y no solo" \
+     "para un byte: para datos de cualquier ancho. Como muestra, al final" \
+     "esta tambien el de cuatro bytes por tic (32 pasos). La idea salio de" \
+     "la revision de esta demo:"
+correr "sed -n '/^theorem pasos_uno_por_uno/,\$p' herramientas/paso_de_a_un_byte.lean"
+nota "Lo que sigue corre el archivo entero, y tarda medio minuto a proposito:" \
+     "es lo que Lean espera antes de rendirse con 'de_a_un_byte'. El archivo" \
+     "no es parte de la biblioteca: esta hecho para que ese teorema de error."
 echo; echo " \$ lake env lean herramientas/paso_de_a_un_byte.lean"
 lake env lean herramientas/paso_de_a_un_byte.lean > /tmp/de_a_un_byte.txt 2>&1
-grep 'error' /tmp/de_a_un_byte.txt | sed 's/^/   | /'
-del_byte=$(grep -n '^theorem de_a_un_byte' herramientas/paso_de_a_un_byte.lean | cut -d: -f1)
+grep 'error\|depends on axioms' /tmp/de_a_un_byte.txt | sed 's/^/   | /'
+del_byte=$(grep -n '^theorem de_a_un_byte :' herramientas/paso_de_a_un_byte.lean | cut -d: -f1)
 del_error=$(grep -m 1 'error' /tmp/de_a_un_byte.txt | cut -d: -f2)
 if [ "$(grep -c 'error' /tmp/de_a_un_byte.txt)" -eq 1 ] && grep -q 'timeout' /tmp/de_a_un_byte.txt \
-   && [ "${del_error:-0}" -ge "$((del_byte - 1))" ] 2>/dev/null; then
-  echo "   COMO SE ESPERABA: un solo error, en el teorema de a un byte, y es por"
-  echo "         tiempo ('timeout'). El de dos bits paso. Para ir de a un byte"
-  echo "         habria que demostrar esa condicion de otra forma. No lo hicimos:"
-  echo "         por eso el circuito de esta demo va de a un bit."
+   && [ "${del_error:-0}" -ge "$((del_byte - 1))" ] 2>/dev/null \
+   && [ "${del_error:-0}" -le "$del_byte" ] 2>/dev/null \
+   && grep -q "'un_byte_paso_por_paso' depends on axioms" /tmp/de_a_un_byte.txt \
+   && grep -q "'cuatro_bytes_paso_por_paso' depends on axioms" /tmp/de_a_un_byte.txt \
+   && ! grep -q 'sorryAx\|ofReduceBool' /tmp/de_a_un_byte.txt; then
+  echo "   COMO SE ESPERABA: un solo error, en el teorema de a un byte hecho con"
+  echo "         'rfl', y es por tiempo ('timeout'). El de dos bits paso. Y"
+  echo "         demostrados un paso por vez pasaron los dos: el de a un byte y"
+  echo "         el de cuatro bytes. Las dos ultimas lineas listan sus axiomas,"
+  echo "         que son de los normales."
+  echo "         El circuito de esta demo sigue de a un bit, que es como"
+  echo "         trabajan el emisor y el receptor."
 else
   echo "   Distinto de lo que vimos (un solo error, por tiempo, en el teorema de"
-  echo "         a un byte). No es una falla de la demo."
+  echo "         a un byte hecho con 'rfl', y los otros dos demostrados). No es"
+  echo "         una falla de la demo."
 fi
 echo; echo " -- e) La caja --"
 correr "sed -n '/^def caja : HModule/,/^  coverProp \"llega_una_mala\"/p' Wifi/Circuitos.lean"
@@ -337,7 +356,7 @@ donde "El programa es Generar.lean. Escribe en /trabajo/salida. Antes se" \
 nota "La trama del ejemplo es un ACK: el aviso de 'recibido' que un aparato" \
      "WiFi contesta cada vez que le llega bien una trama. Es de las mas" \
      "cortas que hay: 10 bytes, mas los 4 del control." \
-     "S5 tarda cerca de un minuto: son mas de 6000 envios simulados."
+     "S5 tarda cerca de un minuto: son casi 7000 envios simulados."
 correr "rm -rf salida && mkdir salida"
 correr "lake exe generar"
 
@@ -388,7 +407,11 @@ nota "Este pedido lo arma lambda-hdl para la caja con sus tres piezas" \
      "adentro. Lleva las tres cosas que le pedimos al aparato (estan al" \
      "final de la caja, en el paso 4) y tambien las de cada pieza." \
      "Para decir 'no hubo ruido' y 'hubo un solo bit cambiado' la caja tiene" \
-     "dos registros testigo, 'sucio' y 'golpes', que van anotando el ruido."
+     "dos registros testigo, 'sucio' y 'golpes', que van anotando el ruido." \
+     "'sucio' se prende con ruido en cualquiera de los 16 bits del arranque," \
+     "no solo en los 7 de la semilla. O sea que a Z3 se le pide un poco menos" \
+     "de lo que demuestra Lean: Z3 deja afuera todo envio con ruido en el" \
+     "arranque; los teoremas de Lean, solo los que lo tienen en esos 7 bits."
 pedir_a_z3 TramaWifi_bmc.smt2 unsat "En 52 tics, con cualquier semilla, cualquier trama y cualquier" \
   "ruido:" \
   "  - sin ruido, cada bit que entrega el receptor es el que se mando;" \
@@ -526,6 +549,9 @@ cat <<'TEXTO'
      se da por buena.
    - Pregunta 2: con un solo bit cambiado, de la trama o de su control, la
      trama se da por mala. Siempre.
+   - Las preguntas 1 y 2 llevan una condicion: que el ruido no toque los 7
+     bits con que el receptor arma la semilla. En los otros 9 bits del
+     arranque puede haber cualquier ruido.
    - Pregunta 3: el mezclador da la secuencia de 127 bits que escribe la
      norma, y el control da los numeros conocidos: el del ACK, el del
      mensaje de ejemplo de la norma y el de la prueba clasica.
@@ -535,7 +561,8 @@ cat <<'TEXTO'
    - Z3, con las entradas libres: revisa todas las combinaciones, no casos
      sueltos. El emisor y el receptor, cada uno solo, cumplen lo suyo para
      siempre. El aparato completo cumple las tres cosas hasta 52 tics
-     (tramas de hasta 2 bits). Y encuentra el error en el receptor roto.
+     (tramas de hasta 2 bits), dejando afuera los envios con ruido en el
+     arranque. Y encuentra el error en el receptor roto.
    - zlib, desde Python, calcula el mismo control que el circuito.
    - firtool acepta el FIRRTL.
    - El Verilog simulado coincide con Lean en los 264 tics de dos tramas
@@ -545,7 +572,7 @@ cat <<'TEXTO'
 
  Que se VIO en la simulacion y no esta demostrado:
    - Ruido en los 7 bits con que el receptor arma la semilla: la trama se
-     da por mala (7 casos de 7).
+     da por mala (las 127 formas de ensuciarlos, con esa trama).
    - Dos bits cambiados: se da por mala (los 6216 pares de esa trama).
    - Un cambio de 15 bits elegidos a proposito pasa por bueno. No es un
      error del circuito: ningun control de 32 bits puede notar todos los
@@ -568,14 +595,17 @@ cat <<'TEXTO'
    - lambda-hdl no trae nada de WiFi, ni un mezclador, ni un CRC. En su
      ROADMAP anota como pendiente un estudio con un CRC de a un bit y uno
      de a varios. Aca esta la cuenta de a un bit, con sus demostraciones.
-     No estan la de a varios ni la interfaz de "listo/valido" (ready/valid)
-     que ese estudio pide.
+     De la de a varios esta solo la condicion que pide el verificador, ya
+     demostrada (punto d del paso 4): falta armar el circuito. Tampoco esta
+     la interfaz de "listo/valido" (ready/valid) que ese estudio pide.
    - Su verificador generico sirvio tal cual. En sus ejemplos lo usa con
      una suma y con un hash simple. Aca hace un CRC-32 de verdad, y su
      teorema alcanzo sin cambios.
    - La condicion que pide ese teorema sale "por definicion" con un bit
      por tic, como en sus ejemplos, y tambien con dos. Con un byte por
-     tic, Lean se queda sin tiempo (punto d del paso 4).
+     tic, asi no sale: Lean se queda sin tiempo. Demostrada un paso por
+     vez, sale en pocas lineas y para datos de cualquier ancho (punto d
+     del paso 4).
    - Aca sus generadores de pedidos para Z3 SI aceptan la caja con sus
      piezas adentro: las tres van en fila, y ninguna necesita lo que saca
      otra que este mas adelante. En la demo I2C, donde las dos piezas se
@@ -587,7 +617,8 @@ cat <<'TEXTO'
    - Su analisis de reglas cuenta pares "en conflicto" sin mirar las
      guardas: 14 de 28 en el emisor, 5 de 6 en el receptor, y 1 de 1 en
      su propio verificador. Probados todos los casos, nunca chocan (S2
-     del paso 6).
+     del paso 6). En su verificador se ve a simple vista: una regla pide
+     'clear' y la otra pide que no haya 'clear'.
    - Su chequeador rechaza una pata llamada con una palabra reservada de
      Verilog, y el mensaje dice que hacer (S1 del paso 6).
    - El '===' para comparar sirve con numeros de varios bits. Para dos

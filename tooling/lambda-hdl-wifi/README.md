@@ -159,7 +159,7 @@ Ese comando hace dos cosas:
    (`lambda-hdl-serie`) y la del bus I2C (`lambda-hdl-i2c`): si alguna de
    esas ya está, lo nuevo ocupa unos 3 MB.
 2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tardó
-   176 segundos en esta Mac. No escribe nada en la máquina.
+   175 segundos en esta Mac. No escribe nada en la máquina.
 
 El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
 ("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante
@@ -326,13 +326,15 @@ Y por último mete **ruido** (S5):
   bien: un bit cambiado, probado en cada uno de los 112 lugares (80 de la
         trama y 32 del control): 112 de 112 se dan por malas. Al receptor
         le llega cambiado ese bit y ningun otro.
-  bien: ruido en cada uno de los 9 bits reservados del arranque (tics 10
-        a 18): 9 de 9 llegan igual y se dan por buenas. Esos bits no
-        llevan nada.
-  ruido en cada uno de los 7 bits con que el receptor arma la semilla
-        (tics 3 a 9): 7 de 7 se dan por malas. El receptor arma mal la
-        semilla y desmezcla todo mal. Esto no lo cubre ningun teorema: se
-        ve aca, en la simulacion.
+  bien: ruido en los 9 bits reservados del arranque (tics 10 a 18),
+        probadas las 512 combinaciones: 512 de 512 llegan igual y se dan
+        por buenas. Esos bits no llevan nada. Esto ademas esta
+        demostrado: los teoremas no le piden nada al ruido en esos tics.
+  ruido en los 7 bits con que el receptor arma la semilla (tics 3 a 9),
+        probadas las 127 formas de ensuciarlos (de a uno, de a dos, hasta
+        los siete a la vez): 127 de 127 se dan por malas. El receptor
+        arma mal la semilla y desmezcla todo mal. Esto no lo cubre ningun
+        teorema: se ve aca, en la simulacion, con esta trama.
   (ahora se prueban todos los pares de bits cambiados: son 6216 envios y
   tarda cerca de un minuto)
   dos bits cambiados, probados todos los pares de lugares: 6216 de 6216 se
@@ -350,11 +352,13 @@ Y por último mete **ruido** (S5):
 - **Un bit cambiado** se nota en los 112 lugares. Esto además está
   demostrado para cualquier trama (pregunta 2).
 - **Los 9 bits reservados** del arranque no llevan nada: el ruido ahí no
-  molesta.
+  molesta, en ninguna de las 512 combinaciones. Esto además está demostrado:
+  los teoremas no le piden nada al ruido en esos 9 tics.
 - **Los 7 bits de la semilla** son el punto débil del arranque. Si el ruido
-  toca uno, el receptor arma mal la semilla y desmezcla todo mal. La trama se
-  da por mala, que es lo correcto, pero esto no está demostrado: se ve en la
-  simulación.
+  toca alguno, el receptor arma mal la semilla y desmezcla todo mal. La trama
+  se da por mala, que es lo correcto, en las 127 formas de ensuciarlos (de a
+  uno, de a dos, hasta los siete a la vez). Pero esto no está demostrado: se
+  ve en la simulación, con esta trama.
 - **Dos bits cambiados** también se notan, en todos los pares de esta trama.
   Tampoco está demostrado en general.
 - **El límite.** Un cambio de 15 bits elegidos a propósito pasa por bueno.
@@ -399,7 +403,8 @@ cualquier momento en que el emisor esté libre. No son casos de prueba.
 | `pasan_el_chequeador` | Los cuatro diseños pasan el chequeador estático de lambda-hdl. |
 
 **Una condición que llevan los teoremas de la caja:** que el ruido no toque
-los 7 primeros bits, los que el receptor usa para armar la semilla.
+los 7 primeros bits, los que el receptor usa para armar la semilla. Al ruido
+en los otros 9 bits del arranque no le piden nada: puede haber cualquiera.
 
 Cómo se llega a "cualquier trama, de cualquier largo":
 
@@ -466,6 +471,9 @@ trabajo. Lo medimos (23 dic 2026), en esta misma imagen:
 | 56 | 6 bits | casi 3 minutos | medio minuto |
 | 60 | 10 bits | no respondió en 5 minutos | algo más de 3 minutos |
 
+Son segundos de esta Mac. En otra máquina cambian; lo que no cambia es la
+forma: cada 4 tics que se agregan, el tiempo se multiplica varias veces.
+
 Una trama de verdad tiene cientos o miles de bits. Con Z3, entonces, el
 aparato queda revisado para tramas de hasta 2 bits y no más. Para cualquier
 largo lo demuestra Lean.
@@ -481,6 +489,12 @@ Para poder escribirle a Z3 "no hubo ruido" y "hubo un solo bit cambiado", la
 caja tiene dos registros testigo: `sucio` y `golpes`. Las afirmaciones de
 lambda-hdl hablan de un solo tic; para hablar de lo que pasó antes hay que
 guardarlo.
+
+**A Z3 se le pide un poco menos de lo que demuestra Lean.** `sucio` se
+prende con ruido en cualquiera de los 16 bits del arranque, no solo en los 7
+de la semilla. Entonces Z3 deja afuera todo envío con ruido en el arranque.
+Los teoremas de Lean dejan afuera solo los que lo tienen en esos 7 bits: en
+los otros 9 puede haber cualquier ruido.
 
 **zlib**, desde Python, calcula el mismo control que el circuito: `71 EA F2
 4B` para el ACK y `67 33 21 B6` para el mensaje de la norma. El control es,
@@ -527,7 +541,8 @@ entera.
 ## Roto a propósito: falla cuando tiene que fallar
 
 Un recorrido que siempre dice "todo bien" no sirve. Lo probamos rompiendo
-cosas a propósito (23 dic 2026):
+cosas a propósito (23 dic 2026; repetido el 24 dic 2026, con lo que se
+agregó después de la revisión):
 
 - **El emisor cambiado, para que mande el control sin darlo vuelta.** Es
   una negación menos en el circuito del emisor. Lean rechaza la demostración
@@ -544,14 +559,20 @@ cosas a propósito (23 dic 2026):
   norma (paso 3). El programa del paso 6 usa ese archivo, así que no se
   genera nada y fallan los pasos que siguen: `HUBO 39 FALLA(S)`. Aparte le
   dimos a Z3 el pedido del aparato completo armado con ese mezclador, y
-  respondió `unsat`, igual que con el bueno.
+  respondió `unsat`, igual que con el bueno. Ese mezclador mal copiado no es
+  cualquiera: es el "espejo" del de la norma (x^7 + x^3 + 1 en lugar de
+  x^7 + x^4 + 1), y también recorre los 127 valores antes de repetirse. Por
+  eso pasa hasta el teorema que dice que el mezclador da la vuelta en 127
+  pasos (`mezclador_da_la_vuelta`, en
+  [`Wifi/Ejemplos.lean`](Wifi/Ejemplos.lean)).
 - **Un archivo de `salida/` cambiado** (un renglón agregado a
   `TramaWifi.sv`). Falla solo el paso 11: `HUBO 1 FALLA(S)`.
 
 La segunda prueba muestra para qué está la pregunta 3. Las preguntas 1 y 2
 comparan al aparato consigo mismo. Un error copiado igual en las dos puntas
-no las rompe, y ahí no lo notan ni Lean ni Z3. Lo delata la comparación con
-los números de la norma.
+no las rompe, y ahí no lo notan ni Lean ni Z3. Tampoco alcanza con pedir que
+el mezclador dé una vuelta completa: el mal copiado la da. Lo delata la
+comparación con los números de la norma.
 
 Además, cada corrida lleva adentro tres pruebas con algo roto:
 
@@ -576,7 +597,7 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
 | `submodTyped`, `SubInputWire.bind` y `.out` | Meter las tres piezas adentro de la caja y conectarlas en fila. | Bien. |
 | `assertProp` y `coverProp` | Declarar lo que nunca debe pasar y lo que tiene que poder pasar. | Bien para cosas de un solo tic. Para "no hubo ruido" y "hubo un solo bit cambiado" hicieron falta dos registros testigo (punto 9). |
 | `Protocols.Streaming.foldChecker` | El verificador: repite la cuenta del control. | Bien. Se usa sin cambios, con datos de 1 bit y un registro de 32 (punto 2). |
-| `Streaming.foldChecker_acc` y `StepImpl` | El teorema del verificador y la condición que pide. | Bien. El teorema alcanzó tal cual. La condición sale sola de a un bit; de a un byte, no (punto 3). |
+| `Streaming.foldChecker_acc` y `StepImpl` | El teorema del verificador y la condición que pide. | Bien. El teorema alcanzó tal cual. La condición sale sola de a un bit; de a un byte hay que demostrarla un paso por vez (punto 3). |
 | La semántica de referencia: `stepModule`, `initModState`, `stepDesign`, `initDesignState`, `runDesign` | Sobre ella están hechas las demostraciones y la simulación. | Bien. Es ejecutable y a la vez se puede razonar sobre ella. |
 | `Streaming.stepModule_plain` | Un tic del emisor y un tic del receptor (no tienen cables internos). | Bien. |
 | `StepCongr.stepModule_eq`, `combRound` y `subStepFn` | Desarmar en etapas un tic de la caja. | Sirven, pero son la única ayuda que hay para un circuito con otros adentro (punto 5). |
@@ -602,9 +623,11 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    de investigación propone demostrar primero que la cuenta es lineal. De
    todo eso, acá está la cuenta de a un bit, para el CRC-32, con su
    especificación y con esa demostración (`pasoCrc_xor`), y con lo que sale
-   de ella: un bit cambiado se nota siempre. No está la de a varios bits.
-   Tampoco la interfaz de listo/válido: acá cada dato pasa en el tic en que
-   llega, y el que recibe no puede frenar al que manda.
+   de ella: un bit cambiado se nota siempre. De la de a varios bits está
+   solo la condición que pide el verificador, ya demostrada (punto 3): falta
+   armar el circuito. Tampoco está la interfaz de listo/válido: acá cada
+   dato pasa en el tic en que llega, y el que recibe no puede frenar al que
+   manda.
 2. **Su verificador genérico sirvió tal cual, con su teorema.** `foldChecker`
    es una pieza que va haciendo una cuenta con cada dato que le llega y al
    final la compara con un valor esperado. En sus ejemplos lo usa con una
@@ -614,16 +637,23 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    datos que entraron. Es la primera vez en estas demos que usamos un teorema
    de ellos sobre una pieza de ellos. En la demo serie, su transmisor no
    traía ninguno.
-3. **Con pasos más largos, la condición del verificador ya no sale sola.**
-   Para usar su teorema hay que mostrar que el circuito de la cuenta calcula
-   lo mismo que la función de Lean (`StepImpl`). Sus ejemplos lo hacen en una
-   línea, por definición (`rfl`), y con nuestro paso de a un bit también
-   alcanza. Probamos pasos más largos: con dos bits por tic, alcanza; con un
-   byte por tic (ocho pasos, uno tras otro), Lean se queda sin el tiempo que da
-   por defecto. Habría que demostrarlo de otra forma, y no lo hicimos: por
-   eso el circuito va de a un bit. La prueba está en
+3. **Con pasos más largos, la condición del verificador ya no sale sola.
+   Tiene salida, y es corta.** Para usar su teorema hay que mostrar que el
+   circuito de la cuenta calcula lo mismo que la función de Lean
+   (`StepImpl`). Sus ejemplos lo hacen en una línea, por definición (`rfl`),
+   y con nuestro paso de a un bit también alcanza. Probamos pasos más largos:
+   con dos bits por tic, alcanza; con un byte por tic (ocho pasos, uno tras
+   otro), Lean se queda sin el tiempo que da por defecto. La salida es no
+   pedirle los ocho pasos de una sola vez. Se demuestra para una tira de
+   pasos cualquiera: un paso solo sale por definición, y el resto lo hace la
+   inducción sobre la tira. Son unas veinte líneas, y no vale solo para un
+   byte: vale para datos de cualquier ancho. Como muestra está también el de
+   cuatro bytes por tic (32 pasos), que pasa igual. La idea de demostrarlo
+   así salió de la revisión de esta demo (24 dic 2026). Las dos cosas, el
+   intento que falla y la demostración que pasa, están en
    [`herramientas/paso_de_a_un_byte.lean`](herramientas/paso_de_a_un_byte.lean)
-   y el recorrido la corre en el paso 4.
+   y el recorrido las corre en el paso 4. El circuito de la demo sigue de a
+   un bit, que es como trabajan el emisor y el receptor.
 4. **Con las piezas en fila, sus generadores de pedidos para Z3 sí aceptan
    la caja.** Acá el emisor alimenta al receptor y el receptor al
    verificador: ninguna pieza necesita lo que saca otra que esté más
@@ -646,7 +676,10 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    caja, y 1 de 1 en su propio verificador. Probamos todo lo que pueden ver
    las guardas de cada módulo, 356 casos en total: nunca valen a la vez dos
    reglas que escriban el mismo registro. El número del análisis no sirve
-   para saber si hay un problema.
+   para saber si hay un problema. El caso más corto está en su propio
+   verificador: tiene dos reglas, una pide `clear` y la otra pide que no
+   haya `clear`. No pueden valer a la vez, y el análisis las cuenta en
+   conflicto igual, porque las dos escriben el mismo registro.
 8. **Z3 no llega lejos con este circuito.** Los números están en la tabla de
    [Hasta dónde llega Z3](#qué-se-comprueba-con-las-otras-herramientas). Con
    los dos ajustes que sirvieron en la demo I2C (reescribir el pedido como
@@ -679,10 +712,11 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
   solo como una trama corta conocida.
 - **No hay dos aparatos de verdad.** Es una simulación, y el emisor y el
   receptor comparten un solo reloj.
-- **Con ruido, los teoremas cubren un solo bit cambiado**, y fuera de los 7
-  bits de la semilla. Lo demás (ruido en la semilla, dos bits) se ve en la
-  simulación, con una trama. Y hay cambios de muchos bits que pasan por
-  buenos: es el límite de cualquier control de 32 bits.
+- **Con ruido, los teoremas cubren un solo bit cambiado** de la trama o de
+  su control, más cualquier ruido en los 9 bits reservados del arranque. No
+  cubren el ruido en los 7 bits de la semilla ni dos bits cambiados: eso se
+  ve en la simulación, con una trama. Y hay cambios de muchos bits que pasan
+  por buenos: es el límite de cualquier control de 32 bits.
 - **La semilla 0 no mezcla nada.** La norma pide usar una distinta de 0. Los
   teoremas valen igual para las 128.
 - **No se probó en una placa.** Falta ubicar las piezas en el chip y armar el
@@ -709,7 +743,7 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
 | [`herramientas/recorrido.sh`](herramientas/recorrido.sh) | El guion que corre adentro y explica cada paso. |
 | [`herramientas/banco_wifi.sv`](herramientas/banco_wifi.sv) | El banco de prueba para simular el Verilog. |
 | [`herramientas/control_con_python.py`](herramientas/control_con_python.py) | Calcula el control de errores con zlib y lo compara con el del circuito. |
-| [`herramientas/paso_de_a_un_byte.lean`](herramientas/paso_de_a_un_byte.lean) | La prueba del punto 3 de "Qué vimos". No es parte de la biblioteca. |
+| [`herramientas/paso_de_a_un_byte.lean`](herramientas/paso_de_a_un_byte.lean) | Las dos pruebas del punto 3 de "Qué vimos": la que falla y la que pasa. No es parte de la biblioteca. |
 | [`correr.sh`](correr.sh) | Solo la parte de Lean, sin Docker. |
 | [`salida/`](salida/) | Lo generado. Está versionado para poder leerlo sin correr nada. |
 | `lakefile.lean`, `lake-manifest.json`, `lean-toolchain` | Fijan Lean `v4.32.1` y la revisión `f262f06` de lambda-hdl. |

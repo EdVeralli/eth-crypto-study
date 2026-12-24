@@ -157,6 +157,12 @@ def Resultado.esBuena (r : Resultado) : Bool := r.avisos == [r.fin] && r.buena &
 /-- Aviso una sola vez, en el tic justo, y la dio por mala. -/
 def Resultado.esMala (r : Resultado) : Bool := r.avisos == [r.fin] && r.mala && !r.buena
 
+/-- Los tics que ensucia el ruido, a partir de un numero: si el bit `k` de `m`
+    esta en 1 (con `k` menor que `cuantos`), entra el tic `desde + k`. Sirve
+    para recorrer todas las combinaciones de ruido en un tramo. -/
+def ticsDe (m cuantos desde : Nat) : List Nat :=
+  (List.range cuantos).filterMap fun k => if m.testBit k then some (desde + k) else none
+
 /-- En cuantos lugares difieren dos tiras de bits del mismo largo. -/
 def diferencias (a b : List Bool) : Nat :=
   ((a.zip b).filter fun (x, y) => x != y).length + (a.length - b.length) + (b.length - a.length)
@@ -414,27 +420,32 @@ def generarWifi : IO UInt32 := do
   IO.println "  bien: un bit cambiado, probado en cada uno de los 112 lugares (80 de la"
   IO.println "        trama y 32 del control): 112 de 112 se dan por malas. Al receptor"
   IO.println "        le llega cambiado ese bit y ningun otro."
-  -- b) Ruido en los 9 bits reservados del arranque.
+  -- b) Ruido en los 9 bits reservados del arranque: todas las combinaciones.
+  --    El numero `m` dice cuales se ensucian: el bit `k` de `m` es el tic 10 + k.
   let mut reservados := 0
-  for k in List.range 9 do
-    let r := mandar bitsAck semillaEjemplo [10 + k]
+  for m in List.range 512 do
+    let r := mandar bitsAck semillaEjemplo (ticsDe m 9 10)
     if r.esBuena && r.entregados == limpio then reservados := reservados + 1
-  if reservados != 9 then
-    IO.println s!"  FALLO: solo {reservados} de 9"; return 1
-  IO.println "  bien: ruido en cada uno de los 9 bits reservados del arranque (tics 10"
-  IO.println "        a 18): 9 de 9 llegan igual y se dan por buenas. Esos bits no"
-  IO.println "        llevan nada."
-  -- c) Ruido en los 7 bits con que el receptor arma la semilla.
+  if reservados != 512 then
+    IO.println s!"  FALLO: solo {reservados} de 512"; return 1
+  IO.println "  bien: ruido en los 9 bits reservados del arranque (tics 10 a 18),"
+  IO.println "        probadas las 512 combinaciones: 512 de 512 llegan igual y se dan"
+  IO.println "        por buenas. Esos bits no llevan nada. Esto ademas esta"
+  IO.println "        demostrado: los teoremas no le piden nada al ruido en esos tics."
+  -- c) Ruido en los 7 bits con que el receptor arma la semilla: todas las
+  --    formas de ensuciarlos (de a uno, de a dos, ... los siete a la vez).
   let mut semillas := 0
-  for k in List.range 7 do
-    let r := mandar bitsAck semillaEjemplo [3 + k]
-    if r.esMala && r.entregados != limpio then semillas := semillas + 1
-  IO.println s!"  ruido en cada uno de los 7 bits con que el receptor arma la semilla"
-  IO.println s!"        (tics 3 a 9): {semillas} de 7 se dan por malas. El receptor arma mal la"
-  IO.println "        semilla y desmezcla todo mal. Esto no lo cubre ningun teorema: se"
-  IO.println "        ve aca, en la simulacion."
-  if semillas != 7 then
-    IO.println "  FALLO: se esperaban 7 de 7"; return 1
+  for m in List.range 128 do
+    if m != 0 then
+      let r := mandar bitsAck semillaEjemplo (ticsDe m 7 3)
+      if r.esMala && r.entregados != limpio then semillas := semillas + 1
+  IO.println "  ruido en los 7 bits con que el receptor arma la semilla (tics 3 a 9),"
+  IO.println "        probadas las 127 formas de ensuciarlos (de a uno, de a dos, hasta"
+  IO.println s!"        los siete a la vez): {semillas} de 127 se dan por malas. El receptor"
+  IO.println "        arma mal la semilla y desmezcla todo mal. Esto no lo cubre ningun"
+  IO.println "        teorema: se ve aca, en la simulacion, con esta trama."
+  if semillas != 127 then
+    IO.println "  FALLO: se esperaban 127 de 127"; return 1
   -- d) Dos bits cambiados, todos los pares.
   IO.println "  (ahora se prueban todos los pares de bits cambiados: son 6216 envios y"
   IO.println "  tarda cerca de un minuto)"

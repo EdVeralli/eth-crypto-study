@@ -423,7 +423,7 @@ cambiamos un número a las trazas y avisaron.
 - Reusar una pieza de la biblioteca con el teorema que trae, y apoyar en ese
   teorema una demostración propia. Lo hicimos con su verificador genérico,
   que en una trama WiFi hace la cuenta del control de errores
-  ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Tiene un tope: límite 25.
+  ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Tiene una vuelta: límite 25.
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -538,8 +538,14 @@ números, está en
     cortos.** Para usar su teorema hay que mostrar que el circuito de la
     cuenta calcula lo mismo que la función de Lean. Con un bit por tic sale
     por definición, como en sus ejemplos. Con un byte por tic (ocho pasos,
-    uno tras otro) Lean se queda sin tiempo: habría que demostrarlo de otra
-    forma.
+    uno tras otro) Lean se queda sin tiempo. Tiene salida: demostrarla un
+    paso por vez, por inducción sobre la tira de pasos. Son unas veinte
+    líneas y vale para datos de cualquier ancho: están el de a un byte y el
+    de cuatro bytes por tic. La idea de demostrarla así salió de la revisión
+    de la demo (24 dic 2026). Está en
+    [`../lambda-hdl-wifi/herramientas/paso_de_a_un_byte.lean`](../lambda-hdl-wifi/herramientas/paso_de_a_un_byte.lean).
+    Sus ejemplos muestran solo el camino corto (`rfl`); vendría bien uno que
+    muestre este otro.
 26. **Con un CRC adentro, Z3 llega muy poco.** El aparato completo quedó
     revisado hasta 52 tics, donde entran tramas de 2 bits. Cada 4 tics que
     se agregan, el tiempo se multiplica varias veces: 10 segundos a 52 tics,
@@ -624,8 +630,8 @@ Y una que no está hecha:
 
 20. **Lo que falta de ese estudio:** el CRC de a un byte por tic y la
     interfaz de "listo/válido" (ready/valid) que su hoja de ruta pide para
-    los dos. Para el de a un byte hay que demostrar de otra forma la
-    condición del verificador (límite 25).
+    los dos. Para el de a un byte, la condición que pide el verificador ya
+    está demostrada (límite 25). Falta armar el circuito.
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.
