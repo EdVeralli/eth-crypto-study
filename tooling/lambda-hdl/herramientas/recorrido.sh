@@ -87,7 +87,7 @@ TEXTO
 
 titulo "Con que herramientas se corre"
 que "Mostrar las versiones instaladas en la imagen."
-donde "Las instalo el Dockerfile. Lean esta en /opt/elan y firtool en /opt/firtool."
+donde "Las instalo el Dockerfile. Lean esta en /opt/lean y firtool en /opt/firtool."
 correr "cat lean-toolchain"
 correr "lean --version"
 correr "lake --version"

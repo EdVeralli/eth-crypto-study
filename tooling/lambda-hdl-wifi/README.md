@@ -155,7 +155,7 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-wifi`) con las herramientas y una copia
    de esta carpeta adentro. La primera vez tarda unos minutos. La imagen
-   ocupa unos 3,95 GB, pero comparte casi todo con las de la demo serie
+   ocupa unos 3,9 GB, pero comparte casi todo con las de la demo serie
    (`lambda-hdl-serie`) y la del bus I2C (`lambda-hdl-i2c`): si alguna de
    esas ya está, lo nuevo ocupa unos 3 MB.
 2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tardó
@@ -217,8 +217,11 @@ Y la última línea:
  RESULTADO FINAL: TODO BIEN. Ningun paso fallo.
 ```
 
-Probado solo en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac
-con chip Apple debería andar por emulación, más lento. No lo probamos.
+Probado en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac con
+chip Apple corre por emulación. Ahí no lo probamos nosotros. Quien revisó la
+demo la corrió en una M3, con Lean bajado aparte: la receta de entonces lo
+bajaba con elan, y esa descarga se le colgaba. La receta de ahora no usa
+elan; en esa máquina todavía no se probó.
 
 Sin Docker se puede correr solo la parte de Lean, con
 [elan](https://github.com/leanprover/elan) instalado: `bash correr.sh`.

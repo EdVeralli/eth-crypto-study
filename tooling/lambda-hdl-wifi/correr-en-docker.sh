@@ -19,6 +19,8 @@ echo " Nota:   la primera vez tarda unos minutos y la imagen ocupa unos 4 GB."
 echo "         Si ya esta la imagen de la demo serie (lambda-hdl-serie) o la del"
 echo "         bus I2C (lambda-hdl-i2c), comparte casi todo con ellas y lo nuevo"
 echo "         ocupa unos pocos MB."
+echo "         Lo mas pesado es bajar Lean, unos 530 MB. Si esa descarga se"
+echo "         frena mas de un minuto, se corta sola y sigue desde donde quedo."
 echo "         Las veces siguientes reusa lo ya armado."
 echo
 docker build --platform linux/amd64 -t "$IMAGEN" .

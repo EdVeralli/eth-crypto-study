@@ -130,7 +130,7 @@ que "Mostrar las versiones instaladas en la imagen. Para que sirve cada una:" \
     "  Yosys    traduce el Verilog a las piezas fisicas de un chip concreto." \
     "Verilog es el formato en que se entregan los circuitos digitales: lo" \
     "leen las herramientas de fabricacion y las de placas programables."
-donde "Las instalo el Dockerfile. Lean esta en /opt/elan, firtool en" \
+donde "Las instalo el Dockerfile. Lean esta en /opt/lean, firtool en" \
       "/opt/firtool y Z3 en /opt/z3."
 nota "Hay dos Z3. El que se usa es el 5.4.1, la version que fija lambda-hdl." \
      "El otro, 4.8.12, es el que trae Debian. Quedo en /usr/bin/z3 para" \

@@ -18,6 +18,8 @@ echo " Donde:  en esta maquina. La receta es el archivo Dockerfile de esta carpe
 echo " Nota:   la primera vez tarda unos minutos y la imagen ocupa unos 4 GB."
 echo "         Si ya esta la imagen de la alarma (lambda-hdl-alarma), comparte"
 echo "         casi todo con ella y lo nuevo ocupa unos 120 MB."
+echo "         Lo mas pesado es bajar Lean, unos 530 MB. Si esa descarga se"
+echo "         frena mas de un minuto, se corta sola y sigue desde donde quedo."
 echo "         Las veces siguientes reusa lo ya armado."
 echo
 docker build --platform linux/amd64 -t "$IMAGEN" .

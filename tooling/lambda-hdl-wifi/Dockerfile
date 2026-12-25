@@ -1,5 +1,5 @@
 # Una sola imagen con todo lo que hace falta para correr la trama WiFi:
-#   elan + Lean  compila y revisa las demostraciones
+#   Lean         compila y revisa las demostraciones
 #   z3           resuelve los pedidos .smt2
 #   firtool      (CIRCT) compila el FIRRTL a SystemVerilog
 #   iverilog     simula el SystemVerilog
@@ -24,14 +24,56 @@ RUN curl -sSL -o /tmp/firtool.tar.gz \
  && rm /tmp/firtool.tar.gz \
  && /opt/firtool/bin/firtool --version
 
-# elan es el instalador oficial de Lean. La version de Lean sale del archivo
-# lean-toolchain, el mismo que usa quien corre sin Docker.
-ENV ELAN_HOME=/opt/elan
-ENV PATH=/opt/elan/bin:/opt/firtool/bin:$PATH
+# Lean se baja de su pagina oficial de versiones, en GitHub: un solo archivo
+# de unos 530 MB. La version sale del archivo lean-toolchain, el mismo que usa
+# quien corre sin Docker. La suma es la que publica GitHub al lado del
+# archivo. Es tambien la que fija lambda-hdl en su flake.nix, donde esta
+# escrita en la base 32 de Nix. Si se cambia la version, hay que cambiar la
+# suma.
+# Si la descarga se frena mas de un minuto, curl la corta y se la vuelve a
+# pedir desde donde habia quedado, hasta 6 veces. Se hace con un ciclo y no
+# con el --retry de curl: el curl de Debian, al reintentar, tira lo bajado y
+# empieza de cero.
+# No se usa elan, el instalador de Lean: dentro de Docker, en otra maquina,
+# su descarga quedo colgada mas de diez minutos.
+ARG LEAN_SHA256=57d5c062a6b4bae6fba511a1704aa124dff461c37d0fc94585637fbb7d951b50
+ENV PATH=/opt/lean/bin:/opt/firtool/bin:$PATH
 COPY lean-toolchain /tmp/lean-toolchain
-RUN curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-      | sh -s -- -y --no-modify-path --default-toolchain "$(cat /tmp/lean-toolchain)" \
- && lean --version
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends zstd \
+ && rm -rf /var/lib/apt/lists/* \
+ && version="$(sed -n 's|^leanprover/lean4:v||p' /tmp/lean-toolchain \
+               | tr -d '[:space:]')" \
+ && if [ -z "${version}" ]; then \
+      echo "lean-toolchain no tiene la forma leanprover/lean4:vX.Y.Z"; \
+      exit 1; fi \
+ && sitio=https://github.com/leanprover/lean4/releases/download \
+ && url="${sitio}/v${version}/lean-${version}-linux.tar.zst" \
+ && echo "Bajando Lean ${version}: unos 530 MB. Puede tardar varios minutos." \
+ && intento=1 \
+ && until curl -fL --no-progress-meter --connect-timeout 30 \
+            --speed-limit 10000 --speed-time 60 -C - \
+            -o /tmp/lean.tar.zst "${url}"; do \
+      if [ "${intento}" -ge 6 ]; then \
+        echo "No se pudo bajar Lean: la descarga fallo 6 veces."; \
+        echo "Revisar la red y la version que dice lean-toolchain: ${version}."; \
+        exit 1; fi; \
+      intento=$((intento + 1)); \
+      echo "La descarga de Lean se corto. Sigue desde donde quedo:"; \
+      echo "intento ${intento} de 6."; \
+      sleep 5; \
+    done \
+ && if ! echo "${LEAN_SHA256}  /tmp/lean.tar.zst" | sha256sum -c -; then \
+      echo "La suma del archivo de Lean no es la esperada. Si se cambio la"; \
+      echo "version en lean-toolchain, hay que poner en LEAN_SHA256 la suma"; \
+      echo "del archivo nuevo."; \
+      exit 1; fi \
+ && mkdir -p /opt/lean \
+ && tar --zstd -xf /tmp/lean.tar.zst -C /opt/lean \
+      --strip-components=1 --no-same-owner \
+ && rm /tmp/lean.tar.zst \
+ && lean --version \
+ && lake --version
 
 # Yosys va en una capa propia, despues de Lean: asi las capas de arriba son
 # las mismas que las de la imagen de ../lambda-hdl y Docker las reusa.

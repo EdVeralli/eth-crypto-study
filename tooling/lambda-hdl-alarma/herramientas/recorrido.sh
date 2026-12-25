@@ -116,7 +116,7 @@ que "Mostrar las versiones instaladas en la imagen. Para que sirve cada una:" \
     "  Yosys    traduce el Verilog a las piezas fisicas de un chip concreto." \
     "Verilog es el formato en que se entregan los circuitos digitales: lo" \
     "leen las herramientas de fabricacion y las de placas programables."
-donde "Las instalo el Dockerfile. Lean esta en /opt/elan y firtool en /opt/firtool."
+donde "Las instalo el Dockerfile. Lean esta en /opt/lean y firtool en /opt/firtool."
 correr "cat lean-toolchain"
 correr "lean --version"
 correr "lake --version"

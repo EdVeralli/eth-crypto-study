@@ -171,7 +171,8 @@ trivial, porque en 3 bits no entra nada más grande. Con 5 hay que demostrarla.
   teorema de Lean y como `assertProp` que resuelve Z3.
 - **No hay contador en el repo.** Lo más parecido es la cuenta de elementos
   dentro de las colas.
-- **Corre sin Nix.** Lean con elan; lo demás en Docker.
+- **Corre sin Nix.** Todo va en una imagen de Docker. Sin Docker, la parte de
+  Lean corre con elan.
 
 La técnica de la prueba sí es la de ellos: `paso` copia la forma de
 `manchesterTx_step` (`Protocols/Streaming.lean`) y usa su lema
