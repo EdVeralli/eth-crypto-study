@@ -76,7 +76,7 @@ El propio README de ellos lo llama "prototipo de investigación".
 |---|---|
 | Edad | 141 commits en 10 días: del 27 nov al 6 dic 2026. Sin commits desde entonces. |
 | Autores | Uno solo: 140 commits de Federico Carrone y 1 de dependabot. 44 fusiones de ramas. |
-| Uso externo | 0 estrellas, 0 forks, 0 issues abiertos, 0 PR abiertos. |
+| Uso externo | 0 estrellas, 0 forks, 0 PR abiertos. Un solo issue: el que abrimos nosotros el 28 dic 2026 (límite 24). |
 | Tamaño | 69 archivos de Lean, unas 21.600 líneas. 356 teoremas. Versión del paquete: 0.18.0. |
 | Pruebas sin terminar | Ninguna: no hay `sorry`, ni axiomas propios, ni `native_decide`. |
 | Auditoría de axiomas | `Proofs/Audit.lean` lista 165 teoremas y exige que dependan solo de los tres axiomas normales de Lean. |
@@ -276,9 +276,10 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-ejemplos`) con Lean, Z3, firtool e Icarus
    Verilog, y una copia de esta carpeta adentro. La primera vez tarda unos
-   minutos. La imagen ocupa unos 3,5 GB.
-2. **Corre el recorrido** dentro de un contenedor. Son 10 pasos y tardó 93
-   segundos en esta Mac. No escribe nada en la máquina.
+   minutos. La imagen ocupa unos 3,5 GB según el Docker de esta Mac. El
+   número cambia de una instalación de Docker a otra.
+2. **Corre el recorrido** dentro de un contenedor. Son 10 pasos y tarda cerca
+   de un minuto y medio en esta Mac. No escribe nada en la máquina.
 
 El recorrido es **solo del ejemplo 2, la mezcla de BLAKE2s**. El contador no
 entra: es el "hola mundo" y se comprueba aparte (ver más abajo).
@@ -350,7 +351,10 @@ Cómo leer los pasos 5 y 8 a 10:
   se lee en GitHub es lo que sale de correr esto.
 
 Probado solo en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac
-con chip Apple debería andar por emulación, más lento. No lo probamos.
+con chip Apple corre por emulación. Ahí no lo probamos. La receta baja Lean
+igual que la de la demo de la trama WiFi
+([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Esa sí se armó y corrió bien
+en una M3: lo cuenta su README.
 
 ### El contador, aparte
 
@@ -529,7 +533,9 @@ números, está en
     demo de I2C lo muestra en el paso 8 de su recorrido: le pasa a Z3 el
     pedido rechazado y Z3 responde `sat`. Dentro de lambda-hdl está
     contenido: su generador se niega a escribir un pedido rechazado
-    (`writeSMT2`). Aparece cuando se usa la función suelta.
+    (`writeSMT2`). Aparece cuando se usa la función suelta. Avisado en su
+    repo el 28 dic 2026:
+    [issue 37](https://github.com/lambdaclass/lambda-hdl/issues/37).
 
 Los que vimos armando la demo de WiFi (23 dic 2026). El detalle, con los
 números, está en
@@ -605,7 +611,7 @@ De la demo de I2C salieron otras dos que ya están hechas acá, en
     Cubre el caso de este bus: un solo nivel de piezas, sin cables internos
     ni memorias. Está comprobada con casos; no tiene su demostración.
 
-Y cuatro que no están hechas:
+Y cuatro más. Tres no están hechas; la última ya está avisada:
 
 14. **Generalizar y demostrar esa función**, o hacer que los pedidos para Z3
     de diseños con piezas adentro ordenen señal por señal. Ataca los límites
@@ -615,7 +621,9 @@ Y cuatro que no están hechas:
 16. **Poder declarar primero los circuitos y conectarlos después**, para no
     escribir nombres a mano. Ataca el límite 23.
 17. **Que un pedido de "existe un caso" rechazado responda `unsat`**, como
-    dice su comentario. Ataca el límite 24.
+    dice su comentario. Ataca el límite 24. Avisada el 28 dic 2026, con un
+    arreglo posible de pocas líneas:
+    [issue 37](https://github.com/lambdaclass/lambda-hdl/issues/37).
 
 De la demo de WiFi salieron dos cosas que ya están hechas acá, en
 [`../lambda-hdl-wifi/`](../lambda-hdl-wifi/):

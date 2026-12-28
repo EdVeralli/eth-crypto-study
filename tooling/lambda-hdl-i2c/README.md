@@ -153,8 +153,11 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-i2c`) con las herramientas y una copia de
    esta carpeta adentro. La primera vez tarda unos minutos. La imagen ocupa
-   unos 3,9 GB, pero comparte casi todo con la de la demo serie
-   (`lambda-hdl-serie`): si esa ya está, lo nuevo ocupa unos 2 MB.
+   unos 3,9 GB según el Docker de esta Mac. El número cambia de una
+   instalación de Docker a otra: en una Mac con chip Apple, la imagen de la
+   demo de WiFi, que es casi igual a esta, dio 5,2 GB. Comparte casi todo
+   con la de la demo serie (`lambda-hdl-serie`): si esa ya está, lo nuevo
+   ocupa unos 2 MB.
 2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tarda unos
    3 minutos en esta Mac. No escribe nada en la máquina.
 
@@ -213,9 +216,12 @@ Y la última línea:
 
 Probado en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac con
 chip Apple corre por emulación. Ahí no lo probamos nosotros. Quien revisó la
-demo la corrió en una M3, con Lean bajado aparte: la receta de entonces lo
-bajaba con elan, y esa descarga se le colgaba. La receta de ahora no usa
-elan; en esa máquina todavía no se probó.
+demo la corrió en una M3 y le dio TODO BIEN, con Lean bajado aparte: la
+receta de entonces lo bajaba con elan, y esa descarga se le colgaba. La
+receta de ahora lo baja con `curl`. Con ella, en esa M3 se armó y corrió
+bien la demo de la trama WiFi ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)),
+que baja Lean con el mismo tramo de la receta. Esta demo no se volvió a
+correr ahí desde ese cambio.
 
 Sin Docker se puede correr solo la parte de Lean, con
 [elan](https://github.com/leanprover/elan) instalado: `bash correr.sh`.
@@ -681,6 +687,12 @@ revisión `f262f06` de lambda-hdl (6 dic 2026).
    empiece con `; ERROR`. Dentro de su flujo, entonces, un pedido rechazado
    no llega a Z3. El problema aparece cuando se usa la función suelta y el
    archivo lo escribe otro programa, como acá.
+
+   Lo avisamos en el repo de lambda-hdl el 28 dic 2026: es el
+   [issue 37](https://github.com/lambdaclass/lambda-hdl/issues/37), en
+   inglés. Trae un ejemplo más chico que esta caja (dos celdas de un bit en
+   anillo), dónde está el origen en su código y un arreglo posible, de pocas
+   líneas.
 5. **No hay una pasada que escriba un diseño en un solo módulo.** La
    escribimos para este caso: `aplanar`, unas 40 líneas en
    [`I2C/Plano.lean`](I2C/Plano.lean). Sirve para un solo nivel de piezas,

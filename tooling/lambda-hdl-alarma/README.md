@@ -96,7 +96,8 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-alarma`) con las herramientas y una copia
    de esta carpeta adentro. La primera vez tarda unos minutos. La imagen
-   ocupa unos 3,8 GB.
+   ocupa unos 3,8 GB según el Docker de esta Mac. El número cambia de una
+   instalación de Docker a otra.
 2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tardó
    82 segundos en esta Mac. No escribe nada en la máquina.
 
@@ -155,7 +156,10 @@ Y la última línea:
 ```
 
 Probado solo en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac
-con chip Apple debería andar por emulación, más lento. No lo probamos.
+con chip Apple corre por emulación. Ahí no lo probamos. La receta baja Lean
+igual que la de la demo de la trama WiFi
+([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Esa sí se armó y corrió bien
+en una M3: lo cuenta su README.
 
 Sin Docker se puede correr solo la parte de Lean, con
 [elan](https://github.com/leanprover/elan) instalado: `bash correr.sh`.

@@ -109,10 +109,13 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-serie`) con las herramientas y una copia
    de esta carpeta adentro. La primera vez tarda unos minutos. La imagen
-   ocupa unos 3,9 GB, pero comparte casi todo con la de la alarma
-   (`lambda-hdl-alarma`): si esa ya está, lo nuevo ocupa unos 120 MB.
-2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tardó
-   115 segundos en esta Mac. No escribe nada en la máquina.
+   ocupa unos 3,9 GB según el Docker de esta Mac. El número cambia de una
+   instalación de Docker a otra: en una Mac con chip Apple, la imagen de la
+   demo de WiFi, que es casi igual a esta, dio 5,2 GB. Comparte casi todo
+   con la de la alarma (`lambda-hdl-alarma`): si esa ya está, lo nuevo
+   ocupa unos 120 MB.
+2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tarda unos
+   2 minutos en esta Mac. No escribe nada en la máquina.
 
 El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
 ("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante
@@ -162,9 +165,12 @@ Y la última línea:
 
 Probado en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac con
 chip Apple corre por emulación. Ahí no lo probamos nosotros. Quien revisó la
-demo la corrió en una M3, con Lean bajado aparte: la receta de entonces lo
-bajaba con elan, y esa descarga se le colgaba. La receta de ahora no usa
-elan; en esa máquina todavía no se probó.
+demo la corrió en una M3 y le dio TODO BIEN, con Lean bajado aparte: la
+receta de entonces lo bajaba con elan, y esa descarga se le colgaba. La
+receta de ahora lo baja con `curl`. Con ella, en esa M3 se armó y corrió
+bien la demo de la trama WiFi ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)),
+que baja Lean con el mismo tramo de la receta. Esta demo no se volvió a
+correr ahí desde ese cambio.
 
 Sin Docker se puede correr solo la parte de Lean, con
 [elan](https://github.com/leanprover/elan) instalado: `bash correr.sh`.

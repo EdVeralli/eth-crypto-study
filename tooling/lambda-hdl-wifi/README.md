@@ -155,11 +155,13 @@ Ese comando hace dos cosas:
 
 1. **Arma una imagen** (`lambda-hdl-wifi`) con las herramientas y una copia
    de esta carpeta adentro. La primera vez tarda unos minutos. La imagen
-   ocupa unos 3,9 GB, pero comparte casi todo con las de la demo serie
-   (`lambda-hdl-serie`) y la del bus I2C (`lambda-hdl-i2c`): si alguna de
-   esas ya está, lo nuevo ocupa unos 3 MB.
-2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tardó
-   175 segundos en esta Mac. No escribe nada en la máquina.
+   ocupa unos 3,9 GB según el Docker de esta Mac. El número cambia de una
+   instalación de Docker a otra: el de una Mac con chip Apple informó
+   5,2 GB con esta misma receta. Comparte casi todo con las de la demo
+   serie (`lambda-hdl-serie`) y la del bus I2C (`lambda-hdl-i2c`): si
+   alguna de esas ya está, lo nuevo ocupa unos 3 MB.
+2. **Corre el recorrido** dentro de un contenedor. Son 11 pasos y tarda entre
+   3 y 4 minutos en esta Mac. No escribe nada en la máquina.
 
 El recorrido **va explicando lo que hace**. En cada paso dice qué se ejecuta
 ("Que"), sobre qué archivos ("Donde"), muestra el comando con un `$` adelante
@@ -218,10 +220,12 @@ Y la última línea:
 ```
 
 Probado en esta Mac (Intel). La imagen es para `linux/amd64`; en una Mac con
-chip Apple corre por emulación. Ahí no lo probamos nosotros. Quien revisó la
-demo la corrió en una M3, con Lean bajado aparte: la receta de entonces lo
-bajaba con elan, y esa descarga se le colgaba. La receta de ahora no usa
-elan; en esa máquina todavía no se probó.
+chip Apple corre por emulación. Ahí no lo probamos nosotros: lo probó quien
+revisó la demo, en una M3, con el comando de arriba y sin tocar nada. Lean
+bajó al primer intento, en unos dos minutos. El recorrido dio TODO BIEN en
+151 segundos, con los 16 archivos iguales a los del repo. Todo el comando,
+con armar la imagen y bajar Lean, le tardó unos 7 minutos. Con la receta
+anterior, que bajaba Lean con elan, en esa M3 la descarga se colgaba.
 
 Sin Docker se puede correr solo la parte de Lean, con
 [elan](https://github.com/leanprover/elan) instalado: `bash correr.sh`.
