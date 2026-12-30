@@ -42,6 +42,15 @@ el teorema que trae. Su README también anota qué piezas de lambda-hdl se
 usaron y qué se vio al usarlas: es la cuarta parte de esta revisión. Está en
 [`../lambda-hdl-wifi/`](../lambda-hdl-wifi/).
 
+Y un séptimo, también en carpeta aparte y con su propio Docker: **una guardia
+contra la doble firma**, del 30 dic 2026. Es un caso donde lo que se gana es
+seguridad. Toma de ethlambda la regla que impide que un validador firme dos
+cosas que se contradigan, y la hace circuito. Demuestra que el circuito nunca
+manda firmar dos cosas que se contradigan y que no rechaza de más. Y alcanza
+el Verilog con herramientas de afuera. Su README también anota qué piezas de
+lambda-hdl se usaron y qué se vio al usarlas: es la quinta parte de esta
+revisión. Está en [`../lambda-hdl-guardia/`](../lambda-hdl-guardia/).
+
 ## Qué es lambda-hdl
 
 Un lenguaje para describir circuitos digitales, escrito **dentro de Lean 4**.
@@ -429,6 +438,12 @@ cambiamos un número a las trazas y avisaron.
   teorema una demostración propia. Lo hicimos con su verificador genérico,
   que en una trama WiFi hace la cuenta del control de errores
   ([`../lambda-hdl-wifi/`](../lambda-hdl-wifi/)). Tiene una vuelta: límite 25.
+- Demostrar una propiedad de seguridad de un circuito, para cualquier
+  entrada y para siempre, y alcanzar el Verilog con herramientas de afuera:
+  su comparador de Verilog, usado contra un Verilog escrito a mano. Lo
+  hicimos con una guardia contra la doble firma
+  ([`../lambda-hdl-guardia/`](../lambda-hdl-guardia/)). Tiene sus
+  vueltas: límites 27 a 29.
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -563,6 +578,32 @@ Y un dato a favor: con las piezas en fila, los generadores de pedidos para
 diseños con piezas adentro sí aceptan la caja. El límite 19 vale solo para
 piezas que se alimentan entre sí.
 
+Los que vimos armando la demo de la guardia (30 dic 2026). El detalle está en
+[`../lambda-hdl-guardia/README.md`](../lambda-hdl-guardia/README.md#qué-usamos-de-lambda-hdl-y-qué-vimos-al-usarlo):
+
+27. **El modo en que Z3 busca solo la razón (`emitCHC`) no evitó escribir las
+    ayudas.** Ese modo le pide a Z3 que encuentre por su cuenta por qué una
+    afirmación vale siempre. Con una afirmación de un solo tic lo hace al
+    instante. Con "nunca dos firmas que se contradigan", que habla de dos
+    momentos, lo hace solo si además se le escriben a mano dos afirmaciones
+    de ayuda. Sin ellas no contestó en cinco minutos. Son las mismas ayudas
+    que pide la inducción de un paso.
+28. **En `emitCHC` las respuestas van al revés.** En los demás generadores
+    `unsat` es lo bueno; en este, lo bueno es `sat`. Lo dice el encabezado
+    del archivo que genera, pero con los dos modos juntos es fácil leerlo
+    mal.
+29. **Yosys no lee las afirmaciones del Verilog generado.** Están escritas
+    como llamadas a `$fatal`, para el simulador. El Yosys 0.23 da error al
+    leerlas: hay que sacarlas con `-DSYNTHESIS`. Para demostrar algo sobre el
+    Verilog con Yosys hubo que escribir las afirmaciones a mano, en otro
+    archivo.
+
+Y tres datos a favor. Su comparador de Verilog (`scripts/lec.py`) sirvió tal
+cual contra un Verilog que no salió de lambda-hdl. El análisis de reglas acá
+no marca ningún conflicto, y es cierto: cada regla escribe sus registros. Y
+los números de 64 bits se comparan sin signo igual en el Verilog, en el
+FIRRTL y en los pedidos para Z3.
+
 ## Qué podríamos aportar
 
 Ideas, de la más chica a la más grande. Ninguna de estas seis está hecha.
@@ -641,6 +682,22 @@ Y una que no está hecha:
     interfaz de "listo/válido" (ready/valid) que su hoja de ruta pide para
     los dos. Para el de a un byte, la condición que pide el verificador ya
     está demostrada (límite 25). Falta armar el circuito.
+
+De la demo de la guardia salieron dos cosas que ya están hechas acá, en
+[`../lambda-hdl-guardia/`](../lambda-hdl-guardia/):
+
+21. **Una guardia contra la doble firma, con sus teoremas.** Es un ejemplo de
+    propiedad de seguridad: habla de dos momentos distintos y usa números de
+    64 bits.
+22. **Una forma de alcanzar el Verilog mientras falta el teorema del
+    límite 1:** escribir el circuito otra vez a mano en Verilog, comparar los
+    dos con su comparador y demostrar la propiedad sobre el escrito a mano
+    con Yosys y Z3.
+
+Y una que no está hecha:
+
+23. **Que Yosys pueda leer las afirmaciones del Verilog generado**, para
+    demostrar sobre el Verilog sin escribirlas de nuevo. Ataca el límite 29.
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.

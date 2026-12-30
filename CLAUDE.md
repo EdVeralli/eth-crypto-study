@@ -68,10 +68,13 @@ aparte, con su propio Docker: una alarma de gas —,
 propio Docker: la comunicación serie (UART), con el registro de qué se usó de
 lambda-hdl y qué se vio —, `tooling/lambda-hdl-i2c/README.md` (23 dic 2026) —
 otra más, con su propio Docker: el bus I2C (un controlador, un periférico y
-dos cables), también con ese registro — y `tooling/lambda-hdl-wifi/README.md`
+dos cables), también con ese registro —, `tooling/lambda-hdl-wifi/README.md`
 (23 dic 2026) — otra más, con su propio Docker: una trama WiFi (un emisor, el
-aire y un receptor), también con ese registro. Se leen solo si el trabajo es
-sobre eso.
+aire y un receptor), también con ese registro — y
+`tooling/lambda-hdl-guardia/README.md` (30 dic 2026) — otra más, con su
+propio Docker: una guardia contra la doble firma, con la regla de ethlambda
+hecha circuito, también con ese registro. Se leen solo si el trabajo es sobre
+eso.
 
 ## Vocabulario
 
