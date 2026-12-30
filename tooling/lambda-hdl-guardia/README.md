@@ -92,9 +92,33 @@ Un voto se escribe `origen -> destino`.
 El castigo se llama *slashing*: el validador pierde parte del dinero que puso
 en garantía y queda afuera.
 
-No hace falta mala intención. Alcanza con un error del programa, con un
-reinicio que se olvida de lo que firmó, o con dos copias del mismo validador
-prendidas a la vez.
+### Firma muchas veces, pero una sola vez por momento
+
+En Ethereum un validador firma todo el tiempo: un voto en cada época y un
+bloque cada vez que le toca el turno. Eso está bien, porque cada firma es de
+un momento distinto. Las dos primeras faltas son firmar **dos veces para el
+mismo momento**: dos bloques para el turno 96, o dos votos para la época 3.
+La tercera, el voto que rodea a otro, es firmar un voto que se cruza con uno
+anterior.
+
+No hace falta mala intención. Pasa cuando el que firma no se acuerda, o no
+sabe, que ya firmó. Dos historias:
+
+- **El reinicio.** Le toca el turno 96. El programa arma el bloque A, lo
+  firma y lo manda. La máquina se cuelga y se reinicia. El programa vuelve,
+  ve que sigue siendo el turno 96 y no se acuerda de nada. Arma otro bloque,
+  el B, que sale un poco distinto, y lo firma. Para el programa, firmó una
+  sola vez. Para la red hay dos bloques del turno 96 firmados con la misma
+  llave.
+- **Las dos copias.** La misma llave está en dos máquinas, la principal y
+  una de respaldo, y quedaron las dos prendidas. En el turno 96 cada una
+  arma su bloque y lo firma. Cada máquina firmó una sola vez. Juntas,
+  firmaron dos.
+
+También alcanza con un error del programa.
+
+Por eso la defensa es, en el fondo, una memoria: acordarse de lo último que
+se firmó con esa llave y negarse a firmar lo que no avance.
 
 ## La regla
 
@@ -202,6 +226,30 @@ de dejar firmar o no. Quedan afuera tres cosas:
 
 La lista completa está al final: [Lo que esta demo no es](#lo-que-esta-demo-no-es).
 
+## Lo que ethlambda ya tiene
+
+ethlambda ya tiene esta protección, escrita en Rust. **Esta demo no la
+reemplaza.** Muestra cómo se llevaría esa regla a un circuito, con la
+demostración incluida.
+
+Lo que cubre la protección de ethlambda, según los comentarios del archivo
+que leímos:
+
+| Caso | ¿Lo cubre? | Cómo |
+|---|---|---|
+| Un reinicio | Sí | Antes de firmar anota en disco lo que va a firmar. Si no puede anotar, no firma. Al volver, lee lo anotado. |
+| Dos programas sobre la misma carpeta de llaves | Sí | El primero deja trabada la carpeta. El segundo no arranca. |
+| La misma llave copiada a otra carpeta o a otra máquina | No | No puede ver lo que firma una copia en otro lado. |
+
+El último caso tampoco lo cubre esta guardia: una regla que vive en un solo
+lugar no puede saber lo que firma una copia en otro.
+
+La protección de ethlambda tiene además cosas que acá no están: guarda las
+marcas en disco, lleva muchas llaves y puede pasarle su historial a otro
+programa, en el formato de EIP-3076.
+
+Lo que suma esta demo está en la sección que sigue.
+
 ## Qué se gana: seguridad
 
 - **Seguridad: sí, y es lo que se muestra.**
@@ -213,6 +261,10 @@ La lista completa está al final: [Lo que esta demo no es](#lo-que-esta-demo-no-
     hasta el Verilog.
   - Lo que hay que revisar es poco: cinco registros, dos reglas y 920 piezas
     de un chip chico. No hay sistema operativo ni otro programa adentro.
+  - En ethlambda la regla es parte del programa del validador. Hecha
+    circuito y puesta junto a la llave, un error de ese programa no la puede
+    saltear. Esa unión con la llave no está armada: es la idea, no lo que
+    muestra la demo.
 - **Velocidad: no se midió.** La respuesta sale en el mismo tic, pero no
   medimos cuánto puede durar un tic. Tampoco se puede comparar con ethlambda.
   Según los comentarios de ese archivo, allá el registro se guarda en disco y
