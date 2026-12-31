@@ -51,6 +51,16 @@ el Verilog con herramientas de afuera. Su README también anota qué piezas de
 lambda-hdl se usaron y qué se vio al usarlas: es la quinta parte de esta
 revisión. Está en [`../lambda-hdl-guardia/`](../lambda-hdl-guardia/).
 
+Y un octavo, también en carpeta aparte y con su propio Docker: **un filtro de
+ruido rehecho para ir más rápido**, del 30 dic 2026. Es un caso donde lo que
+se gana es velocidad. El filtro está armado dos veces, una simple y otra
+partida en etapas. Demuestra que las dos sacan lo mismo y mide cuánto más
+rápido va la segunda. Usa por primera vez las partes de lambda-hdl hechas
+para eso: las piezas para partir un cálculo en etapas, la que lo parte sola,
+la estimación de velocidad y el evaluador de variantes. Su README también
+anota qué piezas de lambda-hdl se usaron y qué se vio al usarlas: es la sexta
+parte de esta revisión. Está en [`../lambda-hdl-filtro/`](../lambda-hdl-filtro/).
+
 ## Qué es lambda-hdl
 
 Un lenguaje para describir circuitos digitales, escrito **dentro de Lean 4**.
@@ -98,6 +108,9 @@ El propio README de ellos lo llama "prototipo de investigación".
 **Lo compilamos entero en esta Mac**, con `lake build` y sin Nix: 64 módulos,
 4 minutos 34 segundos, sin errores. Lo demás de su `Makefile` (simular,
 sintetizar, armar el chip) no lo corrimos: pide Nix y muchas herramientas.
+Después usamos sueltos, dentro de Docker, dos de sus guiones: el comparador
+de Verilog, en las demos de la guardia y del filtro, y el evaluador de
+variantes, en la del filtro.
 
 La parte física es más de lo que uno espera en 10 días: el README dice que
 corrieron el Verilog en una FPGA de AWS y que tienen un diseño listo para Tiny
@@ -444,6 +457,13 @@ cambiamos un número a las trazas y avisaron.
   hicimos con una guardia contra la doble firma
   ([`../lambda-hdl-guardia/`](../lambda-hdl-guardia/)). Tiene sus
   vueltas: límites 27 a 29.
+- Rehacer un circuito para que vaya más rápido y demostrar que sigue sacando
+  lo mismo. Se parte un cálculo en etapas, a mano con sus piezas de tubería
+  o con la pieza que lo parte sola. Se comparan las dos versiones con Z3,
+  con su comparador de Verilog y con su evaluador de variantes. Y se mide la
+  velocidad con herramientas de afuera, sin Nix. Lo hicimos con un filtro de
+  ruido ([`../lambda-hdl-filtro/`](../lambda-hdl-filtro/)). Tiene sus
+  vueltas: límites 30 a 35.
 - Con Nix y las herramientas: sintetizar para FPGA y para sky130, comparar
   variantes de un circuito combinacional y medir área y demora.
 
@@ -604,6 +624,56 @@ no marca ningún conflicto, y es cierto: cada regla escribe sus registros. Y
 los números de 64 bits se comparan sin signo igual en el Verilog, en el
 FIRRTL y en los pedidos para Z3.
 
+Los que vimos armando la demo del filtro (30 dic 2026). El detalle está en
+[`../lambda-hdl-filtro/README.md`](../lambda-hdl-filtro/README.md#qué-usamos-de-lambda-hdl-y-qué-vimos-al-usarlo):
+
+30. **La descripción de una tubería de etapas y las piezas que la arman no
+    están unidas por un teorema.** `Core/Pipeline.lean` trae las dos cosas:
+    la descripción de un cálculo partido en etapas, con su teorema, y las
+    piezas que ponen los registros. Ningún teorema dice que el circuito
+    armado hace lo que dice la descripción. En su ejemplo, el teorema habla
+    de la descripción y el circuito se arma aparte. Hubo que escribir ese
+    paso. Va con el límite 8.
+31. **Un registro de espera que falta pasa todos sus chequeos.** Al partir
+    en etapas, un valor que se usa más tarde tiene que esperar en un
+    registro. Con una espera de 0 tics (`delayMatch` con 0) no se arma
+    ningún registro, y el circuito mezcla valores de tics distintos. El
+    chequeador lo acepta: no mira si las ramas de un cálculo llegan con la
+    misma demora. Su hoja de ruta anota ese chequeo como pendiente (fila
+    "Pipelines"). El filtro roto de la demo es ese error. Lo descubren los
+    teoremas, Z3, el comparador y el evaluador. Una prueba con una rampa,
+    no.
+32. **El teorema de la pieza que parte sola no alcanza al módulo que
+    genera.** `autoPipe_retiming_sound` pide como hipótesis cómo se mueven
+    los registros, y esas hipótesis no salen del módulo generado. Lo
+    declaran su README y su hoja de ruta. Para el módulo de la demo se
+    demostró directo. Un detalle: para leer en Lean lo que generó no alcanza
+    un `rfl` común; hace falta `with_unfolding_all rfl`.
+33. **El evaluador de variantes compara tic a tic y por nombre, y su medida
+    de velocidad es para un solo chip.** Tres cosas a saber. La referencia y
+    la variante tienen que tener el mismo nombre de módulo. Para un cambio
+    que demora la salida, la referencia tiene que llevar la misma demora. Y
+    su medida usa `nextpnr-ecp5`, que Debian no trae: sin esa herramienta
+    rechaza todo, que es lo prudente. Va con el límite 10.
+34. **Detalle:** no hay generador de pedidos "con los valores del caso" para
+    diseños con piezas adentro. Para módulos sueltos sí
+    (`emitBMCWithModel`). Para ver el caso que encontró Z3 hubo que agregar
+    un `(get-value ...)` a mano.
+35. **Detalle:** el comparador, contra las piezas de un chip iCE40, es lento
+    si se le da el archivo entero de modelos que trae Yosys: 93 segundos una
+    comparación. Con solo los modelos de las piezas que aparecen tarda 1
+    segundo.
+
+Y cinco datos a favor. Las piezas de tubería (`delayMatch` y `Pipe4Spec`)
+anduvieron bien; `delayMatch` no se usa en ningún otro archivo de código del
+repo, así que esta demo es, hasta donde vimos, su primer uso. La pieza que
+parte sola eligió los mismos cortes que hicimos a mano. La estimación de
+velocidad se acercó a la proporción que después se midió. El evaluador de
+variantes sirvió tal cual para comparar dos circuitos con memoria, con el
+Yosys de Debian. Y el comparador dio por iguales dos circuitos con los
+registros en lugares distintos, y un circuito con sus piezas de un chip que
+no es el que usa lambda-hdl.
+
 ## Qué podríamos aportar
 
 Ideas, de la más chica a la más grande. Ninguna de estas seis está hecha.
@@ -698,6 +768,33 @@ Y una que no está hecha:
 
 23. **Que Yosys pueda leer las afirmaciones del Verilog generado**, para
     demostrar sobre el Verilog sin escribirlas de nuevo. Ataca el límite 29.
+
+De la demo del filtro salieron cuatro cosas que ya están hechas acá, en
+[`../lambda-hdl-filtro/`](../lambda-hdl-filtro/):
+
+24. **Un ejemplo de tubería con el teorema completo.** Un filtro de mediana
+    partido en etapas con `delayMatch`, demostrado igual al filtro sin
+    partir. Es el uso que le falta a esa pieza en el repo.
+25. **El paso que une la descripción de una tubería con un circuito**
+    (`paso_etapas` y `sigue_a_la_tuberia`). Cubre el caso de la demo: una
+    ventana de tres registros adelante. No es general. Ataca el límite 30.
+26. **La demostración directa de un módulo que generó la pieza que parte
+    sola** (`la_pieza_automatica_mantiene_el_comportamiento`), sin
+    hipótesis. Es un caso: no reemplaza al teorema general que falta
+    (límite 32).
+27. **Un camino para medir velocidad sin Nix, con un chip iCE40.** Pasar a
+    piezas, demostrar con su comparador que las piezas sacan lo mismo que el
+    Verilog, medir con el nextpnr que trae Debian y comprobar que una
+    compuerta cambiada se nota. Es su `make pnr`, con otras herramientas.
+
+Y tres que no están hechas:
+
+28. **El chequeo de demoras que anota su hoja de ruta.** El filtro roto de
+    la demo sirve de caso de prueba: hoy pasa. Ataca el límite 31.
+29. **Que el evaluador acepte nombres distintos y una demora fija** entre la
+    referencia y la variante. Ataca el límite 33.
+30. **Un generador de pedidos "con los valores del caso" para diseños con
+    piezas adentro.** Ataca el límite 34.
 
 Antes de elegir conviene preguntarles qué les sirve: la hoja de ruta tiene
 muchos frentes y un solo autor.

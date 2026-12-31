@@ -215,7 +215,7 @@ Tema aparte, del 21 dic 2026: en
 [`lambdaclass/lambda-hdl`](https://github.com/lambdaclass/lambda-hdl) (un
 lenguaje para describir circuitos electrónicos digitales, hecho en Lean 4) y
 dos ejemplos básicos que corren con un comando: un contador y una pieza del
-hash BLAKE2s. Hay además cinco demos aparte, cada una en su carpeta y con su
+hash BLAKE2s. Hay además seis demos aparte, cada una en su carpeta y con su
 propio Docker. Cuatro son del 23 dic 2026:
 **[`tooling/lambda-hdl-alarma/`](tooling/lambda-hdl-alarma/)**, una alarma de
 gas con un sensor, un botón y un LED;
@@ -227,14 +227,18 @@ controlador, un periférico y dos cables, con la demostración de que lo que se
 escribe es lo que después se lee; y
 **[`tooling/lambda-hdl-wifi/`](tooling/lambda-hdl-wifi/)**, una trama WiFi: un
 emisor, el aire y un receptor, con la demostración de que sin ruido llega lo
-que se mandó y de que un bit cambiado en el aire se nota siempre. La quinta
-es del 30 dic 2026:
+que se mandó y de que un bit cambiado en el aire se nota siempre. Las otras
+dos son del 30 dic 2026:
 **[`tooling/lambda-hdl-guardia/`](tooling/lambda-hdl-guardia/)**, una guardia
 contra la doble firma. Toma de ethlambda la regla que impide que un validador
 firme dos cosas que se contradigan y la hace circuito, con la demostración de
-que nunca manda firmar dos cosas que se contradigan. Las cuatro últimas
-anotan qué piezas de lambda-hdl se usaron y qué se vio al usarlas. Nada de
-esto tiene que ver con las specs de criptografía ni con `mini-stf`.
+que nunca manda firmar dos cosas que se contradigan; y
+**[`tooling/lambda-hdl-filtro/`](tooling/lambda-hdl-filtro/)**, un filtro de
+ruido rehecho para ir más rápido. El filtro está armado dos veces, una simple
+y otra partida en etapas, con la demostración de que las dos sacan lo mismo y
+la medida de cuánto más rápido va la segunda. Las cinco últimas anotan qué
+piezas de lambda-hdl se usaron y qué se vio al usarlas. Nada de esto tiene
+que ver con las specs de criptografía ni con `mini-stf`.
 
 ## Estado: lo que ya está cerrado
 

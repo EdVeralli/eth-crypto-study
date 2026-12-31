@@ -20,12 +20,14 @@ y qué vimos al usarlas:
 
 lambda-hdl es un lenguaje para describir circuitos digitales, escrito dentro
 de Lean 4. La revisión general de la herramienta está en
-[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otras cuatro demos
+[`../lambda-hdl/README.md`](../lambda-hdl/README.md). Hay otras cinco demos
 aparte: una alarma de gas, en [`../lambda-hdl-alarma/`](../lambda-hdl-alarma/),
 la comunicación serie, en [`../lambda-hdl-serie/`](../lambda-hdl-serie/),
-una trama WiFi, en [`../lambda-hdl-wifi/`](../lambda-hdl-wifi/), y una
+una trama WiFi, en [`../lambda-hdl-wifi/`](../lambda-hdl-wifi/), una
 guardia contra la doble firma, en
-[`../lambda-hdl-guardia/`](../lambda-hdl-guardia/).
+[`../lambda-hdl-guardia/`](../lambda-hdl-guardia/), y un filtro de ruido
+rehecho para ir más rápido, en
+[`../lambda-hdl-filtro/`](../lambda-hdl-filtro/).
 
 Para verlo andar hace falta solo Docker:
 
